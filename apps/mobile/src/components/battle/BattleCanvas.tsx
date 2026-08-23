@@ -6,7 +6,7 @@ import { gridToScreen, screenToGrid, lerpColor, unitDisplayWidth, wallPredicate,
 import { BuildingSprite } from '../../rendering/buildingSprite';
 import { WallSprite } from '../../rendering/wallSprite';
 import { useHumanBuildingSprites } from '../../rendering/humanBuildingAssets';
-import { useHumanUnitSprites, selectUnitSprite } from '../../rendering/humanUnitAssets';
+import { useHumanUnitSprites, selectUnitSprite, hasAnimatedClip } from '../../rendering/humanUnitAssets';
 import { useWorldCamera } from '../../rendering/useWorldCamera';
 import { Terrain } from '../../rendering/terrain';
 import {
@@ -278,13 +278,20 @@ export function BattleCanvas({
   }, [update, buildingPos, particles, floating, shake]);
 
   // --- Render-Loop (60 FPS, solange Effekte aktiv) ---
+  // Bildfolgen brauchen den Loop ebenfalls: ohne ihn steht die Uhr und die
+  // Einheit friert auf einem Frame ein. Nur zählen, was WIRKLICH eine Folge hat
+  // (Standbild-Zustände halten den Loop weiterhin nicht am Leben).
+  const anyClipPlaying = (update?.units ?? []).some((u) =>
+    hasAnimatedClip(unitSprites, u.unit_type, u.state, u.facing),
+  );
   const animating =
     particles.isActive() ||
     floating.isActive() ||
     shake.isActive() ||
     flash.current.size > 0 ||
     collapse.current.size > 0 ||
-    unitSpawn.current.size > 0;
+    unitSpawn.current.size > 0 ||
+    anyClipPlaying;
   useAnimationFrame(
     (now) => {
       clockRef.current = now;
@@ -418,9 +425,12 @@ export function BattleCanvas({
     const isDefender = u.side === 'defender';
     const sc = spawnScale(u.id);
     // Sprite-Wahl PRO FRAME nach dem vom Server gelieferten Zustand + Blickrichtung
-    // (laufend=walk in Laufrichtung, angreifend=attack Richtung Ziel, sonst idle) —
-    // reine Auswahl, kein Frame-Zyklus. Typen ohne Facing-Set → Vektor-Fallback.
-    const sprite = selectUnitSprite(unitSprites, u.unit_type, u.state, u.facing);
+    // (laufend=walk in Laufrichtung, angreifend=attack Richtung Ziel, sonst idle).
+    // Hat der Zustand eine BILDFOLGE, liefert die Zeit den Frame; Standbilder
+    // ignorieren sie. Der Pro-Einheit-Versatz verhindert, dass alle Figuren im
+    // Gleichschritt laufen (gleiche stabile Phase wie beim Vektor-Fallback).
+    const phase = (u.id.charCodeAt(0) + u.id.charCodeAt(u.id.length - 1)) % 10;
+    const sprite = selectUnitSprite(unitSprites, u.unit_type, u.state, u.facing, now + phase * 37);
     if (sprite?.image) {
       const iw = sprite.image.width() || 1;
       const ih = sprite.image.height() || 1;
@@ -451,8 +461,7 @@ export function BattleCanvas({
     const body = isDefender ? '#e84545' : (unitSkins?.[u.unit_type]?.primary ?? unitColor(u.unit_type));
     const head = lighten(body, 0.28);
     const outline = darken(body, 0.4);
-    const phase = (u.id.charCodeAt(0) + u.id.charCodeAt(u.id.length - 1)) % 10;
-    const bob = Math.sin(now / 170 + phase) * 1.4;
+    const bob = Math.sin(now / 170 + phase) * 1.4; // phase oben bereits berechnet
     const fy = c.y + bob;
     return (
       <Group key={u.id} transform={[{ scale: sc }]} origin={vec(c.x, c.y)}>

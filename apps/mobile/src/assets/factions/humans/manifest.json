@@ -34,7 +34,10 @@
         "az225": { "file": "archer_idle_az225.png", "anchor": [0.4588, 0.8446] }
       },
       "walk": {
-        "az45":  { "file": "archer_walk_az45.png",  "anchor": [0.4555, 0.8264] },
+        "az45":  { "file": "archer_walk_az45.png",  "anchor": [0.4555, 0.8264],
+                   "frames": { "count": 31, "fps": 30, "pattern": "archer_walk_az45_f%02d.png",
+                               "anchor": [0.4611, 0.8192],
+                               "note": "Zwischenstand: Mixamo-Laufzyklus (Bogen am Ruecken), nur diese Richtung" } },
         "az315": { "file": "archer_walk_az315.png", "anchor": [0.5320, 0.8343] },
         "az135": { "file": "archer_walk_az135.png", "anchor": [0.5445, 0.8409] },
         "az225": { "file": "archer_walk_az225.png", "anchor": [0.4680, 0.8503] }
