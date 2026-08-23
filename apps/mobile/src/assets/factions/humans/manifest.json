@@ -41,7 +41,7 @@
       },
       "attack": {
         "az45":  { "file": "archer_attack_az45.png",  "anchor": [0.4970, 0.8568] },
-        "az315": { "file": "archer_attack_az315.png", "anchor": [0.4387, 0.8572] },
+        "az315": { "file": "archer_attack_az315.png", "anchor": [0.5030, 0.8568] },
         "az135": { "file": "archer_attack_az135.png", "anchor": [0.5030, 0.8474] },
         "az225": { "file": "archer_attack_az225.png", "anchor": [0.5705, 0.8476] }
       }

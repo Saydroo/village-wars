@@ -461,6 +461,7 @@ if POSE == "walk":
 # auf +Y faellt — Bogen/Rig relativ zur Figur bleiben unveraendert. Der Winkel
 # wird aus der IST-Schussachse abgeleitet (nicht hart 110 Grad). ROT_ALIGN wird
 # IDENTISCH auf die Objekte (_MROOT) UND die gecachten Variablen (_al) angewandt.
+_MIRROR_X = True   # v07-Spiegelung (Standard); az315 kippt das unten auf False.
 if POSE == "attack":
     # PRO-FACING-AUSRICHTUNG: Eine EINZELNE feste Drehung kann den Bogen NICHT in
     # allen vier Facings korrekt zielen lassen — die Iso-Kamera (up=+Z) spiegelt
@@ -477,11 +478,25 @@ if POSE == "attack":
     assert _azk in PHI_TARGET, f"attack: kein PHI_TARGET fuer az{_azk}"
     _sd = Vector((-ARROW_DIR.x, ARROW_DIR.y, ARROW_DIR.z))  # Schussachse NACH Spiegelung
     _cur_ang = math.atan2(_sd.y, _sd.x)                    # Ist-XY-Winkel des Pfeils
-    _tgt_ang = math.radians(PHI_TARGET[_azk])              # Ziel-XY-Winkel dieses Facings
-    _align_ang = _tgt_ang - _cur_ang
-    ROT_ALIGN = Matrix.Rotation(_align_ang, 3, 'Z')
-    print(f"ROT-ALIGN attack az{_azk}: Pfeil-XY {math.degrees(_cur_ang):+.2f} -> Ziel "
-          f"{PHI_TARGET[_azk]:+.2f} (world-XY) => Drehung {math.degrees(_align_ang):+.2f} Grad um Z")
+    if _azk == 315:
+        # STRUKTURELL (2026-08-21): az315 ist das echte SPIEGELBILD von az45, nicht
+        # dessen 180°-Rotation. Die Attack-Pose ist asymmetrisch (Bogen fix in der
+        # linken Hand) und haengt KOMPLETT STARR unter _MROOT -> eine reine Z-Rotation
+        # dreht Koerper UND Bogen/Pfeil gemeinsam, daher kippte az315 zum Ruecken. az45
+        # nutzt v07-Spiegelung + Rot(theta45); az315 = Reflexion davon an x=0 =
+        # KEINE v07-Spiegelung + Rot(-theta45) (denn diag(-1,1,1)@Rot(θ)@diag(-1,1,1)
+        # = Rot(-θ)). So werden Front UND Aim korrekt zusammen uebertragen.
+        _theta45 = math.radians(PHI_TARGET[45]) - _cur_ang
+        ROT_ALIGN = Matrix.Rotation(-_theta45, 3, 'Z')
+        _MIRROR_X = False
+        print(f"ROT-ALIGN attack az315: SPIEGELBILD von az45 (keine v07-Spiegelung, "
+              f"Rot {math.degrees(-_theta45):+.2f} Grad = -theta45)")
+    else:
+        _tgt_ang = math.radians(PHI_TARGET[_azk])          # Ziel-XY-Winkel dieses Facings
+        _align_ang = _tgt_ang - _cur_ang
+        ROT_ALIGN = Matrix.Rotation(_align_ang, 3, 'Z')
+        print(f"ROT-ALIGN attack az{_azk}: Pfeil-XY {math.degrees(_cur_ang):+.2f} -> Ziel "
+              f"{PHI_TARGET[_azk]:+.2f} (world-XY) => Drehung {math.degrees(_align_ang):+.2f} Grad um Z")
 elif POSE == "walk":
     # WALK-FACING (fix/walk-facing): rigide Koerper-/Schrittachsen-Ausrichtung pro
     # Facing — KEIN Aim/ROT_ALIGN (walk hat keinen Pfeil). Dieselbe FRONT_DEG-Familie
@@ -514,20 +529,22 @@ for _o in list(bpy.data.objects):
         _o.matrix_parent_inverse = _MROOT.matrix_world.inverted()
 # matrix_world = T @ R @ S: erst Spiegelung (S = scale.x -1), dann Ausricht-
 # Drehung (R = ROT_ALIGN) -> exakt ROT_ALIGN @ diag(-1,1,1), konsistent zu _al().
-_MROOT.scale = (-1.0, 1.0, 1.0)
+_MROOT.scale = (-1.0 if _MIRROR_X else 1.0, 1.0, 1.0)
 _MROOT.rotation_euler = ROT_ALIGN.to_euler()
 bpy.context.view_layer.update()
 
+_SX = -1.0 if _MIRROR_X else 1.0   # az315: keine Spiegelung -> _mx/_MM = Identitaet
+
 
 def _mx(v):
-    return Vector((-v.x, v.y, v.z))
+    return Vector((_SX * v.x, v.y, v.z))
 
 
 def _al(v):  # erst spiegeln (_mx), dann ausrichten (ROT_ALIGN) — wie _MROOT
     return ROT_ALIGN @ _mx(v)
 
 
-_MM = Matrix.Diagonal((-1.0, 1.0, 1.0))
+_MM = Matrix.Diagonal((_SX, 1.0, 1.0))
 SH_L = _al(SH_L); HAND_L = _al(HAND_L); FIST_C = _al(FIST_C); GRIP = _al(GRIP)
 BOW_AX = _al(BOW_AX); Z_FIST = _al(Z_FIST)
 tip_top = _al(tip_top); tip_bot = _al(tip_bot)
