@@ -11,11 +11,11 @@ import type { UnitFacing, UnitVisualState } from '@village-wars/shared';
  * Frames. Ein Clip mit EINEM Frame verhält sich exakt wie vorher (Standbild,
  * Zeit wird ignoriert) — Attack/Victory/Idle bleiben also unverändert, ohne
  * Sonderbehandlung im Aufrufer. Clips mit mehreren Frames laufen mit fester
- * Bildrate (Standard 30 fps) in sauberer Schleife; die Frame-Wahl geschieht
+ * Bildrate (Manifest, aktuell 10 fps) in sauberer Schleife; die Frame-Wahl geschieht
  * ausschließlich aus der übergebenen Zeit (kein eigener Timer, kein State).
  *
  * RN `require()` braucht statische String-Literale → alle PNGs stehen als feste
- * Literale in ARCHER_POSES / WALK_AZ45_FRAMES; die `useImage`-Hooks laufen
+ * Literale in ARCHER_POSES / WALK_FRAMES; die `useImage`-Hooks laufen
  * unkonditional in FESTER Anzahl (RN Hook-Regel). Fehlt für einen Typ ein
  * Pose-Set, rendert der Renderer den prozeduralen Fallback.
  */
@@ -60,45 +60,66 @@ const ARCHER_POSES = {
 } as const;
 
 /**
- * ZWISCHENSTAND (Vergleichstest experiment/mixamo-compare): NUR walk/az45 hat
- * eine echte Bildfolge — 31 Frames aus dem Mixamo-Laufzyklus (Bogen am Rücken),
- * 30 fps, letzter Frame des 32er-Zyklus weggelassen → nahtlose Schleife. Die
- * übrigen Richtungen bleiben bewusst beim Standbild.
- * Länge ist KONSTANT (Hook-Anzahl!) — nie dynamisch ableiten.
+ * WALK-BILDFOLGEN, alle vier Blickrichtungen (2026-08-23). Je 11 Frames aus dem
+ * Mixamo-Laufzyklus mit Bogen am Rücken, 256px-Master, 10 fps -> Zyklus 1,1 s.
+ * Gerendert mit design/blender/_scripts/char1_walk_sheet.py (gemeinsamer
+ * ortho_scale über alle Richtungen, Licht mitgedreht, Rig-Drehung je Facing).
+ * Längen sind KONSTANT (Hook-Anzahl!) — nie dynamisch ableiten.
  */
-const WALK_AZ45_FRAMES = [
-  require('../assets/factions/humans/units/archer_walk_az45_f00.png'),
-  require('../assets/factions/humans/units/archer_walk_az45_f01.png'),
-  require('../assets/factions/humans/units/archer_walk_az45_f02.png'),
-  require('../assets/factions/humans/units/archer_walk_az45_f03.png'),
-  require('../assets/factions/humans/units/archer_walk_az45_f04.png'),
-  require('../assets/factions/humans/units/archer_walk_az45_f05.png'),
-  require('../assets/factions/humans/units/archer_walk_az45_f06.png'),
-  require('../assets/factions/humans/units/archer_walk_az45_f07.png'),
-  require('../assets/factions/humans/units/archer_walk_az45_f08.png'),
-  require('../assets/factions/humans/units/archer_walk_az45_f09.png'),
-  require('../assets/factions/humans/units/archer_walk_az45_f10.png'),
-  require('../assets/factions/humans/units/archer_walk_az45_f11.png'),
-  require('../assets/factions/humans/units/archer_walk_az45_f12.png'),
-  require('../assets/factions/humans/units/archer_walk_az45_f13.png'),
-  require('../assets/factions/humans/units/archer_walk_az45_f14.png'),
-  require('../assets/factions/humans/units/archer_walk_az45_f15.png'),
-  require('../assets/factions/humans/units/archer_walk_az45_f16.png'),
-  require('../assets/factions/humans/units/archer_walk_az45_f17.png'),
-  require('../assets/factions/humans/units/archer_walk_az45_f18.png'),
-  require('../assets/factions/humans/units/archer_walk_az45_f19.png'),
-  require('../assets/factions/humans/units/archer_walk_az45_f20.png'),
-  require('../assets/factions/humans/units/archer_walk_az45_f21.png'),
-  require('../assets/factions/humans/units/archer_walk_az45_f22.png'),
-  require('../assets/factions/humans/units/archer_walk_az45_f23.png'),
-  require('../assets/factions/humans/units/archer_walk_az45_f24.png'),
-  require('../assets/factions/humans/units/archer_walk_az45_f25.png'),
-  require('../assets/factions/humans/units/archer_walk_az45_f26.png'),
-  require('../assets/factions/humans/units/archer_walk_az45_f27.png'),
-  require('../assets/factions/humans/units/archer_walk_az45_f28.png'),
-  require('../assets/factions/humans/units/archer_walk_az45_f29.png'),
-  require('../assets/factions/humans/units/archer_walk_az45_f30.png'),
-] as const;
+const WALK_FRAMES = {
+  az45: [
+    require('../assets/factions/humans/units/archer_walk_az45_f00.png'),
+    require('../assets/factions/humans/units/archer_walk_az45_f01.png'),
+    require('../assets/factions/humans/units/archer_walk_az45_f02.png'),
+    require('../assets/factions/humans/units/archer_walk_az45_f03.png'),
+    require('../assets/factions/humans/units/archer_walk_az45_f04.png'),
+    require('../assets/factions/humans/units/archer_walk_az45_f05.png'),
+    require('../assets/factions/humans/units/archer_walk_az45_f06.png'),
+    require('../assets/factions/humans/units/archer_walk_az45_f07.png'),
+    require('../assets/factions/humans/units/archer_walk_az45_f08.png'),
+    require('../assets/factions/humans/units/archer_walk_az45_f09.png'),
+    require('../assets/factions/humans/units/archer_walk_az45_f10.png'),
+  ],
+  az135: [
+    require('../assets/factions/humans/units/archer_walk_az135_f00.png'),
+    require('../assets/factions/humans/units/archer_walk_az135_f01.png'),
+    require('../assets/factions/humans/units/archer_walk_az135_f02.png'),
+    require('../assets/factions/humans/units/archer_walk_az135_f03.png'),
+    require('../assets/factions/humans/units/archer_walk_az135_f04.png'),
+    require('../assets/factions/humans/units/archer_walk_az135_f05.png'),
+    require('../assets/factions/humans/units/archer_walk_az135_f06.png'),
+    require('../assets/factions/humans/units/archer_walk_az135_f07.png'),
+    require('../assets/factions/humans/units/archer_walk_az135_f08.png'),
+    require('../assets/factions/humans/units/archer_walk_az135_f09.png'),
+    require('../assets/factions/humans/units/archer_walk_az135_f10.png'),
+  ],
+  az225: [
+    require('../assets/factions/humans/units/archer_walk_az225_f00.png'),
+    require('../assets/factions/humans/units/archer_walk_az225_f01.png'),
+    require('../assets/factions/humans/units/archer_walk_az225_f02.png'),
+    require('../assets/factions/humans/units/archer_walk_az225_f03.png'),
+    require('../assets/factions/humans/units/archer_walk_az225_f04.png'),
+    require('../assets/factions/humans/units/archer_walk_az225_f05.png'),
+    require('../assets/factions/humans/units/archer_walk_az225_f06.png'),
+    require('../assets/factions/humans/units/archer_walk_az225_f07.png'),
+    require('../assets/factions/humans/units/archer_walk_az225_f08.png'),
+    require('../assets/factions/humans/units/archer_walk_az225_f09.png'),
+    require('../assets/factions/humans/units/archer_walk_az225_f10.png'),
+  ],
+  az315: [
+    require('../assets/factions/humans/units/archer_walk_az315_f00.png'),
+    require('../assets/factions/humans/units/archer_walk_az315_f01.png'),
+    require('../assets/factions/humans/units/archer_walk_az315_f02.png'),
+    require('../assets/factions/humans/units/archer_walk_az315_f03.png'),
+    require('../assets/factions/humans/units/archer_walk_az315_f04.png'),
+    require('../assets/factions/humans/units/archer_walk_az315_f05.png'),
+    require('../assets/factions/humans/units/archer_walk_az315_f06.png'),
+    require('../assets/factions/humans/units/archer_walk_az315_f07.png'),
+    require('../assets/factions/humans/units/archer_walk_az315_f08.png'),
+    require('../assets/factions/humans/units/archer_walk_az315_f09.png'),
+    require('../assets/factions/humans/units/archer_walk_az315_f10.png'),
+  ],
+} as const;
 
 export interface UnitSprite {
   image: SkImage | null;
@@ -133,24 +154,25 @@ function clipFps(type: string, state: UnitVisualState, facing: UnitFacing): numb
 }
 
 export function useHumanUnitSprites(): HumanUnitSprites {
-  // 12 Standbild-Hooks (unkonditional, feste Anzahl — RN Hook-Regel).
+  // 8 Standbild-Hooks für idle/attack (unkonditional, feste Anzahl — RN Hook-Regel).
+  // walk braucht keine Einzelbilder mehr: alle vier Richtungen sind Bildfolgen.
   const idle45 = useImage(ARCHER_POSES.idle.az45);
   const idle135 = useImage(ARCHER_POSES.idle.az135);
   const idle225 = useImage(ARCHER_POSES.idle.az225);
   const idle315 = useImage(ARCHER_POSES.idle.az315);
-  const walk45 = useImage(ARCHER_POSES.walk.az45);
-  const walk135 = useImage(ARCHER_POSES.walk.az135);
-  const walk225 = useImage(ARCHER_POSES.walk.az225);
-  const walk315 = useImage(ARCHER_POSES.walk.az315);
   const attack45 = useImage(ARCHER_POSES.attack.az45);
   const attack135 = useImage(ARCHER_POSES.attack.az135);
   const attack225 = useImage(ARCHER_POSES.attack.az225);
   const attack315 = useImage(ARCHER_POSES.attack.az315);
 
-  // Bildfolge walk/az45: KONSTANTE Länge → immer gleich viele Hooks pro Render.
-  // Deshalb ist das map() hier zulässig (die Lint-Regel kann das nicht sehen).
-  // eslint-disable-next-line react-hooks/rules-of-hooks
-  const walk45Frames = WALK_AZ45_FRAMES.map((src) => useImage(src));
+  // Bildfolgen: KONSTANTE Längen → immer gleich viele Hooks pro Render.
+  // Deshalb sind die map() hier zulässig (die Lint-Regel kann das nicht sehen).
+  /* eslint-disable react-hooks/rules-of-hooks */
+  const wf45 = WALK_FRAMES.az45.map((src) => useImage(src));
+  const wf135 = WALK_FRAMES.az135.map((src) => useImage(src));
+  const wf225 = WALK_FRAMES.az225.map((src) => useImage(src));
+  const wf315 = WALK_FRAMES.az315.map((src) => useImage(src));
+  /* eslint-enable react-hooks/rules-of-hooks */
 
   const sprite = (image: SkImage | null, state: UnitVisualState, facing: UnitFacing): UnitSprite => ({
     image,
@@ -160,6 +182,10 @@ export function useHumanUnitSprites(): HumanUnitSprites {
     frames: [sprite(image, state, facing)],
     fps: DEFAULT_CLIP_FPS,
   });
+  const clip = (imgs: (SkImage | null)[], state: UnitVisualState, facing: UnitFacing): UnitClip => ({
+    frames: imgs.map((img) => sprite(img, state, facing)),
+    fps: clipFps('archer', state, facing),
+  });
 
   const archer: UnitPoseClips = {
     idle: {
@@ -168,16 +194,15 @@ export function useHumanUnitSprites(): HumanUnitSprites {
       az225: still(idle225, 'idle', 'az225'),
       az315: still(idle315, 'idle', 'az315'),
     },
+    // Alle vier Laufrichtungen sind Bildfolgen; solange noch nicht alle Frames
+    // geladen sind, greift der Frame-Filter in selectUnitSprite auf die bereits
+    // vorhandenen zurück. Die Einzelbild-Sprites (walk45/135/225/315) bleiben im
+    // Manifest als Rückfallebene erhalten, werden hier aber nicht mehr gewählt.
     walk: {
-      // Bildfolge; solange noch nicht alle Frames geladen sind, greift der
-      // Frame-Filter unten auf die bereits vorhandenen zurück.
-      az45: {
-        frames: walk45Frames.map((img) => sprite(img, 'walk', 'az45')),
-        fps: clipFps('archer', 'walk', 'az45'),
-      },
-      az135: still(walk135, 'walk', 'az135'),
-      az225: still(walk225, 'walk', 'az225'),
-      az315: still(walk315, 'walk', 'az315'),
+      az45: clip(wf45, 'walk', 'az45'),
+      az135: clip(wf135, 'walk', 'az135'),
+      az225: clip(wf225, 'walk', 'az225'),
+      az315: clip(wf315, 'walk', 'az315'),
     },
     attack: {
       az45: still(attack45, 'attack', 'az45'),
