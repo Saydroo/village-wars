@@ -27,7 +27,7 @@ const manifest = require('../assets/factions/humans/manifest.json') as {
       string,
       Record<
         string,
-        { file: string; anchor?: number[]; frames?: { count: number; fps?: number; anchor?: number[] } }
+        { file: string; anchor?: number[]; frames?: { count: number; fps?: number; master?: number; anchor?: number[] } }
       >
     >
   >;
@@ -125,6 +125,16 @@ export interface UnitSprite {
   image: SkImage | null;
   /** Verankerungspunkt [x,y] in 0..1 der Sprite-Leinwand (Fußpunkt der Figur). */
   anchor: [number, number];
+  /**
+   * LOGISCHE Master-Breite für die Größenrechnung (unitDisplayWidth). Die
+   * Anzeigegröße leitet sich sonst aus der DATEI-Breite ab — eine in 256px
+   * gerenderte Bildfolge käme dann halb so groß auf den Schirm wie die 512px-
+   * Standbilder (gemessener Sprung 2x). Der Wert kompensiert BEIDES: die
+   * kleinere Datei UND den etwas weiteren ortho_scale der Clips
+   * (540 = 512 * 3.27/3.10). Fehlt er (Standbilder), gilt die Dateibreite —
+   * altes Verhalten unverändert.
+   */
+  masterWidth?: number;
 }
 
 /** Ein Anim-Clip: 1 Frame = Standbild (wie bisher), n Frames = Bildfolge. */
@@ -146,6 +156,10 @@ function poseAnchor(type: string, state: UnitVisualState, facing: UnitFacing): [
   // Bildfolgen bringen ihren eigenen Anker mit (anderer Kamera-Fit als das Standbild).
   const a = entry?.frames?.anchor ?? entry?.anchor;
   return Array.isArray(a) && a.length === 2 ? [a[0]!, a[1]!] : [0.5, 1.0];
+}
+
+function clipMaster(type: string, state: UnitVisualState, facing: UnitFacing): number | undefined {
+  return manifest.unit_poses?.[type]?.[state]?.[facing]?.frames?.master;
 }
 
 function clipFps(type: string, state: UnitVisualState, facing: UnitFacing): number {
@@ -182,10 +196,13 @@ export function useHumanUnitSprites(): HumanUnitSprites {
     frames: [sprite(image, state, facing)],
     fps: DEFAULT_CLIP_FPS,
   });
-  const clip = (imgs: (SkImage | null)[], state: UnitVisualState, facing: UnitFacing): UnitClip => ({
-    frames: imgs.map((img) => sprite(img, state, facing)),
-    fps: clipFps('archer', state, facing),
-  });
+  const clip = (imgs: (SkImage | null)[], state: UnitVisualState, facing: UnitFacing): UnitClip => {
+    const masterWidth = clipMaster('archer', state, facing);
+    return {
+      frames: imgs.map((img) => ({ ...sprite(img, state, facing), masterWidth })),
+      fps: clipFps('archer', state, facing),
+    };
+  };
 
   const archer: UnitPoseClips = {
     idle: {

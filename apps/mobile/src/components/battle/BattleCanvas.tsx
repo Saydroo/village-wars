@@ -434,7 +434,9 @@ export function BattleCanvas({
     if (sprite?.image) {
       const iw = sprite.image.width() || 1;
       const ih = sprite.image.height() || 1;
-      const dispW = unitDisplayWidth(iw);
+      // Bildfolgen liefern eine logische Master-Breite mit (kleinere Datei +
+      // eigener ortho_scale); Standbilder nutzen wie bisher die Dateibreite.
+      const dispW = unitDisplayWidth(sprite.masterWidth ?? iw);
       const dispH = dispW * (ih / iw);
       // Anker (Fußpunkt, 0..1 der Leinwand) auf den Kachelpunkt c legen.
       const ix = c.x - sprite.anchor[0] * dispW;

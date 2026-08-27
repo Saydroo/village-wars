@@ -35,16 +35,16 @@
       },
       "walk": {
         "az45":  { "file": "archer_walk_az45.png",  "anchor": [0.4555, 0.8264],
-                   "frames": { "count": 11, "fps": 10, "pattern": "archer_walk_az45_f%02d.png",
+                   "frames": { "count": 11, "fps": 10, "master": 540, "pattern": "archer_walk_az45_f%02d.png",
                                "anchor": [0.4911, 0.8387] } },
         "az315": { "file": "archer_walk_az315.png", "anchor": [0.5320, 0.8343],
-                   "frames": { "count": 11, "fps": 10, "pattern": "archer_walk_az315_f%02d.png",
+                   "frames": { "count": 11, "fps": 10, "master": 540, "pattern": "archer_walk_az315_f%02d.png",
                                "anchor": [0.4617, 0.8277] } },
         "az135": { "file": "archer_walk_az135.png", "anchor": [0.5445, 0.8409],
-                   "frames": { "count": 11, "fps": 10, "pattern": "archer_walk_az135_f%02d.png",
+                   "frames": { "count": 11, "fps": 10, "master": 540, "pattern": "archer_walk_az135_f%02d.png",
                                "anchor": [0.5089, 0.8355] } },
         "az225": { "file": "archer_walk_az225.png", "anchor": [0.4680, 0.8503],
-                   "frames": { "count": 11, "fps": 10, "pattern": "archer_walk_az225_f%02d.png",
+                   "frames": { "count": 11, "fps": 10, "master": 540, "pattern": "archer_walk_az225_f%02d.png",
                                "anchor": [0.5383, 0.8482] } }
       },
       "attack": {
