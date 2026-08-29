@@ -229,6 +229,27 @@ _span = max((ROOT_OFF[f] - ROOT_OFF[g]).length for f in frames for g in frames)
 print(f"ROOTMOTION az{int(AZ)}: Hueft-Wanderung im Zyklus = {_span:.4f} Blender-Einheiten "
       f"-> wird per Kamera-Mitfuehrung kompensiert")
 
+# --- FACINGCHECK: laeuft die Figur in die RICHTIGE Bildschirmrichtung? --------
+# Die Wurzelbewegung IST die Laufrichtung der Figur. Auf den Schirm projiziert
+# muss sie mit der Iso-Konvention der App uebereinstimmen:
+#   gridToScreen(gx,gy) = ((gx-gy)*32, (gx+gy)*16), Bildschirm-y zeigt nach UNTEN.
+#   az45=+y (unten-links) · az315=+x (unten-rechts) · az135=-y (oben-rechts)
+#   · az225=-x (oben-links)   -- gleiche Tabelle wie quantizeFacing (combat.ts).
+# Ohne diese Kontrolle faellt eine seitenverkehrte Serie erst am Geraet auf
+# (so passiert: die erste az45-Serie lief rueckwaerts).
+_GRID_OF_AZ = {45: (0.0, 1.0), 315: (1.0, 0.0), 135: (0.0, -1.0), 225: (-1.0, 0.0)}
+_fwd = ROOT_OFF[frames[-1]] - ROOT_OFF[frames[0]]          # Laufrichtung (Welt-XY)
+_sx = _fwd.dot(u_ax)                                        # Bildschirm-x (rechts)
+_sy = -_fwd.dot(w_ax)                                       # Bildschirm-y (nach unten)
+_gx, _gy = _GRID_OF_AZ[int(round(AZ))]
+_ex, _ey = (_gx - _gy) * 32.0, (_gx + _gy) * 16.0
+_n1 = math.hypot(_sx, _sy); _n2 = math.hypot(_ex, _ey)
+_cos = (_sx * _ex + _sy * _ey) / (_n1 * _n2) if _n1 * _n2 else 0.0
+_err = math.degrees(math.acos(max(-1.0, min(1.0, _cos))))
+print(f"FACINGCHECK az{int(AZ)}: Laufrichtung auf dem Schirm ({_sx:+.3f}, {_sy:+.3f}) "
+      f"| erwartet ({_ex:+.1f}, {_ey:+.1f}) | Winkelfehler {_err:.2f} Grad "
+      f"-> {'OK' if _err < 10.0 else 'FEHLER (Serie waere seitenverkehrt!)'}")
+
 
 def goto(f):
     """Frame setzen UND die Kamera um die Wurzelbewegung mitfuehren."""
