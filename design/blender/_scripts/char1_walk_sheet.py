@@ -208,11 +208,43 @@ def all_pts():
     return pts
 
 
+# === WURZELBEWEGUNG HERAUSRECHNEN ("auf der Stelle laufen") ==================
+# Der Mixamo-Zyklus enthaelt echte Vorwaertsbewegung (root motion): die Figur
+# laeuft durch die Szene. Bei fester Kamera + EINEM Anker wandert sie dadurch
+# ueber die Leinwand und springt am Zyklusende zurueck -> sichtbares Zappeln.
+# Gegenmittel: die Kamera je Frame um genau die waagerechte Hueftverschiebung
+# mitfuehren. Dann steht die Huefte in JEDEM Frame an derselben Leinwandstelle,
+# der Anker gilt fuer den ganzen Zyklus, und das senkrechte Wippen (z) bleibt
+# als natuerlicher Teil der Animation erhalten.
+_hipb = arm.pose.bones[HIPS]
+_hip_xy = {}
+for f in frames:
+    sc.frame_set(f); bpy.context.view_layer.update()
+    _w = arm.matrix_world @ _hipb.head
+    _hip_xy[f] = (_w.x, _w.y)
+_mx = sum(v[0] for v in _hip_xy.values()) / len(frames)
+_my = sum(v[1] for v in _hip_xy.values()) / len(frames)
+ROOT_OFF = {f: Vector((_hip_xy[f][0] - _mx, _hip_xy[f][1] - _my, 0.0)) for f in frames}
+_span = max((ROOT_OFF[f] - ROOT_OFF[g]).length for f in frames for g in frames)
+print(f"ROOTMOTION az{int(AZ)}: Hueft-Wanderung im Zyklus = {_span:.4f} Blender-Einheiten "
+      f"-> wird per Kamera-Mitfuehrung kompensiert")
+
+
+def goto(f):
+    """Frame setzen UND die Kamera um die Wurzelbewegung mitfuehren."""
+    sc.frame_set(f)
+    if 'cam' in globals() and cam is not None and f in ROOT_OFF:
+        cam.location = CAM_BASE + ROOT_OFF[f]
+    bpy.context.view_layer.update()
+
+
 au, aw, ac = [], [], []
 for f in frames:
     sc.frame_set(f); bpy.context.view_layer.update()
+    off = ROOT_OFF[f]
     for p in all_pts():
-        au.append(p.dot(u_ax)); aw.append(p.dot(w_ax)); ac.append(p.dot(Cdir))
+        q = p - off                      # so, als stuende die Figur still
+        au.append(q.dot(u_ax)); aw.append(q.dot(w_ax)); ac.append(q.dot(Cdir))
 cu0, cu1 = min(au), max(au); cw0, cw1 = min(aw), max(aw)
 extent = max(cu1 - cu0, cw1 - cw0)
 target = u_ax * ((cu0 + cu1) / 2) + w_ax * ((cw0 + cw1) / 2) + Cdir * ((min(ac) + max(ac)) / 2)
@@ -222,7 +254,8 @@ target = u_ax * ((cu0 + cu1) / 2) + w_ax * ((cw0 + cw1) / 2) + Cdir * ((min(ac) 
 # sichtbar springen. ORTHO (arg 7) setzt den Wert fix; 0 = messen und ausgeben.
 print(f"FIT az{int(AZ)}: extent={extent:.4f} -> ortho_fit={1.12 * extent:.4f}")
 cam_data.ortho_scale = ORTHO if ORTHO > 0 else 1.12 * extent
-cam.location = target + Cdir * (extent * 4 + 10)
+CAM_BASE = target + Cdir * (extent * 4 + 10)
+cam.location = CAM_BASE
 cam.rotation_euler = (target - cam.location).to_track_quat("-Z", "Y").to_euler()
 
 # === APP-ASSET-ZUSATZ: Aufloesung + FUSSPUNKT-ANKER ==========================
@@ -232,19 +265,26 @@ cam.rotation_euler = (target - cam.location).to_track_quat("-Z", "Y").to_euler()
 # Zyklus mitteln, auf z=0 projizieren, in Kamera-Koordinaten umrechnen.
 from bpy_extras.object_utils import world_to_camera_view   # noqa: E402
 sc.render.resolution_x = sc.render.resolution_y = RES      # App-Sprite-Format
-_hip = arm.pose.bones[HIPS]
-_hx = _hy = 0.0
+# Die Kamera folgt der Huefte (siehe ROOT_OFF), also liegt der Bodenpunkt unter
+# der MITTLEREN Hueftlage in JEDEM Frame an derselben Leinwandstelle. Zur
+# Kontrolle wird die Streuung ueber alle Frames mitgemessen — sie muss 0 sein.
+cam.location = CAM_BASE
+bpy.context.view_layer.update()          # sonst ist cam.matrix_world veraltet
+_co = world_to_camera_view(sc, cam, Vector((_mx, _my, 0.0)))
+_chk = []
 for f in frames:
-    sc.frame_set(f); bpy.context.view_layer.update()
-    _w = arm.matrix_world @ _hip.head
-    _hx += _w.x; _hy += _w.y
-_hx /= len(frames); _hy /= len(frames)
-_co = world_to_camera_view(sc, cam, Vector((_hx, _hy, 0.0)))
+    goto(f)
+    c = world_to_camera_view(sc, cam, Vector((_hip_xy[f][0], _hip_xy[f][1], 0.0)))
+    _chk.append((c.x, 1.0 - c.y))
+_sx = max(c[0] for c in _chk) - min(c[0] for c in _chk)
+_sy = max(c[1] for c in _chk) - min(c[1] for c in _chk)
 print(f"ANCHOR az{int(AZ)} = [{_co.x:.4f}, {1.0 - _co.y:.4f}]  "
-      f"(Bodenpunkt Huefte-Mittel x={_hx:.3f} y={_hy:.3f})")
+      f"(Bodenpunkt Huefte-Mittel x={_mx:.3f} y={_my:.3f})")
+print(f"ANCHORDRIFT az{int(AZ)}: Streuung des Hueftpunkts ueber den Zyklus = "
+      f"{_sx:.5f} x / {_sy:.5f} y (0 = sauber auf der Stelle)")
 
 for i, f in enumerate(frames):
-    sc.frame_set(f); bpy.context.view_layer.update()
+    goto(f)
     sc.render.filepath = os.path.join(OUTDIR, f"archer_walk_az{int(AZ)}_f{i:02d}.png")
     bpy.ops.render.render(write_still=True)
     print("RENDERED", sc.render.filepath)
