@@ -39,12 +39,6 @@ export const DEFAULT_CLIP_FPS = 30;
 // Facing-PNGs (statische require-Literale). idle/attack unverändert freigegeben;
 // walk = Arm-Fix v04 (rechte Armlänge an idle angeglichen).
 const ARCHER_POSES = {
-  idle: {
-    az45: require('../assets/factions/humans/units/archer_idle_az45.png'),
-    az135: require('../assets/factions/humans/units/archer_idle_az135.png'),
-    az225: require('../assets/factions/humans/units/archer_idle_az225.png'),
-    az315: require('../assets/factions/humans/units/archer_idle_az315.png'),
-  },
   walk: {
     az45: require('../assets/factions/humans/units/archer_walk_az45.png'),
     az135: require('../assets/factions/humans/units/archer_walk_az135.png'),
@@ -57,6 +51,24 @@ const ARCHER_POSES = {
     az225: require('../assets/factions/humans/units/archer_attack_az225.png'),
     az315: require('../assets/factions/humans/units/archer_attack_az315.png'),
   },
+} as const;
+
+/**
+ * IDLE-STANDBILD mit Bogen am RÜCKEN (2026-08-29). Es ist buchstäblich Frame 5
+ * des Mixamo-Laufzyklus (bit-identisch zu `archer_walk_az*_f05.png`, geprüft) —
+ * ruhigste Beinstellung des Zyklus, gemessen an der auf die Figurhöhe
+ * normierten Beinspreizung (0,40–0,50; das alte Custom-Idle lag bei 0,42–0,47).
+ * Dadurch ist der Übergang Laufen→Stehen sprungfrei: gleiche Pipeline, gleicher
+ * Rig, gleiche Beleuchtung, gleicher ortho_scale und derselbe Anker wie der
+ * Clip. Der ANGRIFF bleibt bewusst das Custom-Standbild mit Bogen in der Hand.
+ * Als 1-Frame-Clip geführt, damit `masterWidth` (540) genauso greift wie beim
+ * Laufen — sonst käme die 256px-Datei halb so groß auf den Schirm.
+ */
+const IDLE_FRAMES = {
+  az45: require('../assets/factions/humans/units/archer_idle_az45_f00.png'),
+  az135: require('../assets/factions/humans/units/archer_idle_az135_f00.png'),
+  az225: require('../assets/factions/humans/units/archer_idle_az225_f00.png'),
+  az315: require('../assets/factions/humans/units/archer_idle_az315_f00.png'),
 } as const;
 
 /**
@@ -170,10 +182,10 @@ function clipFps(type: string, state: UnitVisualState, facing: UnitFacing): numb
 export function useHumanUnitSprites(): HumanUnitSprites {
   // 8 Standbild-Hooks für idle/attack (unkonditional, feste Anzahl — RN Hook-Regel).
   // walk braucht keine Einzelbilder mehr: alle vier Richtungen sind Bildfolgen.
-  const idle45 = useImage(ARCHER_POSES.idle.az45);
-  const idle135 = useImage(ARCHER_POSES.idle.az135);
-  const idle225 = useImage(ARCHER_POSES.idle.az225);
-  const idle315 = useImage(ARCHER_POSES.idle.az315);
+  const idle45 = useImage(IDLE_FRAMES.az45);
+  const idle135 = useImage(IDLE_FRAMES.az135);
+  const idle225 = useImage(IDLE_FRAMES.az225);
+  const idle315 = useImage(IDLE_FRAMES.az315);
   const attack45 = useImage(ARCHER_POSES.attack.az45);
   const attack135 = useImage(ARCHER_POSES.attack.az135);
   const attack225 = useImage(ARCHER_POSES.attack.az225);
@@ -205,11 +217,14 @@ export function useHumanUnitSprites(): HumanUnitSprites {
   };
 
   const archer: UnitPoseClips = {
+    // Idle ist ein 1-Frame-Clip (kein `still`), damit die logische Master-Breite
+    // aus dem Manifest greift — die Datei ist 256px, das Standbild-Verhalten
+    // bleibt identisch (bei frames.length === 1 wird die Zeit gar nicht gelesen).
     idle: {
-      az45: still(idle45, 'idle', 'az45'),
-      az135: still(idle135, 'idle', 'az135'),
-      az225: still(idle225, 'idle', 'az225'),
-      az315: still(idle315, 'idle', 'az315'),
+      az45: clip([idle45], 'idle', 'az45'),
+      az135: clip([idle135], 'idle', 'az135'),
+      az225: clip([idle225], 'idle', 'az225'),
+      az315: clip([idle315], 'idle', 'az315'),
     },
     // Alle vier Laufrichtungen sind Bildfolgen; solange noch nicht alle Frames
     // geladen sind, greift der Frame-Filter in selectUnitSprite auf die bereits

@@ -28,10 +28,18 @@
   "unit_poses": {
     "archer": {
       "idle": {
-        "az45":  { "file": "archer_idle_az45.png",  "anchor": [0.5412, 0.8376] },
-        "az315": { "file": "archer_idle_az315.png", "anchor": [0.5072, 0.8497] },
-        "az135": { "file": "archer_idle_az135.png", "anchor": [0.4928, 0.8481] },
-        "az225": { "file": "archer_idle_az225.png", "anchor": [0.4588, 0.8446] }
+        "az45":  { "file": "archer_idle_az45.png",  "anchor": [0.5412, 0.8376],
+                   "frames": { "count": 1, "fps": 10, "master": 540, "pattern": "archer_idle_az45_f%02d.png",
+                               "anchor": [0.5518, 0.8191] } },
+        "az315": { "file": "archer_idle_az315.png", "anchor": [0.5072, 0.8497],
+                   "frames": { "count": 1, "fps": 10, "master": 540, "pattern": "archer_idle_az315_f%02d.png",
+                               "anchor": [0.4646, 0.8199] } },
+        "az135": { "file": "archer_idle_az135.png", "anchor": [0.4928, 0.8481],
+                   "frames": { "count": 1, "fps": 10, "master": 540, "pattern": "archer_idle_az135_f%02d.png",
+                               "anchor": [0.4482, 0.8043] } },
+        "az225": { "file": "archer_idle_az225.png", "anchor": [0.4588, 0.8446],
+                   "frames": { "count": 1, "fps": 10, "master": 540, "pattern": "archer_idle_az225_f%02d.png",
+                               "anchor": [0.5354, 0.8187] } }
       },
       "walk": {
         "az45":  { "file": "archer_walk_az45.png",  "anchor": [0.4555, 0.8264],

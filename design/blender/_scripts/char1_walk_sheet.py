@@ -194,7 +194,11 @@ Cdir = Vector((math.sin(el) * math.sin(az), math.sin(el) * math.cos(az), math.co
 u_ax = Vector((0, 0, 1)).cross(Cdir).normalized(); w_ax = Cdir.cross(u_ax).normalized()
 
 # cycle: letzten Frame (== erster, Loop-Punkt) AUSLASSEN -> nahtlose Schleife
-frames = list(range(FR0, FR1, STEP)) if MODE == "cycle" else [FR0, 9, 17, 25]
+# idle: DERSELBE Zyklus wird durchgerechnet (Kamera-Fit, Anker, FACINGCHECK
+#       muessen identisch sein), gerendert wird aber nur EIN ruhiger Frame ->
+#       Standbild mit Bogen am Ruecken, das exakt zum Laufen passt.
+IDLE_INDEX = 5          # engste Beinstellung ueber alle vier Richtungen gemessen
+frames = list(range(FR0, FR1, STEP)) if MODE in ("cycle", "idle") else [FR0, 9, 17, 25]
 print(f"FPS {sc.render.fps} | n_frames {len(frames)}")
 
 
@@ -304,9 +308,11 @@ print(f"ANCHOR az{int(AZ)} = [{_co.x:.4f}, {1.0 - _co.y:.4f}]  "
 print(f"ANCHORDRIFT az{int(AZ)}: Streuung des Hueftpunkts ueber den Zyklus = "
       f"{_sx:.5f} x / {_sy:.5f} y (0 = sauber auf der Stelle)")
 
-for i, f in enumerate(frames):
+_render = [(0, frames[IDLE_INDEX])] if MODE == "idle" else list(enumerate(frames))
+_stem = "archer_idle" if MODE == "idle" else "archer_walk"
+for i, f in _render:
     goto(f)
-    sc.render.filepath = os.path.join(OUTDIR, f"archer_walk_az{int(AZ)}_f{i:02d}.png")
+    sc.render.filepath = os.path.join(OUTDIR, f"{_stem}_az{int(AZ)}_f{i:02d}.png")
     bpy.ops.render.render(write_still=True)
     print("RENDERED", sc.render.filepath)
 print("BOWATTACH DONE", MODE)
