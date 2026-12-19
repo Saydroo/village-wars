@@ -36,6 +36,14 @@ npm run test:types -w @village-wars/server   # typecheckt App + Tests
 - **Helfer** ([harness.ts](harness.ts)): `api()` (HTTP), `registerPlayer()`, `sql()`/`grant()`/
   `setTownHallLevel()`/`giveUnits()` (God-Mode-Setup), `connectSocket()`/`waitEvent()` (Socket-Clients).
   Test-Spieler bekommen eindeutige Namen → keine Kollisionen.
+- **Kalender-unabhängige Events:** Limited-Time-Events haben in `game-config.json` ein festes
+  Fenster (`starts_at`/`ends_at`). Damit die Suite nicht abläuft, verankert
+  `activateEventForTests(eventId)` ([harness.ts](harness.ts)) das Fenster des Events für die
+  Dauer der Suite an „jetzt" (Start = jetzt − 1 h Vorlauf, konfigurierte Dauer bleibt) und
+  stellt danach den Originalzustand wieder her. Das wirkt nur auf die im Test-Prozess
+  gecachte Config — `game-config.json` und der Produktionscode bleiben unverändert.
+  Neue zeitgebundene Event-Tests deshalb in einen `describe`-Block mit diesem
+  `before`/`after`-Paar legen (siehe [events.suite.ts](suites/events.suite.ts)).
 - **Abgedeckt:** Auth (register/login/refresh/401), Dorf (platzieren/upgrade/skip/inventar),
   Einheiten (training/settle/disband/gates), Clans (TH5-Gate/erstellen/beitreten/Burg-Housing/
   Leadership/Ranglisten), Dungeon (Zeitfenster/verborgene Wellen/Volldurchlauf/one-run-per-week),

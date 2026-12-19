@@ -200,6 +200,58 @@ export async function giveUnits(playerId: string, unitType: string, qty: number)
   );
 }
 
+// --- Limited-Time-Events: Fenster relativ zu „jetzt" -------------------------
+
+/**
+ * Vorlauf, um den ein per `activateEventForTests` verankertes Event-Fenster vor
+ * „jetzt" beginnt. Per SQL geseedete Kämpfe/Dungeons tragen Postgres-`NOW()` und
+ * müssen ≥ `starts_at` liegen — der Vorlauf deckt die Zeit zwischen Aktivierung und
+ * Seeding sowie Uhren-Abweichungen zwischen Node und Postgres ab. Reiner
+ * Test-Infrastruktur-Wert, KEIN Spielwert (die Spielwerte bleiben in game-config.json).
+ */
+const EVENT_TEST_LEAD_MS = 60 * 60 * 1000;
+
+/**
+ * Macht das Config-Event `eventId` für Tests aktiv — unabhängig vom echten Kalender.
+ *
+ * Das Fenster wird an `now` verankert (`starts_at = now − Vorlauf`) und behält die in
+ * game-config.json konfigurierte Dauer; Aufgaben und Belohnungen bleiben unverändert.
+ * Das Event wird an die erste Stelle der Definitionen gestellt, damit es nach der
+ * `getActiveEvent`-Regel („erstes passende Fenster gewinnt") auch dann gewinnt, wenn
+ * später weitere Events konfiguriert werden.
+ *
+ * Wirkt nur auf die im Test-Prozess gecachte Config, die der Events-Service über
+ * `getGameConfig()` liest — die Datei game-config.json und der Produktionscode bleiben
+ * unberührt. Liefert eine Funktion, die den Originalzustand wiederherstellt.
+ */
+export function activateEventForTests(eventId: string, now: Date = new Date()): () => void {
+  const live = getGameConfig();
+  if (live !== cfg) {
+    throw new Error('activateEventForTests: getGameConfig() liefert nicht mehr das gecachte Config-Objekt');
+  }
+  const original = live.events;
+  const def = original.definitions.find((e) => e.id === eventId);
+  if (!def) throw new Error(`activateEventForTests: Event "${eventId}" fehlt in game-config.json (events.definitions)`);
+
+  const durationMs = Date.parse(def.ends_at) - Date.parse(def.starts_at);
+  if (!(durationMs > EVENT_TEST_LEAD_MS)) {
+    throw new Error(`activateEventForTests: Fenster von "${eventId}" ist ungültig oder kürzer als der Test-Vorlauf`);
+  }
+  const startsAt = new Date(now.getTime() - EVENT_TEST_LEAD_MS);
+  const endsAt = new Date(startsAt.getTime() + durationMs);
+
+  live.events = {
+    ...original,
+    definitions: [
+      { ...def, starts_at: startsAt.toISOString(), ends_at: endsAt.toISOString() },
+      ...original.definitions.filter((e) => e.id !== eventId),
+    ],
+  };
+  return () => {
+    live.events = original;
+  };
+}
+
 // --- Socket.io-Client-Helfer (Live-Kampf-Tests) ------------------------------
 
 const openSockets = new Set<ClientSocket>();
