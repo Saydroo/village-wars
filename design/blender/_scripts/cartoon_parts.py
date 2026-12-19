@@ -948,11 +948,15 @@ def _band(name, mat_, z_rows, r_of, nu=56, solid=0.018):
     return o
 
 
-def build_outfit(M, sleeve_to=None, boot_shift=None):
+def build_outfit(M, sleeve_to=None, boot_shift=None, shoulders=None):
     """Kleidung fuer die montierte Figur (Koerper-Koordinaten), ART_STYLE 2.2:
     70 % Koenigsblau (Tunika+Aermel+Rock, mit Kapuze/Kragen), 20 % Leder
     (Guertel+Stiefel), 10 % Gold (Schnalle, mit Feder). Haut nur an Gesicht,
-    Unterarmen, Haenden und einem Oberschenkel-Streifen."""
+    Unterarmen, Haenden und einem Oberschenkel-Streifen.
+
+    shoulders: optional {"L"/"R": Vector} — ECHTE Schulterpunkte, wenn die Pose
+    den Oberkoerper dreht (Archer-Attack, FRONT_DEG). Ohne Angabe die
+    symmetrische Standardschulter (alle anderen Aufrufer: unveraendert)."""
     objs = []
     evr = _steffen_eval(TORSO_PROFILE)
     evF = _steffen_eval(TORSO_FRONT)
@@ -987,6 +991,12 @@ def build_outfit(M, sleeve_to=None, boot_shift=None):
     for side, sx in (("R", 1), ("L", -1)):
         sh = Vector((sx * 0.37, 0.0, BODY_SHOULDER_Z))
         elb = Vector((sx * 0.40, 0.0, 1.00))
+        if shoulders and side in shoulders:
+            # Gedrehter Oberkoerper: Kappe auf die ECHTE Schulter, sonst bleibt sie
+            # an der alten Stelle stehen und beult den Ruecken aus (Nutzer-Befund
+            # 2026-12-19: blauer Klumpen auf dem Ruecken in der Archer-Attack az135).
+            sh = Vector(shoulders[side])
+            elb = sh + Vector((sx * 0.03, 0.0, 1.00 - BODY_SHOULDER_Z))
         if sleeve_to and side in sleeve_to:
             # Aermel folgt der ECHTEN Armachse (Nutzer 2026-07-14): sonst tritt
             # ein schraeger Arm seitlich aus der Aermelroehre aus (Stufe).

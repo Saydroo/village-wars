@@ -65,7 +65,7 @@
         "az135": { "file": "archer_attack_az135.png", "anchor": [0.5030, 0.8474],
                    "frames": { "count": 3, "fps": 10, "sequence": [0, 0, 1, 2, 2, 2, 2, 2, 2, 2],
                                "files": ["archer_attack_az135_f00.png", "archer_attack_az135_f01.png", "archer_attack_az135.png"] } },
-        "az225": { "file": "archer_attack_az225.png", "anchor": [0.5705, 0.8476],
+        "az225": { "file": "archer_attack_az225.png", "anchor": [0.4970, 0.8474],
                    "frames": { "count": 3, "fps": 10, "sequence": [0, 0, 1, 2, 2, 2, 2, 2, 2, 2],
                                "files": ["archer_attack_az225_f00.png", "archer_attack_az225_f01.png", "archer_attack_az225.png"] } }
       }

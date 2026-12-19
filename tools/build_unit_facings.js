@@ -26,12 +26,12 @@ const CANVAS = 512;
 
 const UNIT = 'archer';
 const AZ = [45, 135, 225, 315];
-// Zu (re)generierende Standbild-Zustände (je Facing eine Datei). Aktuell keine:
-// walk/idle laufen als Bildfolgen aus char1_walk_sheet.py, das Angriffs-
-// Standbild ist abgenommen und bleibt unangetastet.
-const STATES = [];
-// Einzelframes von Bildfolgen (2026-12-19): Angriff f00 = Loesen, f01 = Nachladen
-// (attack_frames_render.py). Das Ziel-Frame ist das bestehende Standbild.
+// Zu (re)generierende Standbild-Zustände (je Facing eine Datei). walk/idle laufen
+// als Bildfolgen aus char1_walk_sheet.py. Das Angriffs-Standbild ist das Ziel-
+// Frame der Angriffsfolge und wird zusammen mit f00/f01 aus attack_frames_render.py
+// erzeugt — deshalb immer mit ihnen zusammen gebaut (sonst springt die Folge).
+const STATES = ['attack'];
+// Einzelframes von Bildfolgen (2026-12-19): Angriff f00 = Loesen, f01 = Nachladen.
 const FRAME_JOBS = { attack: ['f00', 'f01'] };
 
 (async () => {

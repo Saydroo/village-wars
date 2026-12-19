@@ -63,13 +63,16 @@ ATTACK_ARM_STRETCH_MAX = 1.15  # Zugarm hoechstens 15 % laenger als bei Vollspan
 # gedrehten Schultern zur fixen Hand neu auf. >0 dreht die Koerper-Front (+Y)
 # Richtung Aim (frontaler zum Ziel), sodass attack die Front/Rueckseite von walk
 # je Facing trifft (kein Umklappen Laufen<->Schiessen). Nur attack.
-# PRO-FACING-Betrag FRONT_DEG(AZ) (analog ROT_ALIGN(AZ)): az45/135/315 = 45 (3/4).
-# az225 = grid -x = Schuss vom Betrachter weg -> Ruecken; braucht wegen der Iso-
-# Spiegelung eine GROESSERE Gegendrehung (~130, empirisch), damit der Koerper die
-# Rueckseite zeigt wie walk_az225/az135, statt bei 45 nach vorn zu klappen.
-# Modell (verifiziert): Front <=> cos(FRONT_DEG - ROT_ALIGN(AZ) - AZ) > 0.
+# PRO-FACING-Betrag FRONT_DEG(AZ): ueberall 45 (3/4). az315 und az225 werden als
+# SPIEGELBILD von az45 bzw. az135 gebaut (siehe ROT_ALIGN) und brauchen deshalb
+# denselben Betrag wie ihr Partner.
+# 2026-12-19: az225 hatte frueher 130 Grad (empirischer Notbehelf, damit der
+# Koerper den Ruecken zeigt). Dabei blieben Bogenhand und Zugpunkt fest -> der
+# Zugpunkt lag 137 Grad neben der Koerperfront, also HINTER dem Ruecken: die
+# Zughand klebte sichtbar auf dem unteren Ruecken (Nutzer-Befund). Der Assert
+# ZUGHAND-VORN unten verhindert das kuenftig.
 # Env FRONT_DEG override-bar (Exploration); sonst der pro-Facing-Wert.
-_FRONT_BY_AZ = {45: 45.0, 135: 45.0, 225: 130.0, 315: 45.0}
+_FRONT_BY_AZ = {45: 45.0, 135: 45.0, 225: 45.0, 315: 45.0}
 if POSE == "attack":
     _env_fd = os.environ.get("FRONT_DEG")
     FRONT_DEG = float(_env_fd) if _env_fd is not None else _FRONT_BY_AZ.get(int(round(AZ)), 45.0)
@@ -266,6 +269,14 @@ else:  # attack: Zughand haelt Sehne/Nock am Anker
           f"{math.degrees(ARROW_DIR.angle(ARROW_DIR_REF)):.1f} Grad")
     assert _stretch <= ATTACK_ARM_STRETCH_MAX, \
         f"Zugarm zu stark gedehnt ({_stretch:.3f}) — Spann-Startwert anheben"
+    # ZUGHAND-VORN (2026-12-19): Der Zugpunkt muss VOR der (gedrehten) Koerperfront
+    # liegen — ein Bogenschuetze zieht vor der Brust, nie hinter dem Ruecken. Mit
+    # FRONT_DEG 130 (alter az225-Notbehelf) lag er bei -0.36 = auf dem Ruecken.
+    _front_xy = (FRONT_ROT3 @ Vector((0.0, 1.0, 0.0))).to_2d().normalized()
+    _nock_front = NOCK.to_2d().dot(_front_xy)
+    print(f"ZUGHAND-VORN: Zugpunkt vor der Koerperfront {_nock_front:+.3f} (>= 0.10)")
+    assert _nock_front >= 0.10, \
+        f"Zughand liegt nicht vor dem Koerper ({_nock_front:+.3f}) — FRONT_DEG zu gross?"
     ZR = ARROW_DIR                                # Ringachse entlang des Pfeils
     R_ORIGIN = NOCK - ZR * RING_OFF
     _to_shR = SH_R - NOCK
@@ -316,7 +327,15 @@ HEADM = (Matrix.Translation((0, 0, head_cz))
          @ Matrix.Scale(HEAD_S, 4))
 cp.place(head_all, HEADM)
 cp.build_collar(M)
-cp.build_outfit(M, sleeve_to={"L": line_pt(0.338)}, boot_shift=BOOT_DY)
+if POSE == "attack":
+    # Oberkoerper ist um FRONT_DEG gedreht -> beide Aermelkappen auf die ECHTEN
+    # (gedrehten) Schultern, und der Zugarm bekommt seinen Aermel entlang seiner
+    # echten Achse zur Zughand (vorher hing er an der ungedrehten Schulter und
+    # stand als blauer Klumpen aus dem Ruecken — sichtbar in den Rueckansichten).
+    cp.build_outfit(M, sleeve_to={"L": line_pt(0.338), "R": SH_R.lerp(Vector(HAND_R_END), 0.338)},
+                    boot_shift=BOOT_DY, shoulders={"L": SH_L, "R": SH_R})
+else:
+    cp.build_outfit(M, sleeve_to={"L": line_pt(0.338)}, boot_shift=BOOT_DY)
 
 # === HAENDE ===================================================================
 # Faeustlings-VERBUND (Faust + Stabsegment) als Ganzes an der Bogenachse
@@ -540,19 +559,23 @@ if POSE == "attack":
     # ganze Figur je Bildfolgen-Frame mit (beim Standbild identisch).
     _sd = Vector((-ARROW_DIR_REF.x, ARROW_DIR_REF.y, ARROW_DIR_REF.z))  # Schussachse NACH Spiegelung
     _cur_ang = math.atan2(_sd.y, _sd.x)                    # Ist-XY-Winkel des Pfeils
-    if _azk == 315:
-        # STRUKTURELL (2026-08-21): az315 ist das echte SPIEGELBILD von az45, nicht
-        # dessen 180°-Rotation. Die Attack-Pose ist asymmetrisch (Bogen fix in der
-        # linken Hand) und haengt KOMPLETT STARR unter _MROOT -> eine reine Z-Rotation
-        # dreht Koerper UND Bogen/Pfeil gemeinsam, daher kippte az315 zum Ruecken. az45
-        # nutzt v07-Spiegelung + Rot(theta45); az315 = Reflexion davon an x=0 =
-        # KEINE v07-Spiegelung + Rot(-theta45) (denn diag(-1,1,1)@Rot(θ)@diag(-1,1,1)
-        # = Rot(-θ)). So werden Front UND Aim korrekt zusammen uebertragen.
-        _theta45 = math.radians(PHI_TARGET[45]) - _cur_ang
-        ROT_ALIGN = Matrix.Rotation(-_theta45, 3, 'Z')
+    # STRUKTURELL (az315: 2026-08-21, az225: 2026-12-19): az315 ist das echte
+    # SPIEGELBILD von az45, az225 das von az135 — nicht deren Rotation. Die Attack-
+    # Pose ist asymmetrisch (Bogen fix in der linken Hand) und haengt KOMPLETT
+    # STARR unter _MROOT -> eine reine Z-Rotation dreht Koerper UND Bogen/Pfeil
+    # gemeinsam (az315 kippte so zum Ruecken, az225 brauchte den 130-Grad-Notbehelf
+    # mit der Zughand hinter dem Ruecken). Partner nutzt v07-Spiegelung +
+    # Rot(theta); das Spiegelbild = Reflexion davon an x=0 = KEINE v07-Spiegelung
+    # + Rot(-theta) (denn diag(-1,1,1)@Rot(θ)@diag(-1,1,1) = Rot(-θ)). Die
+    # PHI_TARGET-Paare sind dafuer x-gespiegelt (3.37/176.63, 93.37/86.63).
+    _MIRROR_OF = {315: 45, 225: 135}
+    if _azk in _MIRROR_OF:
+        _src = _MIRROR_OF[_azk]
+        _theta = math.radians(PHI_TARGET[_src]) - _cur_ang
+        ROT_ALIGN = Matrix.Rotation(-_theta, 3, 'Z')
         _MIRROR_X = False
-        print(f"ROT-ALIGN attack az315: SPIEGELBILD von az45 (keine v07-Spiegelung, "
-              f"Rot {math.degrees(-_theta45):+.2f} Grad = -theta45)")
+        print(f"ROT-ALIGN attack az{_azk}: SPIEGELBILD von az{_src} (keine v07-Spiegelung, "
+              f"Rot {math.degrees(-_theta):+.2f} Grad = -theta{_src})")
     else:
         _tgt_ang = math.radians(PHI_TARGET[_azk])          # Ziel-XY-Winkel dieses Facings
         _align_ang = _tgt_ang - _cur_ang
