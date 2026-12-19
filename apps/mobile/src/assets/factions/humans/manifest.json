@@ -56,10 +56,18 @@
                                "anchor": [0.5354, 0.8187] } }
       },
       "attack": {
-        "az45":  { "file": "archer_attack_az45.png",  "anchor": [0.4970, 0.8568] },
-        "az315": { "file": "archer_attack_az315.png", "anchor": [0.5030, 0.8568] },
-        "az135": { "file": "archer_attack_az135.png", "anchor": [0.5030, 0.8474] },
-        "az225": { "file": "archer_attack_az225.png", "anchor": [0.5705, 0.8476] }
+        "az45":  { "file": "archer_attack_az45.png",  "anchor": [0.4970, 0.8568],
+                   "frames": { "count": 3, "fps": 10, "sequence": [0, 0, 1, 2, 2, 2, 2, 2, 2, 2],
+                               "files": ["archer_attack_az45_f00.png", "archer_attack_az45_f01.png", "archer_attack_az45.png"] } },
+        "az315": { "file": "archer_attack_az315.png", "anchor": [0.5030, 0.8568],
+                   "frames": { "count": 3, "fps": 10, "sequence": [0, 0, 1, 2, 2, 2, 2, 2, 2, 2],
+                               "files": ["archer_attack_az315_f00.png", "archer_attack_az315_f01.png", "archer_attack_az315.png"] } },
+        "az135": { "file": "archer_attack_az135.png", "anchor": [0.5030, 0.8474],
+                   "frames": { "count": 3, "fps": 10, "sequence": [0, 0, 1, 2, 2, 2, 2, 2, 2, 2],
+                               "files": ["archer_attack_az135_f00.png", "archer_attack_az135_f01.png", "archer_attack_az135.png"] } },
+        "az225": { "file": "archer_attack_az225.png", "anchor": [0.5705, 0.8476],
+                   "frames": { "count": 3, "fps": 10, "sequence": [0, 0, 1, 2, 2, 2, 2, 2, 2, 2],
+                               "files": ["archer_attack_az225_f00.png", "archer_attack_az225_f01.png", "archer_attack_az225.png"] } }
       }
     }
   }

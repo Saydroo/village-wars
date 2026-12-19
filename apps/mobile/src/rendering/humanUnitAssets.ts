@@ -1,5 +1,6 @@
 import { useImage, type SkImage } from '@shopify/react-native-skia';
 import type { UnitFacing, UnitVisualState } from '@village-wars/shared';
+import { clipSequence } from './clipSequence';
 
 /**
  * Lädt die MENSCHEN-Einheiten-Sprites als Skia-Bilder — analog zum Gebäude-Weg
@@ -27,7 +28,18 @@ const manifest = require('../assets/factions/humans/manifest.json') as {
       string,
       Record<
         string,
-        { file: string; anchor?: number[]; frames?: { count: number; fps?: number; master?: number; anchor?: number[] } }
+        {
+          file: string;
+          anchor?: number[];
+          frames?: {
+            count: number;
+            fps?: number;
+            master?: number;
+            anchor?: number[];
+            /** Abspielreihenfolge als Indizes in die eindeutigen Frames (Halten = Wiederholen). */
+            sequence?: number[];
+          };
+        }
       >
     >
   >;
@@ -69,6 +81,34 @@ const IDLE_FRAMES = {
   az135: require('../assets/factions/humans/units/archer_idle_az135_f00.png'),
   az225: require('../assets/factions/humans/units/archer_idle_az225_f00.png'),
   az315: require('../assets/factions/humans/units/archer_idle_az315_f00.png'),
+} as const;
+
+/**
+ * ANGRIFFS-BILDFOLGE (2026-12-19), Custom-Pipeline (Bogen in der Hand). Je
+ * Facing nur die zwei NEUEN Frames: f00 = Loesen (Sehne gerade, Pfeil weg,
+ * Zughand schwingt nach), f01 = Nachladen (Pfeil eingenockt, fast gespannt).
+ * Das Ziel-Frame ist das bestehende, abgenommene Standbild aus ARCHER_POSES.
+ * Gleiche Kamera, gleicher Anker, 512px wie das Standbild — gerendert mit
+ * design/blender/_scripts/attack_frames_render.py. Reihenfolge + Takt stehen im
+ * Manifest (`frames.sequence`, `fps`).
+ */
+const ATTACK_FRAMES = {
+  az45: [
+    require('../assets/factions/humans/units/archer_attack_az45_f00.png'),
+    require('../assets/factions/humans/units/archer_attack_az45_f01.png'),
+  ],
+  az135: [
+    require('../assets/factions/humans/units/archer_attack_az135_f00.png'),
+    require('../assets/factions/humans/units/archer_attack_az135_f01.png'),
+  ],
+  az225: [
+    require('../assets/factions/humans/units/archer_attack_az225_f00.png'),
+    require('../assets/factions/humans/units/archer_attack_az225_f01.png'),
+  ],
+  az315: [
+    require('../assets/factions/humans/units/archer_attack_az315_f00.png'),
+    require('../assets/factions/humans/units/archer_attack_az315_f01.png'),
+  ],
 } as const;
 
 /**
@@ -180,8 +220,8 @@ function clipFps(type: string, state: UnitVisualState, facing: UnitFacing): numb
 }
 
 export function useHumanUnitSprites(): HumanUnitSprites {
-  // 8 Standbild-Hooks für idle/attack (unkonditional, feste Anzahl — RN Hook-Regel).
-  // walk braucht keine Einzelbilder mehr: alle vier Richtungen sind Bildfolgen.
+  // 8 Einzelbild-Hooks (idle + Angriffs-Standbild als Ziel-Frame), unkonditional
+  // in fester Anzahl (RN Hook-Regel). Walk/Angriff-Folgen laden unten dazu.
   const idle45 = useImage(IDLE_FRAMES.az45);
   const idle135 = useImage(IDLE_FRAMES.az135);
   const idle225 = useImage(IDLE_FRAMES.az225);
@@ -198,20 +238,25 @@ export function useHumanUnitSprites(): HumanUnitSprites {
   const wf135 = WALK_FRAMES.az135.map((src) => useImage(src));
   const wf225 = WALK_FRAMES.az225.map((src) => useImage(src));
   const wf315 = WALK_FRAMES.az315.map((src) => useImage(src));
+  const af45 = ATTACK_FRAMES.az45.map((src) => useImage(src));
+  const af135 = ATTACK_FRAMES.az135.map((src) => useImage(src));
+  const af225 = ATTACK_FRAMES.az225.map((src) => useImage(src));
+  const af315 = ATTACK_FRAMES.az315.map((src) => useImage(src));
   /* eslint-enable react-hooks/rules-of-hooks */
 
   const sprite = (image: SkImage | null, state: UnitVisualState, facing: UnitFacing): UnitSprite => ({
     image,
     anchor: poseAnchor('archer', state, facing),
   });
-  const still = (image: SkImage | null, state: UnitVisualState, facing: UnitFacing): UnitClip => ({
-    frames: [sprite(image, state, facing)],
-    fps: DEFAULT_CLIP_FPS,
-  });
   const clip = (imgs: (SkImage | null)[], state: UnitVisualState, facing: UnitFacing): UnitClip => {
     const masterWidth = clipMaster('archer', state, facing);
+    const unique = imgs.map((img) => ({ ...sprite(img, state, facing), masterWidth }));
+    // Halten = denselben Frame wiederholen: die Reihenfolge verweist nur auf die
+    // eindeutigen Bilder, es wird also nichts doppelt geladen. Ohne Angabe im
+    // Manifest: jeder Frame einmal (walk/idle unverändert).
+    const order = clipSequence(manifest.unit_poses?.archer?.[state]?.[facing]?.frames?.sequence, unique.length);
     return {
-      frames: imgs.map((img) => ({ ...sprite(img, state, facing), masterWidth })),
+      frames: order.map((i) => unique[i]!),
       fps: clipFps('archer', state, facing),
     };
   };
@@ -236,11 +281,14 @@ export function useHumanUnitSprites(): HumanUnitSprites {
       az225: clip(wf225, 'walk', 'az225'),
       az315: clip(wf315, 'walk', 'az315'),
     },
+    // Angriff als Bildfolge: [f00 Lösen, f01 Nachladen, Standbild = Zielen].
+    // Gleiche Datei-Auflösung (512) und derselbe Anker wie das Standbild → keine
+    // logische Master-Breite nötig, die Figur bleibt exakt gleich groß.
     attack: {
-      az45: still(attack45, 'attack', 'az45'),
-      az135: still(attack135, 'attack', 'az135'),
-      az225: still(attack225, 'attack', 'az225'),
-      az315: still(attack315, 'attack', 'az315'),
+      az45: clip([...af45, attack45], 'attack', 'az45'),
+      az135: clip([...af135, attack135], 'attack', 'az135'),
+      az225: clip([...af225, attack225], 'attack', 'az225'),
+      az315: clip([...af315, attack315], 'attack', 'az315'),
     },
   };
 

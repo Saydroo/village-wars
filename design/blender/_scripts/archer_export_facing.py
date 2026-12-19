@@ -31,6 +31,31 @@ AZ = float(argv[2]) if len(argv) >= 3 else 45.0    # Kamera-Azimut (Facing); 45 
 DELTA_RAD = math.radians(AZ - 45.0)                # Lichter mitdrehen -> Licht bleibt oben-links
 assert POSE in ("idle", "attack", "walk", "victory"), f"unbekannte Pose {POSE}"
 
+# === ANGRIFFS-BILDFOLGE (2026-12-19) =========================================
+# Env ATTACK_FRAME waehlt EINE Phase des Schusszyklus. Ohne Env bleibt alles beim
+# alten Standbild (volle Spannung) — Geometrie identisch zu vorher.
+#   loesen  : Pfeil weg, Sehne gerade (Bogen entspannt), Zughand schwingt nach.
+#   spannen : Pfeil eingenockt, Nock (= Sehnen-Apex = Zughand) auf der Linie
+#             entspannte Sehne -> Vollspannung; der Bogen biegt mit.
+# GEMESSEN (az45): die Chibi-Zugarme sind gerade Roehren ohne Ellbogen und schon
+# bei Vollspannung 1,38x so lang wie der haengende Arm. Ein Zug von der Sehne am
+# Bogen weg dehnt sie sichtbar (draw 0.50 -> 1,92x, 0.84 -> 1,26x). Machbar ohne
+# Gummiarm (<= 1,15x) ist nur draw >= ~0,91 -> der Zyklus lebt vom LOESEN
+# (Sehne gerade, Pfeil weg) und NACHLADEN, nicht von einem langen Zug.
+# Frames: f00 Loesen, f01 Nachladen/Anziehen (0.92), f02 = Vollspannung = das
+# abgenommene Standbild (fuer die App wird das bestehende 512er-Standbild
+# wiederverwendet; f02 dient nur der Kontrolle). Takt/Reihenfolge im Manifest.
+ATTACK_PHASES = {0: ("loesen", 0.0), 1: ("spannen", 0.92), 2: ("spannen", 1.0)}
+_af = os.environ.get("ATTACK_FRAME")
+ATTACK_FRAME = int(_af) if (_af is not None and POSE == "attack") else None
+if ATTACK_FRAME is not None:
+    assert ATTACK_FRAME in ATTACK_PHASES, f"ATTACK_FRAME {ATTACK_FRAME} unbekannt"
+ATTACK_PHASE, ATTACK_DRAW = (ATTACK_PHASES[ATTACK_FRAME] if ATTACK_FRAME is not None
+                             else ("spannen", 1.0))
+ATTACK_DEPTH_REST = 0.30     # Bogentiefe entspannt (gespannt: 0.40 wie bisher)
+ATTACK_FOLLOW = 0.09         # Nachschwung der Zughand beim Loesen (zur Schulter hin)
+ATTACK_ARM_STRETCH_MAX = 1.15  # Zugarm hoechstens 15 % laenger als bei Vollspannung
+
 # === FRONT_DEG(AZ): Koerper-Ausrichtung Richtung Aim (nur attack) ============
 # Dreht den KOERPER (Torso/Schultern/Huefte/Beine/Kopf/Koecher/Outfit) um die
 # Hochachse Richtung Aim, waehrend Bogenhand (HAND_L) und Nock FIX bleiben — Aim
@@ -95,7 +120,8 @@ elif POSE == "walk":
 elif POSE == "attack":
     HAND_L = Vector((-0.78, 0.20, 1.40))
     BOW_AX = Vector((0, 0, 1)); E_OUT_RAW = Vector((-0.5, -0.866, 0))
-    BOW_LEN, TAU0, D_EFF, DRAWN = 1.60, 0.59, 0.40, True
+    BOW_LEN, TAU0, D_EFF = 1.60, 0.59, 0.40
+    DRAWN = ATTACK_PHASE != "loesen"     # beim Loesen: Sehne gerade, kein Pfeil
     NOCK = Vector((0.06, 0.48, 1.28))    # v06: leicht abgesenkt + nach +x/+y —
     #                                      schafft echten GESICHT-FREI-Abstand
     #                                      (Ziel Arm >= 0.035); Apex der Sehne +
@@ -212,7 +238,34 @@ else:  # attack: Zughand haelt Sehne/Nock am Anker
     # Wurf zurueck in den Blob, Eindringtiefe +0.063).
     ARROW_T = (Vector(HAND_L) + BOW_AX * 0.17
                + Vector((0.866, -0.5, 0.0)) * 0.040)
-    ARROW_DIR = (ARROW_T - NOCK).normalized()
+    # Bildfolge: Referenz = Vollspannung. ARROW_DIR_REF richtet unten die GANZE
+    # Figur aus (ROT_ALIGN) und bleibt ueber alle Frames konstant — sonst wuerde
+    # die Figur pro Frame mitdrehen. Der Pfeil selbst schwenkt um seine Auflage
+    # ARROW_T und behaelt seine LAENGE (ARROW_LEN).
+    NOCK_FULL = Vector(NOCK)
+    ARROW_DIR_REF = (ARROW_T - NOCK_FULL).normalized()
+    ARROW_LEN = (ARROW_T - NOCK_FULL).length + 0.40
+    if ATTACK_PHASE == "loesen":
+        # Zughand schwingt nach dem Loesen ZUR EIGENEN SCHULTER zurueck (Arm
+        # verkuerzt sich garantiert). Entlang der Schussachse ging NICHT: bei az225
+        # (Koerper 130 Grad gedreht) zeigte das von der Schulter weg -> Arm +26 %.
+        NOCK = (NOCK_FULL + (SH_R - NOCK_FULL).normalized() * ATTACK_FOLLOW
+                + Vector((0.0, 0.0, -0.03)))
+    else:
+        # Sehnenlinie des ENTSPANNTEN Bogens (gleiche Konstruktion wie der Bogen
+        # unten): Nock-Startpunkt auf Hoehe des Voll-Nocks, dann linear zur
+        # Vollspannung. Bei ATTACK_DRAW = 1 ist NOCK exakt der alte Wert.
+        _tip_rest = Vector(HAND_L) - E_OUT * (ATTACK_DEPTH_REST * math.sin(math.pi * TAU0))
+        NOCK_REST = _tip_rest + BOW_AX * (NOCK_FULL - _tip_rest).dot(BOW_AX)
+        NOCK = NOCK_REST.lerp(NOCK_FULL, ATTACK_DRAW)
+    ARROW_DIR = (ARROW_T - NOCK).normalized() if DRAWN else Vector(ARROW_DIR_REF)
+    _stretch = (NOCK - SH_R).length / (NOCK_FULL - SH_R).length
+    print(f"ANGRIFF-PHASE f{ATTACK_FRAME if ATTACK_FRAME is not None else '--'}: "
+          f"{ATTACK_PHASE} draw {ATTACK_DRAW:.2f} | Zugarm-Dehnung {_stretch:.3f} "
+          f"(<= {ATTACK_ARM_STRETCH_MAX}) | Pfeilschwenk "
+          f"{math.degrees(ARROW_DIR.angle(ARROW_DIR_REF)):.1f} Grad")
+    assert _stretch <= ATTACK_ARM_STRETCH_MAX, \
+        f"Zugarm zu stark gedehnt ({_stretch:.3f}) — Spann-Startwert anheben"
     ZR = ARROW_DIR                                # Ringachse entlang des Pfeils
     R_ORIGIN = NOCK - ZR * RING_OFF
     _to_shR = SH_R - NOCK
@@ -290,7 +343,12 @@ else:
 # Wurfarme schliessen oben/unten TANGENTIAL an (Smoothstep-Lateralprofil:
 # Steigung 0 am Riser-Ende). Die Spitzen bleiben auf der Sehnen-Chord.
 GRIP = Vector(HAND_L)
-DEPTH = (D_EFF / math.sin(math.pi * TAU0)) if not DRAWN else 0.40
+if POSE == "attack":
+    # Bildfolge: Bogen biegt mit der Spannung (entspannt beim Loesen); bei
+    # Vollspannung exakt der alte Wert 0.40.
+    DEPTH = ATTACK_DEPTH_REST + (0.40 - ATTACK_DEPTH_REST) * (ATTACK_DRAW if DRAWN else 0.0)
+else:
+    DEPTH = (D_EFF / math.sin(math.pi * TAU0)) if not DRAWN else 0.40
 D0 = DEPTH * math.sin(math.pi * TAU0)     # Chord-Abstand der Riser-Achse
 TIPLINE = GRIP - E_OUT * D0
 R_RISER = 0.047 * HAND_S                  # = Weltradius des Verbund-Stabs
@@ -347,7 +405,9 @@ else:
     # PFEIL: Rueckende AM Apex, ueber die Faust-Oberseite (ARROW_T) hinaus —
     # die Zentrallinie bleibt oberhalb des Blobs (kein Rueckdip in die Faust)
     ARROW_BACK = Vector(APEX)
-    arrow_end = ARROW_T + ARROW_DIR * 0.40
+    # Konstante Pfeillaenge (bei Vollspannung identisch zu ARROW_T + DIR*0.40);
+    # bei geringer Spannung ragt der Pfeil entsprechend weiter nach vorn.
+    arrow_end = ARROW_BACK + ARROW_DIR * ARROW_LEN
     cp.rod(ARROW_BACK, arrow_end, 0.016, M["WOOD"], "pfeil_schuss", verts=10)
     bpy.ops.mesh.primitive_cone_add(vertices=12, radius1=0.036, radius2=0.002,
                                     depth=0.085, location=arrow_end + ARROW_DIR * 0.03)
@@ -476,7 +536,9 @@ if POSE == "attack":
     PHI_TARGET = {45: 3.37, 315: 176.63, 135: 93.37, 225: 86.63}  # Grad, world-XY
     _azk = int(round(AZ))
     assert _azk in PHI_TARGET, f"attack: kein PHI_TARGET fuer az{_azk}"
-    _sd = Vector((-ARROW_DIR.x, ARROW_DIR.y, ARROW_DIR.z))  # Schussachse NACH Spiegelung
+    # Referenz-Schussachse (Vollspannung), NICHT die momentane: sonst dreht die
+    # ganze Figur je Bildfolgen-Frame mit (beim Standbild identisch).
+    _sd = Vector((-ARROW_DIR_REF.x, ARROW_DIR_REF.y, ARROW_DIR_REF.z))  # Schussachse NACH Spiegelung
     _cur_ang = math.atan2(_sd.y, _sd.x)                    # Ist-XY-Winkel des Pfeils
     if _azk == 315:
         # STRUKTURELL (2026-08-21): az315 ist das echte SPIEGELBILD von az45, nicht
@@ -557,8 +619,10 @@ if R_HAND_MODE == "open":
     RotR = ROT_ALIGN @ _MM @ RotR
 else:
     ROT_R = ROT_ALIGN @ _MM @ ROT_R
-    NOCK = _al(NOCK); APEX = _al(APEX); ARROW_BACK = _al(ARROW_BACK)
-    arrow_end = _al(arrow_end)
+    NOCK = _al(NOCK)
+    if DRAWN:   # Loesen-Frame: kein Pfeil, keine gespannte Sehne
+        APEX = _al(APEX); ARROW_BACK = _al(ARROW_BACK)
+        arrow_end = _al(arrow_end)
 
 # === MESSWERTE + ASSERTS ======================================================
 dg = bpy.context.evaluated_depsgraph_get()
@@ -772,7 +836,11 @@ if POSE == "attack":
         ud_dir = u_ / ud_
         return max((v - _bc).dot(ud_dir) for v in _blob_pts) - ud_
 
-    _pen = max(blob_inside_depth(NOCK.lerp(arrow_end, i / 40)) for i in range(41))
+    if DRAWN:   # Loesen-Frame hat keinen Pfeil
+        _pen = max(blob_inside_depth(NOCK.lerp(arrow_end, i / 40)) for i in range(41))
+    else:
+        _pen = -1.0
+        print("PFEIL-FREI: Loesen-Frame ohne Pfeil — entfaellt")
     print(f"PFEIL-FREI: max Zentrallinien-Eindringtiefe in den Blob {_pen:+.3f} "
           f"(<= +0.005; Auflage-Kontakt an der Oberseite ok)")
     assert _pen <= 0.005, f"Pfeilschaft durchdringt die Bogenfaust ({_pen:+.3f})"
@@ -819,7 +887,7 @@ try:
     sc.cycles.device = 'GPU'
 except Exception as e:
     print('GPU-Setup fehlgeschlagen, CPU-Fallback:', e)
-sc.cycles.samples = 128
+sc.cycles.samples = int(os.environ.get("ARCHER_SAMPLES", "128"))  # Env nur fuer schnelle Vorschauen
 sc.cycles.use_denoising = True
 sc.render.film_transparent = True
 sc.render.resolution_x = sc.render.resolution_y = 768
@@ -832,6 +900,13 @@ w_ax = Cdir.cross(u_ax).normalized()
 cu = [p.dot(u_ax) for p in allp]; cw = [p.dot(w_ax) for p in allp]
 target = (u_ax * (max(cu) + min(cu)) / 2 + w_ax * (max(cw) + min(cw)) / 2
           + Cdir * Cdir.dot(Vector((0, 0, T_FIG * 0.5))))
+# Bildfolge: Kamera-Ziel aus dem Vollspannungs-Frame UEBERNEHMEN (Env), sonst
+# verschiebt sich die Bbox-Mitte mit dem wandernden Pfeil und die Figur springt
+# pro Frame auf der Leinwand (dieselbe Falle wie die Wurzelbewegung beim Laufen).
+_ct = os.environ.get("ATTACK_CAM_TARGET")
+if POSE == "attack" and _ct:
+    target = Vector(tuple(float(v) for v in _ct.split(",")))
+print(f"CAMTARGET {target.x:.6f},{target.y:.6f},{target.z:.6f}")
 _fit_ortho = 1.13 * max(max(cu) - min(cu), max(cw) - min(cw))
 # FIXER Weltmaszstab ueber ALLE Posen/Richtungen (sonst aendert die Einheit beim
 # Drehen die Groesse). FIXED_ORTHO deckt die breiteste Pose (attack, gespannt) mit
@@ -889,7 +964,13 @@ if POSE == "walk":
               f"Fuss-zu-Fuss {_es:.1f} Grad (fixer Standbreiten-Offset, kein Fehler)")
 
 # Ausgabe: 768er-Render je Pose/Azimut (Downscale auf 512 + Manifest separat).
-_out = os.path.join(OUT, f"menschen_archer_{POSE}_az{int(AZ)}.png")
+if os.environ.get("ARCHER_NORENDER"):
+    # Nur Messwerte (Asserts, CAMTARGET, ANCHOR) — z. B. Referenzlauf der Bildfolge.
+    print("NORENDER: Messlauf ohne Bild")
+    print("DONE", POSE)
+    sys.exit(0)
+_suffix = f"_f{ATTACK_FRAME:02d}" if ATTACK_FRAME is not None else ""
+_out = os.path.join(OUT, f"menschen_archer_{POSE}_az{int(AZ)}{_suffix}.png")
 sc.render.filepath = _out
 bpy.ops.render.render(write_still=True)
 print("RENDERED", sc.render.filepath)

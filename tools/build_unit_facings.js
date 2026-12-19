@@ -12,8 +12,8 @@
  *
  *   node tools/build_unit_facings.js
  *
- * JOBS steuert, welche Facings (neu) erzeugt werden. Aktuell: attack (Aim-Fix
- * ROT_ALIGN(AZ) + pro-Facing FRONT_DEG(AZ)); idle/walk bleiben unangetastet.
+ * STATES (Standbilder je Facing) und FRAME_JOBS (Einzelframes von Bildfolgen)
+ * steuern, was (neu) erzeugt wird. Aktuell: die Angriffs-Frames f00/f01.
  */
 const fs = require('fs');
 const path = require('path');
@@ -26,15 +26,23 @@ const CANVAS = 512;
 
 const UNIT = 'archer';
 const AZ = [45, 135, 225, 315];
-// Zu (re)generierende Zustände. walk neu (Facing-Fix: pro-Facing FRONT_DEG_WALK,
-// rigide Koerperdrehung az45=-90/az315=+90/az135=az225=0); idle/attack bleiben.
-const STATES = ['walk'];
+// Zu (re)generierende Standbild-Zustände (je Facing eine Datei). Aktuell keine:
+// walk/idle laufen als Bildfolgen aus char1_walk_sheet.py, das Angriffs-
+// Standbild ist abgenommen und bleibt unangetastet.
+const STATES = [];
+// Einzelframes von Bildfolgen (2026-12-19): Angriff f00 = Loesen, f01 = Nachladen
+// (attack_frames_render.py). Das Ziel-Frame ist das bestehende Standbild.
+const FRAME_JOBS = { attack: ['f00', 'f01'] };
 
 (async () => {
-  const jobs = STATES.flatMap((state) => AZ.map((az) => ({ state, az })));
-  for (const { state, az } of jobs) {
-    const src = path.join(SRC, `menschen_${UNIT}_${state}_az${az}.png`);
-    const dst = path.join(DST, `${UNIT}_${state}_az${az}.png`);
+  const jobs = [
+    ...STATES.flatMap((state) => AZ.map((az) => ({ name: `${UNIT}_${state}_az${az}` }))),
+    ...Object.entries(FRAME_JOBS).flatMap(([state, fs]) =>
+      AZ.flatMap((az) => fs.map((f) => ({ name: `${UNIT}_${state}_az${az}_${f}` })))),
+  ];
+  for (const { name } of jobs) {
+    const src = path.join(SRC, `menschen_${name}.png`);
+    const dst = path.join(DST, `${name}.png`);
     if (!fs.existsSync(src)) {
       console.log(`FEHLT  ${path.basename(src)} — übersprungen`);
       continue;

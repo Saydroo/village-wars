@@ -325,6 +325,11 @@ export function BattleCanvas({
   }, [buildings, update]);
 
   const now = clockRef.current;
+  // Bildfolgen nach der ECHTEN Uhrzeit dieses Renders wählen, nicht nach dem
+  // letzten Loop-Takt: Renders, die ein state_update auslöst, laufen sonst mit
+  // veralteter Uhr (auf dem Emulator gemessen bis ~0,5 s) und überspringen kurze
+  // Phasen wie das Lösen des Pfeils (200 ms). Fließende Effekte bleiben auf `now`.
+  const clipNow = Date.now();
   // Pan/Zoom aus der gemeinsamen Kamera; Screen-Shake additiv obendrauf.
   const { tx: camTx, ty: camTy, zoom } = camera.transform;
   const tx = camTx + shakeOffset.current.x;
@@ -430,7 +435,9 @@ export function BattleCanvas({
     // ignorieren sie. Der Pro-Einheit-Versatz verhindert, dass alle Figuren im
     // Gleichschritt laufen (gleiche stabile Phase wie beim Vektor-Fallback).
     const phase = (u.id.charCodeAt(0) + u.id.charCodeAt(u.id.length - 1)) % 10;
-    const sprite = selectUnitSprite(unitSprites, u.unit_type, u.state, u.facing, now + phase * 37);
+    // Phasenversatz je Einheit über den GANZEN Zyklus (0–900 ms bei ~1 s Clips):
+    // sonst lösen viele Bogenschützen fast gleichzeitig (Gleichtakt-Salve).
+    const sprite = selectUnitSprite(unitSprites, u.unit_type, u.state, u.facing, clipNow + phase * 100);
     if (sprite?.image) {
       const iw = sprite.image.width() || 1;
       const ih = sprite.image.height() || 1;
