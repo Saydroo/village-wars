@@ -72,6 +72,14 @@ export function emitDeployUnit(payload: DeployUnitPayload): void {
 export function emitSurrender(): void {
   getSocket().emit('battle:surrender');
 }
+/**
+ * Rückzug aus dem Vorkampf („Zurückziehen"): meldet die Session beim Server ab,
+ * damit die nächste Gegnersuche sofort klappt. Ein nie gestarteter Kampf kostet
+ * nichts (keine Trophäen/Beute, keine Niederlage).
+ */
+export function emitBattleRetreat(): void {
+  getSocket().emit('battle:retreat');
+}
 
 // --- Server -> Client (typisierte Helfer) ---
 export interface BattleSocketHandlers {

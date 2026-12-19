@@ -44,6 +44,7 @@ import {
   bindBattleHandlers,
   connectPresence,
   disconnectSocket,
+  emitBattleRetreat,
   emitBattleStart,
   emitClanWarJoin,
   emitFriendlyChallenge,
@@ -891,6 +892,12 @@ export const useAppStore = create<AppState>((set, get) => ({
   },
 
   leaveBattle: () => {
+    // Vorkampf (bzw. hängender Zwischenzustand ohne Ergebnis) verlassen: beim
+    // Server abmelden, sonst hält er die Session weiter und jede neue Suche
+    // scheitert mit „Es läuft bereits ein Kampf". Nie gestartete Kämpfe verwirft
+    // der Server kostenlos. Nach 'ended' ist die Session serverseitig schon weg.
+    const phase = get().battlePhase;
+    if (phase !== 'ended' && phase !== 'idle') emitBattleRetreat();
     if (unbindBattle) {
       unbindBattle();
       unbindBattle = null;

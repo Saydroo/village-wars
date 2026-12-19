@@ -232,3 +232,171 @@ test('Doppel-Angriff: matchmaking:join während eines aktiven Kampfes → battle
     sDef.disconnect();
   }
 });
+
+// --- Vorkampf-Rückzug ("Zurückziehen", Kampf nie gestartet) -------------------
+
+/** Trophäen eines Spielers direkt aus der DB. */
+async function trophiesOf(playerId: string): Promise<number> {
+  const [row] = await sql<{ trophies: number }>(`SELECT trophies FROM players WHERE id = $1`, [playerId]);
+  return Number(row?.trophies);
+}
+
+/** Fortschritt der Tagesquest „Angriffe" (attack_3); 0, wenn noch keine Zeile existiert. */
+async function attackQuestProgress(playerId: string): Promise<number> {
+  const [row] = await sql<{ progress: number }>(
+    `SELECT progress FROM daily_quest_progress WHERE player_id = $1 AND quest_id = 'attack_3'`,
+    [playerId],
+  );
+  return Number(row?.progress ?? 0);
+}
+
+const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
+
+test('Vorkampf-Rückzug: battle:retreat → sofort neues matchmaking:join klappt, nichts verbucht', async () => {
+  const defender = await registerPlayer();
+  const attacker = await registerPlayer();
+  // Trophäen > 0, damit ein Verlust NICHT von GREATEST(0, …) verschluckt würde.
+  // Vor dem Connect setzen: der Socket lädt die Trophäen beim Verbindungsaufbau.
+  await sql(`UPDATE players SET trophies = 1000 WHERE id = ANY($1::uuid[])`, [[defender.id, attacker.id]]);
+  await giveUnits(attacker.id, 'militia', 10);
+
+  const sDef = await connectSocket(defender.token);
+  const sAtk = await connectSocket(attacker.token);
+  const errors: string[] = [];
+  sAtk.on('battle:error', (e: { message: string }) => errors.push(e.message));
+  try {
+    // 1) Match → Vorkampf (Gegnerdorf sichtbar, kein battle:start).
+    const setup1P = waitEvent(sAtk, 'battle:setup', 15000);
+    sAtk.emit('matchmaking:join');
+    const setup1 = await setup1P;
+
+    // 2) Zurückziehen → Server verwirft die Session ersatzlos.
+    const retreatedP = waitEvent(sAtk, 'battle:retreated', 6000);
+    sAtk.emit('battle:retreat');
+    const retreated = await retreatedP;
+    assert.equal(retreated.outcome, 'discarded');
+    assert.equal(retreated.battle_id, setup1.battle_id);
+
+    // 3) SOFORT erneut angreifen → Suche + neues Match, KEIN „Es läuft bereits ein Kampf".
+    const searchingP = waitEvent(sAtk, 'matchmaking:searching', 6000);
+    const setup2P = waitEvent(sAtk, 'battle:setup', 15000);
+    sAtk.emit('matchmaking:join');
+    await searchingP;
+    const setup2 = await setup2P;
+    assert.notEqual(setup2.battle_id, setup1.battle_id, 'neuer Kampf, nicht der alte');
+    assert.deepEqual(errors, [], 'kein battle:error nach dem Rückzug');
+
+    // 4) Nichts verbucht: Trophäen beider Seiten, kein battles-Eintrag, Truppen
+    //    unverbraucht, kein Angriff für die Tagesquest gezählt.
+    await sleep(300); // fire-and-forget-Pfade (Quest) hätten Zeit gehabt
+    assert.equal(await trophiesOf(attacker.id), 1000);
+    assert.equal(await trophiesOf(defender.id), 1000);
+    const battles = await sql(`SELECT id FROM battles WHERE attacker_id = $1`, [attacker.id]);
+    assert.equal(battles.length, 0, 'Vorkampf-Rückzug schreibt keinen battles-Eintrag');
+    const [units] = await sql<{ quantity: number }>(
+      `SELECT quantity FROM units WHERE player_id = $1 AND unit_type = 'militia'`,
+      [attacker.id],
+    );
+    assert.equal(Number(units?.quantity), 10);
+    assert.equal(await attackQuestProgress(attacker.id), 0, 'Rückzug zählt nicht als Angriff');
+
+    // 5) Zweiten Vorkampf ebenfalls verlassen, dann trennen: KEIN verzögerter
+    //    Trophäenverlust mehr (früher wurde die hängende Session beim Disconnect
+    //    als Aufgabe gewertet).
+    const retreated2P = waitEvent(sAtk, 'battle:retreated', 6000);
+    sAtk.emit('battle:retreat');
+    assert.equal((await retreated2P).outcome, 'discarded');
+    sAtk.disconnect();
+    await sleep(300);
+    assert.equal(await trophiesOf(attacker.id), 1000);
+    assert.equal((await sql(`SELECT id FROM battles WHERE attacker_id = $1`, [attacker.id])).length, 0);
+  } finally {
+    sAtk.disconnect();
+    sDef.disconnect();
+  }
+});
+
+test('Rückzug nach Kampfstart zählt als Aufgabe (defender_win, Trophäen weg)', async () => {
+  const defender = await registerPlayer();
+  const attacker = await registerPlayer();
+  await sql(`UPDATE players SET trophies = 1000 WHERE id = ANY($1::uuid[])`, [[defender.id, attacker.id]]);
+
+  const sDef = await connectSocket(defender.token);
+  const sAtk = await connectSocket(attacker.token);
+  try {
+    const setupP = waitEvent(sAtk, 'battle:setup', 15000);
+    sAtk.emit('matchmaking:join');
+    const setup = await setupP;
+
+    const endedP = waitEvent(sAtk, 'battle:ended', 15000);
+    const retreatedP = waitEvent(sAtk, 'battle:retreated', 6000);
+    sAtk.emit('battle:start', { battle_id: setup.battle_id });
+    sAtk.emit('battle:retreat');
+    assert.equal((await retreatedP).outcome, 'surrendered');
+    const ended = await endedP;
+    assert.equal(ended.result, 'defender_win');
+    assert.ok(ended.trophies_change < 0, 'begonnener Kampf kostet Trophäen');
+    assert.equal(await trophiesOf(attacker.id), 1000 + ended.trophies_change);
+
+    // Der Angriff wurde gestartet → zählt für die Tagesquest (fire-and-forget, kurz pollen).
+    let progress = 0;
+    for (let i = 0; i < 20 && progress === 0; i++) {
+      progress = await attackQuestProgress(attacker.id);
+      if (progress === 0) await sleep(100);
+    }
+    assert.equal(progress, 1);
+  } finally {
+    sAtk.disconnect();
+    sDef.disconnect();
+  }
+});
+
+test('battle:retreat ohne Kampf (auch während der Suche) → outcome none, Suche beendet', async () => {
+  const defender = await registerPlayer();
+  const attacker = await registerPlayer();
+  // Eigene Trophäen-Spanne (weit weg von allen anderen Test-Spielern), damit der
+  // Angreifer während der Suche garantiert niemanden findet, solange der
+  // Verteidiger offline ist — kein Wettlauf mit dem Matchmaking-Tick.
+  await sql(`UPDATE players SET trophies = 5000 WHERE id = ANY($1::uuid[])`, [[defender.id, attacker.id]]);
+  const sAtk = await connectSocket(attacker.token);
+  let sDef: ClientSocket | null = null;
+  try {
+    // Ohne alles: idempotent, kein Fehler.
+    const r1P = waitEvent(sAtk, 'battle:retreated', 6000);
+    sAtk.emit('battle:retreat');
+    const r1 = await r1P;
+    assert.equal(r1.outcome, 'none');
+    assert.equal(r1.battle_id, null);
+
+    // Während der Suche: Rückzug nimmt den Spieler aus der Warteschlange.
+    let matched = false;
+    sAtk.on('battle:setup', () => {
+      matched = true;
+    });
+    const searchingP = waitEvent(sAtk, 'matchmaking:searching', 6000);
+    sAtk.emit('matchmaking:join');
+    await searchingP;
+    const r2P = waitEvent(sAtk, 'battle:retreated', 6000);
+    sAtk.emit('battle:retreat');
+    assert.equal((await r2P).outcome, 'none');
+
+    // Jetzt kommt ein passender Gegner online: stünde der Angreifer noch in der
+    // Warteschlange, würde er binnen eines Ticks (1 s) gematcht.
+    sDef = await connectSocket(defender.token);
+    await sleep(2500);
+    assert.equal(matched, false, 'nach dem Rückzug darf kein Match mehr kommen');
+
+    // Und eine neue Suche klappt sofort (und findet jetzt den Verteidiger).
+    const searching2P = waitEvent(sAtk, 'matchmaking:searching', 6000);
+    const setupP = waitEvent(sAtk, 'battle:setup', 15000);
+    sAtk.emit('matchmaking:join');
+    await searching2P;
+    await setupP;
+    const r3P = waitEvent(sAtk, 'battle:retreated', 6000);
+    sAtk.emit('battle:retreat');
+    assert.equal((await r3P).outcome, 'discarded');
+  } finally {
+    sAtk.disconnect();
+    sDef?.disconnect();
+  }
+});

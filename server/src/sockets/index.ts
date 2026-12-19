@@ -21,6 +21,7 @@ import {
   finalizeBattle,
   getActiveBattleId,
   prepareBattle,
+  retreatBattle,
   startBattleLoop,
   surrenderBattle,
 } from '../services/battleService';
@@ -36,9 +37,11 @@ import { getMembership } from '../services/clanService';
  * Matchmaking und Kämpfe. Event-Verträge gemäß Abschnitt 8 des Briefings.
  *
  *   Client -> Server: matchmaking:join | matchmaking:cancel |
- *                     battle:start | battle:deploy_unit | battle:surrender
+ *                     battle:start | battle:deploy_unit | battle:surrender |
+ *                     battle:retreat
  *   Server -> Client: matchmaking:matched | battle:setup |
- *                     battle:state_update | battle:ended | battle:error
+ *                     battle:state_update | battle:ended | battle:error |
+ *                     battle:retreated
  */
 
 interface SocketData {
@@ -158,6 +161,18 @@ function onConnection(socket: Socket): void {
   socket.on('battle:surrender', () => {
     const battleId = getActiveBattleId(playerId);
     if (battleId) surrenderBattle(battleId);
+  });
+
+  // Rückzug aus dem Vorkampf („Zurückziehen", Kampf nie gestartet): Session beim
+  // Server abmelden, damit die nächste Gegnersuche sofort klappt. Kostenlos, solange
+  // der Kampf nicht begonnen hat; sonst wie battle:surrender. Idempotent.
+  socket.on('battle:retreat', () => {
+    leaveQueue(playerId);
+    const battleId = getActiveBattleId(playerId);
+    const outcome = battleId ? retreatBattle(battleId) : 'none';
+    if (outcome === 'discarded' && battleId) void socket.leave(battleId);
+    if (outcome !== 'surrendered') markAttackEnd(playerId);
+    socket.emit('battle:retreated', { battle_id: battleId ?? null, outcome });
   });
 
   socket.on('disconnect', () => {

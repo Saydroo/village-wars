@@ -268,9 +268,8 @@ export async function prepareBattle(
   };
   sessions.set(battleId, session);
   attackerBattle.set(attackerId, battleId);
-
-  // Quest-Fortschritt: 1 Angriff gestartet.
-  incrementQuestProgress(attackerId, 'attacks').catch(() => {});
+  // Quest-Fortschritt „Angriffe" zählt erst beim echten Kampfstart (startBattleLoop):
+  // ein Rückzug im Vorkampf ist kostenlos und darf keinen Angriff gutschreiben.
 
   return {
     battleId,
@@ -301,9 +300,13 @@ export function getActiveBattleId(attackerId: string): string | undefined {
 /** Startet den server-autoritativen Tick-Loop für eine Session. */
 export function startBattleLoop(battleId: string): void {
   const session = sessions.get(battleId);
-  if (!session || session.interval) return;
+  if (!session || session.interval || session.finalizing) return;
   const config = getGameConfig();
   const dt = 1 / config.combat.tick_rate_per_second;
+
+  // Quest-Fortschritt: 1 Angriff gestartet (genau einmal je Kampf, da der Loop
+  // nur einmal angelegt wird — siehe Guard oben).
+  incrementQuestProgress(session.attackerId, 'attacks').catch(() => {});
   const intervalMs = Math.round(1000 / config.combat.tick_rate_per_second);
 
   session.interval = setInterval(() => {
@@ -352,6 +355,43 @@ export function surrenderBattle(battleId: string): void {
   session.state.finished = true;
   session.state.result = 'defender_win';
   void finalizeBattle(battleId);
+}
+
+/**
+ * Hat der Kampf schon begonnen? Gekämpft wird erst ab dem Tick-Loop
+ * (battle:start) bzw. dem ersten gesetzten Truppenteil — davor ist es reine
+ * Aufklärung (Vorkampf: Gegnerdorf sichtbar, noch nichts passiert).
+ */
+function hasBattleBegun(session: BattleSession): boolean {
+  return (
+    session.interval !== null ||
+    session.state.units.length > 0 ||
+    session.state.elapsed_seconds > 0
+  );
+}
+
+export type RetreatOutcome = 'discarded' | 'surrendered' | 'none';
+
+/**
+ * Rückzug des Angreifers („Zurückziehen"). Im Vorkampf (Kampf nie begonnen)
+ * wird die Session ersatzlos verworfen — keine Trophäen, kein Loot, kein
+ * Truppen-Verbrauch, kein battles-Eintrag, kein Kriegsangriff, keine Niederlage
+ * (wie „Zurück" beim Aufklären in Clash-artigen Spielen). Hat der Kampf bereits
+ * begonnen, zählt der Rückzug als normale Aufgabe (surrenderBattle).
+ */
+export function retreatBattle(battleId: string): RetreatOutcome {
+  const session = sessions.get(battleId);
+  if (!session || session.finalizing) return 'none';
+  if (hasBattleBegun(session)) {
+    surrenderBattle(battleId);
+    return 'surrendered';
+  }
+  markAttackEnd(session.attackerId);
+  if (attackerBattle.get(session.attackerId) === battleId) {
+    attackerBattle.delete(session.attackerId);
+  }
+  sessions.delete(battleId);
+  return 'discarded';
 }
 
 function consumedUnits(session: BattleSession): Record<string, number> {
