@@ -162,6 +162,23 @@ export interface BattleEndedPayload {
 }
 
 // --- Socket.io Event-Namen & Payloads (Abschnitt 8) ---
+
+/**
+ * Maschinenlesbarer Grund eines battle:error, wenn der Kampf dieser Verbindung
+ * serverseitig nicht (mehr) existiert — der Client verlässt dann die Kampfansicht:
+ *   - no_active_battle: Steuer-Event (Start/Deploy/Aufgabe) ohne eigenen Kampf,
+ *     z. B. nach einem Verbindungswechsel;
+ *   - battle_replaced: der nie begonnene Kampf wurde durch eine neue Verbindung
+ *     desselben Spielers ersetzt (kostenlos verworfen).
+ */
+export type BattleErrorCode = 'no_active_battle' | 'battle_replaced';
+
+/** Payload von battle:error. Ohne `code` = gewöhnlicher Fehler (Kampf läuft weiter). */
+export interface BattleErrorPayload {
+  message: string;
+  code?: BattleErrorCode;
+}
+
 export interface DeployUnitPayload {
   unit_type: string;
   x: number;

@@ -1,6 +1,6 @@
 import type { Server as HttpServer } from 'node:http';
 import { Server as IOServer, type Socket } from 'socket.io';
-import type { DeployUnitPayload } from '@village-wars/shared';
+import type { BattleErrorPayload, DeployUnitPayload } from '@village-wars/shared';
 import { deployUnitSchema } from '@village-wars/shared';
 import { env } from '../env';
 import { logger } from '../logger';
@@ -61,6 +61,13 @@ interface SocketData {
    */
   matchEpoch: number;
 }
+
+/**
+ * Antwort auf ein Steuer-Event ohne eigenen Kampf. Der Code sagt dem Client, dass
+ * es auf dem Server keinen Kampf (mehr) gibt — er verlässt dann die Kampfansicht,
+ * statt in Vorkampf/Kampf hängen zu bleiben (z. B. nach einem Verbindungswechsel).
+ */
+const NO_ACTIVE_BATTLE: BattleErrorPayload = { message: 'Kein aktiver Kampf', code: 'no_active_battle' };
 
 /** Kein Kampf und keine Suche mehr → Spieler gilt nicht mehr als Angreifer (wieder als Verteidiger matchbar). */
 function endAttackIfIdle(playerId: string): void {
@@ -174,7 +181,7 @@ function onConnection(socket: Socket): void {
     const battleId = ownBattleId();
     if (!battleId || (payload.battle_id && payload.battle_id !== battleId)) {
       // z. B. Vorkampf inzwischen verworfen (Verbindungswechsel) — sonst hinge der Client.
-      socket.emit('battle:error', { message: 'Kein aktiver Kampf' });
+      socket.emit('battle:error', NO_ACTIVE_BATTLE);
       return;
     }
     startBattleLoop(battleId);
@@ -183,7 +190,7 @@ function onConnection(socket: Socket): void {
   socket.on('battle:deploy_unit', (payload: DeployUnitPayload) => {
     const battleId = ownBattleId();
     if (!battleId) {
-      socket.emit('battle:error', { message: 'Kein aktiver Kampf' });
+      socket.emit('battle:error', NO_ACTIVE_BATTLE);
       return;
     }
     const parsed = deployUnitSchema.safeParse(payload);
@@ -197,7 +204,12 @@ function onConnection(socket: Socket): void {
 
   socket.on('battle:surrender', () => {
     const battleId = ownBattleId();
-    if (battleId) surrenderBattle(battleId);
+    // Ohne eigenen Kampf käme sonst nie ein battle:ended — „Aufgeben" ginge ins Leere.
+    if (!battleId) {
+      socket.emit('battle:error', NO_ACTIVE_BATTLE);
+      return;
+    }
+    surrenderBattle(battleId);
   });
 
   // Rückzug aus dem Vorkampf („Zurückziehen", Kampf nie gestartet): Session beim

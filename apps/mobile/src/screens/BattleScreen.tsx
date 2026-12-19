@@ -140,9 +140,25 @@ export function BattleScreen(): React.ReactElement {
         {battlePhase === 'ended' && battleEnded ? (
           <BattleResultOverlay ended={battleEnded} reduceEffects={reduceEffects} onClose={leaveBattle} />
         ) : null}
+
+        {battlePhase === 'aborted' ? (
+          // Server kennt den Kampf nicht mehr (Verbindungswechsel / ersetzt): nur
+          // noch zurück ins Dorf — Start/Aufgeben würden ins Leere gehen.
+          <View style={styles.overlay} pointerEvents="box-none">
+            <View style={styles.overlayCard}>
+              <Text style={styles.title}>Kampf nicht mehr aktiv</Text>
+              <Text style={[styles.muted, styles.abortText]}>
+                {battleError ?? 'Der Server kennt diesen Kampf nicht mehr.'}
+              </Text>
+              <JuicyButton style={styles.btnPrimary} onPress={leaveBattle}>
+                <Text style={styles.btnPrimaryText}>Zurück zum Dorf</Text>
+              </JuicyButton>
+            </View>
+          </View>
+        ) : null}
       </View>
 
-      {battleError ? (
+      {battleError && battlePhase !== 'aborted' ? (
         <Pressable onPress={() => useAppStore.setState({ battleError: null })} style={styles.errBar}>
           <Text style={styles.errBarText}>{battleError} (tippen zum Schließen)</Text>
         </Pressable>
@@ -187,6 +203,7 @@ const styles = StyleSheet.create({
   btnPrimaryText: { color: '#1a1a1a', fontWeight: '800', fontSize: 15 },
   btnGhost: { paddingVertical: 10, paddingHorizontal: 20 },
   btnGhostText: { color: '#8b949e', fontWeight: '700' },
+  abortText: { maxWidth: 280 },
   surrender: { position: 'absolute', right: 12, bottom: 96, backgroundColor: '#5a1d1d', borderRadius: 10, paddingVertical: 8, paddingHorizontal: 14, borderWidth: 1, borderColor: '#7a2b2b' },
   surrenderText: { color: '#ffd7d7', fontWeight: '700', fontSize: 13 },
   errBar: { backgroundColor: '#5a1d1d', paddingVertical: 8, paddingHorizontal: 12 },

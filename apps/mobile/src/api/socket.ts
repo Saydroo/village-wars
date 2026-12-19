@@ -1,6 +1,7 @@
 import { io, type Socket } from 'socket.io-client';
 import type {
   BattleEndedPayload,
+  BattleErrorPayload,
   BattleSetupPayload,
   BattleStateUpdate,
   ClanChatMessage,
@@ -88,7 +89,7 @@ export interface BattleSocketHandlers {
   onSetup?: (p: BattleSetupPayload) => void;
   onStateUpdate?: (p: BattleStateUpdate) => void;
   onEnded?: (p: BattleEndedPayload) => void;
-  onError?: (p: { message: string }) => void;
+  onError?: (p: BattleErrorPayload) => void;
   onCancelled?: () => void;
 }
 

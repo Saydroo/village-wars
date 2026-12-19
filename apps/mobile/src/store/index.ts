@@ -2,6 +2,7 @@ import { create } from 'zustand';
 import type {
   ArmyResponse,
   BattleEndedPayload,
+  BattleErrorPayload,
   BattleSetupPayload,
   BattleStateUpdate,
   Building,
@@ -54,7 +55,12 @@ import {
   emitSurrender,
 } from '../api/socket';
 
-export type BattlePhase = 'idle' | 'searching' | 'setup' | 'fighting' | 'ended';
+/**
+ * 'aborted': Der Server kennt den Kampf dieser Verbindung nicht (mehr) — z. B. nach
+ * einem Verbindungswechsel oder weil eine neue Verbindung den Vorkampf ersetzt hat.
+ * Die Kampfansicht zeigt dann nur noch „Zurück zum Dorf" (sonst hinge sie fest).
+ */
+export type BattlePhase = 'idle' | 'searching' | 'setup' | 'fighting' | 'ended' | 'aborted';
 export type ActiveScreen = 'village' | 'clan' | 'leaderboard' | 'dungeon' | 'shop' | 'achievements' | 'research' | 'quests' | 'hero' | 'season_pass' | 'onboarding' | 'event';
 
 /** Cleanup-Funktion der aktuell gebundenen Socket-Handler (modul-lokal, nicht im State). */
@@ -81,7 +87,10 @@ function makeBattleHandlers(set: SetState, get: GetState) {
       }),
     onStateUpdate: (update: BattleStateUpdate) => {
       const phase = get().battlePhase;
-      set({ battleUpdate: update, battlePhase: phase === 'ended' ? 'ended' : 'fighting' });
+      set({
+        battleUpdate: update,
+        battlePhase: phase === 'ended' || phase === 'aborted' ? phase : 'fighting',
+      });
     },
     onEnded: (ended: BattleEndedPayload) =>
       set({
@@ -90,7 +99,17 @@ function makeBattleHandlers(set: SetState, get: GetState) {
         battleMode:
           ended.mode === 'clan_war' || ended.mode === 'friendly' ? ended.mode : get().battleMode,
       }),
-    onError: (p: { message: string }) => set({ battleError: p.message }),
+    onError: (p: BattleErrorPayload) => {
+      const phase = get().battlePhase;
+      // Kampf existiert serverseitig nicht (mehr): Vorkampf/Kampf verlassen statt
+      // festzuhängen („Aufgeben"/„Kampf starten" gingen sonst ins Leere).
+      const gone = p.code === 'no_active_battle' || p.code === 'battle_replaced';
+      if (gone && (phase === 'setup' || phase === 'fighting')) {
+        set({ battlePhase: 'aborted', battleError: p.message });
+        return;
+      }
+      set({ battleError: p.message });
+    },
     onCancelled: () => set({ battlePhase: 'idle' }),
   };
 }
@@ -895,9 +914,9 @@ export const useAppStore = create<AppState>((set, get) => ({
     // Vorkampf (bzw. hängender Zwischenzustand ohne Ergebnis) verlassen: beim
     // Server abmelden, sonst hält er die Session weiter und jede neue Suche
     // scheitert mit „Es läuft bereits ein Kampf". Nie gestartete Kämpfe verwirft
-    // der Server kostenlos. Nach 'ended' ist die Session serverseitig schon weg.
+    // der Server kostenlos. Nach 'ended'/'aborted' ist die Session serverseitig schon weg.
     const phase = get().battlePhase;
-    if (phase !== 'ended' && phase !== 'idle') emitBattleRetreat();
+    if (phase !== 'ended' && phase !== 'idle' && phase !== 'aborted') emitBattleRetreat();
     if (unbindBattle) {
       unbindBattle();
       unbindBattle = null;

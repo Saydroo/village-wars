@@ -1,5 +1,6 @@
 import { randomUUID } from 'node:crypto';
 import type {
+  BattleErrorPayload,
   BattleSetupPayload,
   BattleState,
   DefenderBuildingInput,
@@ -346,7 +347,11 @@ export function claimBattleSlot(attackerId: string, ownerId: string | null): boo
   }
   if (active.ownerId === ownerId || active.finalizing || hasBattleBegun(active)) return false;
   discardSession(activeId, active);
-  active.emit('battle:error', { message: 'Der Kampf wurde durch eine neue Verbindung ersetzt' });
+  const replaced: BattleErrorPayload = {
+    message: 'Der Kampf wurde durch eine neue Verbindung ersetzt',
+    code: 'battle_replaced',
+  };
+  active.emit('battle:error', replaced);
   logger.info('Vorkampf einer alten Verbindung verworfen', {
     attackerId,
     battleId: activeId,

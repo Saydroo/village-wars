@@ -46,6 +46,23 @@ test('Deploy ohne aktiven Kampf → battle:error', async () => {
     s.emit('battle:deploy_unit', { unit_type: 'militia', x: 5, y: 5 });
     const payload = await err;
     assert.ok(payload.message);
+    assert.equal(payload.code, 'no_active_battle', 'Code sagt dem Client: kein Kampf auf dem Server');
+  } finally {
+    s.disconnect();
+  }
+});
+
+test('Aufgeben ohne eigenen Kampf → battle:error no_active_battle (statt stillem Nichtstun)', async () => {
+  const p = await registerPlayer();
+  const s = await connectSocket(p.token);
+  try {
+    const errP = waitEvent(s, 'battle:error', 6000);
+    s.emit('battle:surrender');
+    const err = await errP;
+    assert.equal(err.code, 'no_active_battle');
+    const startErrP = waitEvent(s, 'battle:error', 6000);
+    s.emit('battle:start', { battle_id: '00000000-0000-0000-0000-000000000000' });
+    assert.equal((await startErrP).code, 'no_active_battle');
   } finally {
     s.disconnect();
   }
@@ -116,6 +133,7 @@ test('Deploy-Sperrzone: Deploy auf dem Rathaus → battle:error (Server lehnt ab
     sAtk.emit('battle:deploy_unit', { unit_type: 'militia', x: th.gx + 0.5, y: th.gy + 0.5 });
     const err = await errP;
     assert.match(err.message, /zu nah/i);
+    assert.equal(err.code, undefined, 'gewöhnlicher Fehler: kein Code, der Kampf läuft weiter');
 
     // Gegenprobe: dieselbe Einheit klar im Vorfeld (außerhalb der Zone) wird NICHT
     // abgelehnt — kein weiteres battle:error innerhalb des Fensters.
@@ -527,12 +545,19 @@ test('Zwei Verbindungen: neue ersetzt den Vorkampf der alten, späte Trennung de
     assert.notEqual(setupNew.battle_id, setupOld.battle_id);
     assert.deepEqual(newErrors, [], 'neue Verbindung bekommt kein „Es läuft bereits ein Kampf"');
     // Die alte Verbindung erfährt, dass ihr Vorkampf ersetzt wurde (kostenlos).
-    assert.match((await replacedP).message, /ersetzt/);
+    const replaced = await replacedP;
+    assert.match(replaced.message, /ersetzt/);
+    assert.equal(replaced.code, 'battle_replaced');
 
     // Die alte Verbindung kann den neuen Kampf nicht steuern.
     const oldStartErrP = waitEvent(sOld, 'battle:error', 6000);
     sOld.emit('battle:start', { battle_id: setupNew.battle_id });
-    assert.match((await oldStartErrP).message, /Kein aktiver Kampf/);
+    const oldStartErr = await oldStartErrP;
+    assert.match(oldStartErr.message, /Kein aktiver Kampf/);
+    assert.equal(oldStartErr.code, 'no_active_battle');
+    const oldSurrenderErrP = waitEvent(sOld, 'battle:error', 6000);
+    sOld.emit('battle:surrender');
+    assert.equal((await oldSurrenderErrP).code, 'no_active_battle', 'Aufgeben der alten trifft den neuen Kampf nicht');
     const oldRetreatP = waitEvent(sOld, 'battle:retreated', 6000);
     sOld.emit('battle:retreat');
     assert.equal((await oldRetreatP).outcome, 'none', 'Rückzug der alten Verbindung trifft den neuen Kampf nicht');
