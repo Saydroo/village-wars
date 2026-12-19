@@ -31,10 +31,16 @@ export interface WorldCamera {
   panHandlers: ReturnType<typeof PanResponder.create>['panHandlers'];
   /** Ref auf die Container-View — nötig, um auf Web das Mausrad zu binden. */
   containerRef: React.MutableRefObject<unknown>;
-  /** Bildschirm→Welt (für Tap-Erkennung), berücksichtigt Pan UND Zoom. */
+  /** Bildschirm→Welt (für Tap-Erkennung), berücksichtigt Pan UND Zoom (Live-Stand). */
   toWorld: (lx: number, ly: number) => { x: number; y: number };
-  /** Screen-Offset eines Weltpunkts (für Overlays wie aufsteigende Zahlen). */
+  /** Screen-Offset eines Weltpunkts (für Overlays wie aufsteigende Zahlen, Live-Stand). */
   worldToScreen: (wx: number, wy: number) => { x: number; y: number };
+  /** Live-Transform (base + pan, zoom) — auch zwischen zwei Renders aktuell. */
+  getTransform: () => CameraTransform;
+  /** Abo auf Pan/Zoom-Änderungen; liefert die Abmeldefunktion. Referenzstabil. */
+  subscribe: (listener: () => void) => () => void;
+  /** Änderungszähler der Kamera (Snapshot für useSyncExternalStore). Referenzstabil. */
+  getVersion: () => number;
 }
 
 interface Options {
@@ -55,13 +61,22 @@ interface Options {
    * die lockere EDGE_SLACK-Klemmung (z.B. Battle-Canvas).
    */
   containMargin?: number;
+  /**
+   * true (Standard, Dorf): jede Pan/Zoom-Bewegung rendert den Besitzer neu.
+   * false (Kampf): KEIN Neu-Render des Besitzers — nur Abonnenten (`subscribe`)
+   * werden benachrichtigt. Dort hängt allein die Kamera-Group (CameraGroup) am
+   * Abo; die Welt wird nicht pro Fingerbewegung neu aufgebaut. Auf dem Emulator
+   * gemessen kostete ein voller Kampf-Render 120–180 ms — bei jeder Fingerbewegung
+   * war der JS-Thread damit dauerhaft voll und das Ziehen kam ~1 s verspätet an.
+   */
+  renderOnMove?: boolean;
 }
 
 const TAP_SLOP = 8;
 /** Erlaubter Leerraum-Anteil hinter dem Dorfrand beim Pannen. */
 const EDGE_SLACK = 0.30;
 
-export function useWorldCamera({ base, onTap, wheelStep = 0.0016, viewport, world, containMargin }: Options): WorldCamera {
+export function useWorldCamera({ base, onTap, wheelStep = 0.0016, viewport, world, containMargin, renderOnMove = true }: Options): WorldCamera {
   const [, bump] = useReducer((n: number) => n + 1, 0);
 
   // Pan (Deviation von base) + Zoom — als Ref, damit Gesten ohne Re-Render laufen.
@@ -71,6 +86,49 @@ export function useWorldCamera({ base, onTap, wheelStep = 0.0016, viewport, worl
   const boundsRef = useRef({ viewport, world, containMargin });
   boundsRef.current = { viewport, world, containMargin };
   const containerRef = useRef<unknown>(null);
+  const renderOnMoveRef = useRef(renderOnMove);
+  renderOnMoveRef.current = renderOnMove;
+
+  // Abo-Mechanik + Live-Lesezugriff — EINMAL erzeugt, damit die Funktionen
+  // referenzstabil sind (useSyncExternalStore abonniert sonst pro Render neu).
+  const live = useMemo(() => {
+    const listeners = new Set<() => void>();
+    let version = 0;
+    const getTransform = (): CameraTransform => {
+      const b = baseRef.current;
+      const c = cam.current;
+      return { tx: b.x + c.panX, ty: b.y + c.panY, zoom: c.zoom };
+    };
+    return {
+      listeners,
+      getTransform,
+      getVersion: () => version,
+      subscribe: (listener: () => void) => {
+        listeners.add(listener);
+        return () => {
+          listeners.delete(listener);
+        };
+      },
+      notify: () => {
+        version += 1;
+        for (const l of listeners) l();
+      },
+      toWorld: (lx: number, ly: number) => {
+        const t = getTransform();
+        return { x: (lx - t.tx) / t.zoom, y: (ly - t.ty) / t.zoom };
+      },
+      worldToScreen: (wx: number, wy: number) => {
+        const t = getTransform();
+        return { x: t.tx + t.zoom * wx, y: t.ty + t.zoom * wy };
+      },
+    };
+  }, []);
+
+  /** Kamera hat sich bewegt: Abonnenten informieren, im Dorf-Modus neu rendern. */
+  const changed = () => {
+    live.notify();
+    if (renderOnMoveRef.current) bump();
+  };
 
   /**
    * Pan so begrenzen, dass der Dorfrand nicht weiter als EDGE_SLACK über den
@@ -126,7 +184,7 @@ export function useWorldCamera({ base, onTap, wheelStep = 0.0016, viewport, worl
     const res = zoomAround(t, cur.zoom, clampZoom(targetZoom), focus);
     const clamped = clampPan(res.cam.x - b.x, res.cam.y - b.y, res.zoom);
     cam.current = { panX: clamped.panX, panY: clamped.panY, zoom: res.zoom };
-    bump();
+    changed();
   };
 
   // --- Web: Mausrad, zentriert auf die Mausposition ---
@@ -185,7 +243,7 @@ export function useWorldCamera({ base, onTap, wheelStep = 0.0016, viewport, worl
           const clamped = clampPan(an.panX + (g.dx - an.gdx), an.panY + (g.dy - an.gdy), cam.current.zoom);
           cam.current.panX = clamped.panX;
           cam.current.panY = clamped.panY;
-          bump();
+          changed();
         },
         onPanResponderRelease: (e: GestureResponderEvent) => {
           if (moved.current < TAP_SLOP && !pinch.current.active) {
@@ -207,7 +265,12 @@ export function useWorldCamera({ base, onTap, wheelStep = 0.0016, viewport, worl
     transform: { tx, ty, zoom },
     panHandlers: pan.panHandlers,
     containerRef,
-    toWorld: (lx, ly) => ({ x: (lx - tx) / zoom, y: (ly - ty) / zoom }),
-    worldToScreen: (wx, wy) => ({ x: tx + zoom * wx, y: ty + zoom * wy }),
+    // Live statt Render-Stand: bei renderOnMove=false rendert der Besitzer beim
+    // Ziehen nicht neu — ein Tap muss trotzdem die AKTUELLE Kamera zurückrechnen.
+    toWorld: live.toWorld,
+    worldToScreen: live.worldToScreen,
+    getTransform: live.getTransform,
+    subscribe: live.subscribe,
+    getVersion: live.getVersion,
   };
 }

@@ -8,6 +8,7 @@ import { WallSprite } from '../../rendering/wallSprite';
 import { useHumanBuildingSprites } from '../../rendering/humanBuildingAssets';
 import { useHumanUnitSprites, selectUnitSprite, hasAnimatedClip } from '../../rendering/humanUnitAssets';
 import { useWorldCamera } from '../../rendering/useWorldCamera';
+import { CameraGroup } from '../../rendering/CameraGroup';
 import { Terrain } from '../../rendering/terrain';
 import {
   FloatingTextLayer,
@@ -72,6 +73,91 @@ function tapTileDiamond(gx: number, gy: number): string {
   return `M ${t.x} ${t.y} L ${r.x} ${r.y} L ${b.x} ${b.y} L ${l.x} ${l.y} Z`;
 }
 
+const BAR_W = 28;
+
+/**
+ * Eine Mauer im Kampf — memoisiert mit reinen Zahl-Props: Solange sie steht und
+ * nicht einstürzt (scale 1), überspringt React sie bei jedem Render komplett.
+ * Vorher entstanden pro Render frische transform-Arrays → JEDE sichtbare Mauer
+ * wurde im Skia-Baum neu gesetzt, obwohl sich nichts änderte.
+ */
+const BattleWallNode = React.memo(function BattleWallNode({
+  cx,
+  cy,
+  scale,
+  connection,
+}: {
+  cx: number;
+  cy: number;
+  scale: number;
+  connection: WallConnection;
+}): React.ReactElement {
+  return (
+    <Group transform={[{ scale }]} origin={vec(cx, cy)}>
+      <WallSprite cx={cx} cy={cy} connection={connection} />
+    </Group>
+  );
+});
+
+/**
+ * Ein Gebäude im Kampf (Sprite + HP-Balken) — memoisiert mit reinen Werten,
+ * damit unbeschädigte Gebäude bei Live-Updates/Animationstakten nicht neu
+ * abgeglichen werden. Inhalt unverändert zur vorherigen Inline-Fassung.
+ */
+const BattleBuildingNode = React.memo(function BattleBuildingNode({
+  type,
+  level,
+  maxLevel,
+  cx,
+  cy,
+  extraScale,
+  flash,
+  faction,
+  image,
+  imageAnchor,
+  alive,
+  ratio,
+}: {
+  type: string;
+  level: number;
+  maxLevel: number;
+  cx: number;
+  cy: number;
+  extraScale: number;
+  flash: number;
+  faction?: string;
+  image: React.ComponentProps<typeof BuildingSprite>['image'];
+  imageAnchor: React.ComponentProps<typeof BuildingSprite>['imageAnchor'];
+  alive: boolean;
+  ratio: number;
+}): React.ReactElement {
+  const barColor = ratio > 0.5 ? '#4ade80' : ratio > 0.25 ? '#ffd24a' : '#ff5a5a';
+  return (
+    <Group>
+      <BuildingSprite
+        type={type}
+        level={level}
+        maxLevel={maxLevel}
+        cx={cx}
+        cy={cy}
+        selected={false}
+        isUpgrading={false}
+        extraScale={extraScale}
+        flash={flash}
+        faction={faction}
+        image={image}
+        imageAnchor={imageAnchor}
+      />
+      {alive && ratio < 1 ? (
+        <Group>
+          <Rect x={cx - BAR_W / 2} y={cy - 34} width={BAR_W} height={4} color="#000000aa" />
+          <Rect x={cx - BAR_W / 2} y={cy - 34} width={BAR_W * ratio} height={4} color={barColor} />
+        </Group>
+      ) : null}
+    </Group>
+  );
+});
+
 export function BattleCanvas({
   width,
   height,
@@ -132,8 +218,38 @@ export function BattleCanvas({
     if (isDeployBlocked(zoneBuildingsRef.current, gx, gy, gridWidth, gridHeight)) return;
     onTapTile(gx, gy);
   };
-  const camera = useWorldCamera({ base, onTap: handleTap });
+  // renderOnMove=false: Ziehen/Zoomen rendert NICHT den ganzen Canvas neu, nur die
+  // CameraGroup (Abo). Taps/Schadenszahlen lesen die Kamera live (toWorld/worldToScreen).
+  const camera = useWorldCamera({ base, onTap: handleTap, renderOnMove: false });
   camApi.current = camera;
+
+  // Culling-Puffer (Bildschirm-Pixel) und Neuauswahl-Schwelle: Da Ziehen den Canvas
+  // nicht neu rendert, wird vorab ein Puffer um das Bild herum mitgezeichnet. Erst
+  // wenn die Kamera weiter als die Schwelle wandert (oder der Zoom sich spürbar
+  // ändert), wählt EIN Neu-Render die sichtbaren Gebäude neu aus — statt bei jeder
+  // Fingerbewegung. Im Kampf rendern Live-Updates ohnehin ~5×/s mit frischer Kamera.
+  const cullPad = Math.max(width, height) * 0.35;
+  const cullCam = useRef({ tx: 0, ty: 0, zoom: 1 });
+  const recullPx = useRef(cullPad * 0.6);
+  recullPx.current = cullPad * 0.6;
+  useEffect(
+    () =>
+      camera.subscribe(() => {
+        const t = camera.getTransform();
+        const c = cullCam.current;
+        if (
+          Math.abs(t.tx - c.tx) > recullPx.current ||
+          Math.abs(t.ty - c.ty) > recullPx.current ||
+          Math.abs(t.zoom - c.zoom) > c.zoom * 0.1
+        ) {
+          cullCam.current = t; // bis der Render den Stand übernimmt, nicht erneut auslösen
+          force();
+        }
+      }),
+    // camera.subscribe/getTransform sind referenzstabil (useWorldCamera).
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [camera.subscribe],
+  );
 
   const hpById = useMemo(() => {
     const m = new Map<string, { hp: number; max_hp: number; alive: boolean }>();
@@ -330,17 +446,19 @@ export function BattleCanvas({
   // veralteter Uhr (auf dem Emulator gemessen bis ~0,5 s) und überspringen kurze
   // Phasen wie das Lösen des Pfeils (200 ms). Fließende Effekte bleiben auf `now`.
   const clipNow = Date.now();
-  // Pan/Zoom aus der gemeinsamen Kamera; Screen-Shake additiv obendrauf.
-  const { tx: camTx, ty: camTy, zoom } = camera.transform;
-  const tx = camTx + shakeOffset.current.x;
-  const ty = camTy + shakeOffset.current.y;
-  const BAR_W = 28;
+  // Kamera-Stand DIESES Renders — nur fürs Culling. Die eigentliche Transform
+  // (inkl. Screen-Shake) setzt die CameraGroup, die beim Ziehen allein neu rendert.
+  const { tx, ty, zoom } = camera.getTransform();
+  cullCam.current = { tx, ty, zoom };
 
   // --- Off-Screen-Culling (Perf): nur Sichtbares zeichnen. Weltpunkt (gridToScreen,
   // VOR der Kamera) → Bildschirm = welt*zoom + (tx,ty), exakt wie worldToScreen.
   // Ränder in WELT-Einheiten (×zoom), großzügig nach OBEN, weil hohe Sprites
   // (Rathaus) weit über ihren Fußpunkt ragen und am Bildrand nicht wegspringen
-  // dürfen. Spart bei ~80 Gebäuden viele Skia-Knoten, wenn hineingezoomt ist. ---
+  // dürfen. Spart bei ~80 Gebäuden viele Skia-Knoten, wenn hineingezoomt ist.
+  // Dazu ein Bildschirm-Puffer CULL_PAD: Beim Ziehen wird NICHT neu gerendert,
+  // also muss das Gezeichnete auch ein Stück neben dem Bild schon da sein. Erst
+  // wenn die Kamera weiter als RECULL_PX wandert, wird neu ausgewählt (s. Abo). ---
   const CULL_SIDE = 140;
   const CULL_UP = 260;
   const CULL_DOWN = 160;
@@ -348,10 +466,10 @@ export function BattleCanvas({
     const sx = wx * zoom + tx;
     const sy = wy * zoom + ty;
     return (
-      sx < -CULL_SIDE * zoom ||
-      sx > width + CULL_SIDE * zoom ||
-      sy < -CULL_UP * zoom ||
-      sy > height + CULL_DOWN * zoom
+      sx < -CULL_SIDE * zoom - cullPad ||
+      sx > width + CULL_SIDE * zoom + cullPad ||
+      sy < -CULL_UP * zoom - cullPad ||
+      sy > height + CULL_DOWN * zoom + cullPad
     );
   };
 
@@ -387,39 +505,35 @@ export function BattleCanvas({
     if (b.building_type === 'wall') {
       if (!alive && cs === undefined) return null;
       return (
-        <Group key={b.id} transform={[{ scale: collapseScale(b.id) }]} origin={vec(c.x, c.y)}>
-          <WallSprite cx={c.x} cy={c.y} connection={wallConnById.get(b.id) ?? wallConnectionAt(isWallTile, b.gx, b.gy)} />
-        </Group>
+        <BattleWallNode
+          key={b.id}
+          cx={c.x}
+          cy={c.y}
+          scale={collapseScale(b.id)}
+          connection={wallConnById.get(b.id) ?? wallConnectionAt(isWallTile, b.gx, b.gy)}
+        />
       );
     }
     if (!alive && cs === undefined) {
       return <Circle key={b.id} cx={c.x} cy={c.y} r={6} color="#00000066" />;
     }
     const ratio = live ? Math.max(0, live.hp / live.max_hp) : 1;
-    const barColor = ratio > 0.5 ? '#4ade80' : ratio > 0.25 ? '#ffd24a' : '#ff5a5a';
     return (
-      <Group key={b.id}>
-        <BuildingSprite
-          type={b.building_type}
-          level={b.level}
-          maxLevel={maxLevelFor(b.building_type)}
-          cx={c.x}
-          cy={c.y}
-          selected={false}
-          isUpgrading={false}
-          extraScale={collapseScale(b.id)}
-          flash={flash.current.get(b.id) ?? 0}
-          faction={faction}
-          image={buildingSprites[b.building_type]?.image ?? null}
-          imageAnchor={buildingSprites[b.building_type]?.anchor}
-        />
-        {alive && ratio < 1 ? (
-          <Group>
-            <Rect x={c.x - BAR_W / 2} y={c.y - 34} width={BAR_W} height={4} color="#000000aa" />
-            <Rect x={c.x - BAR_W / 2} y={c.y - 34} width={BAR_W * ratio} height={4} color={barColor} />
-          </Group>
-        ) : null}
-      </Group>
+      <BattleBuildingNode
+        key={b.id}
+        type={b.building_type}
+        level={b.level}
+        maxLevel={maxLevelFor(b.building_type)}
+        cx={c.x}
+        cy={c.y}
+        extraScale={collapseScale(b.id)}
+        flash={flash.current.get(b.id) ?? 0}
+        faction={faction}
+        image={buildingSprites[b.building_type]?.image ?? null}
+        imageAnchor={buildingSprites[b.building_type]?.anchor}
+        alive={alive}
+        ratio={ratio}
+      />
     );
   };
 
@@ -495,8 +609,9 @@ export function BattleCanvas({
       style={{ width, height }}
     >
       <Canvas style={{ width, height }}>
-        {/* Kamera-Group: Pan (translate) → Zoom (scale); Sprites laden nicht neu. */}
-        <Group transform={[{ translateX: tx }, { translateY: ty }, { scale: zoom }]}>
+        {/* Kamera-Group: Pan (translate) → Zoom (scale) + Screen-Shake. Rendert beim
+            Ziehen ALLEIN neu (Abo auf die Kamera) — die Welt darin bleibt unberührt. */}
+        <CameraGroup camera={camera} offset={shakeOffset}>
           <Terrain gridWidth={gridWidth} gridHeight={gridHeight} variant="battle" clock={now} />
 
           {/* Rote Deploy-Sperrzone auf dem Boden (unter Gebäuden/Einheiten).
@@ -526,7 +641,7 @@ export function BattleCanvas({
 
           {/* Partikel in Welt-Koordinaten (teilen Kamera + Shake). */}
           <ParticleField particles={particles.snapshot()} clock={now} />
-        </Group>
+        </CameraGroup>
       </Canvas>
       <FloatingTextLayer items={floating.snapshot()} shadow={effects.floating_text.shadow} />
     </View>

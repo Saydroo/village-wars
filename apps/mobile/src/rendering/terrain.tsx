@@ -182,11 +182,43 @@ export function Terrain({ gridWidth, gridHeight, variant, clock = 0, tint }: Pro
     return items;
   }, [gridWidth, gridHeight, variant]);
 
+  // Statische Teile EINMAL als Element-Referenz bauen: `clock` ändert sich jeden
+  // Frame, aber nur der Shader braucht es. Gleiche Referenz → React überspringt
+  // Rand, Tönung, Kacheln und die ~70 Streudeko-Gruppen komplett (vorher wurden
+  // sie jeden Frame neu abgeglichen — auf dem Emulator ~50 ms je Kampf-Render).
+  const under = useMemo(
+    () => (
+      <>
+        {/* Tiefer Rand (erhöhtes Plateau). */}
+        <Path path={outer} color={pal.edge} />
+        <Path path={edge} color={pal.outer} />
+      </>
+    ),
+    [outer, edge, pal],
+  );
+  const over = useMemo(
+    () => (
+      <>
+        {/* Dorf-Theme-Skin: Boden-Tönung über die Hauptfläche (über Shader UND Verlauf). */}
+        {tint ? <Path path={field} color={tint} opacity={0.34} /> : null}
+        {/* Ohne Shader: Schachbrett-Kacheln als Iso-Hinweis. */}
+        {!groundEffect && <Path path={darkTiles} color={pal.tile} opacity={variant === 'grass' ? 0.1 : 0.12} />}
+        {/* Streudeko (Gras/Blumen/Kiesel). */}
+        {scatter.map((d, i) =>
+          d.kind === 'tuft' ? <Tuft key={`s${i}`} x={d.x} y={d.y} c={d.c} />
+            : d.kind === 'flower' ? <Flower key={`s${i}`} x={d.x} y={d.y} c={d.c} />
+              : <Pebble key={`s${i}`} x={d.x} y={d.y} c={d.c} />,
+        )}
+        {/* Rand-Dekoration (Bäume/Felsen). */}
+        {decos.map((d, i) => (d.kind === 'tree' ? <Tree key={`d${i}`} x={d.x} y={d.y} s={d.s} /> : <Rock key={`d${i}`} x={d.x} y={d.y} s={d.s} />))}
+      </>
+    ),
+    [tint, field, darkTiles, pal, variant, scatter, decos],
+  );
+
   return (
     <Group>
-      {/* Tiefer Rand (erhöhtes Plateau). */}
-      <Path path={outer} color={pal.edge} />
-      <Path path={edge} color={pal.outer} />
+      {under}
       {/* Hauptfläche: prozeduraler Boden-Shader (Fallback: Vertikal-Verlauf). */}
       <Path path={field}>
         {groundEffect ? (
@@ -195,18 +227,7 @@ export function Terrain({ gridWidth, gridHeight, variant, clock = 0, tint }: Pro
           <LinearGradient start={vec(top.x, top.y)} end={vec(bottom.x, bottom.y)} colors={[pal.top, pal.bottom]} />
         )}
       </Path>
-      {/* Dorf-Theme-Skin: Boden-Tönung über die Hauptfläche (über Shader UND Verlauf). */}
-      {tint ? <Path path={field} color={tint} opacity={0.34} /> : null}
-      {/* Ohne Shader: Schachbrett-Kacheln als Iso-Hinweis. */}
-      {!groundEffect && <Path path={darkTiles} color={pal.tile} opacity={variant === 'grass' ? 0.1 : 0.12} />}
-      {/* Streudeko (Gras/Blumen/Kiesel). */}
-      {scatter.map((d, i) =>
-        d.kind === 'tuft' ? <Tuft key={`s${i}`} x={d.x} y={d.y} c={d.c} />
-          : d.kind === 'flower' ? <Flower key={`s${i}`} x={d.x} y={d.y} c={d.c} />
-            : <Pebble key={`s${i}`} x={d.x} y={d.y} c={d.c} />,
-      )}
-      {/* Rand-Dekoration (Bäume/Felsen). */}
-      {decos.map((d, i) => (d.kind === 'tree' ? <Tree key={`d${i}`} x={d.x} y={d.y} s={d.s} /> : <Rock key={`d${i}`} x={d.x} y={d.y} s={d.s} />))}
+      {over}
     </Group>
   );
 }

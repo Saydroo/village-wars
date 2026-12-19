@@ -1,5 +1,5 @@
 import React from 'react';
-import { Circle, Group, vec } from '@shopify/react-native-skia';
+import { Picture, Skia, createPicture, type SkColor, type SkPaint } from '@shopify/react-native-skia';
 import type { Particle } from './particles';
 
 /**
@@ -7,6 +7,13 @@ import type { Particle } from './particles';
  * Ellipsen) — GPU-günstig, keine teuren Pfade. Wird INNERHALB der bestehenden
  * Canvas-Group (Welt-Koordinaten) gerendert, damit Partikel die Kamera-Transform
  * teilen. Münzen wirken durch horizontale Stauchung 3D (Spec 4).
+ *
+ * RENDER-PERFORMANCE: Alle Partikel werden direkt in EIN SkPicture gezeichnet
+ * (ein einziger Skia-Knoten), statt pro Partikel eigene <Circle>/<Group>-Elemente
+ * zu erzeugen. Bei bis zu 200 Partikeln (particle_cap) kostete der Abgleich dieser
+ * Elemente auf dem Emulator ~50 ms pro Kampf-Render. Optik identisch zur
+ * deklarativen Fassung: Farbe × opacity, Kantenglättung an, Münz-Stauchung um den
+ * Partikelmittelpunkt.
  */
 interface Props {
   particles: readonly Particle[];
@@ -14,27 +21,57 @@ interface Props {
   clock: number;
 }
 
-export function ParticleField({ particles, clock }: Props): React.ReactElement {
-  return (
-    <Group>
-      {particles.map((p, i) => {
-        const opacity = Math.max(0, Math.min(1, p.life));
-        if (p.type === 'coin') {
-          const squash = Math.abs(Math.sin(clock / 100 + p.spin));
-          return (
-            <Group key={i} transform={[{ scaleX: Math.max(0.15, squash) }]} origin={vec(p.x, p.y)}>
-              <Circle cx={p.x} cy={p.y} r={p.size} color={p.color} opacity={opacity} />
-              {/* Kleine weiße Glanzstelle oben links. */}
-              <Circle cx={p.x - p.size * 0.3} cy={p.y - p.size * 0.3} r={p.size * 0.3} color="#ffffff" opacity={opacity * 0.7} />
-            </Group>
-          );
-        }
-        if (p.type === 'smoke') {
-          // Rauch: weicher, größer werdend, schneller verblassend.
-          return <Circle key={i} cx={p.x} cy={p.y} r={p.size * (1.6 - p.life * 0.6)} color={p.color} opacity={opacity * 0.5} />;
-        }
-        return <Circle key={i} cx={p.x} cy={p.y} r={p.size} color={p.color} opacity={opacity} />;
-      })}
-    </Group>
-  );
+/** Großzügige Aufzeichnungsgrenze in Welt-Koordinaten (Partikel liegen im Grid). */
+const BOUNDS = Skia.XYWHRect(-4000, -4000, 8000, 8000);
+const WHITE = Skia.Color('#ffffff');
+/** Farb-Parse-Cache: Partikel nutzen eine Handvoll fester Preset-Farben. */
+const colorCache = new Map<string, SkColor>();
+function colorOf(c: string): SkColor {
+  let v = colorCache.get(c);
+  if (!v) {
+    v = Skia.Color(c);
+    colorCache.set(c, v);
+  }
+  return v;
+}
+
+/** Farbe setzen und deren Alpha mit `opacity` multiplizieren (wie das opacity-Prop). */
+function setPaint(paint: SkPaint, color: SkColor, opacity: number): void {
+  paint.setColor(color);
+  paint.setAlphaf(color[3]! * opacity);
+}
+
+export function ParticleField({ particles, clock }: Props): React.ReactElement | null {
+  if (particles.length === 0) return null;
+  const picture = createPicture((canvas) => {
+    const paint = Skia.Paint();
+    paint.setAntiAlias(true);
+    for (const p of particles) {
+      const opacity = Math.max(0, Math.min(1, p.life));
+      if (p.type === 'coin') {
+        const squash = Math.max(0.15, Math.abs(Math.sin(clock / 100 + p.spin)));
+        canvas.save();
+        // Wie <Group transform={[{ scaleX }]} origin={(x,y)}>: um den Mittelpunkt stauchen.
+        canvas.translate(p.x, p.y);
+        canvas.scale(squash, 1);
+        canvas.translate(-p.x, -p.y);
+        setPaint(paint, colorOf(p.color), opacity);
+        canvas.drawCircle(p.x, p.y, p.size, paint);
+        // Kleine weiße Glanzstelle oben links.
+        setPaint(paint, WHITE, opacity * 0.7);
+        canvas.drawCircle(p.x - p.size * 0.3, p.y - p.size * 0.3, p.size * 0.3, paint);
+        canvas.restore();
+        continue;
+      }
+      if (p.type === 'smoke') {
+        // Rauch: weicher, größer werdend, schneller verblassend.
+        setPaint(paint, colorOf(p.color), opacity * 0.5);
+        canvas.drawCircle(p.x, p.y, p.size * (1.6 - p.life * 0.6), paint);
+        continue;
+      }
+      setPaint(paint, colorOf(p.color), opacity);
+      canvas.drawCircle(p.x, p.y, p.size, paint);
+    }
+  }, BOUNDS);
+  return <Picture picture={picture} />;
 }
