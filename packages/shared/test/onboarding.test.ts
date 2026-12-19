@@ -24,11 +24,21 @@ function cfg(): GameConfig {
   } as unknown as GameConfig;
 }
 
+/**
+ * Schritt an Index `i` — scheitert laut, falls er fehlt. Unter
+ * `noUncheckedIndexedAccess` ist `steps[i]` sonst `OnboardingStepDef | undefined`.
+ */
+function stepAt(steps: OnboardingStepDef[], i: number): OnboardingStepDef {
+  const step = steps[i];
+  assert.ok(step, `Onboarding-Schritt ${i} fehlt`);
+  return step;
+}
+
 test('getOnboardingSteps gibt alle 5 Schritte in Reihenfolge zurück', () => {
   const steps = getOnboardingSteps(cfg());
   assert.equal(steps.length, 5);
-  assert.equal(steps[0].id, 'welcome');
-  assert.equal(steps[4].id, 'join_clan');
+  assert.equal(stepAt(steps, 0).id, 'welcome');
+  assert.equal(stepAt(steps, 4).id, 'join_clan');
 });
 
 test('getOnboardingSteps: ohne onboarding-Config → leeres Array', () => {
@@ -79,7 +89,7 @@ test('activeStepIndex: über-Anzahl (Defensive) → null', () => {
 test('buildOnboardingStepView: aktiver, erfüllter Schritt', () => {
   const steps = getOnboardingSteps(cfg());
   // claimedSteps=1 → Index 1 (build_first) ist aktiv; value 3 >= target 2 → complete
-  const view = buildOnboardingStepView(steps[1], 1, 3, 1);
+  const view = buildOnboardingStepView(stepAt(steps, 1), 1, 3, 1);
   assert.equal(view.id, 'build_first');
   assert.equal(view.value, 3);
   assert.equal(view.complete, true);
@@ -90,7 +100,7 @@ test('buildOnboardingStepView: aktiver, erfüllter Schritt', () => {
 test('buildOnboardingStepView: bereits abgeholter Schritt (claimed, nicht aktiv)', () => {
   const steps = getOnboardingSteps(cfg());
   // claimedSteps=2 → Index 0 ist abgeholt
-  const view = buildOnboardingStepView(steps[0], 0, 0, 2);
+  const view = buildOnboardingStepView(stepAt(steps, 0), 0, 0, 2);
   assert.equal(view.claimed, true);
   assert.equal(view.active, false);
 });
@@ -98,7 +108,7 @@ test('buildOnboardingStepView: bereits abgeholter Schritt (claimed, nicht aktiv)
 test('buildOnboardingStepView: zukünftiger, nicht erfüllter Schritt', () => {
   const steps = getOnboardingSteps(cfg());
   // claimedSteps=0 → Index 3 ist weder aktiv noch abgeholt; value 0 < target 1
-  const view = buildOnboardingStepView(steps[3], 3, 0, 0);
+  const view = buildOnboardingStepView(stepAt(steps, 3), 3, 0, 0);
   assert.equal(view.claimed, false);
   assert.equal(view.active, false);
   assert.equal(view.complete, false);
@@ -106,6 +116,6 @@ test('buildOnboardingStepView: zukünftiger, nicht erfüllter Schritt', () => {
 
 test('buildOnboardingStepView reicht die Belohnung durch', () => {
   const steps = getOnboardingSteps(cfg());
-  const view = buildOnboardingStepView(steps[0], 0, 0, 0);
+  const view = buildOnboardingStepView(stepAt(steps, 0), 0, 0, 0);
   assert.deepEqual(view.reward, { wood: 1000, gems: 5 });
 });
