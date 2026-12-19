@@ -23,6 +23,8 @@ interface QueueEntry {
   trophies: number;
   joinedAt: number;
   onMatched: (outcome: MatchOutcome) => void;
+  /** Verbindung (Socket-ID), die die Suche gestartet hat. */
+  ownerId: string | null;
 }
 
 const online = new Map<string, { trophies: number; sockets: number }>();
@@ -53,7 +55,9 @@ export function setPlayerOffline(playerId: string): void {
   if (!cur) return;
   cur.sockets -= 1;
   if (cur.sockets <= 0) online.delete(playerId);
-  queue.delete(playerId);
+  // Die Warteschlange räumt der Disconnect-Handler per leaveQueue(playerId, socketId):
+  // hier pauschal zu löschen, beendete die Suche einer NEUEN Verbindung, wenn der
+  // alte Socket erst spät (Ping-Timeout) als getrennt erkannt wird.
 }
 
 export function markAttackStart(playerId: string): void {
@@ -67,12 +71,22 @@ export function joinQueue(
   playerId: string,
   trophies: number,
   onMatched: (outcome: MatchOutcome) => void,
+  ownerId: string | null = null,
 ): void {
-  queue.set(playerId, { playerId, trophies, joinedAt: Date.now(), onMatched });
+  queue.set(playerId, { playerId, trophies, joinedAt: Date.now(), onMatched, ownerId });
 }
 
-export function leaveQueue(playerId: string): void {
+/**
+ * Nimmt den Spieler aus der Warteschlange. Mit `ownerId` nur, wenn die Suche von
+ * dieser Verbindung stammt (eine neuere Verbindung desselben Spielers sucht
+ * sonst ungestört weiter). Liefert, ob ein Eintrag entfernt wurde.
+ */
+export function leaveQueue(playerId: string, ownerId?: string): boolean {
+  const entry = queue.get(playerId);
+  if (!entry) return false;
+  if (ownerId !== undefined && entry.ownerId !== ownerId) return false;
   queue.delete(playerId);
+  return true;
 }
 
 export function isQueued(playerId: string): boolean {

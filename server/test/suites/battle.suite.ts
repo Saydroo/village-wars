@@ -9,6 +9,7 @@ import {
   sql,
   type ClientSocket,
 } from '../harness';
+import { pool } from '../../src/db/pool';
 
 /**
  * Live-Kampf über Socket.io (Phase 3) — die einzige Schicht, die das REST-E2E nicht
@@ -400,3 +401,325 @@ test('battle:retreat ohne Kampf (auch während der Suche) → outcome none, Such
     sDef?.disconnect();
   }
 });
+
+// --- Session-Lebenszyklus: Disconnect, mehrere Verbindungen, Abbruch-Races -----
+
+/** Anzahl battles-Zeilen des Angreifers (optional mit bestimmtem Ergebnis). */
+async function battleRows(attackerId: string): Promise<Array<{ result: string }>> {
+  return sql<{ result: string }>(`SELECT result FROM battles WHERE attacker_id = $1`, [attackerId]);
+}
+
+/** Pollt, bis der Angreifer genau `n` battles-Zeilen hat (Persistenz läuft asynchron). */
+async function waitForBattleRows(attackerId: string, n: number): Promise<Array<{ result: string }>> {
+  let rows: Array<{ result: string }> = [];
+  for (let i = 0; i < 50; i++) {
+    rows = await battleRows(attackerId);
+    if (rows.length >= n) return rows;
+    await sleep(100);
+  }
+  return rows;
+}
+
+test('Disconnect im Vorkampf (App gekillt) → kostenlos verworfen, neue Verbindung greift sofort an', async () => {
+  const defender = await registerPlayer();
+  const attacker = await registerPlayer();
+  await sql(`UPDATE players SET trophies = 1000 WHERE id = ANY($1::uuid[])`, [[defender.id, attacker.id]]);
+  await giveUnits(attacker.id, 'militia', 10);
+
+  const sDef = await connectSocket(defender.token);
+  const sAtk1 = await connectSocket(attacker.token);
+  let sAtk2: ClientSocket | null = null;
+  try {
+    // Vorkampf: gematcht, Gegnerdorf sichtbar, kein battle:start.
+    const setup1P = waitEvent(sAtk1, 'battle:setup', 15000);
+    sAtk1.emit('matchmaking:join');
+    const setup1 = await setup1P;
+
+    // App wird gekillt: Verbindung weg, ohne battle:retreat.
+    sAtk1.disconnect();
+    await sleep(400);
+
+    // Nichts verbucht: früher wurde das als Aufgabe gewertet (Trophäen weg,
+    // battles-Zeile defender_win).
+    assert.equal(await trophiesOf(attacker.id), 1000, 'Angreifer-Trophäen unverändert');
+    assert.equal(await trophiesOf(defender.id), 1000, 'Verteidiger-Trophäen unverändert');
+    assert.equal((await battleRows(attacker.id)).length, 0, 'keine battles-Zeile');
+    const [units] = await sql<{ quantity: number }>(
+      `SELECT quantity FROM units WHERE player_id = $1 AND unit_type = 'militia'`,
+      [attacker.id],
+    );
+    assert.equal(Number(units?.quantity), 10, 'Truppen unverbraucht');
+    assert.equal(await attackQuestProgress(attacker.id), 0, 'kein Angriff für die Tagesquest');
+
+    // Neue Verbindung (App neu gestartet): Suche klappt sofort.
+    sAtk2 = await connectSocket(attacker.token);
+    const errors: string[] = [];
+    sAtk2.on('battle:error', (e: { message: string }) => errors.push(e.message));
+    const searchingP = waitEvent(sAtk2, 'matchmaking:searching', 6000);
+    const setup2P = waitEvent(sAtk2, 'battle:setup', 15000);
+    sAtk2.emit('matchmaking:join');
+    await searchingP;
+    const setup2 = await setup2P;
+    assert.notEqual(setup2.battle_id, setup1.battle_id);
+    assert.deepEqual(errors, [], 'kein „Es läuft bereits ein Kampf"');
+
+    const retreatedP = waitEvent(sAtk2, 'battle:retreated', 6000);
+    sAtk2.emit('battle:retreat');
+    assert.equal((await retreatedP).outcome, 'discarded');
+  } finally {
+    sAtk1.disconnect();
+    sAtk2?.disconnect();
+    sDef.disconnect();
+  }
+});
+
+test('Disconnect nach Kampfstart zählt weiter als Aufgabe (defender_win, Trophäen weg)', async () => {
+  const defender = await registerPlayer();
+  const attacker = await registerPlayer();
+  await sql(`UPDATE players SET trophies = 1000 WHERE id = ANY($1::uuid[])`, [[defender.id, attacker.id]]);
+
+  const sDef = await connectSocket(defender.token);
+  const sAtk = await connectSocket(attacker.token);
+  try {
+    const setupP = waitEvent(sAtk, 'battle:setup', 15000);
+    sAtk.emit('matchmaking:join');
+    const setup = await setupP;
+    const updateP = waitEvent(sAtk, 'battle:state_update', 6000);
+    sAtk.emit('battle:start', { battle_id: setup.battle_id });
+    await updateP; // Tick-Loop läuft → Kampf hat begonnen
+
+    sAtk.disconnect();
+    const rows = await waitForBattleRows(attacker.id, 1);
+    assert.equal(rows.length, 1);
+    assert.equal(rows[0]?.result, 'defender_win');
+    assert.ok((await trophiesOf(attacker.id)) < 1000, 'begonnener Kampf kostet Trophäen');
+  } finally {
+    sAtk.disconnect();
+    sDef.disconnect();
+  }
+});
+
+test('Zwei Verbindungen: neue ersetzt den Vorkampf der alten, späte Trennung der alten lässt den neuen Kampf stehen', async () => {
+  const defender = await registerPlayer();
+  const attacker = await registerPlayer();
+  await sql(`UPDATE players SET trophies = 1000 WHERE id = ANY($1::uuid[])`, [[defender.id, attacker.id]]);
+
+  const sDef = await connectSocket(defender.token);
+  const sOld = await connectSocket(attacker.token);
+  let sNew: ClientSocket | null = null;
+  try {
+    // Alte Verbindung steht im Vorkampf.
+    const setupOldP = waitEvent(sOld, 'battle:setup', 15000);
+    sOld.emit('matchmaking:join');
+    const setupOld = await setupOldP;
+
+    // App-Neustart: neue Verbindung, der alte Socket ist serverseitig noch "da"
+    // (Ping-Timeout erst nach ~45 s). Die Suche darf NICHT blockiert sein.
+    sNew = await connectSocket(attacker.token);
+    const newErrors: string[] = [];
+    sNew.on('battle:error', (e: { message: string }) => newErrors.push(e.message));
+    const replacedP = waitEvent(sOld, 'battle:error', 6000);
+    const searchingP = waitEvent(sNew, 'matchmaking:searching', 6000);
+    const setupNewP = waitEvent(sNew, 'battle:setup', 15000);
+    sNew.emit('matchmaking:join');
+    await searchingP;
+    const setupNew = await setupNewP;
+    assert.notEqual(setupNew.battle_id, setupOld.battle_id);
+    assert.deepEqual(newErrors, [], 'neue Verbindung bekommt kein „Es läuft bereits ein Kampf"');
+    // Die alte Verbindung erfährt, dass ihr Vorkampf ersetzt wurde (kostenlos).
+    assert.match((await replacedP).message, /ersetzt/);
+
+    // Die alte Verbindung kann den neuen Kampf nicht steuern.
+    const oldStartErrP = waitEvent(sOld, 'battle:error', 6000);
+    sOld.emit('battle:start', { battle_id: setupNew.battle_id });
+    assert.match((await oldStartErrP).message, /Kein aktiver Kampf/);
+    const oldRetreatP = waitEvent(sOld, 'battle:retreated', 6000);
+    sOld.emit('battle:retreat');
+    assert.equal((await oldRetreatP).outcome, 'none', 'Rückzug der alten Verbindung trifft den neuen Kampf nicht');
+
+    // Jetzt wird der alte Socket (spät) als getrennt erkannt.
+    let newEnded = false;
+    sNew.on('battle:ended', () => {
+      newEnded = true;
+    });
+    sOld.disconnect();
+    await sleep(400);
+    assert.equal(newEnded, false, 'Trennung der alten Verbindung beendet den neuen Kampf nicht');
+    assert.equal((await battleRows(attacker.id)).length, 0, 'nichts verbucht');
+    assert.equal(await trophiesOf(attacker.id), 1000);
+
+    // Der neue Kampf lebt: Start → Zustands-Updates kommen bei der neuen Verbindung an.
+    const updateP = waitEvent(sNew, 'battle:state_update', 6000);
+    sNew.emit('battle:start', { battle_id: setupNew.battle_id });
+    await updateP;
+    assert.deepEqual(newErrors, []);
+
+    // Aufräumen: Aufgabe → genau EIN battles-Eintrag (der neue Kampf).
+    const endedP = waitEvent(sNew, 'battle:ended', 6000);
+    sNew.emit('battle:surrender');
+    assert.equal((await endedP).result, 'defender_win');
+    assert.equal((await waitForBattleRows(attacker.id, 1)).length, 1);
+  } finally {
+    sOld.disconnect();
+    sNew?.disconnect();
+    sDef.disconnect();
+  }
+});
+
+test('Zwei Verbindungen: begonnener Kampf der alten blockiert die neue, bis die alte trennt (dann Aufgabe)', async () => {
+  const defender = await registerPlayer();
+  const attacker = await registerPlayer();
+  await sql(`UPDATE players SET trophies = 1000 WHERE id = ANY($1::uuid[])`, [[defender.id, attacker.id]]);
+
+  const sDef = await connectSocket(defender.token);
+  const sOld = await connectSocket(attacker.token);
+  let sNew: ClientSocket | null = null;
+  try {
+    const setupP = waitEvent(sOld, 'battle:setup', 15000);
+    sOld.emit('matchmaking:join');
+    const setup = await setupP;
+    const updateP = waitEvent(sOld, 'battle:state_update', 6000);
+    sOld.emit('battle:start', { battle_id: setup.battle_id });
+    await updateP; // begonnen
+
+    // Ein laufender Kampf lässt sich NICHT per Neuverbindung folgenlos abbrechen.
+    sNew = await connectSocket(attacker.token);
+    const errP = waitEvent(sNew, 'battle:error', 6000);
+    sNew.emit('matchmaking:join');
+    assert.match((await errP).message, /bereits ein Kampf/);
+
+    // Alte Verbindung trennt → Aufgabe wie bisher; danach ist die neue frei.
+    sOld.disconnect();
+    const rows = await waitForBattleRows(attacker.id, 1);
+    assert.equal(rows[0]?.result, 'defender_win');
+    const searchingP = waitEvent(sNew, 'matchmaking:searching', 6000);
+    const setupNewP = waitEvent(sNew, 'battle:setup', 15000);
+    sNew.emit('matchmaking:join');
+    await searchingP;
+    await setupNewP;
+    const retreatedP = waitEvent(sNew, 'battle:retreated', 6000);
+    sNew.emit('battle:retreat');
+    assert.equal((await retreatedP).outcome, 'discarded');
+  } finally {
+    sOld.disconnect();
+    sNew?.disconnect();
+    sDef.disconnect();
+  }
+});
+
+test('Zwei Verbindungen: späte Trennung der alten beendet die Suche der neuen nicht', async () => {
+  const defender = await registerPlayer();
+  const attacker = await registerPlayer();
+  // Eigene Trophäen-Spanne: solange der Verteidiger offline ist, findet niemand jemanden.
+  await sql(`UPDATE players SET trophies = 7000 WHERE id = ANY($1::uuid[])`, [[defender.id, attacker.id]]);
+
+  const sOld = await connectSocket(attacker.token);
+  let sNew: ClientSocket | null = null;
+  let sDef: ClientSocket | null = null;
+  try {
+    const searchingOldP = waitEvent(sOld, 'matchmaking:searching', 6000);
+    sOld.emit('matchmaking:join');
+    await searchingOldP;
+
+    sNew = await connectSocket(attacker.token);
+    const searchingNewP = waitEvent(sNew, 'matchmaking:searching', 6000);
+    sNew.emit('matchmaking:join');
+    await searchingNewP;
+
+    // Alter Socket wird spät als getrennt erkannt — die Suche der neuen bleibt.
+    sOld.disconnect();
+    await sleep(300);
+
+    // Passender Gegner kommt online → die neue Verbindung wird gematcht.
+    const setupP = waitEvent(sNew, 'battle:setup', 6000);
+    sDef = await connectSocket(defender.token);
+    const setup = await setupP;
+    assert.ok(setup.battle_id);
+    const retreatedP = waitEvent(sNew, 'battle:retreated', 6000);
+    sNew.emit('battle:retreat');
+    assert.equal((await retreatedP).outcome, 'discarded');
+  } finally {
+    sOld.disconnect();
+    sNew?.disconnect();
+    sDef?.disconnect();
+  }
+});
+
+/**
+ * Hält prepareBattle deterministisch an: settlePlayerResources nimmt
+ * `SELECT … FOR UPDATE` auf die Spielerzeile des Angreifers und wartet, solange
+ * der Test die Zeile in einer offenen Transaktion sperrt.
+ */
+async function lockPlayerRow(playerId: string): Promise<() => Promise<void>> {
+  const client = await pool.connect();
+  await client.query('BEGIN');
+  await client.query(`SELECT id FROM players WHERE id = $1 FOR UPDATE`, [playerId]);
+  return async () => {
+    await client.query('COMMIT');
+    client.release();
+  };
+}
+
+/** Wartet, bis eine Server-Query auf eine Zeilensperre wartet (= prepareBattle hängt). */
+async function waitForLockWaiter(): Promise<void> {
+  for (let i = 0; i < 80; i++) {
+    const [row] = await sql<{ n: number }>(
+      `SELECT count(*)::int AS n FROM pg_stat_activity
+        WHERE datname = current_database() AND wait_event_type = 'Lock'`,
+    );
+    if (Number(row?.n) > 0) return;
+    await sleep(100);
+  }
+  throw new Error('prepareBattle hat die gesperrte Spielerzeile nie erreicht');
+}
+
+for (const abort of ['battle:retreat', 'matchmaking:cancel'] as const) {
+  test(`Abbruch (${abort}) während prepareBattle → Session wird verworfen statt liegenzubleiben`, async () => {
+    const defender = await registerPlayer();
+    const attacker = await registerPlayer();
+    await sql(`UPDATE players SET trophies = 6000 WHERE id = ANY($1::uuid[])`, [[defender.id, attacker.id]]);
+
+    const sDef = await connectSocket(defender.token);
+    const sAtk = await connectSocket(attacker.token);
+    let setups = 0;
+    sAtk.on('battle:setup', () => {
+      setups += 1;
+    });
+    const errors: string[] = [];
+    sAtk.on('battle:error', (e: { message: string }) => errors.push(e.message));
+    try {
+      const unlock = await lockPlayerRow(attacker.id);
+      try {
+        const searchingP = waitEvent(sAtk, 'matchmaking:searching', 6000);
+        sAtk.emit('matchmaking:join');
+        await searchingP;
+        await waitForLockWaiter(); // gematcht, prepareBattle wartet auf die Sperre
+
+        const ackP = waitEvent(sAtk, abort === 'battle:retreat' ? 'battle:retreated' : 'matchmaking:cancelled', 6000);
+        sAtk.emit(abort);
+        const ack = await ackP;
+        if (abort === 'battle:retreat') assert.equal(ack.outcome, 'none', 'Session existiert noch nicht');
+      } finally {
+        await unlock(); // prepareBattle läuft jetzt zu Ende
+      }
+      await sleep(600);
+      assert.equal(setups, 0, 'nach dem Abbruch darf kein battle:setup mehr kommen');
+
+      // Keine liegengebliebene Session: neue Suche klappt sofort.
+      const searching2P = waitEvent(sAtk, 'matchmaking:searching', 6000);
+      const setup2P = waitEvent(sAtk, 'battle:setup', 15000);
+      sAtk.emit('matchmaking:join');
+      await searching2P;
+      await setup2P;
+      assert.deepEqual(errors, [], 'kein „Es läuft bereits ein Kampf"');
+      const retreatedP = waitEvent(sAtk, 'battle:retreated', 6000);
+      sAtk.emit('battle:retreat');
+      assert.equal((await retreatedP).outcome, 'discarded');
+      assert.equal((await battleRows(attacker.id)).length, 0);
+      assert.equal(await trophiesOf(attacker.id), 6000);
+    } finally {
+      sAtk.disconnect();
+      sDef.disconnect();
+    }
+  });
+}

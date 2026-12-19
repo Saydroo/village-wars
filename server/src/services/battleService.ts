@@ -25,7 +25,7 @@ import { incrementQuestProgress } from './questService';
 import { setHeroRegenAfterBattle, loadHeroForBattle } from './heroService';
 import { addSeasonPassXp } from './seasonPassService';
 import { logger } from '../logger';
-import { notFound } from '../utils/httpError';
+import { conflict, notFound } from '../utils/httpError';
 import { mapBattle, BATTLE_COLUMNS } from './mappers';
 import { getReadyArmyMap, consumeUnits } from './unitService';
 import { settlePlayerResources } from './resourceService';
@@ -78,6 +78,12 @@ interface BattleSession {
   friendly: boolean;
   /** Deploy-Schlüssel des einsatzbereiten Helden (Roadmap P6), sonst null. */
   heroUnitType: string | null;
+  /**
+   * Verbindung (Socket-ID), die den Kampf erzeugt hat und als einzige steuert.
+   * Ein Disconnect räumt nur Sessions des eigenen Sockets ab — nie den Kampf
+   * einer neueren Verbindung desselben Spielers.
+   */
+  ownerId: string | null;
 }
 
 const sessions = new Map<string, BattleSession>();
@@ -180,7 +186,9 @@ export interface PreparedBattle {
 /**
  * Erstellt eine Kampf-Session (Verteidiger = echter Spieler oder Bot) und liefert
  * das Setup für den Client. Startet noch nicht den Tick-Loop (das passiert beim
- * Socket-Join / battle:start).
+ * Socket-Join / battle:start). `ownerId` bindet die Session an die erzeugende
+ * Verbindung (Socket-ID). Hat der Angreifer beim Registrieren schon einen Kampf,
+ * gilt die Regel von {@link claimBattleSlot} (sonst 409 „Es läuft bereits ein Kampf").
  */
 export async function prepareBattle(
   attackerId: string,
@@ -188,6 +196,7 @@ export async function prepareBattle(
   emit: Emit,
   warContext: WarContext | null = null,
   friendly = false,
+  ownerId: string | null = null,
 ): Promise<PreparedBattle> {
   const config = getGameConfig();
 
@@ -265,7 +274,12 @@ export async function prepareBattle(
     warContext,
     friendly,
     heroUnitType: hero ? hero.unit_type : null,
+    ownerId,
   };
+  // Nach den awaits erneut prüfen: während der Vorbereitung kann eine andere
+  // Vorbereitung desselben Spielers fertig geworden sein. Höchstens ein Kampf je
+  // Angreifer — eine überzählige Session würde nie aufgeräumt.
+  if (!claimBattleSlot(attackerId, ownerId)) throw conflict('Es läuft bereits ein Kampf');
   sessions.set(battleId, session);
   attackerBattle.set(attackerId, battleId);
   // Quest-Fortschritt „Angriffe" zählt erst beim echten Kampfstart (startBattleLoop):
@@ -295,6 +309,51 @@ export function getSession(battleId: string): BattleSession | undefined {
 
 export function getActiveBattleId(attackerId: string): string | undefined {
   return attackerBattle.get(attackerId);
+}
+
+/**
+ * Aktiver Kampf des Angreifers, aber nur, wenn ihn die Verbindung `ownerId`
+ * erzeugt hat. Steuer-Events (Start, Deploy, Aufgabe, Rückzug) und der Disconnect
+ * wirken nur auf diese eigene Session.
+ */
+export function getOwnedBattleId(attackerId: string, ownerId: string): string | undefined {
+  const battleId = attackerBattle.get(attackerId);
+  if (!battleId) return undefined;
+  return sessions.get(battleId)?.ownerId === ownerId ? battleId : undefined;
+}
+
+/**
+ * Macht den Kampf-Platz des Angreifers für die Verbindung `ownerId` frei
+ * (höchstens ein Kampf je Spieler). Liefert false, wenn bereits ein Kampf läuft,
+ * der bleiben muss:
+ *   - kein Kampf → frei;
+ *   - eigene Session (gleicher Socket) → belegt („Es läuft bereits ein Kampf");
+ *   - Session einer ANDEREN Verbindung, nie begonnen → wird kostenlos verworfen
+ *     (wie battle:retreat), damit nach einem App-Neustart nicht bis zum
+ *     Ping-Timeout des alten Sockets jede Suche scheitert. Kein Vorteil gegenüber
+ *     einem Rückzug: der wäre ebenfalls kostenlos. Die alte Verbindung erfährt es
+ *     per battle:error (falls sie noch lebt, z. B. zweites Gerät);
+ *   - begonnener bzw. schon abschließender Kampf einer anderen Verbindung → belegt
+ *     (sonst ließe sich ein laufender Kampf per Neuverbindung folgenlos abbrechen).
+ */
+export function claimBattleSlot(attackerId: string, ownerId: string | null): boolean {
+  const activeId = attackerBattle.get(attackerId);
+  if (!activeId) return true;
+  const active = sessions.get(activeId);
+  if (!active) {
+    attackerBattle.delete(attackerId); // verwaister Eintrag (defensiv)
+    return true;
+  }
+  if (active.ownerId === ownerId || active.finalizing || hasBattleBegun(active)) return false;
+  discardSession(activeId, active);
+  active.emit('battle:error', { message: 'Der Kampf wurde durch eine neue Verbindung ersetzt' });
+  logger.info('Vorkampf einer alten Verbindung verworfen', {
+    attackerId,
+    battleId: activeId,
+    oldOwner: active.ownerId,
+    newOwner: ownerId,
+  });
+  return true;
 }
 
 /** Startet den server-autoritativen Tick-Loop für eine Session. */
@@ -386,12 +445,21 @@ export function retreatBattle(battleId: string): RetreatOutcome {
     surrenderBattle(battleId);
     return 'surrendered';
   }
-  markAttackEnd(session.attackerId);
+  discardSession(battleId, session);
+  return 'discarded';
+}
+
+/**
+ * Entfernt eine nie begonnene Session ersatzlos (nichts wird verbucht). Den
+ * Angreifer-Eintrag und das „greift an"-Flag nur räumen, wenn sie zu DIESER
+ * Session gehören — nie den Zustand eines neueren Kampfes.
+ */
+function discardSession(battleId: string, session: BattleSession): void {
+  sessions.delete(battleId);
   if (attackerBattle.get(session.attackerId) === battleId) {
     attackerBattle.delete(session.attackerId);
+    markAttackEnd(session.attackerId);
   }
-  sessions.delete(battleId);
-  return 'discarded';
 }
 
 function consumedUnits(session: BattleSession): Record<string, number> {
@@ -510,8 +578,12 @@ export async function finalizeBattle(battleId: string): Promise<void> {
     mode: isWar ? 'clan_war' : isFriendly ? 'friendly' : 'solo',
   });
 
-  markAttackEnd(session.attackerId);
-  attackerBattle.delete(session.attackerId);
+  // Eintrag/Flag nur räumen, wenn sie noch zu diesem Kampf gehören (defensiv:
+  // nie den Zustand eines inzwischen neueren Kampfes desselben Spielers löschen).
+  if (attackerBattle.get(session.attackerId) === battleId) {
+    attackerBattle.delete(session.attackerId);
+    markAttackEnd(session.attackerId);
+  }
   sessions.delete(battleId);
 
   // Held nach Kampf regenerieren — aber NUR, wenn er auch eingesetzt wurde

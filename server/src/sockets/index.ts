@@ -7,6 +7,7 @@ import { logger } from '../logger';
 import { verifyAccessToken } from '../utils/jwt';
 import { query } from '../db/pool';
 import {
+  isQueued,
   joinQueue,
   leaveQueue,
   markAttackEnd,
@@ -17,9 +18,10 @@ import {
   type MatchOutcome,
 } from '../services/matchmakingService';
 import {
+  claimBattleSlot,
   deployIntoBattle,
-  finalizeBattle,
   getActiveBattleId,
+  getOwnedBattleId,
   prepareBattle,
   retreatBattle,
   startBattleLoop,
@@ -42,11 +44,27 @@ import { getMembership } from '../services/clanService';
  *   Server -> Client: matchmaking:matched | battle:setup |
  *                     battle:state_update | battle:ended | battle:error |
  *                     battle:retreated
+ *
+ * Session-Bindung: Suche (Warteschlange) und Kampf-Session gehören dem Socket,
+ * der sie gestartet hat (Socket-ID als Besitzer). Steuer-Events und der
+ * Disconnect wirken nur darauf — ein spät erkannter alter Socket (Ping-Timeout
+ * nach App-Neustart, ~45 s) räumt nie die Suche/den Kampf einer neuen Verbindung ab.
  */
 
 interface SocketData {
   playerId: string;
   trophies: number;
+  /**
+   * Abbruch-Zähler: matchmaking:cancel, battle:retreat und disconnect erhöhen ihn.
+   * Eine Kampf-Vorbereitung, die mit einem älteren Stand gestartet wurde, gilt
+   * danach als abgebrochen (siehe onMatched).
+   */
+  matchEpoch: number;
+}
+
+/** Kein Kampf und keine Suche mehr → Spieler gilt nicht mehr als Angreifer (wieder als Verteidiger matchbar). */
+function endAttackIfIdle(playerId: string): void {
+  if (!getActiveBattleId(playerId) && !isQueued(playerId)) markAttackEnd(playerId);
 }
 
 let io: IOServer | null = null;
@@ -85,6 +103,7 @@ function onConnection(socket: Socket): void {
   // geht ein direkt nach dem Connect gepuffertes Client-Event (z.B.
   // matchmaking:join) verloren (Socket.io puffert eingehende Events nicht).
   data.trophies = 0;
+  data.matchEpoch = 0;
   setPlayerOnline(playerId, 0);
 
   // Trophäen asynchron nachladen (Matchmaking-Toleranz nutzt sie).
@@ -106,45 +125,63 @@ function onConnection(socket: Socket): void {
 
   logger.info('Socket verbunden', { playerId, socketId: socket.id });
 
+  /** Kampf-Session DIESES Sockets (nie die einer anderen Verbindung desselben Spielers). */
+  const ownBattleId = (): string | undefined => getOwnedBattleId(playerId, socket.id);
+
+  /**
+   * Darf dieser Socket einen neuen Kampf beginnen? Eigener laufender Kampf → nein
+   * („Es läuft bereits ein Kampf"). Ein nie begonnener Kampf einer ANDEREN
+   * Verbindung (App-Neustart: alter Socket noch nicht als getrennt erkannt) wird
+   * kostenlos verworfen; ein begonnener bleibt und blockiert (claimBattleSlot).
+   */
+  const claimSlotOrError = (): boolean => {
+    if (claimBattleSlot(playerId, socket.id)) return true;
+    socket.emit('battle:error', { message: 'Es läuft bereits ein Kampf' });
+    return false;
+  };
+
   socket.on('matchmaking:join', () => {
-    if (getActiveBattleId(playerId)) {
-      socket.emit('battle:error', { message: 'Es läuft bereits ein Kampf' });
-      return;
-    }
+    if (!claimSlotOrError()) return;
     markAttackStart(playerId);
-    joinQueue(playerId, data.trophies, (outcome) => void onMatched(socket, playerId, outcome));
+    const epoch = data.matchEpoch;
+    joinQueue(
+      playerId,
+      data.trophies,
+      (outcome) => void onMatched(socket, playerId, outcome, { epoch }),
+      socket.id,
+    );
     socket.emit('matchmaking:searching', { trophies: data.trophies });
   });
 
   socket.on('matchmaking:cancel', () => {
-    leaveQueue(playerId);
-    markAttackEnd(playerId);
+    data.matchEpoch += 1; // eine gerade laufende Kampf-Vorbereitung verwerfen
+    leaveQueue(playerId, socket.id);
+    endAttackIfIdle(playerId);
     socket.emit('matchmaking:cancelled', {});
   });
 
   socket.on('clanwar:join', () => {
-    if (getActiveBattleId(playerId)) {
-      socket.emit('battle:error', { message: 'Es läuft bereits ein Kampf' });
-      return;
-    }
+    if (!claimSlotOrError()) return;
     void startClanWarBattle(socket, playerId);
   });
 
   socket.on('friendly:challenge', (payload: { target_player_id?: string } = {}) => {
-    if (getActiveBattleId(playerId)) {
-      socket.emit('battle:error', { message: 'Es läuft bereits ein Kampf' });
-      return;
-    }
+    if (!claimSlotOrError()) return;
     void startFriendlyBattle(socket, playerId, payload.target_player_id);
   });
 
   socket.on('battle:start', (payload: { battle_id?: string } = {}) => {
-    const battleId = payload.battle_id ?? getActiveBattleId(playerId);
-    if (battleId) startBattleLoop(battleId);
+    const battleId = ownBattleId();
+    if (!battleId || (payload.battle_id && payload.battle_id !== battleId)) {
+      // z. B. Vorkampf inzwischen verworfen (Verbindungswechsel) — sonst hinge der Client.
+      socket.emit('battle:error', { message: 'Kein aktiver Kampf' });
+      return;
+    }
+    startBattleLoop(battleId);
   });
 
   socket.on('battle:deploy_unit', (payload: DeployUnitPayload) => {
-    const battleId = getActiveBattleId(playerId);
+    const battleId = ownBattleId();
     if (!battleId) {
       socket.emit('battle:error', { message: 'Kein aktiver Kampf' });
       return;
@@ -159,7 +196,7 @@ function onConnection(socket: Socket): void {
   });
 
   socket.on('battle:surrender', () => {
-    const battleId = getActiveBattleId(playerId);
+    const battleId = ownBattleId();
     if (battleId) surrenderBattle(battleId);
   });
 
@@ -167,29 +204,32 @@ function onConnection(socket: Socket): void {
   // Server abmelden, damit die nächste Gegnersuche sofort klappt. Kostenlos, solange
   // der Kampf nicht begonnen hat; sonst wie battle:surrender. Idempotent.
   socket.on('battle:retreat', () => {
-    leaveQueue(playerId);
-    const battleId = getActiveBattleId(playerId);
+    data.matchEpoch += 1; // auch eine gerade laufende Kampf-Vorbereitung verwerfen
+    leaveQueue(playerId, socket.id);
+    const battleId = ownBattleId();
     const outcome = battleId ? retreatBattle(battleId) : 'none';
     if (outcome === 'discarded' && battleId) void socket.leave(battleId);
-    if (outcome !== 'surrendered') markAttackEnd(playerId);
+    endAttackIfIdle(playerId); // bei 'surrendered' räumt finalizeBattle
     socket.emit('battle:retreated', { battle_id: battleId ?? null, outcome });
   });
 
-  socket.on('disconnect', () => {
-    leaveQueue(playerId);
+  socket.on('disconnect', (reason) => {
+    data.matchEpoch += 1; // laufende Kampf-Vorbereitung verwerfen
+    leaveQueue(playerId, socket.id);
     setPlayerOffline(playerId);
-    // Laufenden Kampf des Angreifers beenden (zählt als Aufgabe).
-    const battleId = getActiveBattleId(playerId);
-    if (battleId) {
-      surrenderBattle(battleId);
-      void finalizeBattle(battleId);
-    }
-    logger.info('Socket getrennt', { playerId, socketId: socket.id });
+    // Nur die Session DIESES Sockets: nie begonnen (Vorkampf, App gekillt) →
+    // kostenlos verwerfen; begonnen → Aufgabe wie bisher. Die Session einer
+    // neueren Verbindung bleibt unangetastet.
+    const battleId = ownBattleId();
+    const battle = battleId ? retreatBattle(battleId) : 'none';
+    endAttackIfIdle(playerId);
+    logger.info('Socket getrennt', { playerId, socketId: socket.id, reason, battle });
   });
 }
 
 /** Bereitet einen Clan-Krieg-Angriff vor (Gegner = zufälliges feindliches Mitglied). */
 async function startClanWarBattle(socket: Socket, playerId: string): Promise<void> {
+  const epoch = (socket.data as SocketData).matchEpoch;
   try {
     const ctx = await getWarContextForPlayer(playerId);
     if (!ctx) {
@@ -202,9 +242,9 @@ async function startClanWarBattle(socket: Socket, playerId: string): Promise<voi
       return;
     }
     markAttackStart(playerId);
-    await onMatched(socket, playerId, { defenderId, isBot: false }, ctx);
+    await onMatched(socket, playerId, { defenderId, isBot: false }, { epoch, warContext: ctx });
   } catch (err) {
-    markAttackEnd(playerId);
+    endAttackIfIdle(playerId);
     socket.emit('battle:error', {
       message: err instanceof Error ? err.message : 'Clan-Krieg-Start fehlgeschlagen',
     });
@@ -221,6 +261,7 @@ async function startFriendlyBattle(
   playerId: string,
   targetId?: string,
 ): Promise<void> {
+  const epoch = (socket.data as SocketData).matchEpoch;
   try {
     if (!targetId || targetId === playerId) {
       socket.emit('battle:error', { message: 'Ungültiges Ziel für den Übungskampf' });
@@ -232,29 +273,51 @@ async function startFriendlyBattle(
       return;
     }
     markAttackStart(playerId);
-    await onMatched(socket, playerId, { defenderId: targetId, isBot: false }, null, true);
+    await onMatched(socket, playerId, { defenderId: targetId, isBot: false }, { epoch, friendly: true });
   } catch (err) {
-    markAttackEnd(playerId);
+    endAttackIfIdle(playerId);
     socket.emit('battle:error', {
       message: err instanceof Error ? err.message : 'Übungskampf-Start fehlgeschlagen',
     });
   }
 }
 
+interface MatchContext {
+  /** Stand von SocketData.matchEpoch beim Start der Suche bzw. Herausforderung. */
+  epoch: number;
+  warContext?: WarContext | null;
+  friendly?: boolean;
+}
+
 async function onMatched(
   socket: Socket,
   playerId: string,
   outcome: MatchOutcome,
-  warContext: WarContext | null = null,
-  friendly = false,
+  { epoch, warContext = null, friendly = false }: MatchContext,
 ): Promise<void> {
+  const data = socket.data as SocketData;
+  // Seit dem Start abgebrochen (matchmaking:cancel, battle:retreat, Disconnect)?
+  const aborted = () => data.matchEpoch !== epoch || socket.disconnected;
+  if (aborted()) {
+    endAttackIfIdle(playerId);
+    return;
+  }
   try {
     // Deferred emit: Raum-ID steht erst nach prepareBattle fest.
     let battleIdRef = '';
     const emit = (event: string, p: unknown) => io?.to(battleIdRef).emit(event, p);
 
-    const prepared = await prepareBattle(playerId, outcome, emit, warContext, friendly);
+    const prepared = await prepareBattle(playerId, outcome, emit, warContext, friendly, socket.id);
     battleIdRef = prepared.battleId;
+    if (aborted()) {
+      // Abbruch kam, während prepareBattle lief: die Session ist trotzdem entstanden,
+      // aber nie begonnen → kostenlos verwerfen statt battle:setup zu senden. Sonst
+      // bliebe sie liegen und jede neue Suche scheiterte mit „Es läuft bereits ein Kampf".
+      retreatBattle(prepared.battleId);
+      endAttackIfIdle(playerId);
+      return;
+    }
+    markAttackStart(playerId); // idempotent; falls ein fremder Abbruch das Flag zwischendurch geräumt hat
     await socket.join(prepared.battleId);
 
     socket.emit('matchmaking:matched', {
@@ -266,7 +329,8 @@ async function onMatched(
     });
     socket.emit('battle:setup', prepared.setup);
   } catch (err) {
-    markAttackEnd(playerId);
+    endAttackIfIdle(playerId);
+    if (aborted()) return; // niemand wartet mehr auf dieses Match
     socket.emit('battle:error', {
       message: err instanceof Error ? err.message : 'Matchmaking fehlgeschlagen',
     });
