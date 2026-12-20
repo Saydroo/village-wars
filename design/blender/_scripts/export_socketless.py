@@ -84,19 +84,7 @@ def _export(out_path_ignored, res=800):
     footx, footy = uv.x * res, (1 - uv.y) * res
 
     # --- 3. sockellos rendern (Settings wie lib_iso.render_png) ---
-    sc.render.engine = "BLENDER_EEVEE_NEXT"
-    ev = sc.eevee
-    for attr, val in (("use_raytracing", True), ("taa_render_samples", 96), ("use_shadows", True)):
-        try:
-            setattr(ev, attr, val)
-        except Exception:
-            pass
-    try:
-        ev.use_fast_gi = True
-        ev.fast_gi_method = "AMBIENT_OCCLUSION_ONLY"
-        ev.fast_gi_distance = 0.6
-    except Exception:
-        pass
+    L.setup_eevee(sc)
     sc.render.resolution_x = sc.render.resolution_y = res
     sc.render.film_transparent = True
     sc.render.image_settings.file_format = "PNG"

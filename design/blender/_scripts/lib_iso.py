@@ -221,22 +221,34 @@ def setup_lights():
     bpy.context.scene.world = world
 
 
-def render_png(out_path, res=640):
-    sc = bpy.context.scene
-    sc.render.engine = "BLENDER_EEVEE_NEXT"
+def setup_eevee(sc):
+    """EEVEE-Einstellungen aller Gebaeude-Renders (eine Quelle fuer render_png und
+    export_socketless). Laeuft mit Blender 4.2 und 5.x: die Engine heisst bis 4.x
+    'BLENDER_EEVEE_NEXT', ab 5.0 wieder 'BLENDER_EEVEE'. Eine Einstellung, die es in
+    der laufenden Version nicht gibt, wird GEMELDET statt still verschluckt — sonst
+    aendert ein Blender-Update den Look unbemerkt."""
+    for engine in ("BLENDER_EEVEE_NEXT", "BLENDER_EEVEE"):
+        try:
+            sc.render.engine = engine
+            break
+        except TypeError:
+            continue
     ev = sc.eevee
+    # Frueher stand hier zusaetzlich ein Fast-GI-Block (use_fast_gi / "AMBIENT_OCCLUSION_ONLY"
+    # / Distanz 0.6). In 4.2 gibt es use_fast_gi nicht -> der Block brach still in der ersten
+    # Zeile ab und hat NIE gewirkt; alle abgenommenen Gebaeude sind ohne ihn entstanden.
+    # Blender 5.x kennt use_fast_gi wieder und haette ihn ploetzlich angewendet (anderer
+    # Look) -> entfernt (2026-12-20, Wechsel auf 5.2 LTS).
     for attr, val in (("use_raytracing", True), ("taa_render_samples", 96), ("use_shadows", True)):
         try:
             setattr(ev, attr, val)
-        except Exception:
-            pass
-    # Ambient Occlusion / Fast GI für plastische Tiefe (CoC-Look).
-    try:
-        ev.use_fast_gi = True
-        ev.fast_gi_method = "AMBIENT_OCCLUSION_ONLY"
-        ev.fast_gi_distance = 0.6
-    except Exception:
-        pass
+        except (AttributeError, TypeError) as e:
+            print(f"EEVEE-EINSTELLUNG NICHT GESETZT: {attr} = {val!r} ({e})")
+
+
+def render_png(out_path, res=640):
+    sc = bpy.context.scene
+    setup_eevee(sc)
     sc.render.resolution_x = res
     sc.render.resolution_y = res
     sc.render.film_transparent = True

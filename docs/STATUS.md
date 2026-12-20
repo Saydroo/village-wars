@@ -1463,3 +1463,48 @@ Effekte, Ziehen im Kampf), alle 13 Menü-Bildschirme, 0 JS-Fehler. `npm audit`: 
 den Emulator lahm (Swap voll). SDK 58 im Leerlauf: ~550 → ~610 MB in 2 min, danach flach; nach
 Kampf + allen Menüs ~685 MB, 5 min flach. 30-min-Dauertest danach: ~697 → ~713 MB (leichter Anstieg ~0,6 MB/min,
 im Rauschen) — das SDK-54-Verhalten tritt mit SDK 58 nicht auf. Bei längeren Sessions weiter beobachten.
+
+---
+
+## Wechsel auf Blender 5.2 LTS — 2026-12-20 (Branch `chore/blender-5.2`)
+
+**Warum:** Blender 4.2 LTS bekommt seit Juli 2026 keine Updates mehr. **5.2.6 LTS** wird bis
+Juli 2028 gepflegt. Portable installiert unter `C:\Users\Ufuk\vw_blender\blender-5.2.6-windows-x64\`
+(zip von download.blender.org, SHA256 gegen die offizielle Prüfsumme geprüft). **4.2.3 bleibt als
+Rückfall daneben.**
+
+**Was geändert wurde:**
+- **Zentrale Pfadstelle** `design/blender/_scripts/blender_exe.py` (Standard 5.2, überschreibbar per
+  Umgebungsvariable `VW_BLENDER`). `attack_frames_render.py` liest den Pfad nur noch von dort und
+  gibt ihn beim Start aus.
+- **Engine-Name:** EEVEE heißt bis 4.x `BLENDER_EEVEE_NEXT`, ab 5.0 `BLENDER_EEVEE`. Neue Funktion
+  `lib_iso.setup_eevee()` wählt automatisch und **meldet** Einstellungen, die es in der laufenden
+  Version nicht gibt (`EEVEE-EINSTELLUNG NICHT GESETZT …`), statt sie still zu verschlucken.
+  `export_socketless.py` nutzt dieselbe Funktion (vorher doppelter Code).
+- **Toter Fast-GI-Block entfernt:** `use_fast_gi` gibt es in 4.2 nicht — der Block brach still ab
+  und hat nie gewirkt. 5.x kennt das Attribut wieder und hätte die Gebäude plötzlich anders
+  beleuchtet. Beleg, dass der Umbau unter 4.2 nichts ändert: Kaserne L1 vorher/nachher
+  **pixelgleich** (max. Abweichung 0).
+
+**A/B-Vergleich 4.2.3 ↔ 5.2.6** (gleiche Skripte, gleiche Argumente):
+- **Bogenschütze (Cycles), alle 12 Angriffsbilder:** Anker und alle Prüfwerte (GESICHT-FREI,
+  PFEIL-FREI, ARM-FLUCHT, SEHNE-FREI, ZUGHAND-VORN, NOCK-KOPPLUNG) **ziffergenau gleich**.
+  Pixel: mittlere Abweichung 0,4/255, kein Pixel > 8, Silhouette identisch (Referenz:
+  zwei 4.2-Läufe weichen um 0,00 ab). sprite_qa auf allen 12 5.2-Bildern OK.
+- **Gebäude (EEVEE), alle 14 Typen × 3 Stufen = 42 Bilder:** Silhouette/Bounding-Box identisch
+  (Alpha-IoU ≥ 0,9997). 5.2 rendert Schattenbereiche etwas **heller** (weichere Kontaktschatten):
+  mittlere Helligkeit +2 bis +7 von 255, am stärksten unter Dächern und in Innenräumen. Mit bloßem
+  Auge nur im Direktvergleich zu sehen. Vergleichsbilder: `ab_kaserne_L1_v01`,
+  `ab_holzlager_L15_v01`, `ab_rathaus_T5_v01` (im Session-Scratch).
+- **Tempo:** kein Gewinn. Cycles 768 px ~13 s (4.2) vs ~14 s (5.2) je Bild; EEVEE 42 Gebäude
+  88 s vs 108 s.
+- **Weitere Skripte unter 5.2 ohne Fehler:** cartoon_body/head/hands, figur_check,
+  faust_griff_check, archer_poses. FBX-Import/-Export vorhanden (Rundlauf geprüft).
+
+**Entscheidung:** Neue Arbeit (ab Milizionär) mit 5.2. Die vorhandenen, abgenommenen Sprites
+bleiben unverändert (mit 4.2 erzeugt) — kein Neu-Rendern nötig. Wird ein Gebäude später mit 5.2
+neu gerendert, ist es in den Schatten ~1–3 % heller als die Nachbarn.
+
+**Offen (unabhängig vom Wechsel):** Die Mixamo-Datei `char1_walk.fbx` (Quelle der 48 Lauf- und
+8 Idle-Bilder) liegt nicht mehr auf dem Rechner und war nie im Repo. Die Lauf-/Idle-Bilder sind
+damit nicht reproduzierbar, bis die Datei erneut von Mixamo geholt und gesichert wird.

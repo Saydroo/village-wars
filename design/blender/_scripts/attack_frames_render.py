@@ -24,7 +24,8 @@ import re
 import subprocess
 import sys
 
-BLENDER = r"C:\Users\Ufuk\vw_blender\blender-4.2.3-windows-x64\blender.exe"
+from blender_exe import BLENDER  # zentraler Pfad (Standard 5.2 LTS, Ueberschreiben per VW_BLENDER)
+
 HERE = os.path.dirname(os.path.abspath(__file__))
 SCRIPT = os.path.join(HERE, "archer_export_facing.py")
 OUT = os.path.normpath(os.path.join(HERE, "..", "units", "archer"))
@@ -64,6 +65,7 @@ def main():
     args = sys.argv[1:]
     mit_standbild = "--ohne-standbild" not in args
     azs = [int(a) for a in args if not a.startswith("--")] or [45, 135, 225, 315]
+    print(f"Blender: {BLENDER}")
     for az in azs:
         ref = run(az, {} if mit_standbild else {"ARCHER_NORENDER": "1"})
         target = re.search(r"CAMTARGET ([-\d.,]+)", ref).group(1)

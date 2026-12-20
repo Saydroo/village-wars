@@ -6,14 +6,21 @@
 > verworfenen UE5-Sprite-Ansatz (siehe ganz unten).
 
 ## Tooling
-- **Blender 4.2.3 LTS portable** (kein Admin, kein Installer):
-  `C:\Users\Ufuk\vw_blender\blender-4.2.3-windows-x64\blender.exe`
-- Render-Engine **EEVEE Next** (schnell, mit Schatten + Ambient Occlusion).
-- Headless Python-API (`bpy`) — verifiziert lauffähig.
+- **Blender 5.2 LTS portable** (seit 2026-12-20, Updates bis Juli 2028; kein Admin, kein Installer):
+  `C:\Users\Ufuk\vw_blender\blender-5.2.6-windows-x64\blender.exe`
+  - **Rückfall:** Blender 4.2.3 LTS liegt weiter daneben
+    (`C:\Users\Ufuk\vw_blender\blender-4.2.3-windows-x64\blender.exe`).
+  - **Zentrale Pfadstelle:** `blender_exe.py` (Standard 5.2). Überschreiben ohne Codeänderung per
+    Umgebungsvariable `VW_BLENDER`. Skripte, die Blender selbst starten (z. B. `attack_frames_render.py`),
+    lesen den Pfad nur von dort.
+- Render-Engine Gebäude **EEVEE** (bis 4.x hieß sie `BLENDER_EEVEE_NEXT`, ab 5.0 `BLENDER_EEVEE`;
+  `lib_iso.setup_eevee()` wählt automatisch und **meldet** Einstellungen, die es in der laufenden
+  Version nicht gibt, statt sie still zu verschlucken). Einheiten: **Cycles** (GPU, OptiX).
+- Headless Python-API (`bpy`) — verifiziert lauffähig unter 4.2.3 und 5.2.6.
 
 ## Aufruf
 ```powershell
-$blender = "C:\Users\Ufuk\vw_blender\blender-4.2.3-windows-x64\blender.exe"
+$blender = "C:\Users\Ufuk\vw_blender\blender-5.2.6-windows-x64\blender.exe"
 & $blender --background --python <script>.py -- <args...>
 # z.B. Rathaus Tier 3:
 & $blender --background --python town_hall_tiered.py -- 3 out_th_tier3.png
