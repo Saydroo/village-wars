@@ -46,6 +46,9 @@ argv = sys.argv[sys.argv.index("--") + 1:] if "--" in sys.argv else []
 assert argv, "Ausgabeordner fehlt: -- <outdir> [stage]"
 OUT = argv[0]
 stage = argv[1] if len(argv) >= 2 else "check"
+# v06: "anime" als drittes Argument -> Anime-Look (Cel-Shading, Konturen, Anime-
+# Gesicht/-Haar). Ohne das Argument entsteht unveraendert der Soft-Look v05.
+ANIME = "anime" in argv[2:]
 os.makedirs(OUT, exist_ok=True)
 
 bpy.ops.object.select_all(action='SELECT')
@@ -195,6 +198,13 @@ def uv_sphere(name, center, radii, material, segs=48, rings=32):
 LOCK_W = 2 * math.pi / 14   # Straehnenbreite (rad, ~6 px bei 80 px); ganze Zahl
                             # Straehnen rundum -> keine Naht am Hinterkopf
 LOCK_A = 0.018         # Wulsthoehe
+TIP_K = 1.0            # Laenge der Straehnen-Spitzen
+if ANIME:
+    # v06 Anime-Haar: wenige grosse, glatte Bueschel mit langen Spitzen statt
+    # feiner Rillen (die werden im Cel-Shading zu unruhigem Gekritzel)
+    LOCK_W = 2 * math.pi / 8
+    LOCK_A = 0.005
+    TIP_K = 2.0
 
 
 def _hash(k):
@@ -246,13 +256,13 @@ for v in beard.data.vertices:
     _d = _c - (p0.z + BEARD_RISE * p0.y)
     _sw = max(0.0, min(1.0, (abs(u) - 0.52) / 0.25))
     if _d < 0.08 and _sw > 0.0:
-        v.co.z += (1.0 - _d / 0.08) ** 1.5 * 0.070 * _sw * tri * (0.7 + 0.6 * _hash(k + 11))
+        v.co.z += (1.0 - _d / 0.08) ** 1.5 * 0.070 * min(TIP_K, 1.3) * _sw * tri * (0.7 + 0.6 * _hash(k + 11))
     if s_ <= 0.0:
         continue
     tip = tri * (0.75 + 0.5 * _hash(k + 7))
     chin = math.exp(-(u / 0.55) ** 2)
     v.co.x *= 1.0 + 0.10 * s_ * abs(math.sin(u))     # v03 breiterer, kantiger Kiefer
-    v.co.z -= s_ * (0.095 * tip + 0.085 * chin)
+    v.co.z -= s_ * (0.095 * TIP_K * tip + 0.085 * chin)
     v.co.y += s_ * 0.050 * chin
 head_objs.append(beard)
 
@@ -271,7 +281,7 @@ for v in nacken.data.vertices:
     ridge, tri, k = lock_at(math.atan2(p0.x, p0.y), p0.z)
     v.co += ell_normal(p0, Vector(), NACKEN_R) * LOCK_A * (0.8 + 0.4 * _hash(k)) * ridge
     g = max(0.0, 1.0 - (0.35 * (p0.y + 0.5) + (p0.z + 0.37)) / 0.07)
-    v.co.z -= g * 0.055 * tri * (0.7 + 0.6 * _hash(k + 5))
+    v.co.z -= g * 0.055 * TIP_K * tri * (0.7 + 0.6 * _hash(k + 5))
 # echte Dicke statt hauchduenner Schale: sonst liegt an Schlaefe/Ohr ein
 # dunkler Spalt zwischen Haarkante und Kopfhaut frei
 _sn = nacken.modifiers.new("s", 'SOLIDIFY'); _sn.thickness = 0.016; _sn.offset = -1
@@ -300,7 +310,7 @@ for v in haar.data.vertices:
     ridge, tri, k = lock_at(math.atan2(p0.x, p0.y), p0.z)
     v.co += ell_normal(p0, Vector(), HAIR_R) * LOCK_A * (0.8 + 0.4 * _hash(k)) * ridge
     g = max(0.0, 1.0 - (p0.z - 0.17 - 0.30 * p0.y) / 0.07)       # Naehe zum Haaransatz
-    v.co.z -= g * 0.042 * tri * (0.7 + 0.6 * _hash(k + 3))
+    v.co.z -= g * 0.042 * (0.0 if ANIME else TIP_K) * tri * (0.7 + 0.6 * _hash(k + 3))
 _sh = haar.modifiers.new("s", 'SOLIDIFY'); _sh.thickness = 0.016; _sh.offset = -1
 head_objs.append(haar)
 # === v04 CHARAKTERKOPF (Nutzer 2026-12-20: v03-Gesicht "gefaellt mir immer
@@ -374,6 +384,8 @@ def build_schnauzer():
     # v05: je Seite DREI gebuendelte Straehnen statt einer glatten Wurst
     # (oben/mitte/unten, leicht versetzt und unterschiedlich lang)
     STR = ((+0.027, -0.006, 0.60, 0.90), (0.000, +0.008, 0.72, 1.00), (-0.027, -0.004, 0.58, 0.95))
+    if ANIME:
+        STR = ((0.000, 0.000, 1.00, 1.00),)     # Anime: EINE klare Form je Seite
     objs = []
     for sgn in (1, -1):
         for j, (dz, dy, rs, ls) in enumerate(STR):
@@ -415,6 +427,98 @@ for sgn in (1, -1):
         for v in _o.data.vertices:
             v.co = _rot @ v.co
         head_objs.append(_o)
+
+# === v06 ANIME-GESICHT (nur mit Argument "anime") ============================
+# Scharfe Anime-Augen: Augapfel oben schraeg abgeschnitten (innen tiefer ->
+# entschlossener Blick, keine Kulleraugen), dicker Wimpernstrich mit Schwung
+# am Aussenwinkel, hochovale Iris mit Verlauf + Pupille + zwei Glanzpunkte;
+# schmale, spitz auslaufende Brauen; kleine Anime-Nase.
+if ANIME:
+    drop(("sklera", "iris", "glanz", "Braue_", "nase"))
+    M["LASH"] = cp.mat("line_lash", (0.040, 0.020, 0.012), rough=0.9)
+    M["IRIS_A"] = cp.mat("iris_anime", (0.16, 0.075, 0.03), rough=0.3)
+    M["PUPIL"] = cp.mat("iris_pupil", (0.025, 0.010, 0.005), rough=0.3)
+    M["BROW"] = cp.mat("hair_brow", cp.COL_HAIR, rough=0.95)
+    AEX, AEZ = 0.168, 0.030
+    ARX, ARY, ARZ = 0.122, 0.058, 0.118
+    LID_SLOPE, LID_H = 0.38, 0.42          # Lidkante: Steigung nach aussen, Hoehe (x ARZ)
+    for sgn in (1, -1):
+        sd = 'R' if sgn > 0 else 'L'
+        ex = sgn * AEX
+        ey = cp.yface(ex, AEZ) - 0.030
+        sk = cp.sphere("sklera", (0, 0, 0), 1.0, M["WHITE"], scale=(ARX, ARY, ARZ))
+        lid_z0 = LID_H * ARZ
+        _bm = bmesh.new(); _bm.from_mesh(sk.data)
+        _r = bmesh.ops.bisect_plane(_bm, geom=list(_bm.verts) + list(_bm.edges) + list(_bm.faces),
+                                    plane_co=(0, 0, lid_z0), plane_no=(-sgn * LID_SLOPE, 0, 1),
+                                    clear_outer=True)
+        bmesh.ops.holes_fill(_bm, edges=[e for e in _bm.edges if e.is_boundary])
+        _bm.normal_update(); _bm.to_mesh(sk.data); _bm.free()
+        sk.location = (ex, ey, AEZ)
+        head_objs.append(sk)
+
+        def eye_y(x, z):
+            q = 1.0 - ((x - ex) / ARX) ** 2 - ((z - AEZ) / ARZ) ** 2
+            return max(ey + ARY * math.sqrt(max(0.0, q)), cp.yface(x, z))
+
+        ix, iz = ex - sgn * 0.014, AEZ - 0.010
+        iy = eye_y(ix, iz) - 0.010
+        head_objs.append(cp.sphere("iris", (ix, iy, iz), 1.0, M["IRIS_A"], scale=(0.062, 0.020, 0.086)))
+        head_objs.append(cp.sphere("iris_pupille", (ix, iy + 0.009, iz - 0.006), 1.0, M["PUPIL"],
+                                   scale=(0.027, 0.012, 0.042)))
+        # Glanz: gross oben auf der Lichtseite (+x = Bild links), klein unten
+        head_objs.append(cp.sphere("glanz", (ix + 0.024, iy + 0.020, iz + 0.030), 0.021, M["WHITE"]))
+        head_objs.append(cp.sphere("glanz_klein", (ix - 0.022, iy + 0.016, iz - 0.042), 0.010, M["WHITE"]))
+        # Wimpernstrich entlang der Lidkante, aussen dicker mit Schwung
+        lash = []
+        n_ = 15
+        for i in range(n_):
+            t = i / (n_ - 1)                           # 0 innen .. 1 aussen
+            dx = (-0.92 + 1.84 * t) * ARX
+            x = ex + sgn * dx
+            z = AEZ + lid_z0 + LID_SLOPE * dx
+            q = 1.0 - (dx / ARX) ** 2 - ((z - AEZ) / ARZ) ** 2
+            if q < 0.0:
+                z = AEZ + ARZ * math.sqrt(max(0.0, 1.0 - (dx / ARX) ** 2)) * 0.98
+            r = 0.008 + 0.012 * math.sin(math.pi * (0.10 + 0.80 * t)) ** 0.6
+            lash.append((Vector((x, eye_y(x, z) + 0.006, z + 0.004)), r))
+        head_objs.append(cp.tube(lash, f"wimper_{sd}", M["LASH"], bevres=6))
+        # Brauen: schmal, innen tief und kantig, aussen spitz und hoch
+        bpts = []
+        for i in range(13):
+            xn = -1 + 2 * i / 12
+            x = sgn * (0.170 + 0.130 * xn)
+            z = 0.118 + 0.068 * xn - 0.010 * xn ** 2
+            r = 0.030 * (1.0 - 0.80 * (xn + 1) / 2) + 0.004
+            bpts.append((Vector((x, cp.yface(x, z) + 0.004, z)), r))
+        head_objs.append(cp.tube(bpts, f"Braue_anime_{sd}", M["BROW"], bevres=6))
+    # Pony: spitze Straehnen unter der Krempe (statt ausgefranstem Ansatz),
+    # enden ueber den Brauen; aussen Koteletten-Spitzen vor den Ohren
+    PONY = ((-0.30, 0.300, 0.205, -0.05), (-0.16, 0.318, 0.236, -0.02), (-0.03, 0.322, 0.214, 0.03),
+            (0.11, 0.320, 0.240, 0.03), (0.25, 0.305, 0.212, 0.05))
+    for j, (px, z0, z1, lean) in enumerate(PONY):
+        pts = []
+        for i in range(6):
+            t = i / 5
+            x = px + lean * t
+            z = z0 + (z1 - z0) * t
+            r = 0.050 * (1.0 - t) ** 0.9 + 0.003
+            pts.append((Vector((x, cp.yface(x, z) - 0.010 + 0.6 * r, z)), r))
+        head_objs.append(cp.tube(pts, f"haar_pony_{j}", M["HAIR"], bevres=6))
+    for sgn in (1, -1):
+        pts = []
+        for i in range(6):
+            t = i / 5
+            x = sgn * (0.418 - 0.010 * t)
+            z = 0.215 - 0.150 * t
+            r = 0.040 * (1.0 - t) ** 0.9 + 0.003
+            yy = math.sqrt(max(0.0, 1.0 - (x / (HR * HSX)) ** 2 - (z / (HR * HSZ)) ** 2)) * HR * HSY
+            pts.append((Vector((x, yy * 0.55, z)), r))
+        head_objs.append(cp.tube(pts, f"haar_kotelette_{'R' if sgn > 0 else 'L'}", M["HAIR"], bevres=6))
+    # kleine Anime-Nase
+    _nz = -0.070
+    head_objs.append(cp.sphere("nase", (0, cp.yface(0, _nz) - 0.010, _nz), 1.0, M["NOSE"],
+                               scale=(0.050, 0.060, 0.056)))
 
 # --- EISENHUT ------------------------------------------------------------------
 HAT_TILT = 11.0                    # Grad: Krempe vorne HOEHER (Augen frei)
@@ -1069,6 +1173,167 @@ sc.cycles.use_denoising = True
 sc.render.film_transparent = True
 sc.render.resolution_x = sc.render.resolution_y = 780
 sc.view_settings.view_transform = 'Standard'
+
+# === v06 ANIME-LOOK (Nutzer 2026-12-20: "mehr wie ein Anime-Charakterdesign,
+# also alles"). ART_STYLE 2.3: Flat Cel-Shading, max. 2 Schattenstufen +
+# 1 Highlight; Konturen dick und sauber im dunklen Ton der Lokalfarbe, kein
+# reines Schwarz. EEVEE, weil Cycles kein Shader-to-RGB kann.
+if ANIME:
+    import lib_iso
+    lib_iso.setup_eevee(sc)
+    sc.eevee.taa_render_samples = 64
+    world.node_tree.nodes["Background"].inputs["Strength"].default_value = 0.0
+    for l_ in (fill, spec, rim):
+        l_.energy = 0.0
+    key.energy = math.pi; key.angle = math.radians(3); key.color = (1.0, 1.0, 1.0)
+
+    CEL_THR = 0.30            # Licht-Schwelle (0..1 bei senkrechtem Lichteinfall)
+    # Schattenton = Lokalfarbe x Tint (Anime: Haut rosig, Stoff/Metall kuehl)
+    CEL = {
+        "skin":  dict(tint=(0.88, 0.64, 0.62), hi=0.0, rim=0.10, thr=0.10),
+        "nose":  dict(tint=(0.88, 0.64, 0.62), hi=0.0, rim=0.10, thr=0.10),
+        "hair":  dict(tint=(0.52, 0.46, 0.58), hi=0.85, hi_thr=0.55, rim=0.0),
+        "blue":  dict(tint=(0.50, 0.52, 0.78), hi=0.0, rim=0.22),
+        "blue_d": dict(tint=(0.50, 0.52, 0.78), hi=0.0, rim=0.22),
+        "leath": dict(tint=(0.56, 0.48, 0.56), hi=0.45, hi_thr=0.70, rim=0.10),
+        "leath_d": dict(tint=(0.56, 0.48, 0.56), hi=0.45, hi_thr=0.70, rim=0.10),
+        "wood":  dict(tint=(0.56, 0.48, 0.56), hi=0.30, hi_thr=0.75, rim=0.0),
+        "steel": dict(tint=(0.60, 0.64, 0.82), hi=0.90, hi_thr=0.50, rim=0.0),
+        "gold":  dict(tint=(0.70, 0.46, 0.36), hi=1.10, hi_thr=0.45, rim=0.0),
+    }
+
+    def cel(mat_, tint=(0.62, 0.58, 0.74), hi=0.0, hi_thr=0.6, rim=0.0, thr=CEL_THR):
+        nt = mat_.node_tree; N = nt.nodes; L = nt.links
+        b = N["Principled BSDF"]
+        base = Vector(b.inputs["Base Color"].default_value[:3])
+        shad = Vector((base.x * tint[0], base.y * tint[1], base.z * tint[2]))
+        # Licht (inkl. Schlagschatten) -> harte Stufe
+        dif = N.new("ShaderNodeBsdfDiffuse")
+        s2r = N.new("ShaderNodeShaderToRGB"); L.new(dif.outputs[0], s2r.inputs[0])
+        bw = N.new("ShaderNodeRGBToBW"); L.new(s2r.outputs[0], bw.inputs[0])
+        lit = N.new("ShaderNodeMath"); lit.operation = 'GREATER_THAN'
+        lit.inputs[1].default_value = thr; L.new(bw.outputs[0], lit.inputs[0])
+        mix = N.new("ShaderNodeMix"); mix.data_type = 'RGBA'
+        L.new(lit.outputs[0], mix.inputs["Factor"])
+        mix.inputs["A"].default_value = (*shad, 1); mix.inputs["B"].default_value = (*base, 1)
+        col = mix.outputs["Result"]
+        # 1 Highlight: harte Glanzform (Haar-"Engelsring", Metall)
+        if hi > 0:
+            gl = N.new("ShaderNodeBsdfGlossy"); gl.inputs["Roughness"].default_value = 0.30
+            s2 = N.new("ShaderNodeShaderToRGB"); L.new(gl.outputs[0], s2.inputs[0])
+            bw2 = N.new("ShaderNodeRGBToBW"); L.new(s2.outputs[0], bw2.inputs[0])
+            hl = N.new("ShaderNodeMath"); hl.operation = 'GREATER_THAN'
+            hl.inputs[1].default_value = hi_thr; L.new(bw2.outputs[0], hl.inputs[0])
+            hf = N.new("ShaderNodeMath"); hf.operation = 'MULTIPLY'
+            hf.inputs[1].default_value = min(1.0, hi); L.new(hl.outputs[0], hf.inputs[0])
+            hc = Vector([min(1.0, c * 1.9 + 0.06) for c in base])
+            mix3 = N.new("ShaderNodeMix"); mix3.data_type = 'RGBA'
+            L.new(hf.outputs[0], mix3.inputs["Factor"]); L.new(col, mix3.inputs["A"])
+            mix3.inputs["B"].default_value = (*hc, 1)
+            col = mix3.outputs["Result"]
+        # schmales Kantenlicht nur auf der beleuchteten Seite
+        if rim > 0:
+            lw = N.new("ShaderNodeLayerWeight"); lw.inputs["Blend"].default_value = 0.5
+            rg = N.new("ShaderNodeMath"); rg.operation = 'GREATER_THAN'
+            rg.inputs[1].default_value = 0.72; L.new(lw.outputs["Facing"], rg.inputs[0])
+            rl = N.new("ShaderNodeMath"); rl.operation = 'MULTIPLY'
+            L.new(rg.outputs[0], rl.inputs[0]); L.new(lit.outputs[0], rl.inputs[1])
+            rf = N.new("ShaderNodeMath"); rf.operation = 'MULTIPLY'
+            rf.inputs[1].default_value = rim; L.new(rl.outputs[0], rf.inputs[0])
+            mix4 = N.new("ShaderNodeMix"); mix4.data_type = 'RGBA'
+            L.new(rf.outputs[0], mix4.inputs["Factor"]); L.new(col, mix4.inputs["A"])
+            mix4.inputs["B"].default_value = (1.0, 0.97, 0.92, 1)
+            col = mix4.outputs["Result"]
+        em = N.new("ShaderNodeEmission"); L.new(col, em.inputs["Color"])
+        L.new(em.outputs[0], N["Material Output"].inputs["Surface"])
+
+    def flat(mat_):
+        """Augenweiss/Iris/Glanz: ungeschattet (Anime-Augen sind flache Formen)."""
+        nt = mat_.node_tree; N = nt.nodes
+        base = N["Principled BSDF"].inputs["Base Color"].default_value
+        em = N.new("ShaderNodeEmission"); em.inputs["Color"].default_value = base
+        nt.links.new(em.outputs[0], N["Material Output"].inputs["Surface"])
+
+    def iris_grad(mat_):
+        """Anime-Iris: oben dunkel, unten warm-hell (Objekt-Z), ungeschattet."""
+        nt = mat_.node_tree; N = nt.nodes; L = nt.links
+        tc = N.new("ShaderNodeTexCoord")
+        sx = N.new("ShaderNodeSeparateXYZ"); L.new(tc.outputs["Object"], sx.inputs[0])
+        mr = N.new("ShaderNodeMapRange")
+        mr.inputs["From Min"].default_value, mr.inputs["From Max"].default_value = -0.07, 0.06
+        L.new(sx.outputs["Z"], mr.inputs["Value"])
+        rp = N.new("ShaderNodeValToRGB"); rp.color_ramp.interpolation = 'CONSTANT'
+        e = rp.color_ramp.elements
+        e[0].position, e[0].color = 0.0, (0.46, 0.24, 0.07, 1)
+        e[1].position, e[1].color = 0.38, (0.20, 0.095, 0.035, 1)
+        e3 = e.new(0.78); e3.color = (0.07, 0.032, 0.014, 1)
+        L.new(mr.outputs["Result"], rp.inputs[0])
+        em = N.new("ShaderNodeEmission"); L.new(rp.outputs[0], em.inputs["Color"])
+        L.new(em.outputs[0], N["Material Output"].inputs["Surface"])
+
+    for m_ in list(bpy.data.materials):
+        if not m_.use_nodes or "Principled BSDF" not in m_.node_tree.nodes:
+            continue
+        if m_.name == "iris_anime":
+            iris_grad(m_)
+        elif m_.name.startswith(("eye_white", "iris", "line")):
+            flat(m_)
+        else:
+            cel(m_, **CEL.get(m_.name, {}))
+
+    # --- Konturen (Inverted Hull): Huelle entlang der Normalen aufgeblasen,
+    # Flaechen umgedreht, Rueckseiten-Culling -> sichtbar nur als Rand um
+    # Silhouette und vor anderen Teilen. Farbe = dunkler Ton der Lokalfarbe.
+    OL_W = 0.016
+    OL_SMALL = {"sklera": 0.006, "Braue": 0.007, "nase": 0.007, "schnauzer": 0.008,
+                "lippe": 0.005, "ohr": 0.007, "bart": 0.010, "haar": 0.010,
+                "hut_knauf": 0.010, "hut_kamm": 0.008}
+    OL_SKIP = ("glanz", "iris", "ohr_innen", "nase_fluegel", "nase_ruecken", "wimper")
+    _olm = {}
+
+    def ol_mat(src):
+        key_ = src.name if src else "_none"
+        if key_ not in _olm:
+            if src and src.use_nodes and "Principled BSDF" in src.node_tree.nodes:
+                c = Vector(src.node_tree.nodes["Principled BSDF"].inputs["Base Color"].default_value[:3])
+            else:
+                c = Vector((0.1, 0.06, 0.04))
+            c = Vector([max(0.004, x * 0.22) for x in c])
+            m = bpy.data.materials.new("OL_" + key_); m.use_nodes = True
+            N = m.node_tree.nodes; N.clear()
+            em = N.new("ShaderNodeEmission"); em.inputs["Color"].default_value = (*c, 1)
+            out = N.new("ShaderNodeOutputMaterial")
+            m.node_tree.links.new(em.outputs[0], out.inputs["Surface"])
+            m.use_backface_culling = True
+            _olm[key_] = m
+        return _olm[key_]
+
+    dg = bpy.context.evaluated_depsgraph_get()
+    for ob in [o for o in bpy.context.scene.objects if o.type in ('MESH', 'CURVE')]:
+        # Kopfhaar-Kalotte ohne Huelle: ihr duenner Schalenrand ergibt sonst eine
+        # Saegezahn-Kontur am Haaransatz (Pony/Koteletten haben eigene Konturen)
+        if ob.name.startswith(OL_SKIP) or ob.name == "haar":
+            continue
+        w = next((v for k_, v in OL_SMALL.items() if ob.name.startswith(k_)), OL_W)
+        me = bpy.data.meshes.new_from_object(ob.evaluated_get(dg))
+        if len(me.vertices) == 0:
+            continue
+        me.transform(ob.matrix_world)
+        bm_ = bmesh.new(); bm_.from_mesh(me)
+        if ob.matrix_world.determinant() < 0:
+            bmesh.ops.reverse_faces(bm_, faces=bm_.faces)
+        bm_.normal_update()
+        for v in bm_.verts:
+            v.co += v.normal * w
+        bmesh.ops.reverse_faces(bm_, faces=bm_.faces)
+        bm_.to_mesh(me); bm_.free()
+        srcs = list(me.materials) or [None]
+        me.materials.clear()
+        for m_ in srcs:
+            me.materials.append(ol_mat(m_))
+        o2 = bpy.data.objects.new("OL_" + ob.name, me)
+        o2.visible_shadow = False
+        bpy.context.scene.collection.objects.link(o2)
 
 d = 24.0
 

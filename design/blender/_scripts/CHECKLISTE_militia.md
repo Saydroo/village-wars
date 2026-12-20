@@ -122,7 +122,33 @@ Messwerte: Unterlippe vom Schnauzer verdeckt 21–22 %, vom Bart 0; Iris
 Farbanteile 3/4-Ansicht: Blau 33 %, Leder/Holz/Bart 33 %, Stahl 23 %,
 Haut 8 %, Gold 3 %.
 
-Stil v02–v05 gilt nur für den Milizionär. Wird er abgenommen, muss der Archer
+## v06 Anime-Look (2026-12-20, Nutzer: „mehr wie ein Anime-Charakterdesign, also alles")
+
+Umschaltbar: `militia_figur.py -- <out> <stage> anime`. Ohne `anime` entsteht
+unverändert v05 (Soft-Look, Cycles).
+- Rendering: EEVEE, ein hartes Hauptlicht, Cel-Shading mit 1 harter
+  Schattenstufe (Schattenton = Lokalfarbe × Tönung: Haut rosig, Stoff/Metall
+  kühl) + 1 Glanzform (Haar, Stahl, Gold, Leder) + schmales Kantenlicht auf
+  der Lichtseite (ART_STYLE 2.3: max. 2 Schattenstufen + 1 Highlight).
+- Konturen: Inverted Hull je Teil, dunkler Ton der jeweiligen Lokalfarbe
+  (×0,22, kein Schwarz); Körper 0,016, Gesichtsteile 0,005–0,010.
+- Gesicht: scharfe Anime-Augen (Augapfel oben schräg abgeschnitten, innen
+  tiefer), dicker Wimpernstrich, hochovale Iris mit Verlauf + Pupille + zwei
+  Glanzpunkten; schmale, spitz auslaufende Brauen; kleine Nase.
+- Haar: 8 große Büschel statt 14 feiner Strähnen, lange Spitzen an Bart und
+  Nacken; Pony aus 5 spitzen Strähnen unter der Krempe, Koteletten-Spitzen;
+  Schnauzer als eine klare Form je Seite.
+Messwerte: Brauen/Augen vom Hut 0; Iris von Brauen 14–18 %; Unterlippe vom
+Schnauzer 39–49 % (Grenze 50 %), vom Bart 0; Körper/Waffen-Werte wie v05.
+sprite_qa: alle 4 Ansichten OK.
+Farbanteile 3/4-Ansicht: Blau 31 %, Leder/Holz/Bart 33 %, Stahl 21 %,
+Haut 9 %, Gold 2 %.
+
+Widerspricht der Entscheidung 2026-07-05 (Soft-Look ohne Outlines als
+Standard, ART_STYLE 2.3/4.6). Wird v06 abgenommen: ART_STYLE anpassen und
+Archer auf den Anime-Look umstellen.
+
+Stil v02–v06 gilt nur für den Milizionär. Wird er abgenommen, muss der Archer
 nachziehen (Material/Licht, Hose, Stiefel) — für Lauf/Idle braucht das die
 fehlende Mixamo-Datei `char1_walk.fbx`.
 
