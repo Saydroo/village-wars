@@ -1,12 +1,17 @@
 # -*- coding: utf-8 -*-
 """Neutrales Referenz-Sheet: 4 Ansichten + Gesicht in EIN Bild. Versioniert
-(menschen_archer_ref-sheet_vNN, setzt die bestehende Serie fort — v06 existiert)."""
+(menschen_archer_ref-sheet_vNN, setzt die bestehende Serie fort — v06 existiert).
+
+Aufruf: python montage_sheet.py <ordner_mit_sheet_*.png> [ziel_ordner] [basisname]
+Ohne Ziel/Basis wie bisher: Archer-Ordner, menschen_archer_ref-sheet."""
 import os, re, sys
 from PIL import Image, ImageDraw, ImageFont
 
 FT = sys.argv[1] if len(sys.argv) > 1 else r'C:/vw_render_tmp'
-DST = r"C:\Users\Ufuk\Claude Code\Village-Wars\design\blender\units\archer"
-BASE = "menschen_archer_ref-sheet"
+DST = (sys.argv[2] if len(sys.argv) > 2
+       else r"C:\Users\Ufuk\Claude Code\Village-Wars\design\blender\units\archer")
+BASE = sys.argv[3] if len(sys.argv) > 3 else "menschen_archer_ref-sheet"
+os.makedirs(DST, exist_ok=True)
 
 
 def flat(p):

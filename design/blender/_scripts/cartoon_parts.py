@@ -197,11 +197,14 @@ def head_metrics(head):
     return KB, KH, KT, FB, FH
 
 
-def build_head(M, with_hair=True, with_neck=True, neck_len=0.22, mouth="smile"):
+def build_head(M, with_hair=True, with_neck=True, neck_len=0.22, mouth="smile",
+               brow_tilt=0.0):
     """Cartoon-Kopf: leicht in die Breite gehende Kugel, Kugel-Augen,
     Decal-Mund + Decal-Brauen, weiches Kinn. Gibt (head, objs) zurueck.
     mouth: "smile" (Laechel-Linie) | "open" (gefuellte Ellipse — Attack/Jubel,
-    Posen-Plan 2026-07-14)."""
+    Posen-Plan 2026-07-14).
+    brow_tilt: Brauen-Neigung; > 0 senkt die INNEREN Enden (entschlossener
+    Blick, Milizionaer 2026-12-20). 0 = abgenommene neutrale Brauen (Archer)."""
     objs = []
     head = sphere("kopf", (0, 0, 0), R, M["SKIN"], scale=(HSX, HSY, HSZ))
     objs.append(head)
@@ -265,7 +268,8 @@ def build_head(M, with_hair=True, with_neck=True, neck_len=0.22, mouth="smile"):
         bpts = []
         for i in range(9):
             xn = -1 + 2 * i / 8
-            bpts.append((sgn * (0.185 + xn * 0.085), BROW_Z + 0.006 * (1 - xn ** 2)))
+            bpts.append((sgn * (0.185 + xn * 0.085),
+                         BROW_Z + 0.006 * (1 - xn ** 2) + brow_tilt * xn))
         objs.append(decal_strip(f"Braue_{sgn}", sorted(bpts, key=lambda p: p[0]),
                                 0.016, M["HAIR"], head, offset=0.012))
 
