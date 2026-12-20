@@ -152,6 +152,26 @@ Stil v02–v06 gilt nur für den Milizionär. Wird er abgenommen, muss der Arche
 nachziehen (Material/Licht, Hose, Stiefel) — für Lauf/Idle braucht das die
 fehlende Mixamo-Datei `char1_walk.fbx`.
 
+## v07 — Anime-Haare (2026-12-20)
+
+Nutzer zu v06: Gesicht gefällt, Haare „sehen noch nicht so gut aus“.
+Gesicht unverändert; nur Haar/Bart (Anime-Modus):
+- Kopfhaar aus einzelnen Büscheln (eigene Geometrie mit spitzem Ende statt
+  verformter Kugel): 5 Pony-Büschel unter der Krempe, je Seite Schläfe,
+  Kotelette und Büschel über dem Ohr, 7 Nacken-Büschel, die über den Kragen
+  hängen. Darunter eine glatte, dunklere Haarkappe als Grundfläche.
+- Typischer Anime-Glanzstreifen auf den Büscheln und am Bart (heller Bogen).
+- Bart: hängt in Strähnen mit gezeichneten Trennlinien, liegt vorne im Licht
+  (Schatten nur unter Kinn/Krempe), keine ausgefransten Wangenzotteln mehr.
+- Kleine Teile (Schnauzer, Nase, Brauen, Augen) werfen keine Schlagschatten
+  mehr auf den Bart; Schattenkante hart, aber ohne Treppen.
+- Haaransatz unter der Krempe glatt (Kappe ohne Wülste, Schale nach außen).
+Neue Prüfung PONY-FREI: Brauen vom Pony verdeckt 0 % (Grenze 20 %), Augen 0.
+Messwerte sonst wie v06 (Hut 0, Iris 14–18 %, Unterlippe 39–49 %, Kopfhöhen
+2,49, Schwert 66 %, Schwert/Schild frei). sprite_qa: alle 4 Ansichten OK.
+Farbanteile 3/4-Ansicht: Blau 30 %, Leder/Holz/Bart 33 %, Stahl 22 %,
+Haut 8 %, Gold 2 %.
+
 ## Offen / zur Abnahme
 
 - [ ] Seitenansicht: Die Schwertspitze ragt hinter dem Hut hervor (Projektion
