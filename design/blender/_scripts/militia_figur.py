@@ -1,5 +1,5 @@
 # -*- coding: utf-8 -*-
-"""MILIZIONAER (Menschen-Koenigreich) — Referenz-Figur, Sheet v03 (2026-12-20).
+"""MILIZIONAER (Menschen-Koenigreich) — Referenz-Figur, Sheet v04 (2026-12-20).
 
 Baut auf den ABGENOMMENEN Bogenschuetzen-Bauteilen auf (cartoon_parts.py,
 figur_check.py / archer_poses.py): gleicher Koerper, Kopf, Kragen, Tunika,
@@ -36,7 +36,7 @@ Aufruf:
   stage: check (Front+Seite) | sheet (4 Ansichten + Gesicht) | spiel (az315)
 """
 import bpy, bmesh, math, sys, os
-from mathutils import Vector, Matrix
+from mathutils import Vector, Matrix, Euler
 from mathutils.bvhtree import BVHTree
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
@@ -187,7 +187,7 @@ def uv_sphere(name, center, radii, material, segs=48, rings=32):
 # knapp UNTER dem Mund (z -0.27), zu den Seiten ansteigend (Koteletten-
 # Ansatz), hinten offen (kein Nackenbart). Leicht voluminoeser als der Kopf,
 # damit er bei 80 px als eigene Flaeche liest.
-BEARD_TOP_FRONT, BEARD_RISE = -0.297, 0.38      # v03: -0.025 (Mund rueckt fuer den Schnauzer tiefer)
+BEARD_TOP_FRONT, BEARD_RISE = -0.240, 0.38      # v04: Bart beginnt direkt unter der Unterlippe
 beard = uv_sphere("bart", (0.0, 0.012, -0.030),
                   (HR * HSX * 1.035, HR * HSY * 1.075, HR * HSZ * 1.05), M["HAIR"])
 # z + RISE*y < c  <=>  Ebene mit Normale (0, RISE, 1); Innenseite behalten
@@ -224,100 +224,108 @@ nacken = uv_sphere("haar_nacken", (0, 0, 0), (HR * HSX * 1.024, HR * HSY * 1.024
 bisect_keep(nacken, (0, -0.07, -0.05), (0, 1.0, 0.35), keep_positive=False)
 bisect_keep(nacken, (0, -0.5, -0.37), (0, 0.35, 1.0), keep_positive=True)
 head_objs.append(nacken)
-# === v03 MARKANTES GESICHT (Nutzer 2026-12-20: "Schnauzer + Gesicht markanter")
-# Mund 0.025 tiefer -> Platz fuer den Schnauzer; Pruefung MUND-FREI unten
-# stellt sicher, dass weder Bart noch Schnauzer die Mundlinie verdecken.
-for _o in head_objs:
-    if _o.name.startswith("MundDecal"):
-        for v in _o.data.vertices:
-            v.co.z -= 0.025
-            v.co.x *= 0.86            # etwas schmaler: Mundwinkel frei neben den Schnauzer-Enden
+# === v04 CHARAKTERKOPF (Nutzer 2026-12-20: v03-Gesicht "gefaellt mir immer
+# noch nicht"). Formsprache "harter Kerl" statt Kulleraugen-Kugel:
+#  - kleine, schmale Augen (runde Riesenaugen lesen kindlich), von dicken
+#    Brauen schraeg angeschnitten -> grimmiger Blick ohne aufgeklebte Lider
+#  - grosse Knollnase mit Nasenruecken + Nasenfluegeln (waechst aus dem
+#    Gesicht statt als Kugel davor zu kleben), leicht waermer als die Haut
+#  - voller Walross-Schnauzer als VOLUMEN, Enden laufen in den Vollbart
+#  - ernster, leicht nach unten gezogener Mund (Laecheln passte nicht zu
+#    den Brauen); MUND-FREI prueft, dass er sichtbar bleibt
+M["NOSE"] = cp.mat("nose", (0.81, 0.46, 0.32), rough=0.95)
+
+
+def drop(prefixes):
+    for o in [o for o in head_objs if o.name.startswith(prefixes)]:
+        head_objs.remove(o)
+        bpy.data.objects.remove(o, do_unlink=True)
+
+
+drop(("sklera", "iris", "glanz", "Braue_", "nase", "MundDecal"))
+
+EYE_X, EYE_Z, EYE_R = 0.170, 0.030, 0.112
+for sgn in (1, -1):
+    ex = sgn * EYE_X
+    ey = cp.yface(ex, EYE_Z) - 0.035
+    head_objs.append(cp.sphere("sklera", (ex, ey, EYE_Z), EYE_R, M["WHITE"], scale=(1.12, 0.62, 0.92)))
+    head_objs.append(cp.sphere("iris", (ex - sgn * 0.006, ey + EYE_R * 0.55, EYE_Z - 0.008),
+                               EYE_R * 0.64, M["IRIS"], scale=(1.0, 0.6, 1.0)))
+    head_objs.append(cp.sphere("glanz", (ex + sgn * EYE_R * 0.14, ey + EYE_R * 0.86, EYE_Z + EYE_R * 0.16),
+                               EYE_R * 0.16, M["WHITE"]))
+
+# Dicke Brauen: innen tief und breit (schneiden das Auge schraeg an), aussen
+# hoeher und schmaler. Liegen VOR der Augenflaeche -> echter Ueberhang.
+BROW_PTS = 15
+for sgn in (1, -1):
+    bpts = []
+    for i in range(BROW_PTS):
+        xn = -1 + 2 * i / (BROW_PTS - 1)                  # -1 innen .. +1 aussen
+        x = sgn * (0.172 + 0.128 * xn)
+        z = 0.128 + 0.050 * xn + 0.012 * (1 - xn ** 2)
+        r = 0.054 - 0.020 * (xn + 1) / 2
+        _e = (abs(xn) - 0.72) / 0.28                      # Enden rund auslaufen (keine Schnittkante)
+        if _e > 0:
+            r *= max(0.18, math.sqrt(max(0.0, 1.0 - _e ** 2)))
+        bpts.append((Vector((x, cp.yface(x, z) + 0.004, z)), r))
+    head_objs.append(cp.tube(bpts, f"Braue_dick_{'R' if sgn > 0 else 'L'}", M["HAIR"], bevres=8))
+
+# Knollnase + Nasenruecken + Nasenfluegel
+NZ = -0.070
+_ny = cp.yface(0, NZ)
+head_objs.append(cp.sphere("nase", (0, _ny - 0.002, NZ), 0.098, M["NOSE"], scale=(1.05, 0.92, 0.86)))
+for sgn in (1, -1):
+    _fx, _fz = sgn * 0.066, NZ - 0.034
+    head_objs.append(cp.sphere("nase_fluegel", (_fx, cp.yface(_fx, _fz) - 0.016, _fz), 0.044, M["NOSE"]))
+# Nasenruecken: Anfang tief IM Kopf versenkt (keine sichtbare Kappe)
+head_objs.append(cp.tube([(Vector((0, cp.yface(0, 0.080) - 0.050, 0.080)), 0.022),
+                          (Vector((0, cp.yface(0, 0.030) - 0.018, 0.030)), 0.036),
+                          (Vector((0, cp.yface(0, -0.020) - 0.004, -0.020)), 0.048),
+                          (Vector((0, _ny + 0.010, NZ + 0.020)), 0.060)],
+                         "nase_ruecken", M["NOSE"], bevres=8))
 
 
 def build_schnauzer():
-    """Kraeftiger Schnauzer: EINE weiche Form unter der Nase, Mitte mit kleiner
-    Kerbe, Enden haengen seitlich herab und laufen unter den Bart (verbunden
-    -> liest bei 80 px als ein Gesichtshaar-Block mit klarer Mundluecke).
-    Flach auf der Haut (Wulst max. ~0.03), damit er aus der 30-Grad-Kamera
-    den Mund nicht ueberschattet."""
-    UP = [(0.00, -0.100), (0.05, -0.097), (0.10, -0.090), (0.15, -0.104),
-          (0.200, -0.146), (0.238, -0.208), (0.252, -0.272)]
-    LO = [(0.00, -0.180), (0.035, -0.186), (0.075, -0.180), (0.115, -0.171),
-          (0.162, -0.186), (0.194, -0.222), (0.215, -0.264)]
-
-    def resample(pl, n):
-        seg = [(Vector((pl[i + 1][0] - pl[i][0], pl[i + 1][1] - pl[i][1]))).length
-               for i in range(len(pl) - 1)]
-        tot = sum(seg); out_ = []
-        for k in range(n):
-            d = tot * k / (n - 1); i = 0
-            while i < len(seg) - 1 and d > seg[i]:
-                d -= seg[i]; i += 1
-            f = d / seg[i] if seg[i] else 0.0
-            out_.append((pl[i][0] + (pl[i + 1][0] - pl[i][0]) * f,
-                         pl[i][1] + (pl[i + 1][1] - pl[i][1]) * f))
-        return out_
-    K, RW = 22, 7
-    up, lo = resample(UP, K), resample(LO, K)
-    up = [(-x, z) for x, z in reversed(up[1:])] + up       # links + rechts
-    lo = [(-x, z) for x, z in reversed(lo[1:])] + lo
-    bm = bmesh.new(); grid = []
-    for (xu, zu), (xl, zl) in zip(up, lo):
-        row = []
-        for j in range(RW):
-            t = j / (RW - 1)
-            x = xu + (xl - xu) * t; z = zu + (zl - zu) * t
-            # Wulst oben voller, zur Unterkante flacher (Mundwinkel bleiben frei)
-            bulge = 0.008 + 0.036 * math.sin(math.pi * t) ** 0.8 * (1.12 - 0.45 * t)
-            row.append(bm.verts.new((x, cp.yface(x, z) + bulge, z)))
-        grid.append(row)
-    for a_, b_ in zip(grid, grid[1:]):
-        for j in range(RW - 1):
-            bm.faces.new((a_[j], b_[j], b_[j + 1], a_[j + 1]))
-    bmesh.ops.recalc_face_normals(bm, faces=bm.faces)
-    me = bpy.data.meshes.new("bart_schnauzer"); bm.to_mesh(me); bm.free()
-    o = bpy.data.objects.new("bart_schnauzer", me); bpy.context.collection.objects.link(o)
-    for p_ in me.polygons:
-        p_.use_smooth = True
-    o.data.materials.append(M["HAIR"])
-    s_ = o.modifiers.new("s", 'SOLIDIFY'); s_.thickness = 0.014; s_.offset = -1
-    return o
+    """Voller Walross-Schnauzer: je Seite EINE pralle Roehre direkt unter der
+    Nase, nach aussen und unten geschwungen; die Spitzen laufen in den Bart.
+    Mitte unter der Nase verbunden -> liest bei 80 px als ein dunkler Block."""
+    prof = [(0.000, -0.132, 0.046), (0.048, -0.138, 0.060), (0.100, -0.155, 0.062),
+            (0.162, -0.184, 0.055), (0.204, -0.230, 0.043), (0.226, -0.280, 0.028),
+            (0.234, -0.315, 0.013)]
+    objs = []
+    for sgn in (1, -1):
+        # aussen tiefer eingebettet: die herabhaengenden Enden stehen weniger
+        # vor und schatten den Mund aus der schraegen Spielkamera nicht ab
+        pts = [(Vector((sgn * x, cp.yface(sgn * x, z + 0.010) + 0.010 - 0.11 * x, z + 0.010)), r)
+               for x, z, r in prof]
+        objs.append(cp.tube(pts, f"schnauzer_{'R' if sgn > 0 else 'L'}", M["HAIR"], bevres=8))
+    return objs
 
 
-head_objs.append(build_schnauzer())
+head_objs.extend(build_schnauzer())
 
-# Schwere Oberlider: Hautschale ueber dem oberen Augen-Fuenftel, innen tiefer
-# (entschlossener Blick statt runder Kulleraugen). Augen bleiben frei (Iris
-# zu >75 % sichtbar), Glanzpunkt liegt unter der Lidkante.
-LID_EDGE, LID_TILT = 0.112, 0.34
+# Mund: unter dem Walross-Schnauzer verborgen; nur eine trotzige Unterlippe
+# schaut zwischen Schnauzer und Bart hervor -> Bart + Schnauzer lesen als EINE
+# geschlossene Form (ART_STYLE 2.4), ohne Hautfenster am Kinn.
+LIP_Z = -0.205
+head_objs.append(cp.sphere("lippe", (0, cp.yface(0, LIP_Z) + 0.020, LIP_Z), 0.070, M["NOSE"],
+                           scale=(1.0, 0.50, 0.42)))
+
+# Ohren: ohne sie las der Kopf in der 3/4-Ansicht als glatte Kugel (grosse
+# kahle Flaeche zwischen Kotelett und Haar). Einfache Cartoon-Muschel: flache
+# Hautschale, leicht nach hinten geneigt, Innenmulde waermer abgesetzt;
+# sitzt knapp ueber der Bart-Oberkante (Kotelett laeuft davor hoch).
+EAR_Y, EAR_Z = -0.035, 0.010
 for sgn in (1, -1):
-    ex, ez = sgn * 0.185, 0.02
-    ey = cp.yface(ex, ez) - 0.04
-    lid = uv_sphere(f"lid_{'R' if sgn > 0 else 'L'}", (ex, ey, ez), (0.168, 0.150, 0.198),
-                    M["SKIN"], segs=128, rings=96)        # fein: glatte Lidkante
-    bisect_keep(lid, (ex, 0, ez + LID_EDGE), (-sgn * LID_TILT, 0.0, 1.0), keep_positive=True)
-    _sl = lid.modifiers.new("s", 'SOLIDIFY'); _sl.thickness = 0.012; _sl.offset = -1
-    head_objs.append(lid)
-
-# Dicke, buschige Brauen (statt duenner Decal-Striche): innen dick und tief,
-# aussen schmal und hoch -> Stirnrunzeln. Name "Braue_" -> AUGEN-FREI prueft sie mit.
-for sgn in (1, -1):
-    bpts = []
-    for i in range(9):
-        xn = -1 + 2 * i / 8                               # -1 innen .. +1 aussen
-        x = sgn * (0.185 + xn * 0.095)
-        z = cp.BROW_Z - 0.020 + 0.010 * (1 - xn ** 2) + 0.030 * xn
-        r = 0.036 - 0.012 * (xn + 1) / 2
-        bpts.append((Vector((x, cp.yface(x, z) - 0.006, z)), r))   # halb eingebettet
-    head_objs.append(cp.tube(bpts, f"Braue_dick_{'R' if sgn > 0 else 'L'}", M["HAIR"], bevres=8))
-
-# v02 groessere, rundere Nase (ART_STYLE 2.4: grosse Nase erlaubt)
-for _o in head_objs:
-    if _o.name.startswith("nase"):
-        _nc = sum((v.co for v in _o.data.vertices), Vector()) / len(_o.data.vertices)
+    _ex = sgn * (HR * HSX - 0.012)
+    _rot = Euler((math.radians(-12), sgn * math.radians(-14), 0)).to_matrix()
+    ear = cp.sphere("ohr", (_ex + sgn * 0.022, EAR_Y, EAR_Z), 1.0, M["SKIN"], scale=(0.034, 0.070, 0.112))
+    inner = cp.sphere("ohr_innen", (_ex + sgn * 0.044, EAR_Y + 0.006, EAR_Z - 0.004), 1.0, M["NOSE"],
+                      scale=(0.014, 0.042, 0.074))
+    for _o in (ear, inner):                     # Neigung direkt ins Mesh (um den eigenen Mittelpunkt)
         for v in _o.data.vertices:
-            v.co = _nc + (v.co - _nc) * 1.35
-        _o.location += Vector((0.0, 0.012, -0.004))
+            v.co = _rot @ v.co
+        head_objs.append(_o)
 
 # --- EISENHUT ------------------------------------------------------------------
 HAT_TILT = 11.0                    # Grad: Krempe vorne HOEHER (Augen frei)
@@ -805,7 +813,8 @@ assert c_sh_hand >= 0.005, f"Faust sticht durch das Schildbrett ({c_sh_hand:+.3f
 OCC_HEAD = bvh_of(("kopf", "nase", "sklera", "iris", "haar"))
 OCC_HAT = bvh_of(("hut",))
 OCC_BEARD = bvh_of(("bart",))
-OCC_SCHNAUZER = bvh_of(("bart_schnauzer",))
+OCC_SCHNAUZER = bvh_of(("schnauzer_",))
+OCC_BROWS = bvh_of(("Braue_",))
 MARGIN = 0.02
 
 
@@ -835,21 +844,26 @@ def blocked(pts, tree, c, dz=0.0):
 
 brauen = obj_pts(("Braue_",))
 augen = obj_pts(("sklera", "iris"))
-mund = obj_pts(("MundDecal",))
+mund = obj_pts(("lippe",))
+iris = obj_pts(("iris",))
 for az in (0, 315, 45):
     c = cam_dir(az)
     bb, bv = blocked(brauen, OCC_HAT, c, dz=+MARGIN)
     ab, av = blocked(augen, OCC_HAT, c)
-    mb, mv = blocked(mund, OCC_BEARD, c, dz=-MARGIN)
-    ms, msv = blocked(mund, OCC_SCHNAUZER, c, dz=+0.006)
+    mb, mv = blocked(mund, OCC_BEARD, c)
+    ms, msv = blocked(mund, OCC_SCHNAUZER, c)
     print(f"AUGEN-FREI az{az}: Brauen (+{MARGIN}) vom Hut verdeckt {bb}/{bv} | "
           f"Augen verdeckt {ab}/{av} (alle 0)")
-    print(f"MUND-FREI  az{az}: Mundlinie (-{MARGIN}) vom Bart verdeckt {mb}/{mv} | "
-          f"(+0.006) vom Schnauzer verdeckt {ms}/{msv} (alle 0)")
-    assert ms == 0, f"Schnauzer verdeckt den Mund (az{az}) bei {BLOCKED_AT[:4]}"
+    print(f"LIPPE-SICHTBAR az{az}: vom Bart verdeckt {mb}/{mv} | vom Schnauzer verdeckt "
+          f"{ms}/{msv} = {100*ms/max(msv,1):.0f}% (Bart 0, Schnauzer <= 50%)")
+    assert ms / max(msv, 1) <= 0.50, f"Schnauzer verdeckt die Unterlippe (az{az})"
+    # IRIS-SICHTBAR: Brauen duerfen die Augen anschneiden, aber nicht schliessen
+    ib, iv = blocked(iris, OCC_BROWS, c)
+    print(f"IRIS-SICHTBAR az{az}: von den Brauen verdeckt {ib}/{iv} = {100*ib/max(iv,1):.0f}% (<= 40%)")
+    assert iv > 0 and ib / iv <= 0.40, f"Brauen verdecken die Iris zu stark (az{az})"
     assert bv > 0 and av > 0 and mv > 0, f"Gesicht aus az{az} nicht sichtbar?"
     assert bb == 0 and ab == 0, f"Hutkrempe verdeckt Brauen/Augen (az{az})"
-    assert mb == 0, f"Bart verdeckt den Mund (az{az})"
+    assert mb == 0, f"Bart verdeckt die Unterlippe (az{az})"
 
 # === KAMERA / LICHT / RENDER (wie figur_check.py) =============================
 cam_data = bpy.data.cameras.new("Cam"); cam_data.type = "ORTHO"
@@ -935,6 +949,7 @@ def stylize(mat_, sss=0.0, sheen=0.0, spec=None, rough=None, edge=0.0,
 
 
 stylize(M["SKIN"], sss=0.30, spec=0.22, rough=0.62)
+stylize(M["NOSE"], sss=0.30, spec=0.22, rough=0.62)
 stylize(M["HAIR"], spec=0.10)                       # ohne Sheen: der gab Bart/Brauen graue Raender
 stylize(M["BLUE"], sheen=0.55, spec=0.05, rough=0.92)
 stylize(M["BLUE_D"], sheen=0.55, spec=0.05, rough=0.92)
@@ -1001,6 +1016,14 @@ if stage == "sheet":
     sc.render.resolution_x = sc.render.resolution_y = 640
     sc.cycles.samples = 96
     shoot(Vector((0, 0, 2.08)), 72, 0, os.path.join(OUT, "sheet_FACE.png"))
+elif stage == "gesicht":
+    # Schnell-Iteration am Gesicht: Front (wie sheet_FACE) + 3/4 aus der Spielkamera
+    cam_data.ortho_scale = 1.30
+    sc.render.resolution_x = sc.render.resolution_y = 640
+    sc.cycles.samples = 96
+    shoot(Vector((0, 0, 2.08)), 72, 0, os.path.join(OUT, "gesicht_front.png"))
+    shoot(Vector((0, 0, 2.08)), 60, 315, os.path.join(OUT, "gesicht_az315.png"))
+    shoot(Vector((0, 0, 2.08)), 72, 270, os.path.join(OUT, "gesicht_seite.png"))
 elif stage == "spiel":
     sc.render.resolution_x = sc.render.resolution_y = 768
     sc.cycles.samples = 128

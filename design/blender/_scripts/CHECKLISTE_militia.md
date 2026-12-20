@@ -11,14 +11,20 @@ Nach JEDER Generierung (Posen, Frames, Exporte) gegen diese Liste prüfen.
       Brauen und Augen bleiben aus der Spielkamera (az 0/45/315) frei.
 - [ ] **Haar** braun, als schmales Band zwischen Krempe und Brauen sichtbar,
       hinten bis zum Nacken (kein kahler Hinterkopf in az135/az225).
-- [ ] **Bart** dunkelbraun, EINE geschlossene Form um Kinn und Kiefer,
-      Oberkante knapp unter dem Mund (Mund bleibt frei), Unterkante in
+- [ ] **Bart** dunkelbraun, mit dem Schnauzer EINE geschlossene Form um Kinn
+      und Kiefer: Oberkante direkt unter der Unterlippe, Unterkante in
       Strähnen-Lappen mit leichter Kinnspitze, breiter kantiger Kiefer.
-- [ ] **Schnauzer** dunkelbraun, kräftig, Mitte mit kleiner Kerbe, Enden
-      hängen seitlich herab und laufen in den Bart. Mundlinie bleibt frei.
-- [ ] **Augen** mit schweren Oberlidern (Haut, innen tiefer): entschlossener Blick.
-- [ ] **Brauen** dick und buschig, innen dick und tief, außen schmal und höher
-      (Stirnrunzeln).
+- [ ] **Schnauzer** voller Walross-Schnauzer (Volumen, kein Strich) direkt
+      unter der Nase, Enden hängen seitlich herab und laufen in den Bart.
+- [ ] **Mund** unter dem Schnauzer verborgen, nur eine trotzige, leicht
+      rötliche Unterlippe schaut hervor.
+- [ ] **Augen** klein und schmal (keine Kulleraugen), von den Brauen schräg
+      angeschnitten, Iris bleibt zu ≥ 60 % sichtbar.
+- [ ] **Brauen** dick, innen tief und breit, außen höher und schmaler
+      (Stirnrunzeln), Enden rund auslaufend.
+- [ ] **Nase** große Knollnase mit Nasenrücken und Nasenflügeln, leicht
+      wärmer als die Haut.
+- [ ] **Ohren** einfache Cartoon-Muschel, knapp über der Bart-Oberkante.
 - [ ] **Tunika/Gambeson** Königsblau mit Kragen, gepolsterte Brust,
       kurze Ärmel mit Polster-Kappen.
 - [ ] **Schulterriemen** Leder, rechte Schulter → linke Hüfte, vorne und hinten.
@@ -45,8 +51,9 @@ Nach JEDER Generierung (Posen, Frames, Exporte) gegen diese Liste prüfen.
 
 ARM-FLUCHT, RADIUS-KONTINUITÄT, HAND-SAUM, SCHWERT-Länge, SCHWERT-FREI und
 SCHILD-FREI (echter Flächen-Schnitt-Test + Mindestabstand), AUGEN-FREI und
-MUND-FREI per Sichtstrahl aus der Spielkamera mit 0.02 Sicherheitsabstand;
-MUND-FREI prüft zusätzlich, dass der Schnauzer die Mundlinie nicht verdeckt.
+per Sichtstrahl aus der Spielkamera mit 0.02 Sicherheitsabstand;
+LIPPE-SICHTBAR (Bart verdeckt die Unterlippe nicht, Schnauzer höchstens 50 %),
+IRIS-SICHTBAR (Brauen verdecken höchstens 40 % der Iris).
 
 ## Messwerte v01 (2026-12-20)
 
@@ -85,7 +92,18 @@ tiefer und etwas schmaler (Platz unter dem Schnauzer). Körpermaße wie v02.
 Farbanteile 3/4-Ansicht: Blau 34 %, Leder/Holz/Bart 31 %, Stahl 24 %,
 Haut 7 %, Gold 3 %.
 
-Stil v02/v03 gilt nur für den Milizionär. Wird er abgenommen, muss der Archer
+## v04 (2026-12-20, Nutzer: v03-Gesicht „gefällt mir immer noch nicht")
+
+Charakterkopf neu: kleine schmale Augen unter dicken, schräg anschneidenden
+Brauen; Knollnase mit Rücken und Flügeln; voller Walross-Schnauzer als
+Volumen, der in den Bart läuft; Mund verborgen, nur Unterlippe sichtbar;
+Ohren. Körpermaße wie v02.
+Messwerte: Iris von den Brauen verdeckt 11–13 %, Unterlippe vom Schnauzer
+verdeckt 33–40 %, vom Bart 0, Brauen/Augen vom Hut 0 (az 0/45/315).
+Farbanteile 3/4-Ansicht: Blau 34 %, Leder/Holz/Bart 32 %, Stahl 23 %,
+Haut 8 %, Gold 3 %.
+
+Stil v02–v04 gilt nur für den Milizionär. Wird er abgenommen, muss der Archer
 nachziehen (Material/Licht, Hose, Stiefel) — für Lauf/Idle braucht das die
 fehlende Mixamo-Datei `char1_walk.fbx`.
 
