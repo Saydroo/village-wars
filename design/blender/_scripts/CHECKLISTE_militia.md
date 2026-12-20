@@ -13,8 +13,12 @@ Nach JEDER Generierung (Posen, Frames, Exporte) gegen diese Liste prüfen.
       hinten bis zum Nacken (kein kahler Hinterkopf in az135/az225).
 - [ ] **Bart** dunkelbraun, EINE geschlossene Form um Kinn und Kiefer,
       Oberkante knapp unter dem Mund (Mund bleibt frei), Unterkante in
-      Strähnen-Lappen mit leichter Kinnspitze.
-- [ ] **Brauen** leicht entschlossen (innere Enden gesenkt, `brow_tilt` 0.018).
+      Strähnen-Lappen mit leichter Kinnspitze, breiter kantiger Kiefer.
+- [ ] **Schnauzer** dunkelbraun, kräftig, Mitte mit kleiner Kerbe, Enden
+      hängen seitlich herab und laufen in den Bart. Mundlinie bleibt frei.
+- [ ] **Augen** mit schweren Oberlidern (Haut, innen tiefer): entschlossener Blick.
+- [ ] **Brauen** dick und buschig, innen dick und tief, außen schmal und höher
+      (Stirnrunzeln).
 - [ ] **Tunika/Gambeson** Königsblau mit Kragen, gepolsterte Brust,
       kurze Ärmel mit Polster-Kappen.
 - [ ] **Schulterriemen** Leder, rechte Schulter → linke Hüfte, vorne und hinten.
@@ -41,7 +45,8 @@ Nach JEDER Generierung (Posen, Frames, Exporte) gegen diese Liste prüfen.
 
 ARM-FLUCHT, RADIUS-KONTINUITÄT, HAND-SAUM, SCHWERT-Länge, SCHWERT-FREI und
 SCHILD-FREI (echter Flächen-Schnitt-Test + Mindestabstand), AUGEN-FREI und
-MUND-FREI per Sichtstrahl aus der Spielkamera mit 0.02 Sicherheitsabstand.
+MUND-FREI per Sichtstrahl aus der Spielkamera mit 0.02 Sicherheitsabstand;
+MUND-FREI prüft zusätzlich, dass der Schnauzer die Mundlinie nicht verdeckt.
 
 ## Messwerte v01 (2026-12-20)
 
@@ -73,7 +78,14 @@ MUND-FREI per Sichtstrahl aus der Spielkamera mit 0.02 Sicherheitsabstand.
 | Mund vom Bart verdeckt | 0 (az 0/45/315) | 0 |
 | Farbanteile 3/4-Ansicht | Blau 34 %, Leder/Holz/Bart 29 %, Stahl 27 %, Haut 8 %, Gold 3 % | Blau größte Fläche (Archer: 36–50 %) |
 
-Stil v02 gilt nur für den Milizionär. Wird er abgenommen, muss der Archer
+## v03 (2026-12-20, Nutzerwunsch „Schnauzer + Gesicht markanter")
+
+Schnauzer, schwere Oberlider, dicke Brauen, breiterer Kiefer; Mund 0.025
+tiefer und etwas schmaler (Platz unter dem Schnauzer). Körpermaße wie v02.
+Farbanteile 3/4-Ansicht: Blau 34 %, Leder/Holz/Bart 31 %, Stahl 24 %,
+Haut 7 %, Gold 3 %.
+
+Stil v02/v03 gilt nur für den Milizionär. Wird er abgenommen, muss der Archer
 nachziehen (Material/Licht, Hose, Stiefel) — für Lauf/Idle braucht das die
 fehlende Mixamo-Datei `char1_walk.fbx`.
 

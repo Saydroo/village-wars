@@ -1,5 +1,5 @@
 # -*- coding: utf-8 -*-
-"""MILIZIONAER (Menschen-Koenigreich) — Referenz-Figur, Sheet v02 (2026-12-20).
+"""MILIZIONAER (Menschen-Koenigreich) — Referenz-Figur, Sheet v03 (2026-12-20).
 
 Baut auf den ABGENOMMENEN Bogenschuetzen-Bauteilen auf (cartoon_parts.py,
 figur_check.py / archer_poses.py): gleicher Koerper, Kopf, Kragen, Tunika,
@@ -187,7 +187,7 @@ def uv_sphere(name, center, radii, material, segs=48, rings=32):
 # knapp UNTER dem Mund (z -0.27), zu den Seiten ansteigend (Koteletten-
 # Ansatz), hinten offen (kein Nackenbart). Leicht voluminoeser als der Kopf,
 # damit er bei 80 px als eigene Flaeche liest.
-BEARD_TOP_FRONT, BEARD_RISE = -0.272, 0.38
+BEARD_TOP_FRONT, BEARD_RISE = -0.297, 0.38      # v03: -0.025 (Mund rueckt fuer den Schnauzer tiefer)
 beard = uv_sphere("bart", (0.0, 0.012, -0.030),
                   (HR * HSX * 1.035, HR * HSY * 1.075, HR * HSZ * 1.05), M["HAIR"])
 # z + RISE*y < c  <=>  Ebene mit Normale (0, RISE, 1); Innenseite behalten
@@ -210,6 +210,7 @@ for v in beard.data.vertices:
     u = math.atan2(v.co.x, v.co.y - _BC.y)          # 0 = vorne
     tuft = 0.55 + 0.45 * math.cos(5.0 * u)
     chin = math.exp(-(u / 0.55) ** 2)
+    v.co.x *= 1.0 + 0.10 * s_ * abs(math.sin(u))     # v03 breiterer, kantiger Kiefer
     v.co.z -= s_ * (0.060 * tuft + 0.085 * chin)
     v.co.y += s_ * 0.050 * chin
 head_objs.append(beard)
@@ -223,6 +224,93 @@ nacken = uv_sphere("haar_nacken", (0, 0, 0), (HR * HSX * 1.024, HR * HSY * 1.024
 bisect_keep(nacken, (0, -0.07, -0.05), (0, 1.0, 0.35), keep_positive=False)
 bisect_keep(nacken, (0, -0.5, -0.37), (0, 0.35, 1.0), keep_positive=True)
 head_objs.append(nacken)
+# === v03 MARKANTES GESICHT (Nutzer 2026-12-20: "Schnauzer + Gesicht markanter")
+# Mund 0.025 tiefer -> Platz fuer den Schnauzer; Pruefung MUND-FREI unten
+# stellt sicher, dass weder Bart noch Schnauzer die Mundlinie verdecken.
+for _o in head_objs:
+    if _o.name.startswith("MundDecal"):
+        for v in _o.data.vertices:
+            v.co.z -= 0.025
+            v.co.x *= 0.86            # etwas schmaler: Mundwinkel frei neben den Schnauzer-Enden
+
+
+def build_schnauzer():
+    """Kraeftiger Schnauzer: EINE weiche Form unter der Nase, Mitte mit kleiner
+    Kerbe, Enden haengen seitlich herab und laufen unter den Bart (verbunden
+    -> liest bei 80 px als ein Gesichtshaar-Block mit klarer Mundluecke).
+    Flach auf der Haut (Wulst max. ~0.03), damit er aus der 30-Grad-Kamera
+    den Mund nicht ueberschattet."""
+    UP = [(0.00, -0.100), (0.05, -0.097), (0.10, -0.090), (0.15, -0.104),
+          (0.200, -0.146), (0.238, -0.208), (0.252, -0.272)]
+    LO = [(0.00, -0.180), (0.035, -0.186), (0.075, -0.180), (0.115, -0.171),
+          (0.162, -0.186), (0.194, -0.222), (0.215, -0.264)]
+
+    def resample(pl, n):
+        seg = [(Vector((pl[i + 1][0] - pl[i][0], pl[i + 1][1] - pl[i][1]))).length
+               for i in range(len(pl) - 1)]
+        tot = sum(seg); out_ = []
+        for k in range(n):
+            d = tot * k / (n - 1); i = 0
+            while i < len(seg) - 1 and d > seg[i]:
+                d -= seg[i]; i += 1
+            f = d / seg[i] if seg[i] else 0.0
+            out_.append((pl[i][0] + (pl[i + 1][0] - pl[i][0]) * f,
+                         pl[i][1] + (pl[i + 1][1] - pl[i][1]) * f))
+        return out_
+    K, RW = 22, 7
+    up, lo = resample(UP, K), resample(LO, K)
+    up = [(-x, z) for x, z in reversed(up[1:])] + up       # links + rechts
+    lo = [(-x, z) for x, z in reversed(lo[1:])] + lo
+    bm = bmesh.new(); grid = []
+    for (xu, zu), (xl, zl) in zip(up, lo):
+        row = []
+        for j in range(RW):
+            t = j / (RW - 1)
+            x = xu + (xl - xu) * t; z = zu + (zl - zu) * t
+            # Wulst oben voller, zur Unterkante flacher (Mundwinkel bleiben frei)
+            bulge = 0.008 + 0.036 * math.sin(math.pi * t) ** 0.8 * (1.12 - 0.45 * t)
+            row.append(bm.verts.new((x, cp.yface(x, z) + bulge, z)))
+        grid.append(row)
+    for a_, b_ in zip(grid, grid[1:]):
+        for j in range(RW - 1):
+            bm.faces.new((a_[j], b_[j], b_[j + 1], a_[j + 1]))
+    bmesh.ops.recalc_face_normals(bm, faces=bm.faces)
+    me = bpy.data.meshes.new("bart_schnauzer"); bm.to_mesh(me); bm.free()
+    o = bpy.data.objects.new("bart_schnauzer", me); bpy.context.collection.objects.link(o)
+    for p_ in me.polygons:
+        p_.use_smooth = True
+    o.data.materials.append(M["HAIR"])
+    s_ = o.modifiers.new("s", 'SOLIDIFY'); s_.thickness = 0.014; s_.offset = -1
+    return o
+
+
+head_objs.append(build_schnauzer())
+
+# Schwere Oberlider: Hautschale ueber dem oberen Augen-Fuenftel, innen tiefer
+# (entschlossener Blick statt runder Kulleraugen). Augen bleiben frei (Iris
+# zu >75 % sichtbar), Glanzpunkt liegt unter der Lidkante.
+LID_EDGE, LID_TILT = 0.112, 0.34
+for sgn in (1, -1):
+    ex, ez = sgn * 0.185, 0.02
+    ey = cp.yface(ex, ez) - 0.04
+    lid = uv_sphere(f"lid_{'R' if sgn > 0 else 'L'}", (ex, ey, ez), (0.168, 0.150, 0.198),
+                    M["SKIN"], segs=128, rings=96)        # fein: glatte Lidkante
+    bisect_keep(lid, (ex, 0, ez + LID_EDGE), (-sgn * LID_TILT, 0.0, 1.0), keep_positive=True)
+    _sl = lid.modifiers.new("s", 'SOLIDIFY'); _sl.thickness = 0.012; _sl.offset = -1
+    head_objs.append(lid)
+
+# Dicke, buschige Brauen (statt duenner Decal-Striche): innen dick und tief,
+# aussen schmal und hoch -> Stirnrunzeln. Name "Braue_" -> AUGEN-FREI prueft sie mit.
+for sgn in (1, -1):
+    bpts = []
+    for i in range(9):
+        xn = -1 + 2 * i / 8                               # -1 innen .. +1 aussen
+        x = sgn * (0.185 + xn * 0.095)
+        z = cp.BROW_Z - 0.020 + 0.010 * (1 - xn ** 2) + 0.030 * xn
+        r = 0.036 - 0.012 * (xn + 1) / 2
+        bpts.append((Vector((x, cp.yface(x, z) - 0.006, z)), r))   # halb eingebettet
+    head_objs.append(cp.tube(bpts, f"Braue_dick_{'R' if sgn > 0 else 'L'}", M["HAIR"], bevres=8))
+
 # v02 groessere, rundere Nase (ART_STYLE 2.4: grosse Nase erlaubt)
 for _o in head_objs:
     if _o.name.startswith("nase"):
@@ -717,6 +805,7 @@ assert c_sh_hand >= 0.005, f"Faust sticht durch das Schildbrett ({c_sh_hand:+.3f
 OCC_HEAD = bvh_of(("kopf", "nase", "sklera", "iris", "haar"))
 OCC_HAT = bvh_of(("hut",))
 OCC_BEARD = bvh_of(("bart",))
+OCC_SCHNAUZER = bvh_of(("bart_schnauzer",))
 MARGIN = 0.02
 
 
@@ -725,9 +814,13 @@ def cam_dir(az_deg, el_up=30.0):
     return Vector((math.sin(az) * math.cos(e), math.cos(az) * math.cos(e), math.sin(e)))
 
 
+BLOCKED_AT = []          # Weltpunkte des letzten blocked()-Aufrufs (Diagnose)
+
+
 def blocked(pts, tree, c, dz=0.0):
     """Anteil der (vom Kopf selbst nicht verdeckten) Punkte, deren Strahl zur
     Kamera von 'tree' getroffen wird."""
+    BLOCKED_AT.clear()
     n_vis = n_blk = 0
     for p in pts:
         q = p + Vector((0, 0, dz))
@@ -736,6 +829,7 @@ def blocked(pts, tree, c, dz=0.0):
         n_vis += 1
         if tree.ray_cast(q + c * 0.004, c)[0] is not None:
             n_blk += 1
+            BLOCKED_AT.append(tuple(round(k, 3) for k in q))
     return n_blk, n_vis
 
 
@@ -747,9 +841,12 @@ for az in (0, 315, 45):
     bb, bv = blocked(brauen, OCC_HAT, c, dz=+MARGIN)
     ab, av = blocked(augen, OCC_HAT, c)
     mb, mv = blocked(mund, OCC_BEARD, c, dz=-MARGIN)
+    ms, msv = blocked(mund, OCC_SCHNAUZER, c, dz=+0.006)
     print(f"AUGEN-FREI az{az}: Brauen (+{MARGIN}) vom Hut verdeckt {bb}/{bv} | "
           f"Augen verdeckt {ab}/{av} (alle 0)")
-    print(f"MUND-FREI  az{az}: Mundlinie (-{MARGIN}) vom Bart verdeckt {mb}/{mv} (0)")
+    print(f"MUND-FREI  az{az}: Mundlinie (-{MARGIN}) vom Bart verdeckt {mb}/{mv} | "
+          f"(+0.006) vom Schnauzer verdeckt {ms}/{msv} (alle 0)")
+    assert ms == 0, f"Schnauzer verdeckt den Mund (az{az}) bei {BLOCKED_AT[:4]}"
     assert bv > 0 and av > 0 and mv > 0, f"Gesicht aus az{az} nicht sichtbar?"
     assert bb == 0 and ab == 0, f"Hutkrempe verdeckt Brauen/Augen (az{az})"
     assert mb == 0, f"Bart verdeckt den Mund (az{az})"
@@ -838,7 +935,7 @@ def stylize(mat_, sss=0.0, sheen=0.0, spec=None, rough=None, edge=0.0,
 
 
 stylize(M["SKIN"], sss=0.30, spec=0.22, rough=0.62)
-stylize(M["HAIR"], sheen=0.35, spec=0.10)
+stylize(M["HAIR"], spec=0.10)                       # ohne Sheen: der gab Bart/Brauen graue Raender
 stylize(M["BLUE"], sheen=0.55, spec=0.05, rough=0.92)
 stylize(M["BLUE_D"], sheen=0.55, spec=0.05, rough=0.92)
 stylize(M["LEATH"], spec=0.24, rough=0.66)
