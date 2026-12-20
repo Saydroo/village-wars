@@ -6,7 +6,7 @@
     "orientation": "portrait",
     "scheme": "villagewars",
     "userInterfaceStyle": "automatic",
-    "newArchEnabled": false,
+    "newArchEnabled": true,
     "ios": {
       "supportsTablet": true,
       "bundleIdentifier": "com.villagewars.app"
@@ -19,6 +19,9 @@
     },
     "extra": {
       "apiUrl": "http://localhost:4000"
-    }
+    },
+    "plugins": [
+      "expo-secure-store"
+    ]
   }
 }
