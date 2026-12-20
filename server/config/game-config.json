@@ -508,6 +508,20 @@
           { "id": "win30",    "name": "Kriegsherr",     "description": "Gewinne 30 Angriffe.", "metric": "battles_won",      "target": 30, "reward": { "gold_bars": 20 } },
           { "id": "dungeon3", "name": "Tiefgänger",     "description": "Schließe 3 Dungeons ab.", "metric": "dungeons_cleared", "target": 3,  "reward": { "gems": 10 } }
         ]
+      },
+      {
+        "id": "winter_frost_2026",
+        "name": "Frostfeldzug",
+        "icon": "❄️",
+        "description": "Der Winter ist da! Zieh durch Eis und Schnee und sichere dir Winter-Belohnungen, solange das Event läuft.",
+        "starts_at": "2026-12-20T00:00:00Z",
+        "ends_at": "2027-02-01T00:00:00Z",
+        "challenges": [
+          { "id": "win5",     "name": "Eisbrecher",      "description": "Gewinne 5 Angriffe.",  "metric": "battles_won",      "target": 5,  "reward": { "gold": 2000, "gems": 5 } },
+          { "id": "win15",    "name": "Frostfürst",      "description": "Gewinne 15 Angriffe.", "metric": "battles_won",      "target": 15, "reward": { "gems": 12 } },
+          { "id": "win30",    "name": "Winterkönig",     "description": "Gewinne 30 Angriffe.", "metric": "battles_won",      "target": 30, "reward": { "gold_bars": 20 } },
+          { "id": "dungeon3", "name": "Eishöhlen-Forscher", "description": "Schließe 3 Dungeons ab.", "metric": "dungeons_cleared", "target": 3,  "reward": { "gems": 10 } }
+        ]
       }
     ]
   },
