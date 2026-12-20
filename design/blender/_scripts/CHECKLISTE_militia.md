@@ -11,11 +11,17 @@ Nach JEDER Generierung (Posen, Frames, Exporte) gegen diese Liste prüfen.
       Brauen und Augen bleiben aus der Spielkamera (az 0/45/315) frei.
 - [ ] **Haar** braun, als schmales Band zwischen Krempe und Brauen sichtbar,
       hinten bis zum Nacken (kein kahler Hinterkopf in az135/az225).
+      Grobe plastische Straehnen (ungleich breit, leicht S-foermig, ~6 px bei
+      80 px), Haaransatz und Nacken laufen in Straehnen-Spitzen aus; nahtlos
+      rundum, mit echter Dicke (kein dunkler Spalt an der Schlaefe).
 - [ ] **Bart** dunkelbraun, mit dem Schnauzer EINE geschlossene Form um Kinn
       und Kiefer: Oberkante direkt unter der Unterlippe, Unterkante in
       Strähnen-Lappen mit leichter Kinnspitze, breiter kantiger Kiefer.
+      Straehnen laufen zur Kinnspitze zusammen und enden in Spitzen; an der
+      Wangen-Oberkante kleine Haarspitzen statt glatter Schalenkante.
 - [ ] **Schnauzer** voller Walross-Schnauzer (Volumen, kein Strich) direkt
-      unter der Nase, Enden hängen seitlich herab und laufen in den Bart.
+      unter der Nase, aus drei Straehnen je Seite, Enden hängen seitlich herab
+      und laufen in den Bart.
 - [ ] **Mund** unter dem Schnauzer verborgen, nur eine trotzige, leicht
       rötliche Unterlippe schaut hervor.
 - [ ] **Augen** klein und schmal (keine Kulleraugen), von den Brauen schräg
@@ -103,7 +109,20 @@ verdeckt 33–40 %, vom Bart 0, Brauen/Augen vom Hut 0 (az 0/45/315).
 Farbanteile 3/4-Ansicht: Blau 34 %, Leder/Holz/Bart 32 %, Stahl 23 %,
 Haut 8 %, Gold 3 %.
 
-Stil v02–v04 gilt nur für den Milizionär. Wird er abgenommen, muss der Archer
+## v05 (2026-12-20, Nutzer: Gesicht ok, Bart/Kopf-/Nackenhaar „viel zu glatt")
+
+Haar als grobe, plastische Straehnen statt glatter Schalen (ART_STYLE 2.3:
+keine Einzelhaare, nichts unter 4 px). 14 Straehnen rundum, ungleich breit
+und leicht S-geschwungen; Bart-Straehnen laufen zur Kinnspitze zusammen und
+enden in Spitzen; Haaransatz, Nacken und Wangen-Oberkante gezackt; Schnauzer
+aus drei Straehnen je Seite. Kopf-/Nackenhaar mit echter Dicke (vorher dunkler
+Spalt an der Schlaefe, schon in v04). Gesicht und Koerper unveraendert.
+Messwerte: Unterlippe vom Schnauzer verdeckt 21–22 %, vom Bart 0; Iris
+11–13 %; Brauen/Augen vom Hut 0.
+Farbanteile 3/4-Ansicht: Blau 33 %, Leder/Holz/Bart 33 %, Stahl 23 %,
+Haut 8 %, Gold 3 %.
+
+Stil v02–v05 gilt nur für den Milizionär. Wird er abgenommen, muss der Archer
 nachziehen (Material/Licht, Hose, Stiefel) — für Lauf/Idle braucht das die
 fehlende Mixamo-Datei `char1_walk.fbx`.
 

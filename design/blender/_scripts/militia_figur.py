@@ -1,5 +1,5 @@
 # -*- coding: utf-8 -*-
-"""MILIZIONAER (Menschen-Koenigreich) — Referenz-Figur, Sheet v04 (2026-12-20).
+"""MILIZIONAER (Menschen-Koenigreich) — Referenz-Figur, Sheet v05 (2026-12-20).
 
 Baut auf den ABGENOMMENEN Bogenschuetzen-Bauteilen auf (cartoon_parts.py,
 figur_check.py / archer_poses.py): gleicher Koerper, Kopf, Kragen, Tunika,
@@ -187,9 +187,39 @@ def uv_sphere(name, center, radii, material, segs=48, rings=32):
 # knapp UNTER dem Mund (z -0.27), zu den Seiten ansteigend (Koteletten-
 # Ansatz), hinten offen (kein Nackenbart). Leicht voluminoeser als der Kopf,
 # damit er bei 80 px als eigene Flaeche liest.
+# === v05 HAAR-STRAEHNEN (Nutzer 2026-12-20: Bart, Kopf- und Nackenhaar
+# "viel zu glatt"). Grobe, plastische Straehnen statt glatter Schalen:
+# runde Wuelste mit schmaler V-Rille dazwischen + gezackte Spitzen an den
+# Kanten. ART_STYLE 2.3 (keine Einzelhaare, nichts unter 4 px): Straehnen-
+# breite LOCK_W ~0.15 Einheiten = ~4 px bei 80 px Figurhoehe.
+LOCK_W = 2 * math.pi / 14   # Straehnenbreite (rad, ~6 px bei 80 px); ganze Zahl
+                            # Straehnen rundum -> keine Naht am Hinterkopf
+LOCK_A = 0.018         # Wulsthoehe
+
+
+def _hash(k):
+    x = math.sin(k * 12.9898 + 78.233) * 43758.5453
+    return x - math.floor(x)
+
+
+def lock_at(u, z, w=LOCK_W):
+    """Winkel u (rad) + Hoehe z -> (Wulst 0..1, Spitze 0..1, Straehnen-Index).
+    Ungleich breite Straehnen (sin-Verzerrung in u) und S-Schwung (sin in z),
+    damit es nicht wie Cord oder ein Kuerbis aussieht. Spitze = Dreieck
+    (spitz zulaufende Straehnen-Enden an Kanten)."""
+    phi = u / w + 0.5 + 0.28 * math.sin(2.0 * u + 1.1) + 0.32 * math.sin(4.5 * z + 0.7)
+    k = math.floor(phi); f = phi - k
+    return math.sin(math.pi * f) ** 0.55, (1.0 - abs(2.0 * f - 1.0)) ** 1.5, k
+
+
+def ell_normal(p, c, r):
+    d = p - c
+    return Vector((d.x / r[0] ** 2, d.y / r[1] ** 2, d.z / r[2] ** 2)).normalized()
+
+
 BEARD_TOP_FRONT, BEARD_RISE = -0.240, 0.38      # v04: Bart beginnt direkt unter der Unterlippe
-beard = uv_sphere("bart", (0.0, 0.012, -0.030),
-                  (HR * HSX * 1.035, HR * HSY * 1.075, HR * HSZ * 1.05), M["HAIR"])
+BEARD_R = (HR * HSX * 1.035, HR * HSY * 1.075, HR * HSZ * 1.05)
+beard = uv_sphere("bart", (0.0, 0.012, -0.030), BEARD_R, M["HAIR"], segs=192, rings=120)
 # z + RISE*y < c  <=>  Ebene mit Normale (0, RISE, 1); Innenseite behalten
 _c = BEARD_TOP_FRONT + BEARD_RISE * (HR * HSY)
 bisect_keep(beard, (0, 0, _c), (0, BEARD_RISE, 1.0), keep_positive=False)
@@ -201,17 +231,28 @@ _sb = beard.modifiers.new("s", 'SOLIDIFY'); _sb.thickness = 0.022; _sb.offset = 
 # der Bart unten in 5 breiten Straehnen-Lappen und laeuft am Kinn zu einer
 # leichten Spitze aus -> liest als Haar, nicht als Maske. Nur die untere
 # Haelfte wird verformt; die Mundlinie (Oberkante) bleibt unberuehrt.
+# v05: Straehnen laufen von oben nach unten zur Kinnspitze zusammen; jede
+# Straehne endet unten in einer eigenen Spitze (Laenge leicht variiert).
 _BC = Vector((0.0, 0.012, -0.030)); _BRZ = HR * HSZ * 1.05
 for v in beard.data.vertices:
-    nz = (v.co.z - _BC.z) / _BRZ
+    p0 = v.co.copy()
+    nz = (p0.z - _BC.z) / _BRZ
     s_ = max(0.0, min(1.0, (-nz - 0.30) / 0.70)) ** 1.4
+    u = math.atan2(p0.x, p0.y - _BC.y)               # 0 = vorne
+    ridge, tri, k = lock_at(u * (1.0 + 0.30 * s_), p0.z)
+    v.co += ell_normal(p0, _BC, BEARD_R) * LOCK_A * (0.8 + 0.4 * _hash(k)) * ridge
+    # Wangen-Oberkante: kleine Haarspitzen statt glatter Schalenkante; nur
+    # seitlich (|u| > 0.55, ausserhalb Schnauzer/Lippe)
+    _d = _c - (p0.z + BEARD_RISE * p0.y)
+    _sw = max(0.0, min(1.0, (abs(u) - 0.52) / 0.25))
+    if _d < 0.08 and _sw > 0.0:
+        v.co.z += (1.0 - _d / 0.08) ** 1.5 * 0.070 * _sw * tri * (0.7 + 0.6 * _hash(k + 11))
     if s_ <= 0.0:
         continue
-    u = math.atan2(v.co.x, v.co.y - _BC.y)          # 0 = vorne
-    tuft = 0.55 + 0.45 * math.cos(5.0 * u)
+    tip = tri * (0.75 + 0.5 * _hash(k + 7))
     chin = math.exp(-(u / 0.55) ** 2)
     v.co.x *= 1.0 + 0.10 * s_ * abs(math.sin(u))     # v03 breiterer, kantiger Kiefer
-    v.co.z -= s_ * (0.060 * tuft + 0.085 * chin)
+    v.co.z -= s_ * (0.095 * tip + 0.085 * chin)
     v.co.y += s_ * 0.050 * chin
 head_objs.append(beard)
 
@@ -219,11 +260,49 @@ head_objs.append(beard)
 # Rueckansichten (Spiel az135/az225) sah man einen kahlen Hinterkopf. Die
 # hintere Kopfschale wird bis zum Nacken mit Haar belegt; vorne schliesst sie
 # mit kleiner Ueberlappung an die Bart-Hinterkante an (gleiche Neigung).
-nacken = uv_sphere("haar_nacken", (0, 0, 0), (HR * HSX * 1.024, HR * HSY * 1.024, HR * HSZ * 1.024),
-                   M["HAIR"])
+NACKEN_R = (HR * HSX * 1.024, HR * HSY * 1.024, HR * HSZ * 1.024)
+nacken = uv_sphere("haar_nacken", (0, 0, 0), NACKEN_R, M["HAIR"], segs=192, rings=120)
 bisect_keep(nacken, (0, -0.07, -0.05), (0, 1.0, 0.35), keep_positive=False)
 bisect_keep(nacken, (0, -0.5, -0.37), (0, 0.35, 1.0), keep_positive=True)
+# v05: gleiches Straehnen-Raster wie das Kopfhaar (laeuft durch), unten
+# haengen die Straehnen in Spitzen in den Nacken
+for v in nacken.data.vertices:
+    p0 = v.co.copy()
+    ridge, tri, k = lock_at(math.atan2(p0.x, p0.y), p0.z)
+    v.co += ell_normal(p0, Vector(), NACKEN_R) * LOCK_A * (0.8 + 0.4 * _hash(k)) * ridge
+    g = max(0.0, 1.0 - (0.35 * (p0.y + 0.5) + (p0.z + 0.37)) / 0.07)
+    v.co.z -= g * 0.055 * tri * (0.7 + 0.6 * _hash(k + 5))
+# echte Dicke statt hauchduenner Schale: sonst liegt an Schlaefe/Ohr ein
+# dunkler Spalt zwischen Haarkante und Kopfhaut frei
+_sn = nacken.modifiers.new("s", 'SOLIDIFY'); _sn.thickness = 0.016; _sn.offset = -1
 head_objs.append(nacken)
+
+# v05 KOPFHAAR: die glatte Kalotte aus cartoon_parts (Archer) wird fuer den
+# Milizionaer ersetzt: gleiche Form und Schnittebene, aber hochaufgeloest mit
+# Straehnen und einem gezackten Haaransatz (Straehnen-Spitzen ueber der Stirn).
+for _o in [o for o in head_objs if o.name == "haar"]:
+    head_objs.remove(_o)
+    bpy.data.objects.remove(_o, do_unlink=True)
+HAIR_R = (HR * HSX * 1.02, HR * HSY * 1.02, HR * HSZ * 1.02)
+haar = uv_sphere("haar", (0, 0, 0), HAIR_R, M["HAIR"], segs=192, rings=120)
+_hb = bmesh.new(); _hb.from_mesh(haar.data)
+_res = bmesh.ops.bisect_plane(_hb, geom=list(_hb.verts) + list(_hb.edges) + list(_hb.faces),
+                              plane_co=(0, 0, 0.17), plane_no=(0, -0.30, 1), clear_inner=True)
+for el in _res['geom_cut']:
+    if isinstance(el, bmesh.types.BMVert):
+        t = max(0.0, el.co.y) / HAIR_R[1]              # 1 vorne, 0 seitlich/hinten
+        if t > 0.05:
+            xn = max(-1.0, min(1.0, el.co.x / (HR * HSX)))
+            el.co.z += t * (0.055 * abs(xn) - 0.020)   # wie Archer: Schlaefen hoch
+_hb.normal_update(); _hb.to_mesh(haar.data); _hb.free()
+for v in haar.data.vertices:
+    p0 = v.co.copy()
+    ridge, tri, k = lock_at(math.atan2(p0.x, p0.y), p0.z)
+    v.co += ell_normal(p0, Vector(), HAIR_R) * LOCK_A * (0.8 + 0.4 * _hash(k)) * ridge
+    g = max(0.0, 1.0 - (p0.z - 0.17 - 0.30 * p0.y) / 0.07)       # Naehe zum Haaransatz
+    v.co.z -= g * 0.042 * tri * (0.7 + 0.6 * _hash(k + 3))
+_sh = haar.modifiers.new("s", 'SOLIDIFY'); _sh.thickness = 0.016; _sh.offset = -1
+head_objs.append(haar)
 # === v04 CHARAKTERKOPF (Nutzer 2026-12-20: v03-Gesicht "gefaellt mir immer
 # noch nicht"). Formsprache "harter Kerl" statt Kulleraugen-Kugel:
 #  - kleine, schmale Augen (runde Riesenaugen lesen kindlich), von dicken
@@ -292,13 +371,23 @@ def build_schnauzer():
     prof = [(0.000, -0.132, 0.046), (0.048, -0.138, 0.060), (0.100, -0.155, 0.062),
             (0.162, -0.184, 0.055), (0.204, -0.230, 0.043), (0.226, -0.280, 0.028),
             (0.234, -0.315, 0.013)]
+    # v05: je Seite DREI gebuendelte Straehnen statt einer glatten Wurst
+    # (oben/mitte/unten, leicht versetzt und unterschiedlich lang)
+    STR = ((+0.027, -0.006, 0.60, 0.90), (0.000, +0.008, 0.72, 1.00), (-0.027, -0.004, 0.58, 0.95))
     objs = []
     for sgn in (1, -1):
-        # aussen tiefer eingebettet: die herabhaengenden Enden stehen weniger
-        # vor und schatten den Mund aus der schraegen Spielkamera nicht ab
-        pts = [(Vector((sgn * x, cp.yface(sgn * x, z + 0.010) + 0.010 - 0.11 * x, z + 0.010)), r)
-               for x, z, r in prof]
-        objs.append(cp.tube(pts, f"schnauzer_{'R' if sgn > 0 else 'L'}", M["HAIR"], bevres=8))
+        for j, (dz, dy, rs, ls) in enumerate(STR):
+            n_ = len(prof)
+            pts = []
+            for i, (x, z, r) in enumerate(prof):
+                f = i / (n_ - 1)
+                x_ = x * (ls if f > 0.3 else 1.0)
+                z_ = z + 0.010 + dz * (1.0 - 0.6 * f)
+                # aussen tiefer eingebettet: die herabhaengenden Enden stehen
+                # weniger vor und schatten die Lippe aus der Spielkamera nicht ab
+                pts.append((Vector((sgn * x_, cp.yface(sgn * x_, z_) + 0.010 + dy - 0.11 * x_, z_)),
+                            r * rs))
+            objs.append(cp.tube(pts, f"schnauzer_{'R' if sgn > 0 else 'L'}{j}", M["HAIR"], bevres=8))
     return objs
 
 
