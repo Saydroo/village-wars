@@ -85,8 +85,8 @@ export function BattleResultOverlay({ ended, reduceEffects, onClose }: Props): R
 }
 
 const styles = StyleSheet.create({
-  overlay: { ...StyleSheet.absoluteFillObject, alignItems: 'center', justifyContent: 'center', backgroundColor: '#0d1117aa' },
-  glow: { ...StyleSheet.absoluteFillObject, backgroundColor: '#f0c040' },
+  overlay: { ...StyleSheet.absoluteFill, alignItems: 'center', justifyContent: 'center', backgroundColor: '#0d1117aa' },
+  glow: { ...StyleSheet.absoluteFill, backgroundColor: '#f0c040' },
   card: { backgroundColor: '#161b22', borderRadius: 16, padding: 24, alignItems: 'center', gap: 10, borderWidth: 1, borderColor: '#f0c040', minWidth: 260 },
   cardLoss: { borderColor: '#30363d' },
   result: { fontSize: 28, fontWeight: '900' },

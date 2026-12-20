@@ -30,14 +30,14 @@ npm-Workspaces verbinden die Pakete; `@village-wars/shared` wird von Backend und
 
 | Tool | Version | Zweck |
 |---|---|---|
-| Node.js | ≥ 20 | Backend & Tooling |
+| Node.js | ≥ 22.13 (getestet: 26) | Backend, Tooling, Expo SDK 58 |
 | npm | ≥ 9 | Workspaces |
 | PostgreSQL | ≥ 14 | Persistente Datenbank |
 | Redis | ≥ 6 | Cache/Session/Matchmaking (ab Phase 3 zwingend) |
 | Expo | via npx | Mobile-App starten |
 
 > Hinweis: Auf diesem Entwicklungsrechner war **Node.js nicht installiert**. Installiere
-> Node 20+ (https://nodejs.org), bevor du die Befehle unten ausführst.
+> Node 22.13 oder neuer (https://nodejs.org), bevor du die Befehle unten ausführst.
 
 ---
 

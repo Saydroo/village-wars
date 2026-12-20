@@ -19,10 +19,10 @@
     "migrate:create": "npm run migrate:create -w @village-wars/server"
   },
   "engines": {
-    "node": ">=20.0.0"
+    "node": ">=22.13.0"
   },
   "overrides": {
-    "react": "19.1.0",
-    "react-native": "0.81.5"
+    "react": "19.3.0",
+    "react-native": "0.88.2"
   }
 }

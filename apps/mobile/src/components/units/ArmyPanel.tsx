@@ -97,7 +97,7 @@ export function ArmyPanel({ config, player, army, onTrain, onClose }: Props): Re
 }
 
 const styles = StyleSheet.create({
-  wrap: { ...StyleSheet.absoluteFillObject, backgroundColor: '#0d1117', zIndex: 20 },
+  wrap: { ...StyleSheet.absoluteFill, backgroundColor: '#0d1117', zIndex: 20 },
   header: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', padding: 14, borderBottomWidth: 1, borderBottomColor: '#30363d' },
   title: { color: '#fff', fontSize: 18, fontWeight: '800' },
   closeBtn: { padding: 6, paddingHorizontal: 12, backgroundColor: '#21262d', borderRadius: 8 },

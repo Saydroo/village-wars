@@ -1075,6 +1075,10 @@ Sinnvolle nächste Arbeiten sind **Politur**, keine neue Phase (offene Punkte au
 
 ## 8. Geräte-/Emulator-Check — ✅ VERIFIZIERT 2026-06-20 (wichtig für Wiederaufnahme)
 
+> **Veraltet seit 2026-12-20:** Dieser Abschnitt beschreibt den Stand mit Expo SDK 51 (Node 20 für
+> Metro, Gradle 8.8, alte Architektur). Gültiges Build-Rezept: Abschnitt
+> **„Expo-Upgrade SDK 51 → 58"** am Ende dieser Datei.
+
 **Ergebnis:** Phase-2-UI läuft als **nativer Dev-Build** (`com.villagewars.app`) auf dem
 Android-Emulator und ist **visuell + interaktiv verifiziert**. Beide anfänglichen Umgebungs-Blocker
 sind gelöst (Defender-Ausnahme durch Nutzer + Gradle zurück auf 8.8). Geprüft & funktionierend:
@@ -1400,3 +1404,62 @@ Alle im Emulator (emuclan, vw_pixel) belegt. Screenshots `design/emu/fix*`. Mobi
 **Nachjustieren (später, am Kampf):** Zahlen in `BALANCE`/`ZONES` oben im Generator ändern → `npx tsx tools/harness/emuclan_village.ts overview` (Bild) + `npx tsx server/scripts/relayout_emuclan.ts` (DB). Der Generator lehnt ein Layout mit Footprint-Kollision ab.
 
 **Portable Test-DB in dieser Runde gestartet** (`vw_pgtest`, :55432) — läuft ggf. noch.
+
+---
+
+## Expo-Upgrade SDK 51 → 58 — 2026-12-20 (Branch `feat/expo-upgrade`)
+
+**Stand:** Expo **58.1.4**, React Native **0.88.2**, React **19.3.0**, Skia **2.14.0**, Reanimated **4.7.1**
++ Worklets **0.13.3**, neue Architektur (Pflicht seit SDK 58), Hermes. In drei Etappen mit je einem
+nativen Neubau und Emulator-Test: SDK 52 (`779e70f`) → SDK 54 (`76d7c65`) → SDK 58. SDK 56 bewusst
+übersprungen (Hermes-V1-Speicherregression mit Worklets/Reanimated bis expo 57.0.8).
+
+**Was sich am Projekt geändert hat:**
+- **Kein Node 20 mehr nötig.** Metro/Expo-CLI laufen unter Node 26 (Expo 58 verlangt ≥ 22.13).
+- **Root-`package.json` → `overrides`** für `react`/`react-native`: npm 11 installiert sonst wegen
+  `"*"`-Peer-Ranges zusätzlich die neueste react-native-Version an die Wurzel. Bei jedem SDK-Sprung
+  mitziehen.
+- **Lockfile-Falle:** Nach Versionssprüngen legt npm Mobile-Pakete gern verschachtelt unter
+  `apps/mobile/node_modules/` ab. Folgen: doppelte `@types/react` (Typfehler „cannot be used as a JSX
+  component") und zu lange C++-Pfade. Abhilfe: die `apps/mobile/node_modules/*`-Einträge aus
+  `package-lock.json` löschen, den Ordner löschen, `npm install`. Gewollt verschachtelt ist nur
+  **TypeScript 6** (App), Server/Shared bleiben auf TypeScript 5.9.
+- **`metro.config.js`** = reiner Expo-Standard (SDK 52+ erkennt Monorepos selbst), **`babel.config.js`
+  entfernt** (enthielt nur `babel-preset-expo`).
+- **react-native-reanimated ist Pflicht**, solange Skia < 2.14 im Spiel ist (Skia 1.5–2.2 erzeugt beim
+  Import eine Worklet-Runtime); mit 2.14 trotzdem behalten (Basis für späteres UI-Thread-Pan).
+- **Code:** `StyleSheet.absoluteFillObject` → `absoluteFill` (RN 0.88 hat es entfernt), Ref-Cast in
+  Battle-/VillageCanvas auf `React.ComponentRef<typeof View>`, `ListFooterComponent` ohne `null`.
+- **Config-Plugin `apps/mobile/plugins/withWindowsBuildFixes.js`** (in `app.json` eingetragen) schreibt
+  bei jedem `expo prebuild` automatisch:
+  1. die Defender-Einstellungen `org.gradle.vfs.watch=false` / `org.gradle.daemon=false`,
+  2. `-DCMAKE_OBJECT_PATH_MAX=240` für alle nativen Module. **Grund:** Beim Android-Cross-Build kürzt
+     CMake Objektpfade nie (Grenze 1000), Ninja scheitert aber ab 248 Zeichen an `mkdir`
+     (`ninja: error: mkdir(CMakeFiles/reanimated.dir/C_/Users/…/CSS/common/values/complex)`).
+     Der Wert muss größer sein als der Objektordner selbst (~140 Zeichen), sonst gibt CMake auf —
+     128 ist zu klein. Der Block muss in `android/build.gradle` **vor** `apply plugin: "expo-root-project"`
+     stehen, sonst „too late to call finalizeDsl".
+  Die Handarbeit nach `prebuild --clean` entfällt damit.
+
+**Build/Run-Rezept (aktuell):**
+```
+JAVA_HOME = C:\Program Files\Android\Android Studio\jbr   ANDROID_HOME = %LOCALAPPDATA%\Android\Sdk
+cd apps\mobile && npx expo prebuild --clean --platform android --no-install   (nur nach nativen Änderungen)
+cd apps\mobile\android && gradlew.bat :app:assembleDebug -PreactNativeArchitectures=x86_64 --console=plain
+adb install -r apps\mobile\android\app\build\outputs\apk\debug\app-debug.apk
+Metro: Scheduled Task VW_Metro (npx expo start --dev-client --port 8081 -c), nach Paketänderungen neu starten
+adb reverse tcp:8081 tcp:8081 ; adb reverse tcp:4000 tcp:4000
+```
+Gradle **9.4.1**, NDK **27.1**, compileSdk **37**, targetSdk **36** (lädt Gradle/NDK/Plattform beim ersten Build
+selbst nach). Voller Neubau ~6 min, inkrementell ~3 min. APK ~97 MB (x86_64, Debug).
+
+**Verifikation SDK 58:** Typecheck (App mit TypeScript 6) grün, `expo install --check` sauber,
+expo-doctor 19/20 (offen nur der erwartete Hinweis „native Ordner vorhanden"), Shared 243/243,
+Server 182/182, `test:types` grün. Emulator: Kaltstart ins Dorf, Ziehen, Kampf bis Sieg (100 %,
+Effekte, Ziehen im Kampf), alle 13 Menü-Bildschirme, 0 JS-Fehler. `npm audit`: 54 → **7** Lücken
+(0 kritisch; offen: zod → braucht v4, uuid über node-cron/gaxios, minimatch im Expo-Build-Tooling).
+
+**Speicher-Befund:** Der SDK-54-Zwischenstand belegte nach ~80 min im Dorf **2,5 GB** RAM und legte
+den Emulator lahm (Swap voll). SDK 58 im Leerlauf: ~550 → ~610 MB in 2 min, danach flach; nach
+Kampf + allen Menüs ~685 MB, 5 min flach. 30-min-Dauertest danach: ~697 → ~713 MB (leichter Anstieg ~0,6 MB/min,
+im Rauschen) — das SDK-54-Verhalten tritt mit SDK 58 nicht auf. Bei längeren Sessions weiter beobachten.

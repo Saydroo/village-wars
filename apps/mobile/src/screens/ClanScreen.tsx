@@ -553,7 +553,7 @@ function ChatTab({ player }: { player: Player }): React.ReactElement {
           contentContainerStyle={{ padding: 12, gap: 8 }}
           onEndReached={() => void loadMore()}
           onEndReachedThreshold={0.3}
-          ListFooterComponent={hasMore ? <Text style={styles.muted}>Lade ältere …</Text> : null}
+          ListFooterComponent={hasMore ? <Text style={styles.muted}>Lade ältere …</Text> : undefined}
           renderItem={({ item }: { item: ClanChatMessage }) => {
             const mine = item.player_id === player.id;
             return (

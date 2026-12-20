@@ -62,7 +62,7 @@ export function MenuSheet({ items, onClose }: Props): React.ReactElement {
 }
 
 const styles = StyleSheet.create({
-  backdrop: { ...StyleSheet.absoluteFillObject, justifyContent: 'flex-end', backgroundColor: '#0009', zIndex: 20 },
+  backdrop: { ...StyleSheet.absoluteFill, justifyContent: 'flex-end', backgroundColor: '#0009', zIndex: 20 },
   sheet: {
     backgroundColor: '#161b22',
     borderTopLeftRadius: 20,

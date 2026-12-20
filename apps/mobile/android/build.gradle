@@ -8,7 +8,8 @@ buildscript {
   dependencies {
     classpath('com.android.tools.build:gradle')
     classpath('com.facebook.react:react-native-gradle-plugin')
-    classpath('org.jetbrains.kotlin:kotlin-gradle-plugin')
+    def kotlinVersion = findProperty('android.kotlinVersion')
+    classpath(kotlinVersion ? "org.jetbrains.kotlin:kotlin-gradle-plugin:$kotlinVersion" : 'org.jetbrains.kotlin:kotlin-gradle-plugin')
   }
 }
 
@@ -17,6 +18,17 @@ allprojects {
     google()
     mavenCentral()
     maven { url 'https://www.jitpack.io' }
+  }
+}
+
+// vw-windows-build-fixes: CMake-Objektpfade kuerzen (Windows-Pfadlimit), siehe plugins/withWindowsBuildFixes.js
+subprojects { sub ->
+  ['com.android.library', 'com.android.application'].each { pluginId ->
+    sub.plugins.withId(pluginId) {
+      sub.extensions.getByName('androidComponents').finalizeDsl { ext ->
+        ext.defaultConfig.externalNativeBuild.cmake.arguments('-DCMAKE_OBJECT_PATH_MAX=240')
+      }
+    }
   }
 }
 

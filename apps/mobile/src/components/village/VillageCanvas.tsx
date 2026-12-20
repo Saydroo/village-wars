@@ -288,7 +288,7 @@ export function VillageCanvas({
   return (
     <View
       {...camera.panHandlers}
-      ref={camera.containerRef as React.Ref<View>}
+      ref={camera.containerRef as React.Ref<React.ComponentRef<typeof View>>}
       style={{ width, height }}
     >
       <Canvas style={{ width, height }}>

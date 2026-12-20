@@ -197,7 +197,7 @@ const styles = StyleSheet.create({
   destTrack: { height: 6, backgroundColor: '#21262d' },
   destFill: { height: 6, backgroundColor: '#ffb454' },
   canvasWrap: { flex: 1, overflow: 'hidden' },
-  overlay: { ...StyleSheet.absoluteFillObject, alignItems: 'center', justifyContent: 'center', backgroundColor: '#0d1117aa' },
+  overlay: { ...StyleSheet.absoluteFill, alignItems: 'center', justifyContent: 'center', backgroundColor: '#0d1117aa' },
   overlayCard: { backgroundColor: '#161b22', borderRadius: 16, padding: 24, alignItems: 'center', gap: 10, borderWidth: 1, borderColor: '#30363d', minWidth: 260 },
   btnPrimary: { backgroundColor: '#f0c040', borderRadius: 10, paddingVertical: 12, paddingHorizontal: 28, marginTop: 8 },
   btnPrimaryText: { color: '#1a1a1a', fontWeight: '800', fontSize: 15 },
