@@ -172,6 +172,28 @@ Messwerte sonst wie v06 (Hut 0, Iris 14–18 %, Unterlippe 39–49 %, Kopfhöhen
 Farbanteile 3/4-Ansicht: Blau 30 %, Leder/Holz/Bart 33 %, Stahl 22 %,
 Haut 8 %, Gold 2 %.
 
+## v08 — Haare detaillierter (2026-12-20)
+
+Nutzer zu v07: „sieht besser aus, aber du kriegst das noch detaillierter hin“.
+Gesicht unverändert; nur Haar/Bart/Schnauzer (Anime-Modus):
+- Haar in Lagen: Unterschicht (Pony 5, Seiten, Nacken 7) plus kürzere
+  Deckschicht-Strähnen dazwischen (Pony 4, je Seite 1, Nacken 6, außen je
+  eine Gabel-Strähne).
+- Gezeichnete Strähnenlinien in jedem Büschel, laufen zur Spitze zusammen.
+- Glanzstreifen mit Zacken an der Unterkante (typischer Anime-Glanz), auch
+  am Bart.
+- Zweite, tiefere Schattenstufe (ART_STYLE 2.3: max. 2 Schatten + 1 Licht):
+  am Ansatz der Unterschicht und als Keile zwischen den Bart-Strähnen.
+- Bart: zusätzliche kurze Mittel-Linien unten (Strähnen teilen sich zur
+  Spitze), auf die echte Bart-Oberfläche projiziert.
+- Schnauzer: je Seite zwei Strähnenlinien.
+Messwerte wie v07 (Hut 0, Pony über Brauen 0 %, Iris 14–18 %, Unterlippe
+39–49 %, Kopfhöhen 2,49, Schwert 66 %, Schwert/Schild frei).
+sprite_qa: alle 4 Ansichten OK. Farbanteile 3/4: Blau 30 %, Leder/Holz/Bart
+34 %, Stahl 22 %, Haut 8 %, Gold 2 %.
+Hinweis: Linien und Glanz-Zacken liegen unter 4 px Spielgröße; bei 80 px
+lesen sie als „strukturiertes Haar“, einzeln sind sie dort nicht sichtbar.
+
 ## Offen / zur Abnahme
 
 - [ ] Seitenansicht: Die Schwertspitze ragt hinter dem Hut hervor (Projektion
