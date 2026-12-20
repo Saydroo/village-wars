@@ -1,9 +1,10 @@
 # -*- coding: utf-8 -*-
-"""MILIZIONAER (Menschen-Koenigreich) — Referenz-Figur, Sheet v08 (2026-12-20).
+"""MILIZIONAER (Menschen-Koenigreich) — Referenz-Figur, Sheet v09 (2026-12-20).
 
 Modus "anime" (argv): Cel-Shading + Konturen + Anime-Gesicht (v06) und
 Bueschel-Haare mit Glanzstreifen (v07), Haar in Lagen mit Linien,
-Zacken-Glanz und zweiter Schattenstufe (v08). Ohne "anime" entsteht der Soft-Look v05.
+Zacken-Glanz und zweiter Schattenstufe (v08). Bart neu (v09): symmetrische
+Straehnen mit Spitze in der Mitte, Licht aus geglaetteter Normale. Ohne "anime" entsteht der Soft-Look v05.
 
 Baut auf den ABGENOMMENEN Bogenschuetzen-Bauteilen auf (cartoon_parts.py,
 figur_check.py / archer_poses.py): gleicher Koerper, Kopf, Kragen, Tunika,
@@ -65,6 +66,9 @@ if ANIME:
     # v07: Kalotte/Nacken sind nur noch dunkle Fuellung UNTER den Buescheln ->
     # Luecken zwischen den Buescheln lesen als Tiefe
     M["HAIR_BASE"] = cp.mat("hair_base", tuple(c * 0.62 for c in cp.COL_HAIR), rough=0.95)
+    # v09 eigenes Bart-Material: Licht aus geglaetteter, nach vorn-oben
+    # gebogener Normale (Attribut "bn") -> saubere Licht-/Schattenkante
+    M["BEARD"] = cp.mat("beard", cp.COL_HAIR, rough=0.95)
 M["STEEL"] = cp.mat("steel", (0.35, 0.385, 0.43), rough=0.62, metal=0.35, spec=0.3)  # v02 etwas dunkler (Hut las weiss)
 
 # === KONSTANTEN (identisch zum abgenommenen Archer) ===========================
@@ -230,6 +234,20 @@ def lock_at(u, z, w=LOCK_W):
     return math.sin(math.pi * f) ** 0.55, (1.0 - abs(2.0 * f - 1.0)) ** 1.5, k
 
 
+# v09 Anime-Bart: symmetrisch gestaltete Straehnen statt Zufall -> Mitte
+# am laengsten, nach aussen kuerzer (Spaten-Bart mit 5 Spitzen vorn)
+BEARD_W = 0.62
+BEARD_TIPS = (1.0, 0.78, 0.55, 0.34, 0.20)
+
+
+def beard_lock(u, s_):
+    """(Wulst, Spitze, Index) der Bart-Straehne; Index 0 = Mitte. Straehnen
+    laufen nach unten zur Kinnspitze zusammen (u-Skalierung mit s_)."""
+    phi = u * (1.0 + 0.30 * s_) / BEARD_W + 0.5
+    k = math.floor(phi); f = phi - k
+    return math.sin(math.pi * f) ** 0.55, (1.0 - abs(2.0 * f - 1.0)) ** 1.5, k
+
+
 def ell_normal(p, c, r):
     d = p - c
     return Vector((d.x / r[0] ** 2, d.y / r[1] ** 2, d.z / r[2] ** 2)).normalized()
@@ -252,23 +270,35 @@ _sb = beard.modifiers.new("s", 'SOLIDIFY'); _sb.thickness = 0.022; _sb.offset = 
 # v05: Straehnen laufen von oben nach unten zur Kinnspitze zusammen; jede
 # Straehne endet unten in einer eigenen Spitze (Laenge leicht variiert).
 _BC = Vector((0.0, 0.012, -0.030)); _BRZ = HR * HSZ * 1.05
-_beard_hd = {}; _beard_dk = {}
+_beard_hd = {}; _beard_dk = {}; _beard_bn = {}
 for v in beard.data.vertices:
     p0 = v.co.copy()
     nz = (p0.z - _BC.z) / _BRZ
+    # v09 Licht-Normale: Ellipsoid-Normale (ohne Straehnen-Buckel), nach
+    # vorn-oben gebogen -> Bart liegt vorn im Licht, Schatten als sauberer
+    # Halbmond unten/abgewandt (Anime-Normalen-Trick)
+    _beard_bn[v.index] = (ell_normal(p0, _BC, BEARD_R) + Vector((0.0, 0.25, 0.55))).normalized()
     # Anime-Glanzband: aus der UNverformten Hoehe (sonst doppeltes Band, weil
     # die Spitzen unter die Kerben gezogen werden), zackig je Straehne
     _s0 = max(0.0, min(1.0, (-nz - 0.30) / 0.70)) ** 1.4
-    _r0, _tri0, _k0 = lock_at(math.atan2(p0.x, p0.y - _BC.y) * (1.0 + 0.30 * _s0), p0.z)
-    # v08 wie Kopfhaar: Oberkante glatt, Unterkante mit Zacken je Straehne
-    _hw = 0.028 + 0.060 * _tri0
-    _beard_hd[v.index] = 10.0 + 0.030 * ((-nz) - 0.40 - _hw) / _hw
+    if ANIME:
+        _r0, _tri0, _k0 = beard_lock(math.atan2(p0.x, p0.y - _BC.y), _s0)
+        # v09 schmaleres Band, spitze Zacken je Straehne, tiefer (nicht als
+        # heller Ring direkt unter dem Mund)
+        _beard_hd[v.index] = -_tri0      # Band erst nach der Verformung (unten)
+    else:
+        _r0, _tri0, _k0 = lock_at(math.atan2(p0.x, p0.y - _BC.y) * (1.0 + 0.30 * _s0), p0.z)
+        # v08 wie Kopfhaar: Oberkante glatt, Unterkante mit Zacken je Straehne
+        _hw = 0.028 + 0.060 * _tri0
+        _beard_hd[v.index] = 10.0 + 0.030 * ((-nz) - 0.40 - _hw) / _hw
     # v08 zweite Schattenstufe: dunkle Keile zwischen den Bart-Straehnen
     # (unten, wo sie sich trennen) -> Tiefe statt flacher Flaeche
-    _beard_dk[v.index] = min(0.5 + (0.09 - _tri0) * 9.0, 0.5 + (-nz - 0.52) * 6.0)
+    # v09: V-Keile, die aus den Kerben zwischen den Spitzen nach oben laufen
+    _dep = max(0.0, min(1.0, (-nz - 0.56) / 0.40))
+    _beard_dk[v.index] = 0.5 + (0.30 * _dep - _tri0) * 9.0 if _dep > 0.0 else 0.0
     s_ = max(0.0, min(1.0, (-nz - 0.30) / 0.70)) ** 1.4
     u = math.atan2(p0.x, p0.y - _BC.y)               # 0 = vorne
-    ridge, tri, k = lock_at(u * (1.0 + 0.30 * s_), p0.z)
+    ridge, tri, k = beard_lock(u, s_) if ANIME else lock_at(u * (1.0 + 0.30 * s_), p0.z)
     v.co += ell_normal(p0, _BC, BEARD_R) * LOCK_A * (0.8 + 0.4 * _hash(k)) * ridge
     # Wangen-Oberkante: kleine Haarspitzen statt glatter Schalenkante; nur
     # seitlich (|u| > 0.55, ausserhalb Schnauzer/Lippe)
@@ -278,17 +308,26 @@ for v in beard.data.vertices:
         v.co.z += (1.0 - _d / 0.08) ** 1.5 * 0.070 * (0.0 if ANIME else 1.0) * _sw * tri * (0.7 + 0.6 * _hash(k + 11))
     if s_ <= 0.0:
         continue
-    tip = tri * (0.75 + 0.5 * _hash(k + 7))
+    tip = tri * (1.15 * BEARD_TIPS[min(abs(k), 4)] if ANIME else (0.75 + 0.5 * _hash(k + 7)))
     chin = math.exp(-(u / 0.55) ** 2)
     v.co.x *= 1.0 + 0.10 * s_ * abs(math.sin(u))     # v03 breiterer, kantiger Kiefer
     v.co.z -= s_ * (0.095 * TIP_K * tip + 0.085 * chin)
     v.co.y += s_ * 0.050 * chin
 if ANIME:
+    # v09 Glanzband aus der VERFORMTEN Hoehe -> Oberkante liegt waagerecht
+    # (nicht wellig), spitze Zacken laufen je Straehne nach unten
+    for v in beard.data.vertices:
+        _t = -_beard_hd[v.index]
+        _hw = 0.020 + 0.120 * _t ** 3.0
+        _beard_hd[v.index] = 10.0 + 0.030 * (-(v.co.z - _BC.z) / _BRZ - 0.54 - _hw) / _hw
+    beard.data.materials[0] = M["BEARD"]
     _hd = beard.data.attributes.new("hd", 'FLOAT', 'POINT')
     _dk = beard.data.attributes.new("dk", 'FLOAT', 'POINT')
+    _bn = beard.data.attributes.new("bn", 'FLOAT_VECTOR', 'POINT')
     for i_, val in _beard_hd.items():
         _hd.data[i_].value = val
         _dk.data[i_].value = _beard_dk[i_]
+        _bn.data[i_].vector = _beard_bn[i_]
 head_objs.append(beard)
 
 # v02 NACKENHAAR: die Haar-Kalotte endet hinten auf Ohrhoehe -> in den
@@ -680,6 +719,8 @@ if ANIME:
 
         def phi(u):
             uu = u * (1.0 + 0.30 * s_)
+            if ANIME:
+                return uu / BEARD_W + 0.5
             return uu / LOCK_W + 0.5 + 0.28 * math.sin(2.0 * uu + 1.1) + 0.32 * math.sin(4.5 * z_ + 0.7)
         a, b = lo, hi
         if (phi(a) - kk) * (phi(b) - kk) > 0:
@@ -693,7 +734,7 @@ if ANIME:
         return 0.5 * (a + b)
 
     _cut = BEARD_TOP_FRONT + BEARD_RISE * (HR * HSY)
-    for kk in range(-3, 4):
+    for kk in (range(-2, 4) if ANIME else range(-3, 4)):
         pts = []
         for i in range(19):
             nz = -0.20 - 0.66 * i / 18
@@ -716,7 +757,7 @@ if ANIME:
     from mathutils.bvhtree import BVHTree
     _bme = beard.data
     _bvh = BVHTree.FromPolygons([v.co.copy() for v in _bme.vertices], [tuple(pg.vertices) for pg in _bme.polygons])
-    for kk in range(-3, 3):
+    for kk in (range(-1, 2) if ANIME else range(-3, 3)):
         pts = []
         for i in range(15):
             nz = -0.50 - 0.40 * i / 14
@@ -1449,6 +1490,7 @@ if ANIME:
         # Schatten nur unter Kinn/Krempe (sonst war der ganze Bart ein dunkler Block)
         "hair":  dict(tint=(0.52, 0.46, 0.58), hi=0.0, rim=0.0, band=True, thr=0.10),
         "hair_base": dict(tint=(0.60, 0.55, 0.66), hi=0.0, rim=0.0, thr=0.10),
+        "beard": dict(tint=(0.52, 0.46, 0.58), hi=0.0, rim=0.0, band=True, thr=0.10, bent=True),
         "blue":  dict(tint=(0.50, 0.52, 0.78), hi=0.0, rim=0.22),
         "blue_d": dict(tint=(0.50, 0.52, 0.78), hi=0.0, rim=0.22),
         "leath": dict(tint=(0.56, 0.48, 0.56), hi=0.45, hi_thr=0.70, rim=0.10),
@@ -1458,13 +1500,21 @@ if ANIME:
         "gold":  dict(tint=(0.70, 0.46, 0.36), hi=1.10, hi_thr=0.45, rim=0.0),
     }
 
-    def cel(mat_, tint=(0.62, 0.58, 0.74), hi=0.0, hi_thr=0.6, rim=0.0, thr=CEL_THR, band=False):
+    def cel(mat_, tint=(0.62, 0.58, 0.74), hi=0.0, hi_thr=0.6, rim=0.0, thr=CEL_THR, band=False,
+            bent=False):
         nt = mat_.node_tree; N = nt.nodes; L = nt.links
         b = N["Principled BSDF"]
         base = Vector(b.inputs["Base Color"].default_value[:3])
         shad = Vector((base.x * tint[0], base.y * tint[1], base.z * tint[2]))
         # Licht (inkl. Schlagschatten) -> harte Stufe
         dif = N.new("ShaderNodeBsdfDiffuse")
+        if bent:      # v09 Bart: Licht aus geglaetteter Normale (Attribut bn)
+            an = N.new("ShaderNodeAttribute"); an.attribute_name = "bn"
+            vt = N.new("ShaderNodeVectorTransform"); vt.vector_type = 'NORMAL'
+            vt.convert_from = 'OBJECT'; vt.convert_to = 'WORLD'
+            L.new(an.outputs["Vector"], vt.inputs[0])
+            nn = N.new("ShaderNodeVectorMath"); nn.operation = 'NORMALIZE'
+            L.new(vt.outputs[0], nn.inputs[0]); L.new(nn.outputs["Vector"], dif.inputs["Normal"])
         s2r = N.new("ShaderNodeShaderToRGB"); L.new(dif.outputs[0], s2r.inputs[0])
         bw = N.new("ShaderNodeRGBToBW"); L.new(s2r.outputs[0], bw.inputs[0])
         lit = N.new("ShaderNodeMath"); lit.operation = 'GREATER_THAN'

@@ -194,6 +194,24 @@ sprite_qa: alle 4 Ansichten OK. Farbanteile 3/4: Blau 30 %, Leder/Holz/Bart
 Hinweis: Linien und Glanz-Zacken liegen unter 4 px Spielgröße; bei 80 px
 lesen sie als „strukturiertes Haar“, einzeln sind sie dort nicht sichtbar.
 
+## v09 — Bart neu (2026-12-20)
+
+Nutzer zu v08: „sein bart stört mich, mach den besser“. Gesicht, Kopfhaar
+und Körper unverändert; nur der Bart (Anime-Modus):
+- Saubere Licht-/Schattenkante: Licht aus geglätteter, leicht nach
+  vorn-oben gebogener Normale (Attribut bn) statt aus den Strähnen-Buckeln.
+  Vorher: Bart halb hell, halb dunkel mit fleckiger Grenze quer durch die
+  Mitte. Jetzt: vorn im Licht, Schatten als ruhiger Rand unten/rechts.
+- Symmetrische Strähnen statt Zufallsbreiten: Mitte am längsten, nach außen
+  kürzer -> Spatenbart mit klarer Spitze in der Mitte (BEARD_W, BEARD_TIPS).
+- Glanzband aus der verformten Höhe: gerade Oberkante, spitze Zacken je
+  Strähne nach unten (vorher breite, unförmige helle Fläche links).
+- Dunkle V-Keile zwischen den Spitzen (zweite Schattenstufe), schmaler.
+- Linien: Strähnen-Grenzen + Mittellinie der drei vorderen Strähnen.
+Messwerte unverändert (Augen frei, Pony 0 %, Iris 14–18 %, Unterlippe
+39–49 %, Kopfhöhen 2,49, Schwert 66 %, Schwert/Schild frei).
+sprite_qa: alle 4 Ansichten OK. Farbanteile 3/4 unverändert zu v08 (Blau 31 %).
+
 ## Offen / zur Abnahme
 
 - [ ] Seitenansicht: Die Schwertspitze ragt hinter dem Hut hervor (Projektion
