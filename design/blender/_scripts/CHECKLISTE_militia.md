@@ -212,7 +212,61 @@ Messwerte unverändert (Augen frei, Pony 0 %, Iris 14–18 %, Unterlippe
 39–49 %, Kopfhöhen 2,49, Schwert 66 %, Schwert/Schild frei).
 sprite_qa: alle 4 Ansichten OK. Farbanteile 3/4 unverändert zu v08 (Blau 31 %).
 
+## Posen v01 (2026-12-20)
+
+Referenz-Sheet v09 abgenommen (Nutzer: „ja mach weiter mit den Posen").
+Aufruf: `blender -b --factory-startup --python militia_figur.py -- <out> pose anime pose=<idle|walk|attack|victory>`
+rendert az45 + az135 (Spiel-Basisrichtungen; 315/225 entstehen im Export
+per Spiegelung wie beim Bogenschützen) und az315 zur Kontrolle.
+Ohne `pose=` entsteht weiter exakt v09 (Pixelvergleich aller 5 Sheet-Bilder:
+identisch; Messwerte identisch).
+
+Technik: Arme per Zwei-Knochen-IK (Oberarm 0,28, Unterarm bis Faustmitte
+0,46) mit Ellbogen-Pol je Pose; Schritt/Grätsche als Scherung der Beine
+unterhalb der Hüfte; Schwert-/Schildrichtung je Pose; offener Mund (Höhle,
+Zahnreihe, Zunge) flach in den Bart eingesetzt.
+
+| Pose | PROMPT_TEMPLATES §2 Schritt B | Umsetzung |
+|---|---|---|
+| Stehen | standing guard, sword resting on shoulder, shield at the side | Schwert über der rechten Schulter nach hinten-oben, Schild links an der Seite, Front nach vorn |
+| Laufen | mid-stride marching pose, sword lowered, shield forward | **Abweichung:** Schwert an der Hüfte waagrecht zur Seite, leicht nach oben (s. u.), Schild vorn, rechtes Bein vor |
+| Angriff | swinging the sword overhead, shield raised in front, wide stance | Ausholen: Schwert hinter dem Kopf, Schild vorn, breiter Stand (Grätsche, Füße 20° ausgedreht), Mund offen |
+| Sieg | sword raised to the sky, shield lifted, cheering | Arm 40° über der Waagrechten, Klinge senkrecht neben dem Hut, Schild hoch, Mund offen |
+
+Warum Laufen abweicht: Eine nach unten zeigende Klinge dieser Länge (1,53)
+reicht in az45 bzw. az135 unter die Fußlinie (ART_STYLE 2.6). Nach vorn
+gerichtet zeigt sie in az45 direkt auf die Kamera und wird zum Stummel.
+Waagrecht zur Seite ist sie in beiden Spielrichtungen zu ~75 % sichtbar
+und endet über den Füßen.
+
+Neue Prüfungen für Posen (Abbruch bei Verstoß):
+- SCHWERT-/SCHILD-FREI auch gegen Haare, Ohr, Hut, Kragen und den jeweils
+  anderen Arm (vorher nur Rumpf).
+- GESICHT-FREI az0/45/315: Waffen, Hände und Arme verdecken Brauen 0,
+  Augen 0, Mund ≤ 20 %.
+- FUESSE-BODEN: Sohle z −0,01 … +0,005.
+- RADIUS-KONTINUITAET: Ärmelkante über dem Oberarm ≤ 0,045.
+- LIPPE (offener Mund): sichtbare Vorderkappe vom Bart 0 verdeckt.
+
+| Pose | Ellbogen R / L | Schwert frei | Schild frei | Gesicht (Brauen/Augen/Mund) |
+|---|---|---|---|---|
+| Stehen | 88° / 48° | +0,070 | +0,103 | 0 / 0 / 0 % |
+| Laufen | 82° / 84° | +0,072 | +0,118 | 0 / 0 / 0 % |
+| Angriff | 67° / 91° | +0,038 | +0,111 | 0 / 0 / 0 % (Schnauzer über Mund 2–4 %) |
+| Sieg | 14° / 37° | +0,029 | +0,116 | 0 / 0 / 0 % (Schnauzer über Mund 2–4 %) |
+
+sprite_qa: 8/8 OK (je Pose az45 + az135).
+Farbanteile (gleiche Methode wie v09): Blau 26–33 %, Leder/Holz/Bart
+30–40 % (v09-Sheet: 31 / 36). In az45 liegt der Schild auf der abgewandten
+Seite, daher dort etwas weniger Blau als im Sheet (az315).
+Dateien: `menschen_militia_<pose>-az45_v01.png`, `…-az135_v01.png`,
+Übersicht `menschen_militia_posen_v01.png`.
+
 ## Offen / zur Abnahme
 
 - [ ] Seitenansicht: Die Schwertspitze ragt hinter dem Hut hervor (Projektion
       der 30°-Kamera, Schwert steht hinter dem Körper) — kein Helmdorn.
+- [ ] Posen v01: Abnahme durch den Nutzer.
+- [ ] Danach: Export der 4 Richtungen (Spiegelung), Lauf-/Angriffsbilder,
+      App-Einbau (Manifest, build_unit_facings.js; doppelte Kontur prüfen).
+- [ ] ART_STYLE.md an den Anime-Look anpassen, Bogenschütze nachziehen.
