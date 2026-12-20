@@ -1,5 +1,5 @@
 # -*- coding: utf-8 -*-
-"""MILIZIONAER (Menschen-Koenigreich) — Referenz-Figur, Sheet v01 (2026-12-20).
+"""MILIZIONAER (Menschen-Koenigreich) — Referenz-Figur, Sheet v02 (2026-12-20).
 
 Baut auf den ABGENOMMENEN Bogenschuetzen-Bauteilen auf (cartoon_parts.py,
 figur_check.py / archer_poses.py): gleicher Koerper, Kopf, Kragen, Tunika,
@@ -17,6 +17,19 @@ Guertel, Stiefel, Faeustlings-Faeuste (W4), koaxiale Armschienen. Neu:
 
 Farben strikt ART_STYLE (Blau / Stahl / Leder / Gold). Die rote Schaerpe und
 das rote Stirnband aus dem alten Template entfallen (ART_STYLE gewinnt).
+
+STIL v02 (Nutzer 2026-12-20: v01 wirkt "veraltet, zu sehr wie eine Lego-
+Figur"). Nur dieser Milizionaer, der Archer bleibt unberuehrt:
+  * Formen statt Roehren: gepolsterter Gambeson-Rumpf (breitere Brust,
+    leichter Bauch), breitere Schultern + Polster-Aermelkappen, verjuengte
+    Beine mit Wade, weiterer Stand mit nach aussen gedrehten Fuessen,
+    klobige Stiefel mit umgeschlagener Stulpe, Rock mit gewelltem Saum
+    (ART_STYLE: Stoff nur als gewellte Silhouettenkante), groessere Haende
+  * Charakter: groessere Nase, Kinnbart-Bausch, Eisenhut mit Kamm und
+    gerollter Krempe, wuchtigeres Schwert, gewoelbter Schild
+  * Material + Licht statt Plastik: Haut mit Subsurface, Stoff mit Sheen und
+    ohne Glanz, gemalte Verschattung (AO in Ritzen + Hoehenverlauf hell oben/
+    dunkel unten), Metallkanten-Licht, kuehles Kantenlicht von hinten
 
 Aufruf:
   blender -b --factory-startup --python militia_figur.py -- <outdir> [stage]
@@ -41,20 +54,21 @@ M = cp.make_materials()
 # Stahl #A9AEB6 (linear), matt — kein Chrom (ART_STYLE 2.3)
 # matt (ART_STYLE 2.3: kein Chrom) -> wenig Metallic, damit die weisse Welt
 # nicht als Chromspiegelung auf Kuppel/Klinge erscheint
-M["STEEL"] = cp.mat("steel", (0.40, 0.44, 0.49), rough=0.62, metal=0.35, spec=0.3)
+M["STEEL"] = cp.mat("steel", (0.35, 0.385, 0.43), rough=0.62, metal=0.35, spec=0.3)  # v02 etwas dunkler (Hut las weiss)
 
 # === KONSTANTEN (identisch zum abgenommenen Archer) ===========================
 HEAD_S = 0.90
 CHIN_Z = 1.57
 WRIST_Z = 0.97
-HAND_S = 0.88
-SH = {"R": Vector((+0.37, 0.0, 1.36)), "L": Vector((-0.37, 0.0, 1.36))}
+HAND_S = 0.98                              # v02: groessere Haende (ART_STYLE 2.1)
+SH = {"R": Vector((+0.39, 0.0, 1.36)), "L": Vector((-0.39, 0.0, 1.36))}  # v02 breiter
 END_R = 0.085                              # Arm-Ende im Faust-Blob (wie Archer)
 BLOB_SEMI = Vector((0.130, 0.103, 0.170)) * HAND_S
 
 # === POSE: ruhiger Wachstand (Referenz-Sheet) =================================
 # Faustmitten auf Archer-Idle-Armlaenge (~0.755): gleiche Proportion.
-FIST_C = {"R": Vector((0.78, -0.02, 0.73)), "L": Vector((-0.775, 0.06, 0.725))}
+# v02: 0.02 hoeher, damit die groessere Faust ueber dem Rocksaum bleibt.
+FIST_C = {"R": Vector((0.80, -0.02, 0.75)), "L": Vector((-0.795, 0.06, 0.745))}
 # Schwertachse: aufrecht, 20 Grad nach aussen (Klinge laeuft vom Arm weg ->
 # klare Silhouetten-Trennung), Hauch nach vorn.
 SW_TILT_OUT = 20.0
@@ -109,9 +123,37 @@ for side in ("R", "L"):
     ARM_CHAIN[side] = ch
 
 # === KOERPER ==================================================================
+# v02 Gambeson-Rumpf: breitere, gepolsterte Brust + leichter Bauch. Die cp-
+# Profile werden NUR in diesem Prozess ueberschrieben (Kleidung/Kragen lesen
+# sie zur Aufrufzeit und folgen automatisch); der Archer bleibt unberuehrt.
+cp.TORSO_PROFILE = [(0.64, 0.15), (0.72, 0.28), (0.84, 0.375), (1.00, 0.43),
+                    (1.20, 0.445), (1.36, 0.37), (1.50, 0.245), (1.58, 0.12)]
+cp.TORSO_FRONT = [(0.64, 0.10), (0.72, 0.20), (0.90, 0.268), (1.06, 0.305),
+                  (1.22, 0.345), (1.36, 0.285), (1.50, 0.19), (1.58, 0.095)]
+cp.TORSO_BACK = [(0.64, 0.115), (0.72, 0.215), (0.84, 0.31), (1.00, 0.35),
+                 (1.20, 0.36), (1.36, 0.295), (1.50, 0.195), (1.58, 0.10)]
+
+# v02 Beine: verjuengt mit Wade, weiterer Stand (Knoechel weiter aussen als
+# die Huefte) statt zweier paralleler Zylinder.
+LEG_X = ((0.84, 0.19), (0.64, 0.205), (0.46, 0.218), (0.32, 0.230), (0.17, 0.245))
+LEG_R = (0.168, 0.152, 0.130, 0.138, 0.108)
+
+
+def leg_x_at(z):
+    for (z0, x0), (z1, x1) in zip(LEG_X, LEG_X[1:]):
+        if z1 <= z <= z0:
+            return x0 + (x1 - x0) * (z0 - z) / (z0 - z1)
+    return LEG_X[-1][1] if z < LEG_X[-1][0] else LEG_X[0][1]
+
+
+LEGS = {}
+for side, sx in (("R", 1), ("L", -1)):
+    LEGS[side] = [((sx * x, 0.012 if abs(z - 0.46) < 1e-6 else 0.0, z), r)
+                  for (z, x), r in zip(LEG_X, LEG_R)]
 objs, anchors = cp.build_body(M, with_neck=True, wrist_z=WRIST_Z,
                               wrist_x={"R": 0.618, "L": 0.618}, with_feet=False,
-                              arm_override={"L": ARM_CHAIN["L"], "R": ARM_CHAIN["R"]})
+                              arm_override={"L": ARM_CHAIN["L"], "R": ARM_CHAIN["R"]},
+                              leg_override=LEGS)
 
 # === KOPF + HAAR + BART + EISENHUT (lokal bauen, dann platzieren) =============
 head, head_objs = cp.build_head(M, with_hair=True, with_neck=False, brow_tilt=0.018)
@@ -155,7 +197,39 @@ bisect_keep(beard, (0, 0, _c), (0, BEARD_RISE, 1.0), keep_positive=False)
 # weiter hinten, unten zum Kinn hin weiter vorn (keine senkrechte Schnittkante)
 bisect_keep(beard, (0, -0.10, -0.05), (0, 1.0, 0.35), keep_positive=True)
 _sb = beard.modifiers.new("s", 'SOLIDIFY'); _sb.thickness = 0.022; _sb.offset = -1
+# v02 Bart-Unterkante: statt glatter Schale (wirkte wie ein Maulkorb) haengt
+# der Bart unten in 5 breiten Straehnen-Lappen und laeuft am Kinn zu einer
+# leichten Spitze aus -> liest als Haar, nicht als Maske. Nur die untere
+# Haelfte wird verformt; die Mundlinie (Oberkante) bleibt unberuehrt.
+_BC = Vector((0.0, 0.012, -0.030)); _BRZ = HR * HSZ * 1.05
+for v in beard.data.vertices:
+    nz = (v.co.z - _BC.z) / _BRZ
+    s_ = max(0.0, min(1.0, (-nz - 0.30) / 0.70)) ** 1.4
+    if s_ <= 0.0:
+        continue
+    u = math.atan2(v.co.x, v.co.y - _BC.y)          # 0 = vorne
+    tuft = 0.55 + 0.45 * math.cos(5.0 * u)
+    chin = math.exp(-(u / 0.55) ** 2)
+    v.co.z -= s_ * (0.060 * tuft + 0.085 * chin)
+    v.co.y += s_ * 0.050 * chin
 head_objs.append(beard)
+
+# v02 NACKENHAAR: die Haar-Kalotte endet hinten auf Ohrhoehe -> in den
+# Rueckansichten (Spiel az135/az225) sah man einen kahlen Hinterkopf. Die
+# hintere Kopfschale wird bis zum Nacken mit Haar belegt; vorne schliesst sie
+# mit kleiner Ueberlappung an die Bart-Hinterkante an (gleiche Neigung).
+nacken = uv_sphere("haar_nacken", (0, 0, 0), (HR * HSX * 1.024, HR * HSY * 1.024, HR * HSZ * 1.024),
+                   M["HAIR"])
+bisect_keep(nacken, (0, -0.07, -0.05), (0, 1.0, 0.35), keep_positive=False)
+bisect_keep(nacken, (0, -0.5, -0.37), (0, 0.35, 1.0), keep_positive=True)
+head_objs.append(nacken)
+# v02 groessere, rundere Nase (ART_STYLE 2.4: grosse Nase erlaubt)
+for _o in head_objs:
+    if _o.name.startswith("nase"):
+        _nc = sum((v.co for v in _o.data.vertices), Vector()) / len(_o.data.vertices)
+        for v in _o.data.vertices:
+            v.co = _nc + (v.co - _nc) * 1.35
+        _o.location += Vector((0.0, 0.012, -0.004))
 
 # --- EISENHUT ------------------------------------------------------------------
 HAT_TILT = 11.0                    # Grad: Krempe vorne HOEHER (Augen frei)
@@ -169,19 +243,59 @@ _bc = Vector((0.0, HAT_C.y, BRIM_Z))
 dome = uv_sphere("hut_kuppel", HAT_C, HAT_RAD, M["STEEL"])
 bisect_keep(dome, _bc, _bn, keep_positive=True)
 _sd = dome.modifiers.new("s", 'SOLIDIFY'); _sd.thickness = 0.03; _sd.offset = -1
-bpy.ops.mesh.primitive_torus_add(major_radius=BRIM_MAJ, minor_radius=BRIM_MIN,
-                                 major_segments=64, minor_segments=16)
-brim = bpy.context.active_object; brim.name = "hut_krempe"
-brim.scale = (1.0, HAT_RAD[1] / HAT_RAD[0], BRIM_FLAT)
-bpy.ops.object.transform_apply(scale=True)
-brim.rotation_euler = (_ta, 0.0, 0.0)
-brim.location = _bc
-bpy.ops.object.transform_apply(location=True, rotation=True)
-bpy.ops.object.shade_smooth()
+
+# v02 Krempe: flaches, leicht abfallendes Blech (statt dickem Torus-Wulst) mit
+# gerolltem Rand — liest als geschmiedeter Eisenhut, nicht als Steckteil.
+BRIM_RIN, BRIM_ROUT, BRIM_DROP, BRIM_ROLL = 0.40, 0.535, 0.045, 0.026
+_BRIM_Y = HAT_RAD[1] / HAT_RAD[0]
+
+
+def brim_drop(a):
+    """Abfall der Krempe je Azimut: vorne fast flach (Augen frei aus der
+    30-Grad-Spielkamera), seitlich/hinten haengt sie wie beim Eisenhut."""
+    return BRIM_DROP * (0.10 + 0.90 * (1.0 - math.sin(a)) / 2.0)
+
+
+def brim_local_to_world(p):
+    """Krempen-lokal (Ebene z=0) -> kopf-lokal: Neigung HAT_TILT, Mitte _bc."""
+    return Matrix.Translation(_bc) @ Matrix.Rotation(_ta, 4, 'X') @ p
+
+
+_bmb = bmesh.new()
+_NU, _NRB = 96, 6
+_rows = []
+for ir in range(_NRB):
+    t = ir / (_NRB - 1)
+    r = BRIM_RIN + (BRIM_ROUT - BRIM_RIN) * t
+    _rows.append([_bmb.verts.new(brim_local_to_world(
+        Vector((r * math.cos(2 * math.pi * k / _NU), _BRIM_Y * r * math.sin(2 * math.pi * k / _NU),
+                -brim_drop(2 * math.pi * k / _NU) * t * t))))
+        for k in range(_NU)])
+for a_, b_ in zip(_rows, _rows[1:]):
+    for k in range(_NU):
+        _bmb.faces.new((a_[k], a_[(k + 1) % _NU], b_[(k + 1) % _NU], b_[k]))
+bmesh.ops.recalc_face_normals(_bmb, faces=_bmb.faces)
+_mb = bpy.data.meshes.new("hut_krempe"); _bmb.to_mesh(_mb); _bmb.free()
+brim = bpy.data.objects.new("hut_krempe", _mb); bpy.context.collection.objects.link(brim)
+for p_ in _mb.polygons:
+    p_.use_smooth = True
 brim.data.materials.append(M["STEEL"])
-knob = uv_sphere("hut_knauf", (0.0, HAT_C.y, HAT_C.z + HAT_RAD[2] - 0.012), (0.048,) * 3,
+_sbr = brim.modifiers.new("s", 'SOLIDIFY'); _sbr.thickness = 0.026; _sbr.offset = 0
+# gerollter Rand: Roehre entlang der Aussenkante
+_roll = [(brim_local_to_world(Vector((BRIM_ROUT * math.cos(2 * math.pi * k / 48),
+                                     _BRIM_Y * BRIM_ROUT * math.sin(2 * math.pi * k / 48),
+                                     -brim_drop(2 * math.pi * k / 48)))), BRIM_ROLL)
+         for k in range(48)]
+roll = cp.tube(_roll, "hut_krempe_rand", M["STEEL"], bevres=8)
+roll.data.splines[0].use_cyclic_u = True          # geschlossener Ring
+roll.data.use_fill_caps = False
+# Kamm: schmaler Grat laengs ueber die Kuppel (Silhouetten-Akzent oben)
+kamm = uv_sphere("hut_kamm", HAT_C, (0.068, HAT_RAD[1] + 0.016, HAT_RAD[2] + 0.050),
+                 M["STEEL"], segs=40, rings=32)
+bisect_keep(kamm, _bc, _bn, keep_positive=True)
+knob = uv_sphere("hut_knauf", (0.0, HAT_C.y, HAT_C.z + HAT_RAD[2] + 0.040), (0.052,) * 3,
                  M["GOLD"], segs=24, rings=16)
-head_objs += [dome, brim, knob]
+head_objs += [dome, brim, roll, kamm, knob]
 
 for o in list(head_objs):
     if o.type == 'MESH' and o.modifiers:
@@ -198,7 +312,128 @@ cp.place(head_objs, HEADM)
 
 # === KRAGEN + KLEIDUNG (abgenommen) ===========================================
 cp.build_collar(M)
-cp.build_outfit(M, sleeve_to={"R": line_pt("R", 0.338), "L": line_pt("L", 0.338)})
+_outfit = cp.build_outfit(M, sleeve_to={"R": line_pt("R", 0.338), "L": line_pt("L", 0.338)},
+                          shoulders={"R": SH["R"], "L": SH["L"]})
+
+# --- v02: Rock + Stiefel aus build_outfit ersetzen, Aermelkappen polstern -------
+for _o in _outfit:
+    if _o.name.startswith(("rock", "stiefel")):
+        bpy.data.objects.remove(_o, do_unlink=True)
+    elif _o.name.startswith("aermel_kappe"):
+        _o.scale = (1.10, 1.10, 1.06)             # gepolsterte Gambeson-Schulter
+
+
+def build_rock():
+    """Rock mit GEWELLTEM Saum (6 Stoff-Lappen): Saumhoehe und Ausstellung
+    wellen gemeinsam -> Falten nur als Silhouettenkante (ART_STYLE 2.3)."""
+    evr = cp._steffen_eval(cp.TORSO_PROFILE)
+    evF = cp._steffen_eval(cp.TORSO_FRONT)
+    evB = cp._steffen_eval(cp.TORSO_BACK)
+    Z0, NU, NR, LOBES = 0.83, 120, 12, 6
+    bm = bmesh.new()
+    grid = []
+    for ir in range(NR):
+        t = ir / (NR - 1)
+        ring = []
+        for iu in range(NU):
+            u = 2 * math.pi * iu / NU
+            w = math.cos(LOBES * u)
+            hem = 0.565 - 0.022 * w
+            z = Z0 + (hem - Z0) * t
+            r = (cp._surf_r(evr, evF, evB, u, 0.82) + 0.028 + 0.10 * t ** 1.3
+                 + 0.016 * w * t * t)
+            ring.append(bm.verts.new((r * math.cos(u), r * math.sin(u), z)))
+        grid.append(ring)
+    for a_, b_ in zip(grid, grid[1:]):
+        for iu in range(NU):
+            bm.faces.new((a_[iu], b_[iu], b_[(iu + 1) % NU], a_[(iu + 1) % NU]))
+    bmesh.ops.recalc_face_normals(bm, faces=bm.faces)
+    me = bpy.data.meshes.new("rock"); bm.to_mesh(me); bm.free()
+    o = bpy.data.objects.new("rock", me); bpy.context.collection.objects.link(o)
+    for p_ in me.polygons:
+        p_.use_smooth = True
+    o.data.materials.append(M["BLUE_D"])
+    s_ = o.modifiers.new("s", 'SOLIDIFY'); s_.thickness = 0.018; s_.offset = 0
+    return o
+
+
+build_rock()
+
+# v02 Hose statt nackter hautfarbener Beine (das las als Puppe/Steckfigur)
+for side in ("R", "L"):
+    _b = bpy.data.objects.get(f"bein_{side}")
+    if _b is not None:
+        _b.data.materials.clear()
+        _b.data.materials.append(M["BLUE_D"])
+
+
+def build_guertelriemen():
+    """Schraeger Leder-Schulterriemen (rechte Schulter -> linke Huefte), vorne
+    UND hinten auf der Rumpfoberflaeche: bricht die glatte Tonne, gibt der
+    Figur eine Diagonale. Breite 0.075 -> bei 80 px ~2.5 px Kante, die Flaeche
+    liest als Band (ART_STYLE: keine Muster, nur grosse Formen)."""
+    evr = cp._steffen_eval(cp.TORSO_PROFILE)
+    evF = cp._steffen_eval(cp.TORSO_FRONT)
+    evB = cp._steffen_eval(cp.TORSO_BACK)
+    HW, LIFT = 0.040, 0.030
+    out = []
+    for front, nm in ((True, "riemen_vorn"), (False, "riemen_hinten")):
+        pts = []
+        for i in range(25):
+            t = i / 24
+            x = 0.30 + (-0.31 - 0.30) * t
+            z = 1.40 + (0.90 - 1.40) * t
+            lo, hi = (0.0, math.pi) if front else (math.pi, 2 * math.pi)
+            # u so suchen, dass die Oberflaeche bei x liegt (cos faellt monoton
+            # vorne von 0..pi, hinten steigt er von pi..2pi)
+            for _ in range(40):
+                mid = 0.5 * (lo + hi)
+                xm = cp._surf_r(evr, evF, evB, mid, z) * math.cos(mid)
+                if (xm > x) == front:
+                    lo = mid
+                else:
+                    hi = mid
+            u = 0.5 * (lo + hi)
+            r = cp._surf_r(evr, evF, evB, u, z) + 0.022 + LIFT   # 0.022 = Tunika-Abstand
+            pts.append((Vector((r * math.cos(u), r * math.sin(u), z)),
+                        Vector((math.cos(u), math.sin(u), 0.0))))
+        bm = bmesh.new(); rows = []
+        for i, (P, n_) in enumerate(pts):
+            T = (pts[min(i + 1, len(pts) - 1)][0] - pts[max(i - 1, 0)][0]).normalized()
+            W = n_.cross(T).normalized()
+            rows.append((bm.verts.new(P + W * HW), bm.verts.new(P - W * HW)))
+        for a_, b_ in zip(rows, rows[1:]):
+            bm.faces.new((a_[0], a_[1], b_[1], b_[0]))
+        bmesh.ops.recalc_face_normals(bm, faces=bm.faces)
+        me = bpy.data.meshes.new(nm); bm.to_mesh(me); bm.free()
+        o = bpy.data.objects.new(nm, me); bpy.context.collection.objects.link(o)
+        for p_ in me.polygons:
+            p_.use_smooth = True
+        o.data.materials.append(M["LEATH"])
+        s_ = o.modifiers.new("s", 'SOLIDIFY'); s_.thickness = 0.020; s_.offset = 0
+        bv = o.modifiers.new("b", 'BEVEL'); bv.width = 0.008; bv.segments = 2
+        out.append(o)
+    return out
+
+
+build_guertelriemen()
+
+# Klobige Stiefel: Schaft folgt der Beinachse, umgeschlagene Stulpe oben,
+# grosser runder Fuss, Fussspitzen 10 Grad nach aussen, Sohle auf z=0.
+TOE_OUT = 10.0
+for side, sx in (("R", 1), ("L", -1)):
+    cp.tube([(Vector((sx * leg_x_at(z), 0.0, z)), r) for z, r in
+             ((0.07, 0.152), (0.20, 0.156), (0.30, 0.163), (0.36, 0.168))],
+            f"stiefel_schaft_{side}", M["LEATH"], bevres=12)
+    cp.tube([(Vector((sx * leg_x_at(z), 0.0, z)), r) for z, r in
+             ((0.335, 0.186), (0.375, 0.196), (0.415, 0.192))],
+            f"stiefel_stulpe_{side}", M["LEATH_D"], bevres=12)
+    _yaw = Matrix.Rotation(math.radians(-sx * TOE_OUT), 4, 'Z')
+    _ax = sx * leg_x_at(0.10)
+    for nm, c_, rad, mat_ in (("stiefel_fuss", (0.0, 0.11, 0.088), (0.166, 0.255, 0.112), M["LEATH"]),
+                              ("stiefel_sohle", (0.0, 0.115, 0.036), (0.176, 0.270, 0.040), M["LEATH_D"])):
+        o_ = uv_sphere(f"{nm}_{side}", (0, 0, 0), rad, mat_, segs=40, rings=24)
+        o_.matrix_world = Matrix.Translation((_ax, 0.0, 0.0)) @ _yaw @ Matrix.Translation(c_)
 
 # === FAEUSTE (Faeustlings-Faust W4) ===========================================
 for side in ("R", "L"):
@@ -229,9 +464,10 @@ for side in ("R", "L"):
 # === SCHWERT (rechte Faust, aufrecht) ==========================================
 # Achse s ab Faustmitte; Griff steckt koaxial im Faustvolumen (Verbund-Prinzip
 # wie der Bogen-Griffstab). Klinge = EINE graue Form (kein Hohlschliff).
-S_POMMEL, S_GRIP0, S_GRIP1, S_GUARD = -0.215, -0.20, 0.24, 0.265
-BLADE_L, BLADE_HW, BLADE_HT = 1.15, 0.096, 0.024
-GUARD_HL = 0.165
+# v02 wuchtiger: breitere Klinge, laengere Parierstange, groesserer Knauf
+S_POMMEL, S_GRIP0, S_GRIP1, S_GUARD = -0.255, -0.235, 0.24, 0.27
+BLADE_L, BLADE_HW, BLADE_HT = 1.15, 0.112, 0.028
+GUARD_HL = 0.19
 SF = FIST_C["R"]
 
 
@@ -241,12 +477,12 @@ def sp(s):
 
 cp.tube([(sp(S_GRIP0), 0.040), (sp((S_GRIP0 + S_GRIP1) / 2), 0.042), (sp(S_GRIP1), 0.040)],
         "schwert_griff", M["LEATH_D"], bevres=10)
-uv_sphere("schwert_knauf", sp(S_POMMEL), (0.060, 0.060, 0.060), M["GOLD"], segs=24, rings=16)
+uv_sphere("schwert_knauf", sp(S_POMMEL), (0.072, 0.072, 0.072), M["GOLD"], segs=24, rings=16)
 _g0, _g1 = sp(S_GUARD) - W_SW * GUARD_HL, sp(S_GUARD) + W_SW * GUARD_HL
-cp.tube([(_g0, 0.034), (sp(S_GUARD), 0.040), (_g1, 0.034)], "schwert_parier",
+cp.tube([(_g0, 0.040), (sp(S_GUARD), 0.047), (_g1, 0.040)], "schwert_parier",
         M["GOLD"], bevres=10)
 for gp in (_g0, _g1):
-    uv_sphere("schwert_parier_end", gp, (0.046, 0.046, 0.046), M["GOLD"], segs=20, rings=12)
+    uv_sphere("schwert_parier_end", gp, (0.053, 0.053, 0.053), M["GOLD"], segs=20, rings=12)
 
 
 def build_blade(name, base, axis, wdir, ndir, length, hw, ht, material):
@@ -313,7 +549,12 @@ def disc(name, radius, depth, z_off, material, verts=64):
 
 
 disc("schild_brett", SH_R_ - 0.02, SH_T * 0.70, 0.0, M["WOOD"])               # Holzkern
-disc("schild_front", SH_R_ - 0.035, 0.012, SH_T * 0.35 + 0.004, M["BLUE"])    # blaue Front
+# v02: GEWOELBTE blaue Front (flache Kugelkappe) statt flacher Scheibe
+SH_DOME = 0.075
+_front = uv_sphere("schild_front", (0, 0, 0), (SH_R_ - 0.035, SH_R_ - 0.035, SH_DOME), M["BLUE"],
+                   segs=64, rings=32)
+bisect_keep(_front, (0, 0, 0), (0, 0, 1), keep_positive=True)
+_front.matrix_world = Matrix.Translation(SC + N_SH * (SH_T * 0.35 - 0.004)) @ SHM
 bpy.ops.mesh.primitive_torus_add(major_radius=SH_R_ - 0.03, minor_radius=SH_T * 0.62,
                                  major_segments=72, minor_segments=14)
 _rim = bpy.context.active_object; _rim.name = "schild_rand"
@@ -322,7 +563,7 @@ _rim.matrix_world = Matrix.Translation(SC) @ SHM
 # EIN Goldbuckel mittig (Halbkugel, flach)
 _boss = uv_sphere("schild_buckel", (0, 0, 0), (0.105, 0.105, 0.072), M["GOLD"], segs=32, rings=16)
 bisect_keep(_boss, (0, 0, 0), (0, 0, 1), keep_positive=True)
-_boss.matrix_world = Matrix.Translation(SC + N_SH * (SH_T * 0.35 + 0.006)) @ SHM
+_boss.matrix_world = Matrix.Translation(SC + N_SH * (SH_T * 0.35 + SH_DOME - 0.030)) @ SHM
 # Griffstange (senkrecht, steckt in der Faust) + 2 Halteklotze zum Brett
 _gz = 0.20
 cp.tube([(FIST_C["L"] - _up * _gz, 0.030), (FIST_C["L"], 0.032), (FIST_C["L"] + _up * _gz, 0.030)],
@@ -517,11 +758,13 @@ for az in (0, 315, 45):
 cam_data = bpy.data.cameras.new("Cam"); cam_data.type = "ORTHO"
 cam = bpy.data.objects.new("Cam", cam_data); bpy.context.collection.objects.link(cam)
 bpy.context.scene.camera = cam
-key = bpy.data.lights.new("key", 'SUN'); key.energy = 3.2; key.angle = math.radians(40)
+key = bpy.data.lights.new("key", 'SUN'); key.energy = 4.6; key.angle = math.radians(26)
+key.color = (1.0, 0.94, 0.84)                      # v02 warmes Hauptlicht
 ko = bpy.data.objects.new("key", key)
 ko.rotation_euler = (math.radians(40), math.radians(8), math.radians(20))
 bpy.context.collection.objects.link(ko)
-fill = bpy.data.lights.new("fill", 'SUN'); fill.energy = 1.5; fill.angle = math.radians(60)
+fill = bpy.data.lights.new("fill", 'SUN'); fill.energy = 0.9; fill.angle = math.radians(60)
+fill.color = (0.78, 0.86, 1.0)                     # v02 kuehle Schatten
 fo_ = bpy.data.objects.new("fill", fill); fo_.rotation_euler = (math.radians(55), 0, math.radians(200))
 bpy.context.collection.objects.link(fo_)
 spec = bpy.data.lights.new("spec", 'AREA'); spec.energy = 34; spec.size = 1.6
@@ -529,9 +772,80 @@ so_ = bpy.data.objects.new("spec", spec); so_.location = (0.9, 2.2, 2.6)
 so_.rotation_euler = (Vector((0, 0, 1.2)) - so_.location).to_track_quat('-Z', 'Y').to_euler()
 bpy.context.collection.objects.link(so_)
 world = bpy.data.worlds.new("W"); world.use_nodes = True
-world.node_tree.nodes["Background"].inputs["Color"].default_value = (1, 1, 1, 1)
-world.node_tree.nodes["Background"].inputs["Strength"].default_value = 0.55
+world.node_tree.nodes["Background"].inputs["Color"].default_value = (0.86, 0.91, 1.0, 1)
+world.node_tree.nodes["Background"].inputs["Strength"].default_value = 0.30  # v02 (war 0.55 weiss)
 bpy.context.scene.world = world
+
+# --- v02 KANTENLICHT: kuehles Licht schraeg von HINTEN, relativ zur Kamera
+# (in shoot() nachgefuehrt) -> Silhouette loest sich vom Grund, wirkt plastisch.
+rim = bpy.data.lights.new("rim", 'SUN'); rim.energy = 2.6; rim.angle = math.radians(12)
+rim.color = (0.86, 0.92, 1.0)
+rim_o = bpy.data.objects.new("rim", rim); bpy.context.collection.objects.link(rim_o)
+
+
+# --- v02 MATERIAL: gemalte Verschattung statt Plastik ------------------------
+def stylize(mat_, sss=0.0, sheen=0.0, spec=None, rough=None, edge=0.0,
+            ao_min=0.58, grad=(0.78, 1.06)):
+    """Basisfarbe x AO (Ritzen/Ueberlappungen dunkler) x Hoehenverlauf (oben
+    heller, unten dunkler — Blick wandert zum Kopf); optional Subsurface
+    (Haut), Sheen (Stoff), Kantenlicht (Metall: streifende Flaechen heller)."""
+    nt = mat_.node_tree; N = nt.nodes; L = nt.links
+    b = N["Principled BSDF"]
+    base = tuple(b.inputs["Base Color"].default_value)
+    rgb = N.new("ShaderNodeRGB"); rgb.outputs[0].default_value = base
+    ao = N.new("ShaderNodeAmbientOcclusion"); ao.inputs["Distance"].default_value = 0.20
+    mr_ao = N.new("ShaderNodeMapRange")
+    mr_ao.inputs["To Min"].default_value = ao_min
+    L.new(ao.outputs["AO"], mr_ao.inputs["Value"])
+    geo = N.new("ShaderNodeNewGeometry")
+    sep = N.new("ShaderNodeSeparateXYZ"); L.new(geo.outputs["Position"], sep.inputs[0])
+    mr_h = N.new("ShaderNodeMapRange")
+    mr_h.inputs["From Max"].default_value = 2.7
+    mr_h.inputs["To Min"].default_value, mr_h.inputs["To Max"].default_value = grad
+    L.new(sep.outputs["Z"], mr_h.inputs["Value"])
+    fac = N.new("ShaderNodeMath"); fac.operation = 'MULTIPLY'
+    L.new(mr_ao.outputs["Result"], fac.inputs[0]); L.new(mr_h.outputs["Result"], fac.inputs[1])
+    col = N.new("ShaderNodeVectorMath"); col.operation = 'SCALE'
+    L.new(rgb.outputs[0], col.inputs[0]); L.new(fac.outputs[0], col.inputs[3])
+    out = col.outputs["Vector"]
+    if edge > 0:
+        lw = N.new("ShaderNodeLayerWeight"); lw.inputs["Blend"].default_value = 0.45
+        ef = N.new("ShaderNodeMath"); ef.operation = 'MULTIPLY'
+        ef.inputs[1].default_value = edge
+        L.new(lw.outputs["Facing"], ef.inputs[0])
+        light = N.new("ShaderNodeVectorMath"); light.operation = 'SCALE'
+        L.new(rgb.outputs[0], light.inputs[0]); light.inputs[3].default_value = 2.2
+        diff = N.new("ShaderNodeVectorMath"); diff.operation = 'SUBTRACT'
+        L.new(light.outputs["Vector"], diff.inputs[0]); L.new(out, diff.inputs[1])
+        sc_ = N.new("ShaderNodeVectorMath"); sc_.operation = 'SCALE'
+        L.new(diff.outputs["Vector"], sc_.inputs[0]); L.new(ef.outputs[0], sc_.inputs[3])
+        add = N.new("ShaderNodeVectorMath"); add.operation = 'ADD'
+        L.new(out, add.inputs[0]); L.new(sc_.outputs["Vector"], add.inputs[1])
+        out = add.outputs["Vector"]
+    L.new(out, b.inputs["Base Color"])
+    ins = b.inputs
+    if sss > 0 and "Subsurface Weight" in ins:
+        ins["Subsurface Weight"].default_value = sss
+        ins["Subsurface Scale"].default_value = 0.05
+        ins["Subsurface Radius"].default_value = (1.0, 0.35, 0.2)
+    if sheen > 0 and "Sheen Weight" in ins:
+        ins["Sheen Weight"].default_value = sheen
+        ins["Sheen Roughness"].default_value = 0.45
+    if spec is not None and "Specular IOR Level" in ins:
+        ins["Specular IOR Level"].default_value = spec
+    if rough is not None:
+        ins["Roughness"].default_value = rough
+
+
+stylize(M["SKIN"], sss=0.30, spec=0.22, rough=0.62)
+stylize(M["HAIR"], sheen=0.35, spec=0.10)
+stylize(M["BLUE"], sheen=0.55, spec=0.05, rough=0.92)
+stylize(M["BLUE_D"], sheen=0.55, spec=0.05, rough=0.92)
+stylize(M["LEATH"], spec=0.24, rough=0.66)
+stylize(M["LEATH_D"], spec=0.24, rough=0.66)
+stylize(M["WOOD"], spec=0.10)
+stylize(M["GOLD"], edge=0.45)
+stylize(M["STEEL"], edge=0.35)
 
 sc = bpy.context.scene
 sc.render.engine = 'CYCLES'
@@ -563,6 +877,17 @@ def shoot(target, el_deg, az_deg, path):
     cam.location = target + Vector((d * math.sin(el) * math.sin(az),
                                     d * math.sin(el) * math.cos(az), d * math.cos(el)))
     cam.rotation_euler = (target - cam.location).to_track_quat("-Z", "Y").to_euler()
+    # v02 Licht folgt der Kamera (wie im Spiel: Licht im BILD immer von oben-
+    # links): Hauptlicht von links-oben-vorn, Aufhellung von rechts, Kanten-
+    # licht von hinten. dir_from(off, el) = Richtung, in die das Licht scheint,
+    # wenn es von Kamera-Azimut+off und Hoehe el kommt.
+    def dir_from(off_deg, el_deg):
+        a_ = az + math.radians(off_deg); e_ = math.radians(el_deg)
+        src = Vector((math.sin(a_) * math.cos(e_), math.cos(a_) * math.cos(e_), math.sin(e_)))
+        return (-src).to_track_quat('-Z', 'Y').to_euler()
+    ko.rotation_euler = dir_from(+55, 52)
+    fo_.rotation_euler = dir_from(-80, 25)
+    rim_o.rotation_euler = dir_from(205, 35)
     sc.render.filepath = path
     bpy.ops.render.render(write_still=True)
     print("RENDERED", path)

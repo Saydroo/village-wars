@@ -6,17 +6,23 @@ Nach JEDER Generierung (Posen, Frames, Exporte) gegen diese Liste prüfen.
 
 ## Ausrüstung (verbindlich ab Abnahme des Referenz-Sheets)
 
-- [ ] **Eisenhut** (Signatur-Accessoire): matte Stahlkuppel mit umlaufender
-      Krempe, EIN kleiner Goldknauf oben. Krempe vorne leicht angehoben —
+- [ ] **Eisenhut** (Signatur-Accessoire): matte Stahlkuppel mit Längskamm und
+      flacher, gerollter Krempe (seitlich/hinten leicht hängend), EIN Goldknauf oben. Krempe vorne leicht angehoben —
       Brauen und Augen bleiben aus der Spielkamera (az 0/45/315) frei.
-- [ ] **Haar** braun, als schmales Band zwischen Krempe und Brauen sichtbar.
+- [ ] **Haar** braun, als schmales Band zwischen Krempe und Brauen sichtbar,
+      hinten bis zum Nacken (kein kahler Hinterkopf in az135/az225).
 - [ ] **Bart** dunkelbraun, EINE geschlossene Form um Kinn und Kiefer,
-      Oberkante knapp unter dem Mund (Mund bleibt frei), hinten offen.
+      Oberkante knapp unter dem Mund (Mund bleibt frei), Unterkante in
+      Strähnen-Lappen mit leichter Kinnspitze.
 - [ ] **Brauen** leicht entschlossen (innere Enden gesenkt, `brow_tilt` 0.018).
-- [ ] **Tunika/Gambeson** Königsblau mit Kragen, kurze Ärmel mit Kappen.
+- [ ] **Tunika/Gambeson** Königsblau mit Kragen, gepolsterte Brust,
+      kurze Ärmel mit Polster-Kappen.
+- [ ] **Schulterriemen** Leder, rechte Schulter → linke Hüfte, vorne und hinten.
 - [ ] **Gürtel** Leder mit EINER Gold-Schnalle vorne.
-- [ ] **Rock** Königsblau bis knapp über die Knie.
-- [ ] **Stiefel** braunes Leder.
+- [ ] **Rock** dunkles Königsblau bis knapp über die Knie, gewellter Saum.
+- [ ] **Hose** dunkles Königsblau (keine nackten Beine).
+- [ ] **Stiefel** braunes Leder, klobig, umgeschlagene dunkle Stulpe,
+      Fußspitzen leicht nach außen.
 - [ ] **Armschienen** Leder an BEIDEN Unterarmen (Unterschied zum Archer: der
       hat nur links eine).
 - [ ] **Schwert** in der RECHTEN Hand, aufrecht, 20° nach außen geneigt:
@@ -51,6 +57,25 @@ MUND-FREI per Sichtstrahl aus der Spielkamera mit 0.02 Sicherheitsabstand.
 | Brauen/Augen vom Hut verdeckt | 0 (az 0/45/315) | 0 |
 | Mund vom Bart verdeckt | 0 (az 0/45/315) | 0 |
 | Farbanteile 3/4-Ansicht | Blau 38 %, Leder/Holz/Bart 24 %, Stahl 23 %, Haut 11 %, Gold 2 % | Blau größte Fläche (Archer: 36–50 %) |
+
+## Messwerte v02 (2026-12-20, Stil-Überarbeitung „weniger Lego")
+
+| Wert | Ist | Regel |
+|---|---|---|
+| Figurenhöhe T | 2.667 | — |
+| Kopfhöhen (mit / ohne Hut) | 2.49 / 2.88 | 2.0–3.0, Ziel ~2.5 |
+| Hut/Schulter-Breite | 0.92 | 0.92–1.15 |
+| Schwertlänge | 1.771 = 66 % T | ≥ 60 % |
+| Schwert ↔ Körper / Faust | +0.070 / +0.056 | ≥ +0.01 / ≥ 0 |
+| Schild ↔ Körper / Faust | +0.090 / +0.015 | ≥ +0.01 / ≥ +0.005 |
+| Hand über Rocksaum R / L | +0.048 / +0.040 | ≥ +0.03 |
+| Brauen/Augen vom Hut verdeckt | 0 (az 0/45/315) | 0 |
+| Mund vom Bart verdeckt | 0 (az 0/45/315) | 0 |
+| Farbanteile 3/4-Ansicht | Blau 34 %, Leder/Holz/Bart 29 %, Stahl 27 %, Haut 8 %, Gold 3 % | Blau größte Fläche (Archer: 36–50 %) |
+
+Stil v02 gilt nur für den Milizionär. Wird er abgenommen, muss der Archer
+nachziehen (Material/Licht, Hose, Stiefel) — für Lauf/Idle braucht das die
+fehlende Mixamo-Datei `char1_walk.fbx`.
 
 ## Offen / zur Abnahme
 
