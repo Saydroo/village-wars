@@ -73,8 +73,40 @@ AUGEN-/IRIS-/PONY-FREI und MUND-SICHTBAR az0/315/45 je 0 %; sprite_qa 4/4 OK.
 Farbanteile Front: Blau 40 %, Braun 39 %, Haut 15 %, Gold 1 % (v11: 47/31/19);
 3/4: 41/38/15; Rücken: 62/29/5.
 
-- [ ] Referenz-Sheet v12 (`menschen_archer_ref-sheet_v12.png`): Abnahme durch Nutzer.
+- [x] Referenz-Sheet v12 (`menschen_archer_ref-sheet_v12.png`): vom Nutzer
+      abgenommen (2026-12-21, „ja mach").
 - [ ] Offen beim Nutzer: Umhang grün wie in der Referenz? (ART_STYLE: Grün ist für
       die Elfen reserviert, Königsblau bleibt vorerst.)
-- [ ] Danach: Posen (Ärmel/Umschlag/Armschienen im Posen-Zweig nachprüfen),
-      Bildfolgen 4 Richtungen, App-Einbau.
+
+## Posen v08 — Stehen, Laufen, Angriff, Sieg (2026-12-21, nach Referenz v12)
+
+Dateien `menschen_archer_<pose>-az45|az135_v08.png`, Übersicht
+`menschen_archer_posen_v08.png` (v08, weil v01–v07 der alten Pipeline belegt sind).
+Spielansichten wie beim Milizionär: Kamera az45/az135, az315/az225 = Spiegelbild.
+Referenz-Sheet v12 bleibt pixelgleich (Neu-Render, Abweichung 0).
+
+- [x] **Stehen:** Bogen locker in der linken Faust, oben nach außen geneigt (steht
+      in beiden Ansichten seitlich über die Silhouette), leichtes Lächeln.
+- [x] **Laufen:** Laufzyklus wie Milizionär (Schritt, Schwungbein, Wippen, Armpendel),
+      Bogen nach vorn geneigt; 12 Phasen streng geprüft.
+- [x] **Angriff:** seitlicher Schützenstand (Körper im Spiel um 90° gedreht, Pfeil
+      zeigt zum Ziel, Brust/Gesicht in beiden Ansichten sichtbar — kein Schuss mit
+      dem Rücken zur Kamera), Bogenarm gestreckt, Sehne als V zur Zughand, Ellbogen
+      der Zughand oben, Schusspfeil mit Goldspitze und hellen Federn, leicht nach oben.
+- [x] **Sieg:** V-Pose — Bogen senkrecht hochgereckt (überragt die Kapuze), rechte
+      Faust oben, offener Jubelmund (Bauweise Milizionär).
+- [x] Umhang posenfest: liegt bei gehobenem Arm nur am Arm-Ansatz auf, Saum hebt
+      sich über kreuzende Arme, bei hochgereckten Armen öffnet sich ein Armschlitz.
+
+Prüfungen (streng, Stehen / Laufen / Angriff / Sieg): BOGEN-FREI +0,068 / +0,137 /
++0,207 / +0,330; BOGEN-ARM Schiene +0,026 / +0,031 / +0,025 / +0,054, Haut +0,028 /
++0,045 / +0,034 / +0,046; SEHNE-FREI +0,115 / +0,114 / +0,023 / +0,120; PFEIL-FREI
+(Angriff) Körper +0,032, Bogen +0,006; KOECHER-FREI +0,010; UMHANG-FREI +0,009 /
++0,011 / +0,001 / +0,001; GESICHT-FREI az0/45/315 überall 0 verdeckt; FUESSE-BODEN
+−0,004; Laufzyklus in 12 Phasen (0…0,9) ohne Warnung; sprite_qa 8/8 OK. Größte zusammenhängende Fläche überall Blau (ART_STYLE 2.2);
+Gesamtanteil Braun liegt bei Angriff (az45/135) und Sieg az45 über Blau
+(Wams, Bogen, Armschienen werden durch die gehobenen Arme frei).
+
+- [ ] Posen v08: Abnahme durch Nutzer.
+- [ ] Danach: Bildfolgen 4 Richtungen (Laufphasen, Angriffs-Schlüsselbilder),
+      App-Einbau (ersetzt die alten Archer-Bilder), Gerätetest.

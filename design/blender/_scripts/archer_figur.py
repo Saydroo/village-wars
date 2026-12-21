@@ -112,16 +112,125 @@ ROT = {
     "R": cp.orient_matrix(-HAND_AX_R, Vector((-0.5, -0.866, 0.0)), mirror=True),
     "L": cp.orient_matrix(Vector((0, 0, -1)), Vector((0.707, -0.707, 0.0))),
 }
-assert POSE == "ref", "Bogenschuetzen-Posen folgen nach Abnahme des Referenz-Sheets v11"
 LU, LF = 0.28, 0.46
 STRIDE = {"R": 0.0, "L": 0.0}     # Fuss-Versatz nach vorn (+y) am Boden
 SPREAD = 0.0                      # Fuss-Versatz nach aussen am Boden
 TOE_OUT_P = None
 MOUTH_OPEN = False
+MOUTH_CURVE = -0.010              # Mundlinie: < 0 ernst (Referenz), > 0 Laecheln
 LIFT = {"R": 0.0, "L": 0.0}
 DZ = 0.0
+WALK_LIFT, WALK_BOB = 0.10, 0.03
 POLE = {}
 PALM_R = None
+# Faust folgt dem Unterarm (Handgelenk -> Knoechel = Ellbogen -> Faust), Wert
+# = Richtung der Handflaeche (Zughand beim Spannen, Jubelfaust beim Sieg)
+ROT_FOLLOW = {}
+# Bogen: Achse der Wurfarme, Kruemmungsrichtung (Sehne -> Holz), Sehnenabstand
+# am Griff, Griff-Lage TAU0 (Anteil der Bogenlaenge unter der Faustmitte; None
+# = Referenz: untere Spitze auf z 0.06). Angriff: AIM = Schussrichtung, NOCK =
+# Nockpunkt (Sehne in der Zughand), YAW = Koerperdrehung fuer den Export.
+BOW_AX = Vector((0, 0, 1))
+E_OUT = -Vector((0.22, 0.165, 0.0)).normalized()
+D_EFF = Vector((0.22, 0.165, 0.0)).length
+TAU0 = None
+AIM = NOCK = ARROW_Q = None
+YAW = 0.0
+
+
+def bow_frame(ax, out):
+    """Bogenachse + Kruemmungsrichtung, out senkrecht zur Achse gemacht."""
+    ax = Vector(ax).normalized()
+    out = Vector(out)
+    return ax, (out - ax * out.dot(ax)).normalized()
+
+
+if POSE != "ref":
+    # PROMPT_TEMPLATES 1 Schritt B (Archer-Posenbibliothek):
+    #   idle    "relaxed standing pose, bow held loosely at the side, slight smile"
+    #   walk    "mid-stride walking pose, bow in left hand"
+    #   attack  "drawing the bow, arrow nocked, aiming slightly upward ..., both
+    #            eyes open and visible"
+    #   victory "raising bow overhead with one arm, cheering"
+    # Spielkameras az45/az135 (Spiegelbilder fuer az315/az225, wie beim
+    # Milizionaer). Der Bogen haengt links (Kamera-ferne Seite) und steht seitlich
+    # ueber die Silhouette hinaus; seine Ebene steht zu beiden Kameras ~45 Grad
+    # (Kruemmung nach aussen -x), damit der Schwung in beiden Ansichten liest.
+    P = {
+        # Stand: Bogen locker in der linken Faust, oben deutlich nach aussen
+        # geneigt (weg vom Unterarm, steht in beiden Spielansichten seitlich
+        # ueber die Silhouette hinaus); Holz hinten, Sehne vorn
+        "idle": dict(fist={"R": (0.79, 0.02, 0.77), "L": (-0.80, 0.10, 0.80)},
+                     pole={"R": (0.6, -0.8, 0.0), "L": (-0.5, -1.0, 0.0)},
+                     bow_ax=(-0.45, 0.30, 1.0), bow_out=(-0.3, -1.0, 0.0), tau0=0.36,
+                     smile=0.012),
+        "walk": dict(fist={"R": (0.79, 0.04, 0.78), "L": (-0.80, 0.16, 0.84)},
+                     pole={"R": (0.6, -0.8, 0.0), "L": (-0.5, -1.0, 0.0)},
+                     bow_ax=(-0.45, 0.42, 1.0), bow_out=(-0.3, -1.0, 0.0), tau0=0.32,
+                     stride={"R": 0.30, "L": -0.30}),
+        # Sieg: linker Arm schraeg hochgereckt, Bogen senkrecht in der Faust
+        # (wie die Referenz, nur nach oben gespiegelt: Unterarm kommt schraeg von
+        # innen, Sehne aussen, Wurfarme biegen vom Arm weg) und ueberragt die
+        # Kapuze; rechte Faust zum Jubel hochgereckt (V-Pose); Jubelmund
+        "victory": dict(fist={"R": (0.90, 0.10, 1.84), "L": (-0.95, 0.08, 1.80)},
+                        pole={"R": (1.0, -0.3, -0.6), "L": (-1.0, -0.2, -0.6)},
+                        follow={"R": (-1.0, 0.0, 0.2)},
+                        bow_ax=(0.15, 0.0, 1.0), bow_out=(1.0, 0.0, 0.0), tau0=0.42,
+                        grip_up=True, mouth=True),
+        # Angriff: seitlicher Schuetzenstand (Koerper um YAW gedreht, im Spiel zeigt
+        # der Pfeil zum Ziel), Bogenarm gestreckt, Pfeil vor Brust/Kinn gespannt
+        "attack": dict(yaw=90.0, elev=8.0, grip=(-0.92, 0.50, 1.34), cant=25.0, draw=0.95,
+                       pole={"R": (1.0, 0.0, 0.0), "L": (-0.6, -0.5, -1.0)},
+                       follow={"R": (0.0, -1.0, 0.0)},
+                       spread=0.10, stride={"R": -0.10, "L": 0.12}, toe=20.0),
+    }[POSE]
+    if POSE == "walk" and PHASE is not None:
+        # Laufzyklus auf der Stelle: t=0 = abgenommene Laufpose (rechter Fuss
+        # vorn); Schwungbein hebt ab, Rumpf wippt, die Arme pendeln gegengleich
+        _c, _s = math.cos(2 * math.pi * PHASE), math.sin(2 * math.pi * PHASE)
+        P = dict(P, stride={"R": 0.30 * _c, "L": -0.30 * _c},
+                 fist={"R": (0.79, 0.04 - 0.10 * _c, 0.78), "L": (-0.80, 0.16 + 0.08 * _c, 0.84)})
+        DZ = -WALK_BOB * (1 + math.cos(4 * math.pi * PHASE)) / 2
+        LIFT = {"R": WALK_LIFT * max(0.0, -_s) - DZ, "L": WALK_LIFT * max(0.0, _s) - DZ}
+    POLE = {k: Vector(v) for k, v in P["pole"].items()}
+    ROT_FOLLOW = {k: Vector(v) for k, v in P.get("follow", {}).items()}
+    if POSE == "attack":
+        YAW = P["yaw"]
+        _y, _e = math.radians(YAW), math.radians(P["elev"])
+        AIM = Vector((-math.sin(_y) * math.cos(_e), math.cos(_y) * math.cos(_e), math.sin(_e)))
+        # Bogenachse senkrecht zum Pfeil, um den Pfeil gekippt (cant > 0: obere
+        # Spitze in Brustrichtung nach vorn, weg vom Gesicht)
+        _ax0 = Vector((0, 0, 1)) - AIM * AIM.z
+        BOW_AX = (Matrix.Rotation(math.radians(P["cant"]), 3, AIM) @ _ax0).normalized()
+        E_OUT = AIM.copy()
+        D_EFF = 0.34                                   # Wurfarme gespannt: tiefer gebogen
+        TAU0 = 0.45
+        GRIP_P = Vector(P["grip"])
+        # Pfeil liegt auf der Bogenfaust (0.19 ueber der Faustmitte) und seitlich
+        # neben dem Griffstueck (Kameraseite); Nock = Auszug hinter dem Bogen
+        _lat = AIM.cross(BOW_AX).normalized()
+        if _lat.y < 0:
+            _lat = -_lat
+        ARROW_Q = GRIP_P + BOW_AX * 0.215 + _lat * 0.062
+        NOCK = ARROW_Q - AIM * P["draw"] - _lat * 0.062
+        FIST_C = {"L": GRIP_P, "R": NOCK - AIM * 0.04 - BOW_AX * 0.03}
+        ROT = {"L": cp.orient_matrix(-BOW_AX, Vector((0.707, -0.707, 0.0))),
+               "R": cp.orient_matrix(-BOW_AX, Vector((0.0, -1.0, 0.0)), mirror=True)}
+    else:
+        FIST_C = {k: Vector(v) for k, v in P["fist"].items()}
+        BOW_AX, E_OUT = bow_frame(P["bow_ax"], P["bow_out"])
+        D_EFF = 0.26
+        TAU0 = P["tau0"]
+        # Bogenfaust: Ringachse = Bogenachse; kommt der Unterarm von unten
+        # (grip_up), zeigt Handgelenk -> Knoechel nach oben
+        ROT = {"L": cp.orient_matrix(BOW_AX if P.get("grip_up") else -BOW_AX,
+                                     Vector((0.707, -0.707, 0.0))),
+               "R": ROT["R"]}
+    STRIDE = P.get("stride", STRIDE)
+    SPREAD = P.get("spread", 0.0)
+    TOE_OUT_P = P.get("toe")
+    MOUTH_OPEN = P.get("mouth", False)
+    MOUTH_CURVE = P.get("smile", MOUTH_CURVE)
 
 
 def line_pt(side, t):
@@ -157,9 +266,12 @@ UPPER_R = ((0.0, 0.118), (0.5, 0.114), (0.85, 0.110))
 ELBOW_R = 0.107
 FORE_R = ((0.18, 0.104), (0.42, 0.098), (0.66, 0.092), (0.86, 0.087))
 for side in ("R", "L"):
-    BLOB_C[side] = FIST_C[side] + ROT[side] @ (Vector((0.0, -0.010, 0.0)) * HAND_S)
     if POSE != "ref":
         ELBOW[side] = ik_elbow(side)
+    if side in ROT_FOLLOW:
+        ROT[side] = cp.orient_matrix((FIST_C[side] - ELBOW[side]).normalized(), ROT_FOLLOW[side],
+                                     mirror=(side == "R"))
+    BLOB_C[side] = FIST_C[side] + ROT[side] @ (Vector((0.0, -0.010, 0.0)) * HAND_S)
     _appr = (BLOB_C[side] - ELBOW.get(side, SH[side])).normalized()
     _la = ROT[side].transposed() @ _appr
     _k = math.sqrt((_la.x / BLOB_SEMI.x) ** 2 + (_la.y / BLOB_SEMI.y) ** 2
@@ -579,7 +691,7 @@ if ANIME:
     drop(("MundDecal",))
     _mz = -0.212
     head_objs.append(cp.decal_strip("MundDecal", [((-1 + 2 * i / 16) * 0.056,
-                                                   _mz - 0.010 * (-1 + 2 * i / 16) ** 2)
+                                                   _mz + MOUTH_CURVE * (-1 + 2 * i / 16) ** 2)
                                                   for i in range(17)],
                                     0.010, M["LINE"], head, offset=0.010))
 
@@ -588,6 +700,37 @@ if ANIME:
 # (build_collar). build_hood prueft Sitz, sichtbare Stirn und Wandstaerke.
 head_objs += cp.build_hood(M, head, style="robinhood", with_collar=False, op_bot=-0.70)
 drop(("feder",))      # v12: Referenzbild ohne Feder (las im Anime-Look als Dorn)
+
+# === OFFENER MUND (Sieg: Jubel) - Bauweise Milizionaer ========================
+# Ersetzt die Mundlinie: dunkle Mundhoehle zwischen Schnauzer und Bart, oben
+# Zahnreihe, unten Zunge; flach in den Bart eingesetzt (Rand steckt im Bart).
+if MOUTH_OPEN:
+    drop(("MundDecal",))
+
+    def _front_y(prefixes, x, z):
+        best = -9.0
+        for o in head_objs:
+            if o.type != 'MESH' or not o.name.startswith(prefixes):
+                continue
+            mw = o.matrix_world; inv = mw.inverted()
+            tr = BVHTree.FromPolygons([v.co.copy() for v in o.data.vertices],
+                                      [tuple(p.vertices) for p in o.data.polygons])
+            hit = tr.ray_cast(inv @ Vector((x, 2.0, z)), (inv.to_3x3() @ Vector((0, -1, 0))).normalized())
+            if hit[0] is not None:
+                best = max(best, (mw @ hit[0]).y)
+        return best
+
+    MO_Z, MO_HX, MO_HZ, MO_HY = -0.234, 0.074, 0.056, 0.026
+    _yf = max(_front_y(("kopf", "bart"), x_, z_) for x_ in (-0.04, 0.0, 0.04)
+              for z_ in (MO_Z - MO_HZ * 0.8, MO_Z, MO_Z + MO_HZ * 0.8))
+    MO_Y = _yf - 0.010
+    head_objs.append(cp.sphere("mund_hoehle", (0, MO_Y, MO_Z), 1.0, M["MOUTH"],
+                               scale=(MO_HX, MO_HY, MO_HZ)))
+    head_objs.append(cp.sphere("mund_zaehne", (0, MO_Y + 0.015, MO_Z + 0.036), 1.0, M["WHITE"],
+                               scale=(0.056, 0.011, 0.013)))
+    head_objs.append(cp.sphere("mund_zunge", (0, MO_Y + 0.015, MO_Z - 0.032), 1.0, M["TONGUE"],
+                               scale=(0.046, 0.011, 0.019)))
+    print(f"MUND offen: Front y {_yf:.3f} -> Hoehle y {MO_Y:.3f}")
 
 for o in list(head_objs):
     if o.type == 'MESH' and o.modifiers:
@@ -886,6 +1029,25 @@ UM_NDAG, UM_DAG, UM_TRIM = 12, 0.085, 0.055
 UM_GAP, UM_FLARE, UM_TH, UM_WIN, UM_BELOW = 0.034, 0.012, 0.018, 0.30, 0.03
 UM_GAP_TOP = 0.018
 UM_SUP = ("rumpf", "tunika", "schulter", "aermel", "arm_", "armschiene", "riemen", "hals", "kapuze")
+# Posen: der Umhang liegt nur auf Rumpf, Schulterkappen und dem Arm-Ansatz
+# (UM_ARM_R um das Schultergelenk); wo ein Arm den Stoff kreuzt, hebt sich
+# der Saum ueber den Arm (UM_LIFT Luft), mindestens UM_MIN_H Stoff bleibt.
+# Kreuzt ein hoch gereckter Arm den Stoff ueber dieser Grenze, oeffnet sich
+# dort ein Armschlitz (keine Flaeche in diesen Spalten).
+UM_ARM = ("aermel", "arm_", "armschiene", "hand", "aermel_rolle")
+UM_ARM_R, UM_LIFT, UM_MIN_H = 0.20, 0.03, 0.07
+# haengender Arm (Faust deutlich unter der Schulter): Stoff liegt wie in der
+# Referenz auf dem ganzen Arm; gehobener Arm: nur Ansatz + Saum-Anhebung
+UM_RAISED = {s_: POSE != "ref" and FIST_C[s_].z > SH[s_].z - 0.35 for s_ in ("R", "L")}
+
+
+def um_arm_side(name):
+    """Seite eines Arm-Objekts ("R"/"L") aus dem Namen, sonst None."""
+    for s_ in ("R", "L"):
+        if name.endswith("_" + s_) or name.startswith(("hand" + s_, "arm_" + s_, "armschiene_" + s_,
+                                                       "aermel_" + s_, "aermel_rolle_" + s_)):
+            return s_
+    return None
 
 
 def um_top(u):
@@ -961,12 +1123,17 @@ def build_umhang():
         ev = o.evaluated_get(dg_); me = ev.to_mesh(); me.calc_loop_triangles()
         W = [o.matrix_world @ v.co for v in me.vertices]
         hood = o.name.startswith("kapuze")
+        _sd = um_arm_side(o.name)
+        arm_lim = (o.name.startswith(("aermel", "arm_", "armschiene"))
+                   and not o.name.startswith("aermel_kappe") and _sd is not None and UM_RAISED[_sd])
 
         def add(q):
             if not (ZLO <= q.z < ZHI):
                 return
             if hood and q.z > um_top(math.atan2(q.y, q.x)) + 0.04:
                 return                         # nur der Kapuzen-Saum stuetzt den Umhang
+            if arm_lim and (q - SH[_sd]).length > UM_ARM_R:
+                return                         # gehobener Arm: nur der Ansatz stuetzt
             bands[int((q.z - ZLO) / DZB)].append((round(q.x, 4), round(q.y, 4)))
         for q in W:
             add(q)
@@ -1024,11 +1191,48 @@ def build_umhang():
         b_ = int(u / (2 * math.pi) * NBB) % NBB
         lim = sum(bwin[(b_ + d) % NBB] for d in range(-3, 4)) / 7.0 - 0.025
         tops.append(min(um_top(u), lim))
+    hems = [um_hem(u) for u in us]
+    cut = set()
+    if any(UM_RAISED.values()):
+        # Saum ueber gehobenen Armen anheben: jeder Armpunkt, der die Stoff-
+        # flaeche kreuzt (nicht klar darunter, nicht weit davor), verlangt den
+        # Saum UM_LIFT ueber sich; ueber +-3 Spalten verbreitert, weich auslaufend
+        need = [-9.0] * NU
+        for o in bpy.data.objects:
+            if o.type != 'MESH' or not o.name.startswith(UM_ARM) or o.name.startswith("aermel_kappe"):
+                continue
+            _sd = um_arm_side(o.name)
+            if _sd is None or not UM_RAISED[_sd]:
+                continue
+            ev = o.evaluated_get(dg_); me = ev.to_mesh()
+            for v in me.vertices:
+                q = o.matrix_world @ v.co
+                if (q - SH[_sd]).length <= UM_ARM_R:
+                    continue
+                iu = int(round((math.atan2(q.y, q.x) % (2 * math.pi)) / (2 * math.pi) * NU)) % NU
+                if not (hems[iu] - 0.02 <= q.z <= tops[iu]):
+                    continue
+                _rc = support(iu, q.z) + UM_GAP
+                if _rc - 0.03 <= math.hypot(q.x, q.y) <= _rc + 0.12:
+                    need[iu] = max(need[iu], q.z + UM_LIFT)
+            ev.to_mesh_clear()
+        need = [max(need[(iu + d) % NU] for d in range(-3, 4)) for iu in range(NU)]
+        for iu in range(NU):
+            if need[iu] > tops[iu] - UM_MIN_H:
+                cut.add(iu)
+        need = [max(need[(iu + d) % NU] - 0.012 * abs(d) for d in range(-8, 9)) for iu in range(NU)]
+        n_hit = 0
+        for iu in range(NU):
+            if need[iu] > hems[iu]:
+                n_hit += 1
+                hems[iu] = min(need[iu], tops[iu] - UM_MIN_H)
+        print(f"UMHANG-SAUM: ueber Armen angehoben in {n_hit}/{NU} Spalten, hoechster Saum "
+              f"{max(hems):.3f} | Armschlitz {len(cut)} Spalten")
     rows = []
     for ir in range(NR + 1):
         row = []
         for iu, u in enumerate(us):
-            zt, zh = tops[iu], um_hem(u)
+            zt, zh = tops[iu], hems[iu]
             if ir <= NR - 2:
                 z = zt + (zh + UM_TRIM - zt) * ir / (NR - 2)
             else:
@@ -1042,6 +1246,8 @@ def build_umhang():
     grid = [[bm.verts.new((r * math.cos(u), r * math.sin(u), z)) for u, z, r in row] for row in rows]
     for ir in range(NR):
         for iu in range(NU):
+            if iu in cut or (iu + 1) % NU in cut:
+                continue                                  # Armschlitz
             f = bm.faces.new((grid[ir][iu], grid[ir + 1][iu], grid[ir + 1][(iu + 1) % NU],
                               grid[ir][(iu + 1) % NU]))
             f.material_index = 1 if ir >= NR - 2 else 0       # Goldborte am Saum
@@ -1078,12 +1284,11 @@ build_umhang()
 # fast frontal zur Spielkamera az315 (ART_STYLE 2.5). Sehnenversatz zur Faust
 # wie v10; untere Spitze knapp ueber der Fusslinie (ART_STYLE 2.6).
 BOW_LEN = 1.80
-BOW_CHORD_OFF = Vector((0.22, 0.165, 0.0))      # Faustmitte -> Sehne (innen-vorn)
+# Referenz: Faustmitte -> Sehne (0.22, 0.165, 0) innen-vorn, Kruemmung aussen-
+# hinten, Achse senkrecht (D_EFF/E_OUT/BOW_AX im Posen-Block); Posen: eigene
+# Achse/Kruemmung, Griff bei TAU0 der Bogenlaenge
 GRIP = Vector(FIST_C["L"])
-D_EFF = BOW_CHORD_OFF.length
-E_OUT = -BOW_CHORD_OFF / D_EFF                  # Kruemmungsrichtung (aussen-hinten)
-BOW_AX = Vector((0, 0, 1))
-s_lo = 0.06 - GRIP.z
+s_lo = 0.06 - GRIP.z if TAU0 is None else -TAU0 * BOW_LEN
 s_hi = s_lo + BOW_LEN
 tau0 = -s_lo / BOW_LEN
 # v12 Recurve: der Wurfarm laeuft bis zum Wendepunkt REC_A an die Sehnenlinie,
@@ -1128,10 +1333,56 @@ for pa, pb, nm in ((bow_pts[1][0], bow_pts[0][0], "bogen_tip_u"),
     _c.rotation_euler = Vector((0, 0, 1)).rotation_difference(d_).to_euler()
     _c.data.materials.append(M["GOLD"])
 M["STRING"] = cp.mat("sehne", (0.055, 0.045, 0.038), rough=0.8)
-cp.rod(P_CHORD + BOW_AX * (s_lo + BOW_LEN * REC_A), P_CHORD + BOW_AX * (s_lo + BOW_LEN * (1.0 - REC_A)),
-       0.020, M["STRING"], "sehne", verts=10)
+STR_LO = P_CHORD + BOW_AX * (s_lo + BOW_LEN * REC_A)
+STR_HI = P_CHORD + BOW_AX * (s_lo + BOW_LEN * (1.0 - REC_A))
+if NOCK is None:
+    cp.rod(STR_LO, STR_HI, 0.020, M["STRING"], "sehne", verts=10)
+else:
+    # gespannt: Sehne als V von beiden Spitzen zum Nockpunkt in der Zughand
+    cp.rod(STR_LO, NOCK, 0.020, M["STRING"], "sehne_u", verts=10)
+    cp.rod(NOCK, STR_HI, 0.020, M["STRING"], "sehne_o", verts=10)
+
+
+def build_fletching(a1, ax, rot0, name):
+    """Drei flache Federfahnen (unten breit, oben spitz) knapp unter a1."""
+    ax = ax.normalized()
+    e1 = ax.cross(Vector((0, 0, 1)) if abs(ax.z) < 0.9 else Vector((1, 0, 0))).normalized()
+    e2 = ax.cross(e1)
+    for kv in range(3):
+        ph = math.radians(kv * 120 + rot0)
+        rd = e1 * math.cos(ph) + e2 * math.sin(ph)
+        bmf = bmesh.new(); ins, outs = [], []
+        for i in range(9):
+            sv = i / 8
+            pc = a1 - ax * (0.115 - 0.105 * sv)
+            w_ = 0.030 * math.sin(math.pi * (0.10 + 0.80 * sv)) ** 0.6 * (1.0 - 0.45 * sv)
+            ins.append(bmf.verts.new(pc + rd * 0.008))
+            outs.append(bmf.verts.new(pc + rd * (0.010 + w_)))
+        for i in range(8):
+            bmf.faces.new((ins[i], ins[i + 1], outs[i + 1], outs[i]))
+        mef = bpy.data.meshes.new(name); bmf.to_mesh(mef); bmf.free()
+        of = bpy.data.objects.new(name, mef); bpy.context.collection.objects.link(of)
+        of.data.materials.append(M["FLETCH"])
+        sf = of.modifiers.new("s", 'SOLIDIFY'); sf.thickness = 0.005; sf.offset = 0
+
+
+if AIM is not None:
+    # Schusspfeil: Schaft vom Nock (in der Zughand) ueber die Bogenfaust hinaus,
+    # Goldspitze vorn, helle Befiederung hinten (Federfahnen zeigen zur Nock)
+    _n0 = ARROW_Q - AIM * (ARROW_Q - NOCK).dot(AIM)
+    _tip = ARROW_Q + AIM * 0.20
+    cp.rod(_n0 - AIM * 0.02, _tip, 0.012, M["WOOD"], "pfeil_schuss", verts=8)
+    bpy.ops.mesh.primitive_cone_add(vertices=12, radius1=0.030, radius2=0.002, depth=0.09,
+                                    location=_tip + AIM * 0.040)
+    _c = bpy.context.active_object; _c.name = "pfeil_schuss_spitze"
+    _c.rotation_euler = Vector((0, 0, 1)).rotation_difference(AIM).to_euler()
+    _c.data.materials.append(M["GOLD"])
+    build_fletching(_n0 + AIM * 0.17, -AIM, 30.0, "pfeil_schuss_feder")
 print(f"BOGEN: GRIP ({GRIP.x:+.3f},{GRIP.y:+.3f},{GRIP.z:+.3f}) Sehnenabstand {D_EFF:.3f} "
       f"Tiefe {BOW_DEPTH:.3f} | Enden z {bow_pts[0][0].z:.3f}..{bow_pts[-1][0].z:.3f}")
+if NOCK is not None:
+    print(f"PFEIL: Nock {tuple(round(k, 3) for k in NOCK)} | Auszug {(ARROW_Q - NOCK).dot(AIM):.3f} "
+          f"| Ziel {tuple(round(k, 3) for k in AIM)}")
 
 # === KOECHER (Ruecken, ueber der LINKEN Schulter) =============================
 # Lage aus den ECHTEN Mesh-Punkten von Rumpf, Gambeson, Kragen, Riemen,
@@ -1188,26 +1439,7 @@ for k in range(3):
     cp.rod(q_top + off, a1, 0.012, M["WOOD"], "pfeil_schaft", verts=8)
     # v12 helle Befiederung oben (Referenzbild) statt Goldspitzen; die
     # Goldspitzen zeigen im Koecher nach unten (Schusspfeil der Posen: Gold)
-    # drei flache Federfahnen je Pfeil (unten breit, oben spitz auslaufend)
-    _ax = q_dir.normalized()
-    _e1 = _ax.cross(Vector((0, 0, 1)) if abs(_ax.z) < 0.9 else Vector((1, 0, 0))).normalized()
-    _e2 = _ax.cross(_e1)
-    for kv in range(3):
-        ph = math.radians(kv * 120 + 15 + k * 40)
-        rd = _e1 * math.cos(ph) + _e2 * math.sin(ph)
-        bmf = bmesh.new(); ins, outs = [], []
-        for i in range(9):
-            sv = i / 8
-            pc = a1 - _ax * (0.115 - 0.105 * sv)
-            w_ = 0.030 * math.sin(math.pi * (0.10 + 0.80 * sv)) ** 0.6 * (1.0 - 0.45 * sv)
-            ins.append(bmf.verts.new(pc + rd * 0.008))
-            outs.append(bmf.verts.new(pc + rd * (0.010 + w_)))
-        for i in range(8):
-            bmf.faces.new((ins[i], ins[i + 1], outs[i + 1], outs[i]))
-        mef = bpy.data.meshes.new("pfeil_feder"); bmf.to_mesh(mef); bmf.free()
-        of = bpy.data.objects.new("pfeil_feder", mef); bpy.context.collection.objects.link(of)
-        of.data.materials.append(M["FLETCH"])
-        sf = of.modifiers.new("s", 'SOLIDIFY'); sf.thickness = 0.005; sf.offset = 0
+    build_fletching(a1, q_dir, 15 + k * 40, "pfeil_feder")
 print(f"KOECHER: Basis {tuple(round(k, 3) for k in q_base)} -> Oben {tuple(round(k, 3) for k in q_top)}")
 
 # === MESSUNG + ASSERTS ========================================================
@@ -1339,6 +1571,9 @@ for side in ("R", "L"):
 # ueber der Fusslinie (ART_STYLE 2.6)
 bw_pts = obj_pts(("bogen",))
 bow_h = max(p.z for p in bw_pts) - min(p.z for p in bw_pts)
+if POSE != "ref":
+    # Posen: Laenge entlang der (geneigten) Bogenachse
+    bow_h = max(p.dot(BOW_AX) for p in bw_pts) - min(p.dot(BOW_AX) for p in bw_pts)
 print(f"BOGEN: Hoehe {bow_h:.3f} = {100 * bow_h / T:.0f}% von T (>= 60%) | "
       f"unten z {min(p.z for p in bw_pts):+.3f} (>= 0) | oben z {max(p.z for p in bw_pts):.3f}")
 assert bow_h >= 0.60 * T, f"Bogen zu kurz ({100 * bow_h / T:.0f}% von T)"
@@ -1357,7 +1592,10 @@ def contact_diag(tag, parts, bodies):
 BOW_PARTS = ("bogen_holz", "bogen_tip")
 BODY_B = ("aermel", "schulter", "rumpf", "tunika", "rock", "guertel",
           "schnalle", "kopf", "kapuze", "feder", "bueschel", "bein", "stiefel", "kragen", "hals",
-          "riemen", "handR_", "koecher", "pfeil", "umhang", "brosche", "beutel", "bart", "schnauzer")
+          "riemen", "handR_", "koecher", "pfeil_schaft", "pfeil_feder", "umhang", "brosche", "beutel",
+          "bart", "schnauzer", "sklera", "iris", "nase", "mund")
+if POSE != "ref":
+    BODY_B += ("arm_R", "armschiene_R")
 c_bow = clearance(BOW_PARTS, BODY_B)
 if c_bow < 0.01:
     contact_diag("BOGEN", BOW_PARTS, BODY_B)
@@ -1368,21 +1606,27 @@ must(c_bow >= 0.01, f"Bogen beruehrt/durchdringt den Koerper ({c_bow:+.3f})")
 # schneidet die Armschiene nicht an, und die SICHTBARE Arm-Haut (ueber der
 # Schiene sowie im Spalt Schiene -> Faust) bleibt frei.
 c_bow_br = clearance(BOW_PARTS, ("armschiene",))
-_hand_top = max(p.z for p in obj_pts(("handL_",)))
-_brz = [p.z for p in obj_pts(("armschiene",))]
-_br_lo, _br_hi = min(_brz), max(_brz)
 _wood_pts = [(q, r) for q, r in bow_pts]
-_vis_arm = [p for p in obj_pts(("arm_L",)) if p.z > _hand_top and not (_br_lo <= p.z <= _br_hi)]
+if POSE == "ref":
+    _hand_top = max(p.z for p in obj_pts(("handL_",)))
+    _brz = [p.z for p in obj_pts(("armschiene",))]
+    _br_lo, _br_hi = min(_brz), max(_brz)
+    _vis_arm = [p for p in obj_pts(("arm_L",)) if p.z > _hand_top and not (_br_lo <= p.z <= _br_hi)]
+    _vis_txt = f"z > Faust {_hand_top:.3f}, ausserhalb Schiene {_br_lo:.3f}..{_br_hi:.3f}"
+else:
+    # Posen: der Arm laeuft nicht am Riser entlang -> der ganze linke Arm
+    # ausserhalb der Faust (Abstand zur Faustmitte > 0.16) bleibt frei
+    _vis_arm = [p for p in obj_pts(("arm_L",)) if (p - FIST_C["L"]).length > 0.16]
+    _vis_txt = "Arm ausserhalb der Faust"
 d_holz_haut = min((min((p - q).length - r for q, r in _wood_pts) for p in _vis_arm), default=9.0)
 print(f"BOGEN-ARM: Holz -> Armschiene {c_bow_br:+.3f} (>= 0) | sichtbare Arm-Haut "
-      f"(z > Faust {_hand_top:.3f}, ausserhalb Schiene {_br_lo:.3f}..{_br_hi:.3f}, "
-      f"{len(_vis_arm)} Punkte) {d_holz_haut:+.3f} (>= +0.02)")
+      f"({_vis_txt}, {len(_vis_arm)} Punkte) {d_holz_haut:+.3f} (>= +0.02)")
 must(c_bow_br >= 0.0, f"Bogenholz schneidet die Armschiene ({c_bow_br:+.3f})")
 must(d_holz_haut >= 0.02, f"Bogenholz beruehrt sichtbare Arm-Haut ({d_holz_haut:+.3f})")
 
 # --- SEHNE-FREI: Haut, Aermel, Faeuste, Koerper unberuehrt; an der Leder-
 # armschiene darf sie anliegen, aber nicht eindringen (Entscheidung v10)
-BODY_S = tuple(p for p in BODY_B if p != "armschiene") + ("handL_",)
+BODY_S = tuple(p for p in BODY_B if p != "armschiene" and not (NOCK is not None and p == "handR_")) + ("handL_",)
 c_str = clearance(("sehne",), BODY_S)
 c_str_br = clearance(("sehne",), ("armschiene",))
 if c_str < 0.005:
@@ -1393,7 +1637,7 @@ must(c_str_br >= 0.0, f"Sehne dringt in die Armschiene ({c_str_br:+.3f})")
 
 # --- KOECHER-FREI: Koecher + Pfeile schneiden Rumpf, Kragen, Kapuze, Arm nicht;
 # auf dem Riemen darf er aufliegen (>= 0)
-Q_PARTS = ("koecher", "pfeil")
+Q_PARTS = ("koecher", "pfeil_schaft", "pfeil_feder")
 BODY_Q = ("rumpf", "tunika", "rock", "guertel", "schnalle", "kragen", "hals", "kopf", "kapuze",
           "feder", "arm_", "aermel", "schulter", "armschiene", "hand", "umhang", "brosche",
           "bart", "schnauzer")
@@ -1404,6 +1648,19 @@ if c_q < 0.005:
 print(f"KOECHER-FREI: Koecher -> Koerper {c_q:+.3f} (>= +0.005) | -> Riemen {c_q_r:+.3f} (>= 0)")
 must(c_q >= 0.005, f"Koecher schneidet den Koerper ({c_q:+.3f})")
 must(c_q_r >= 0.0, f"Koecher schneidet den Riemen ({c_q_r:+.3f})")
+
+# --- PFEIL-FREI (Angriff): der Schusspfeil liegt frei vor dem Koerper; er
+# beruehrt nur die Zughand (Nock) und liegt am Bogen an, ohne ihn zu schneiden
+if AIM is not None:
+    A_PARTS = ("pfeil_schuss",)
+    A_BODY = tuple(p for p in BODY_B if p != "handR_") + ("handL_", "bogen_griff", "armschiene")
+    c_ar = clearance(A_PARTS, A_BODY)
+    c_ar_b = clearance(A_PARTS, BOW_PARTS)
+    if c_ar < 0.01:
+        contact_diag("PFEIL", A_PARTS, A_BODY)
+    print(f"PFEIL-FREI: Schusspfeil -> Koerper {c_ar:+.3f} (>= +0.01) | -> Bogenholz {c_ar_b:+.3f} (>= 0)")
+    must(c_ar >= 0.01, f"Schusspfeil beruehrt den Koerper ({c_ar:+.3f})")
+    must(c_ar_b >= 0.0, f"Schusspfeil schneidet den Bogen ({c_ar_b:+.3f})")
 
 # --- HAAR-KAPUZE: Pony/Seitenstraehnen stossen nicht durch den Kapuzenstoff
 c_hk = clearance(("bueschel_", "haar"), ("kapuze",))
@@ -1467,7 +1724,12 @@ def blocked(pts, tree, c, dz=0.0):
 
 brauen = obj_pts(("Braue_",))
 augen = obj_pts(("sklera", "iris"))
-mund = obj_pts(("MundDecal",))
+if MOUTH_OPEN:
+    _mp = obj_pts(("mund_hoehle",))
+    _y0, _y1 = min(p.y for p in _mp), max(p.y for p in _mp)
+    mund = [p for p in _mp if p.y >= _y0 + 0.75 * (_y1 - _y0)]
+else:
+    mund = obj_pts(("MundDecal",))
 iris = obj_pts(("iris",))
 for az in (0, 315, 45):
     c = cam_dir(az)
@@ -1969,7 +2231,10 @@ elif stage == "pose":
     sc.render.resolution_x = sc.render.resolution_y = 768
     sc.cycles.samples = 128
     for az_deg in (45, 135, 315):
-        el_, az_ = math.radians(60), math.radians(az_deg)
+        # Angriff: die Figur steht im Spiel um YAW gedreht (Pfeil zum Ziel) ->
+        # gleichwertig: Kamera um -YAW um die ungedrehte Figur
+        cam_az = az_deg - YAW
+        el_, az_ = math.radians(60), math.radians(cam_az)
         Cdir = Vector((math.sin(el_) * math.sin(az_), math.sin(el_) * math.cos(az_), math.cos(el_)))
         u_ax = Vector((0, 0, 1)).cross(Cdir).normalized()
         w_ax = Cdir.cross(u_ax).normalized()
@@ -1977,8 +2242,8 @@ elif stage == "pose":
         target = (u_ax * (max(cu) + min(cu)) / 2 + w_ax * (max(cw) + min(cw)) / 2
                   + Cdir * Cdir.dot(Vector((0, 0, T * 0.5))))
         cam_data.ortho_scale = 1.13 * max(max(cu) - min(cu), max(cw) - min(cw))
-        print(f"ORTHO {POSE} az{az_deg}: {cam_data.ortho_scale:.4f} (Figur T {T:.3f})")
-        shoot(target, 60, az_deg, os.path.join(OUT, f"pose_{POSE}_az{az_deg}.png"))
+        print(f"ORTHO {POSE} az{az_deg} (Kamera {cam_az:.0f}): {cam_data.ortho_scale:.4f} (Figur T {T:.3f})")
+        shoot(target, 60, cam_az, os.path.join(OUT, f"pose_{POSE}_az{az_deg}.png"))
 elif stage == "measure":
     # Ausdehnung je Facing in Bild-Achsen (u quer, w hoch) inkl. Waffen und
     # Spiegelung -> der Treiber bildet daraus EINEN Ausschnitt je Clip

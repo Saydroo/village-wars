@@ -109,9 +109,10 @@ Anatomie, keine Mikromuster, kein fotorealistisches Licht.
    abgesegnete Referenz-Sheet als Bildinput. Reine Text-Prompts sind ab diesem
    Punkt verboten, weil sie Inkonsistenz erzeugen (wechselnde Ausrüstung,
    Farben, Details).
-3. **Ausrüstungs-Checkliste** pro Einheit führen (z. B. Archer: Kapuze mit
-   Goldfeder, Augen frei, Köcher auf dem Rücken über der linken Schulter,
-   Armschiene nur linker Unterarm, Pfeilspitzen gold). Nach jeder Generierung
+3. **Ausrüstungs-Checkliste** pro Einheit führen (z. B. Archer v12: Kapuze
+   ohne Feder mit Schulterumhang und Brosche, Augen frei, Köcher auf dem Rücken
+   über der linken Schulter, Armschienen an beiden Unterarmen, Pfeile mit
+   cremefarbenen Federn, Schusspfeil mit Goldspitze). Nach jeder Generierung
    gegen die Liste prüfen (`design/blender/_scripts/CHECKLISTE_<einheit>.md`).
 4. **QA-Pflichttests vor Abnahme** (Skript: tools/sprite_qa.py):
    - Scale-Test: Sprite auf 80 px Höhe auf Grasgrün (#6A994E). Einheit und Rolle
