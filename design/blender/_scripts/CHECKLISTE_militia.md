@@ -262,11 +262,54 @@ Seite, daher dort etwas weniger Blau als im Sheet (az315).
 Dateien: `menschen_militia_<pose>-az45_v01.png`, `…-az135_v01.png`,
 Übersicht `menschen_militia_posen_v01.png`.
 
+## Bildfolgen v01 (2026-12-21, Posen v01 abgenommen)
+
+Treiber `militia_export_clips.py` (System-Python) ruft `militia_figur.py`
+je Bild zweimal auf: `measure` (Bildausschnitt aller Bilder und Richtungen)
+und `clip` (Render 512 px → 256 px in die App, Manifest-Eintrag).
+
+- **Richtungen = Spiel-Facings** (`GAME_VIEW`): az45 unten-links, az315
+  unten-rechts, az135 oben-rechts, az225 oben-links. Die Figur (Blick +y)
+  schaut aus Kamera az45 nach unten-rechts → Spiel az315. Nach links schauend
+  (az45, az225) = Spiegelbild (Wurzel scale.x −1), wie beim Bogenschützen;
+  das Schwert liegt so in allen vier Richtungen auf der Kameraseite.
+  Erster Lauf hatte az45/az315 vertauscht (Blickrichtung gegen den
+  Bogenschützen geprüft) → korrigiert.
+- **Stehen:** 1 Bild (Wache).
+- **Laufen:** 10 Bilder, 10 fps, Zyklus auf der Stelle: Schritt ±0,30,
+  Schwungbein hebt bis 0,10, Rumpf wippt 0,03 nach unten (Fußkontakt), Arme
+  schwingen gegenläufig mit. FUESSE-BODEN: Standbein −0,01 … +0,005, das
+  Schwungbein darf darüber liegen.
+- **Angriff:** 3 Schlüsselbilder, Reihenfolge 0,0,0,0,1,2,2,2,1,0 bei
+  10 fps (1 s, passt zum Dauer-DPS ohne Angriffstakt in combat.ts):
+  0 = Ausholen (abgenommene Pose), 1 = Schwung (Faust neben dem Kopf, Klinge
+  steigt NEBEN dem Hut auf, Winkel Klinge/Unterarm 68°), 2 = Schlag nach
+  vorn unten. Hand-Griff-Lage starr aus Bild 0 übernommen (Faust = Griff
+  quer zum Unterarm; < 55° drückt der Knauf in den Unterarm).
+- **Maßstab:** ein fester Bildausschnitt je Clip über alle Bilder und
+  Richtungen (Rand 13 %), Master-Breite = ortho · 512 / 3,10 → gleicher
+  physischer Maßstab wie der Bogenschütze. Fußpunkt-Anker je Clip und
+  Richtung konstant (Prüfung im Treiber).
+- Kein Kontur-Backen durch `build_unit_outline.js` (betrifft nur das alte
+  Einzelbild `archer.png`) → keine doppelte Kontur.
+
+Übersicht `menschen_militia_bildfolgen_v01.png` (oben je Richtung groß,
+darunter Spielgröße 80 px auf #6A994E).
+
+Prüfungen: sprite_qa 56/56 OK; mobile tsc 0 Fehler; shared-Tests 243/243.
+Gerät (Emulator, emuclan, 2 Kämpfe): Laufen in allen 4 Richtungen mit
+richtiger Blickrichtung, Angriff schaltet durch, Größe gleich Bogenschütze.
+Gefunden (bestehende Spiellogik, nicht die Bilder): die Simulation zielt bei
+jedem Gebäude auf das Ursprungsfeld (gx+0,5 / gy+0,5) = hintere Ecke, das
+Gebäude wird aber mittig auf seinem Footprint gezeichnet. Nahkämpfer laufen
+von vorn bis in die Grundfläche, von der Seite blicken sie zur Kamera.
+
 ## Offen / zur Abnahme
 
 - [ ] Seitenansicht: Die Schwertspitze ragt hinter dem Hut hervor (Projektion
       der 30°-Kamera, Schwert steht hinter dem Körper) — kein Helmdorn.
-- [ ] Posen v01: Abnahme durch den Nutzer.
-- [ ] Danach: Export der 4 Richtungen (Spiegelung), Lauf-/Angriffsbilder,
-      App-Einbau (Manifest, build_unit_facings.js; doppelte Kontur prüfen).
+- [x] Posen v01: vom Nutzer abgenommen (2026-12-21).
+- [x] Export der 4 Richtungen, Lauf-/Angriffsbilder, App-Einbau (Bildfolgen v01).
+- [ ] Bildfolgen v01: Abnahme durch den Nutzer.
+- [ ] Kampflogik: Nahkampf-Ziel am Gebäuderand statt am Ursprungsfeld (Freigabe offen).
 - [ ] ART_STYLE.md an den Anime-Look anpassen, Bogenschütze nachziehen.

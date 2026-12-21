@@ -61,6 +61,16 @@ assert POSE in ("ref", "idle", "walk", "attack", "victory"), f"unbekannte Pose {
 # "soft": Posen-Kontaktpruefungen nur melden statt abbrechen (Vorschau beim
 # Iterieren). Ein Sprite gilt erst als fertig, wenn alles OHNE "soft" gruen ist.
 SOFT = "soft" in argv[2:]
+# Bildfolgen (Export 2026-12-21): "phase=<0..1>" = Zeitpunkt im Laufzyklus
+# (nur pose=walk; 0 = abgenommene Laufpose), "key=<n>" = Schluesselbild der
+# Angriffsfolge (nur pose=attack; 0 = abgenommenes Ausholen), "rahmen=<json>" =
+# fester Bildausschnitt je Facing (Stufe clip), "res=<px>" = Bildgroesse.
+PHASE = next((float(a.split("=", 1)[1]) for a in argv[2:] if a.startswith("phase=")), None)
+KEY = next((int(a.split("=", 1)[1]) for a in argv[2:] if a.startswith("key=")), 0)
+RAHMEN = next((a.split("=", 1)[1] for a in argv[2:] if a.startswith("rahmen=")), None)
+RES = next((int(a.split("=", 1)[1]) for a in argv[2:] if a.startswith("res=")), 512)
+assert PHASE is None or POSE == "walk", "phase= nur mit pose=walk"
+assert KEY == 0 or POSE == "attack", "key= nur mit pose=attack"
 
 
 def must(cond, msg):
@@ -139,6 +149,11 @@ STRIDE = {"R": 0.0, "L": 0.0}     # Fuss-Versatz nach vorn (+y) am Boden
 SPREAD = 0.0                      # Fuss-Versatz nach aussen am Boden
 TOE_OUT_P = None
 MOUTH_OPEN = False
+# Bildfolgen: LIFT = Fuss-Hub je Bein (Bein staucht zur Huefte hin), DZ =
+# Rumpf-Wippen (die ganze Figur senkt sich; LIFT gleicht es am Standbein aus)
+LIFT = {"R": 0.0, "L": 0.0}
+DZ = 0.0
+WALK_LIFT, WALK_BOB = 0.10, 0.03
 POLE = {}
 PALM_R = None
 if POSE != "ref":
@@ -176,6 +191,49 @@ if POSE != "ref":
                         sword=(-0.15, 0.03, 0.99), width=(0.0, 1.0, 0.0), palm=(-1.0, 0.0, 0.3),
                         shield=(-0.55, 0.65, 0.52), grip=(0.0, 0.0, 1.0), mouth=True),
     }[POSE]
+    if POSE == "walk" and PHASE is not None:
+        # Laufzyklus auf der Stelle (das Spiel bewegt die Einheit): t=0 = die
+        # abgenommene Laufpose (rechter Fuss vorn). Das Schwungbein hebt ab,
+        # der Rumpf ist beim Aufsetzen am tiefsten, die Arme pendeln gegengleich
+        # zu den Beinen; Schwert und Schild bleiben in der abgenommenen Haltung.
+        _c, _s = math.cos(2 * math.pi * PHASE), math.sin(2 * math.pi * PHASE)
+        P = dict(P, stride={"R": 0.30 * _c, "L": -0.30 * _c},
+                 fist={"R": (0.80, 0.20 - 0.06 * _c, 1.02), "L": (-0.42, 0.50 + 0.04 * _c, 1.10)})
+        DZ = -WALK_BOB * (1 + math.cos(4 * math.pi * PHASE)) / 2
+        LIFT = {"R": WALK_LIFT * max(0.0, -_s) - DZ, "L": WALK_LIFT * max(0.0, _s) - DZ}
+    if POSE == "attack" and KEY > 0:
+        # Angriffsfolge: 0 Ausholen (abgenommen) -> 1 Schwung ueber dem Kopf ->
+        # 2 Schlag nach vorn unten. Senkrechter Hieb: die Klingenflaeche zeigt
+        # zur Seite (-x, stetig zum Ausholen), damit liegt sie in az45 UND az135
+        # schraeg zur Kamera. Die Faust bleibt starr am Griff: ihre Lage zur
+        # Klinge wird aus dem Ausholen uebernommen. Fuesse bleiben stehen.
+        _D0 = Vector(P["sword"]).normalized()
+        _W0 = Vector(P["width"]); _W0 = (_W0 - _D0 * _W0.dot(_D0)).normalized()
+        _N0 = _D0.cross(_W0).normalized()
+        _pa = Vector(P["palm"])
+        _pc = (_pa.dot(_D0), _pa.dot(_W0), _pa.dot(_N0))
+        _K = {
+            # Arm schwingt nach vorn, die Klinge steht noch nach oben (haengt
+            # nach). Winkel Klinge/Unterarm 68 Grad: der Knauf bleibt frei
+            # (Faust = Griff quer zum Unterarm; abgenommene Posen 53..123 Grad).
+            # Faust aussen neben dem Kopf: die Klinge steigt NEBEN dem Hut auf
+            # statt quer vor der Krempe (Bildlage Klingenmitte -0.51 statt -0.25).
+            1: dict(fist={"R": (0.74, 0.28, 1.76), "L": (-0.40, 0.50, 1.20)},
+                    pole={"R": (0.8, -1.0, 0.2), "L": (-0.6, -0.3, -1.0)},
+                    sword=(0.18, -0.25, 0.95), shield=(-0.35, 0.93, 0.05)),
+            # Schlag: Arm vorn auf Schulterhoehe, Klinge nach vorn unten (69 Grad
+            # zum Unterarm, Spitze ueber der Fusslinie); der Schildarm weicht
+            # nach links aus, damit Faust/Parierstange nicht an den Schild stossen.
+            2: dict(fist={"R": (0.40, 0.60, 1.62), "L": (-0.62, 0.30, 1.10)},
+                    pole={"R": (1.0, -0.3, -1.0), "L": (-0.6, -0.3, -1.0)},
+                    sword=(-0.25, 0.80, -0.55), shield=(-0.55, 0.83, 0.0)),
+        }[KEY]
+        _D = Vector(_K["sword"]).normalized()
+        _W = Vector((-1.0, 0.0, 0.0)).cross(_D).normalized()
+        _N = _D.cross(_W).normalized()
+        _K["width"] = tuple(_W)
+        _K["palm"] = tuple(_D * _pc[0] + _W * _pc[1] + _N * _pc[2])
+        P = dict(P, **_K)
     FIST_C = {k: Vector(v) for k, v in P["fist"].items()}
     POLE = {k: Vector(v) for k, v in P["pole"].items()}
     D_SW = Vector(P["sword"]).normalized()
@@ -276,10 +334,16 @@ def leg_off(side, z):
     return (1 if side == "R" else -1) * SPREAD * k, STRIDE[side] * k
 
 
+def leg_lift(side, z):
+    """Fuss-Hub der Bildfolgen: das Bein staucht linear zur Huefte (z 0.84)."""
+    return LIFT[side] * max(0.0, (0.84 - z) / 0.84)
+
+
 LEGS = {}
 for side, sx in (("R", 1), ("L", -1)):
     LEGS[side] = [((sx * x + leg_off(side, z)[0],
-                    (0.012 if abs(z - 0.46) < 1e-6 else 0.0) + leg_off(side, z)[1], z), r)
+                    (0.012 if abs(z - 0.46) < 1e-6 else 0.0) + leg_off(side, z)[1],
+                    z + leg_lift(side, z)), r)
                   for (z, x), r in zip(LEG_X, LEG_R)]
 objs, anchors = cp.build_body(M, with_neck=True, wrist_z=WRIST_Z,
                               wrist_x={"R": 0.618, "L": 0.618}, with_feet=False,
@@ -1153,7 +1217,7 @@ TOE_OUT = 10.0 if TOE_OUT_P is None else TOE_OUT_P
 def leg_pt(side, z):
     """Beinachse auf Hoehe z (inkl. Posen-Scherung)."""
     ox, oy = leg_off(side, z)
-    return Vector(((1 if side == "R" else -1) * leg_x_at(z) + ox, oy, z))
+    return Vector(((1 if side == "R" else -1) * leg_x_at(z) + ox, oy, z + leg_lift(side, z)))
 
 
 for side, sx in (("R", 1), ("L", -1)):
@@ -1168,7 +1232,7 @@ for side, sx in (("R", 1), ("L", -1)):
     for nm, c_, rad, mat_ in (("stiefel_fuss", (0.0, 0.11, 0.088), (0.166, 0.255, 0.112), M["LEATH"]),
                               ("stiefel_sohle", (0.0, 0.115, 0.036), (0.176, 0.270, 0.040), M["LEATH_D"])):
         o_ = uv_sphere(f"{nm}_{side}", (0, 0, 0), rad, mat_, segs=40, rings=24)
-        o_.matrix_world = Matrix.Translation((_ax, _ay, 0.0)) @ _yaw @ Matrix.Translation(c_)
+        o_.matrix_world = Matrix.Translation((_ax, _ay, leg_lift(side, 0.0))) @ _yaw @ Matrix.Translation(c_)
 
 # === FAEUSTE (Faeustlings-Faust W4) ===========================================
 for side in ("R", "L"):
@@ -1595,10 +1659,14 @@ if POSE != "ref":
         must(gb == 0 and ga == 0, f"Ausruestung verdeckt Augen/Brauen (az{az})")
         must(gm / max(gmv, 1) <= 0.20, f"Ausruestung verdeckt den Mund (az{az})")
     # --- FUESSE-BODEN: beide Sohlen stehen auf z=0 (ART_STYLE 2.6)
+    # Bildfolgen: Sohlen nach dem Rumpf-Wippen DZ; das Standbein (tiefere
+    # Sohle) steht auf dem Boden, das Schwungbein darf abheben.
+    _soles = {}
     for side in ("R", "L"):
-        _sz = min(p.z for p in obj_pts((f"stiefel_sohle_{side}",)))
-        print(f"FUESSE-BODEN {side}: Sohle z {_sz:+.3f} (-0.01..+0.005)")
-        assert -0.01 <= _sz <= 0.005, f"Fuss {side} nicht auf dem Boden"
+        _soles[side] = min(p.z for p in obj_pts((f"stiefel_sohle_{side}",))) + DZ
+        print(f"FUESSE-BODEN {side}: Sohle z {_soles[side]:+.3f} (Standbein -0.01..+0.005)")
+        assert _soles[side] >= -0.01, f"Fuss {side} unter dem Boden"
+    assert -0.01 <= min(_soles.values()) <= 0.005, "kein Fuss auf dem Boden"
     _sp = obj_pts(("schwert",))
     print(f"POSE {POSE}: Schwert z {min(p.z for p in _sp):.3f}..{max(p.z for p in _sp):.3f} | "
           f"Figur T {T:.3f} | Bild-Hoehe inkl. Waffen "
@@ -1966,6 +2034,39 @@ def shoot(target, el_deg, az_deg, path):
     print("RENDERED", path)
 
 
+# === BILDFOLGEN-EXPORT (2026-12-21) ===========================================
+# Alle Figurteile haengen an einer Wurzel: location.z = Rumpf-Wippen DZ des
+# Laufzyklus, scale.x = -1 = Spiegelbild. Kamera und Licht drehen mit dem
+# Azimut, gespiegelt wird nur die Figur -> Licht im Bild weiter oben-links.
+# SPIEL-Facing -> (Kamera-Azimut, gespiegelt). Spiel-Konvention (combat.ts
+# quantizeFacing, Manifest-Notiz, Archer-Sprites): az45 = Blick nach unten-
+# links, az315 = unten-rechts, az135 = oben-rechts, az225 = oben-links. Die
+# Figur (Blick +y) schaut aus Kamera az45 nach unten-RECHTS -> Spiel az315.
+# Nach links schauend = Spiegelbild (wie beim Archer): so liegt das Schwert in
+# ALLEN vier Richtungen auf der Kameraseite (die Posen sind dafuer entworfen).
+GAME_VIEW = {45: (315, True), 135: (135, False), 225: (225, True), 315: (45, False)}
+FACINGS = (45, 135, 225, 315)
+if stage in ("measure", "clip"):
+    _root = bpy.data.objects.new("export_root", None)
+    bpy.context.collection.objects.link(_root)
+    bpy.context.view_layer.update()
+    for _o in list(bpy.data.objects):
+        if _o.type in ('MESH', 'CURVE', 'SURFACE') and _o.parent is None:
+            _o.parent = _root
+            _o.matrix_parent_inverse = _root.matrix_world.inverted()
+    _root.location = (0.0, 0.0, DZ)
+
+    def set_mirror(on):
+        _root.scale = (-1.0 if on else 1.0, 1.0, 1.0)
+        bpy.context.view_layer.update()
+
+    def view_axes(az_deg):
+        el_, az_ = math.radians(60), math.radians(az_deg)
+        Cdir = Vector((math.sin(el_) * math.sin(az_), math.sin(el_) * math.cos(az_), math.cos(el_)))
+        u_ax = Vector((0, 0, 1)).cross(Cdir).normalized()
+        w_ax = Cdir.cross(u_ax).normalized()
+        return Cdir, u_ax, w_ax
+
 if stage == "sheet":
     sc.render.resolution_x = sc.render.resolution_y = 768
     sc.cycles.samples = 128
@@ -2007,6 +2108,40 @@ elif stage == "pose":
         cam_data.ortho_scale = 1.13 * max(max(cu) - min(cu), max(cw) - min(cw))
         print(f"ORTHO {POSE} az{az_deg}: {cam_data.ortho_scale:.4f} (Figur T {T:.3f})")
         shoot(target, 60, az_deg, os.path.join(OUT, f"pose_{POSE}_az{az_deg}.png"))
+elif stage == "measure":
+    # Ausdehnung je Facing in Bild-Achsen (u quer, w hoch) inkl. Waffen und
+    # Spiegelung -> der Treiber bildet daraus EINEN Ausschnitt je Clip
+    import json
+    res_ = {"T": T, "DZ": DZ}
+    for az in FACINGS:
+        cam_az, mir = GAME_VIEW[az]
+        set_mirror(mir)
+        Cdir, u_ax, w_ax = view_axes(cam_az)
+        pts = obj_pts(FIG)
+        cu = [p.dot(u_ax) for p in pts]; cw = [p.dot(w_ax) for p in pts]
+        res_[str(az)] = dict(umin=min(cu), umax=max(cu), wmin=min(cw), wmax=max(cw))
+    with open(os.path.join(OUT, "measure.json"), "w") as f_:
+        json.dump(res_, f_, indent=1)
+    print("MEASURE", json.dumps(res_))
+elif stage == "clip":
+    # Fester Ausschnitt je Facing (aus measure.json aller Frames des Clips):
+    # gleiche Kamera fuer alle Frames -> der Fusspunkt-Anker bleibt stehen
+    import json
+    from bpy_extras.object_utils import world_to_camera_view
+    with open(RAHMEN) as f_:
+        rahmen = json.load(f_)
+    sc.render.resolution_x = sc.render.resolution_y = RES
+    for az in FACINGS:
+        cam_az, mir = GAME_VIEW[az]
+        set_mirror(mir)
+        Cdir, u_ax, w_ax = view_axes(cam_az)
+        fr = rahmen[str(az)]
+        target = u_ax * fr["cu"] + w_ax * fr["cw"] + Cdir * Cdir.dot(Vector((0, 0, T * 0.5)))
+        cam_data.ortho_scale = fr["ortho"]
+        shoot(target, 60, cam_az, os.path.join(OUT, f"clip_az{az}.png"))
+        bpy.context.view_layer.update()
+        uv = world_to_camera_view(sc, cam, Vector((0.0, 0.0, 0.0)))
+        print(f"ANCHOR az{az} = [{uv.x:.4f}, {1.0 - uv.y:.4f}]")
 else:
     target = Vector((0, 0, T * 0.485))
     cam_data.ortho_scale = T * 1.24

@@ -16,7 +16,7 @@ import { clipSequence } from './clipSequence';
  * ausschließlich aus der übergebenen Zeit (kein eigener Timer, kein State).
  *
  * RN `require()` braucht statische String-Literale → alle PNGs stehen als feste
- * Literale in ARCHER_POSES / WALK_FRAMES; die `useImage`-Hooks laufen
+ * Literale in ARCHER_POSES / WALK_FRAMES / MILITIA_FRAMES; die `useImage`-Hooks laufen
  * unkonditional in FESTER Anzahl (RN Hook-Regel). Fehlt für einen Typ ein
  * Pose-Set, rendert der Renderer den prozeduralen Fallback.
  */
@@ -173,6 +173,106 @@ const WALK_FRAMES = {
   ],
 } as const;
 
+/**
+ * MILIZIONÄR (2026-12-21), Anime-Look, alle drei Zustände als Clips aus
+ * design/blender/_scripts/militia_export_clips.py: idle = 1 Frame (Wache),
+ * walk = 10 Frames (Laufzyklus auf der Stelle), attack = 3 Schlüsselbilder
+ * (Ausholen, Schwung, Schlag) mit Abspielreihenfolge aus dem Manifest. 256px,
+ * logische Master-Breite aus dem Manifest im selben Maßstab wie der
+ * Bogenschütze. Nach links schauend (az45 unten-links, az225 oben-links) =
+ * Spiegelbild der Figur, damit das Schwert wie beim Bogenschützen immer auf
+ * der Kameraseite liegt (Licht bleibt oben-links). Längen sind KONSTANT
+ * (Hook-Anzahl!).
+ */
+const MILITIA_FRAMES = {
+  idle: {
+    az45: [
+      require('../assets/factions/humans/units/militia_idle_az45_f00.png'),
+    ],
+    az135: [
+      require('../assets/factions/humans/units/militia_idle_az135_f00.png'),
+    ],
+    az225: [
+      require('../assets/factions/humans/units/militia_idle_az225_f00.png'),
+    ],
+    az315: [
+      require('../assets/factions/humans/units/militia_idle_az315_f00.png'),
+    ],
+  },
+  walk: {
+    az45: [
+      require('../assets/factions/humans/units/militia_walk_az45_f00.png'),
+      require('../assets/factions/humans/units/militia_walk_az45_f01.png'),
+      require('../assets/factions/humans/units/militia_walk_az45_f02.png'),
+      require('../assets/factions/humans/units/militia_walk_az45_f03.png'),
+      require('../assets/factions/humans/units/militia_walk_az45_f04.png'),
+      require('../assets/factions/humans/units/militia_walk_az45_f05.png'),
+      require('../assets/factions/humans/units/militia_walk_az45_f06.png'),
+      require('../assets/factions/humans/units/militia_walk_az45_f07.png'),
+      require('../assets/factions/humans/units/militia_walk_az45_f08.png'),
+      require('../assets/factions/humans/units/militia_walk_az45_f09.png'),
+    ],
+    az135: [
+      require('../assets/factions/humans/units/militia_walk_az135_f00.png'),
+      require('../assets/factions/humans/units/militia_walk_az135_f01.png'),
+      require('../assets/factions/humans/units/militia_walk_az135_f02.png'),
+      require('../assets/factions/humans/units/militia_walk_az135_f03.png'),
+      require('../assets/factions/humans/units/militia_walk_az135_f04.png'),
+      require('../assets/factions/humans/units/militia_walk_az135_f05.png'),
+      require('../assets/factions/humans/units/militia_walk_az135_f06.png'),
+      require('../assets/factions/humans/units/militia_walk_az135_f07.png'),
+      require('../assets/factions/humans/units/militia_walk_az135_f08.png'),
+      require('../assets/factions/humans/units/militia_walk_az135_f09.png'),
+    ],
+    az225: [
+      require('../assets/factions/humans/units/militia_walk_az225_f00.png'),
+      require('../assets/factions/humans/units/militia_walk_az225_f01.png'),
+      require('../assets/factions/humans/units/militia_walk_az225_f02.png'),
+      require('../assets/factions/humans/units/militia_walk_az225_f03.png'),
+      require('../assets/factions/humans/units/militia_walk_az225_f04.png'),
+      require('../assets/factions/humans/units/militia_walk_az225_f05.png'),
+      require('../assets/factions/humans/units/militia_walk_az225_f06.png'),
+      require('../assets/factions/humans/units/militia_walk_az225_f07.png'),
+      require('../assets/factions/humans/units/militia_walk_az225_f08.png'),
+      require('../assets/factions/humans/units/militia_walk_az225_f09.png'),
+    ],
+    az315: [
+      require('../assets/factions/humans/units/militia_walk_az315_f00.png'),
+      require('../assets/factions/humans/units/militia_walk_az315_f01.png'),
+      require('../assets/factions/humans/units/militia_walk_az315_f02.png'),
+      require('../assets/factions/humans/units/militia_walk_az315_f03.png'),
+      require('../assets/factions/humans/units/militia_walk_az315_f04.png'),
+      require('../assets/factions/humans/units/militia_walk_az315_f05.png'),
+      require('../assets/factions/humans/units/militia_walk_az315_f06.png'),
+      require('../assets/factions/humans/units/militia_walk_az315_f07.png'),
+      require('../assets/factions/humans/units/militia_walk_az315_f08.png'),
+      require('../assets/factions/humans/units/militia_walk_az315_f09.png'),
+    ],
+  },
+  attack: {
+    az45: [
+      require('../assets/factions/humans/units/militia_attack_az45_f00.png'),
+      require('../assets/factions/humans/units/militia_attack_az45_f01.png'),
+      require('../assets/factions/humans/units/militia_attack_az45_f02.png'),
+    ],
+    az135: [
+      require('../assets/factions/humans/units/militia_attack_az135_f00.png'),
+      require('../assets/factions/humans/units/militia_attack_az135_f01.png'),
+      require('../assets/factions/humans/units/militia_attack_az135_f02.png'),
+    ],
+    az225: [
+      require('../assets/factions/humans/units/militia_attack_az225_f00.png'),
+      require('../assets/factions/humans/units/militia_attack_az225_f01.png'),
+      require('../assets/factions/humans/units/militia_attack_az225_f02.png'),
+    ],
+    az315: [
+      require('../assets/factions/humans/units/militia_attack_az315_f00.png'),
+      require('../assets/factions/humans/units/militia_attack_az315_f01.png'),
+      require('../assets/factions/humans/units/militia_attack_az315_f02.png'),
+    ],
+  },
+} as const;
+
 export interface UnitSprite {
   image: SkImage | null;
   /** Verankerungspunkt [x,y] in 0..1 der Sprite-Leinwand (Fußpunkt der Figur). */
@@ -198,7 +298,7 @@ export interface UnitClip {
 export type UnitPoseClips = Record<UnitVisualState, Record<UnitFacing, UnitClip>>;
 
 export interface HumanUnitSprites {
-  /** Pro unit_type ein Facing-Set (nur Typen mit echten Sprites, aktuell archer). */
+  /** Pro unit_type ein Facing-Set (nur Typen mit echten Sprites: archer, militia). */
   poses: Record<string, UnitPoseClips>;
 }
 
@@ -242,24 +342,41 @@ export function useHumanUnitSprites(): HumanUnitSprites {
   const af135 = ATTACK_FRAMES.az135.map((src) => useImage(src));
   const af225 = ATTACK_FRAMES.az225.map((src) => useImage(src));
   const af315 = ATTACK_FRAMES.az315.map((src) => useImage(src));
+  // Milizionär: 4 Facings × (1 + 10 + 3) Frames, feste Reihenfolge der Hooks.
+  const mIdle45 = MILITIA_FRAMES.idle.az45.map((src) => useImage(src));
+  const mIdle135 = MILITIA_FRAMES.idle.az135.map((src) => useImage(src));
+  const mIdle225 = MILITIA_FRAMES.idle.az225.map((src) => useImage(src));
+  const mIdle315 = MILITIA_FRAMES.idle.az315.map((src) => useImage(src));
+  const mWalk45 = MILITIA_FRAMES.walk.az45.map((src) => useImage(src));
+  const mWalk135 = MILITIA_FRAMES.walk.az135.map((src) => useImage(src));
+  const mWalk225 = MILITIA_FRAMES.walk.az225.map((src) => useImage(src));
+  const mWalk315 = MILITIA_FRAMES.walk.az315.map((src) => useImage(src));
+  const mAtk45 = MILITIA_FRAMES.attack.az45.map((src) => useImage(src));
+  const mAtk135 = MILITIA_FRAMES.attack.az135.map((src) => useImage(src));
+  const mAtk225 = MILITIA_FRAMES.attack.az225.map((src) => useImage(src));
+  const mAtk315 = MILITIA_FRAMES.attack.az315.map((src) => useImage(src));
   /* eslint-enable react-hooks/rules-of-hooks */
 
-  const sprite = (image: SkImage | null, state: UnitVisualState, facing: UnitFacing): UnitSprite => ({
+  const sprite = (type: string, image: SkImage | null, state: UnitVisualState, facing: UnitFacing): UnitSprite => ({
     image,
-    anchor: poseAnchor('archer', state, facing),
+    anchor: poseAnchor(type, state, facing),
   });
-  const clip = (imgs: (SkImage | null)[], state: UnitVisualState, facing: UnitFacing): UnitClip => {
-    const masterWidth = clipMaster('archer', state, facing);
-    const unique = imgs.map((img) => ({ ...sprite(img, state, facing), masterWidth }));
+  const clipOf = (type: string, imgs: (SkImage | null)[], state: UnitVisualState, facing: UnitFacing): UnitClip => {
+    const masterWidth = clipMaster(type, state, facing);
+    const unique = imgs.map((img) => ({ ...sprite(type, img, state, facing), masterWidth }));
     // Halten = denselben Frame wiederholen: die Reihenfolge verweist nur auf die
     // eindeutigen Bilder, es wird also nichts doppelt geladen. Ohne Angabe im
     // Manifest: jeder Frame einmal (walk/idle unverändert).
-    const order = clipSequence(manifest.unit_poses?.archer?.[state]?.[facing]?.frames?.sequence, unique.length);
+    const order = clipSequence(manifest.unit_poses?.[type]?.[state]?.[facing]?.frames?.sequence, unique.length);
     return {
       frames: order.map((i) => unique[i]!),
-      fps: clipFps('archer', state, facing),
+      fps: clipFps(type, state, facing),
     };
   };
+  const clip = (imgs: (SkImage | null)[], state: UnitVisualState, facing: UnitFacing): UnitClip =>
+    clipOf('archer', imgs, state, facing);
+  const mClip = (imgs: (SkImage | null)[], state: UnitVisualState, facing: UnitFacing): UnitClip =>
+    clipOf('militia', imgs, state, facing);
 
   const archer: UnitPoseClips = {
     // Idle ist ein 1-Frame-Clip (kein `still`), damit die logische Master-Breite
@@ -292,7 +409,28 @@ export function useHumanUnitSprites(): HumanUnitSprites {
     },
   };
 
-  return { poses: { archer } };
+  const militia: UnitPoseClips = {
+    idle: {
+      az45: mClip(mIdle45, 'idle', 'az45'),
+      az135: mClip(mIdle135, 'idle', 'az135'),
+      az225: mClip(mIdle225, 'idle', 'az225'),
+      az315: mClip(mIdle315, 'idle', 'az315'),
+    },
+    walk: {
+      az45: mClip(mWalk45, 'walk', 'az45'),
+      az135: mClip(mWalk135, 'walk', 'az135'),
+      az225: mClip(mWalk225, 'walk', 'az225'),
+      az315: mClip(mWalk315, 'walk', 'az315'),
+    },
+    attack: {
+      az45: mClip(mAtk45, 'attack', 'az45'),
+      az135: mClip(mAtk135, 'attack', 'az135'),
+      az225: mClip(mAtk225, 'attack', 'az225'),
+      az315: mClip(mAtk315, 'attack', 'az315'),
+    },
+  };
+
+  return { poses: { archer, militia } };
 }
 
 /**
