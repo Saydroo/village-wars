@@ -42,9 +42,39 @@ Armschiene +0,007, sichtbare Arm-Haut +0,156; SEHNE-FREI +0,096 (Schiene
 az0/315/45 je 0 verdeckt; PONY-FREI ≤ 1 %; sprite_qa 4/4 OK.
 Farbanteile 3/4: Blau 45 %, Braun 34 %, Haut 16 %, Gold 1 %.
 
-- [ ] Referenz-Sheet v11 (`menschen_archer_ref-sheet_v11.png`): Abnahme durch Nutzer.
+- [x] ~~Referenz-Sheet v11: Abnahme durch Nutzer.~~ Nicht abgenommen — Nutzer
+      wünscht das Design nach seinem Anime-Referenzbild (→ v12).
 - [ ] Danach: Posen (Stehen, Laufen, Angriff, Sieg), Bildfolgen 4 Richtungen,
       App-Einbau (ersetzt Mixamo-Lauf/Idle und alte Angriffsbilder).
 - Hinweis: In der neutralen Referenzhaltung liegt der Bogen in der
   3/4-Silhouette nah am Körper (wie v10); die Posen müssen ihn seitlich
   abstehen lassen (ART_STYLE 2.5).
+
+## v12 — nach Anime-Referenzbild des Nutzers (2026-12-21, „mach den Bogenschützen eher so")
+
+Übernommen aus der Referenz (Dark-Fantasy-Anime-Bogenschütze), angepasst an
+ART_STYLE (Chibi ~2,5 Kopfhöhen, Königsblau als Fraktionsfarbe):
+
+- [x] **Gesicht** ernst/markant: schräge Anime-Augen, kräftige Brauen, schmaler Mund.
+- [x] **Bart** kurz an Kinn und Kieferlinie (Wangen frei) + dünner Schnauzer,
+      Bauweise aus dem Milizionär v09; dunkleres Haar.
+- [x] **Kapuze** ohne Feder; **Schulterumhang** mit Zackensaum, Goldborte und
+      Bronze-Brosche (Hülle aus dicht abgetasteten Körperflächen, liegt oben an).
+- [x] **Lederwams** dunkelbraun, **Leinenärmel** creme mit Umschlag,
+      **Armschienen an beiden Armen**, Stahlschnalle, **Gürteltasche**.
+- [x] **Reflexbogen** mit Griffwicklung; Pfeile mit cremefarbenen Federn (3 Fahnen).
+- [x] Hals/Rumpf-Oberkante in dunkler Halsschatten-Stufe (kein heller Hautstreifen
+      zwischen Bart, Kapuze und Umhang).
+
+Prüfungen (Blender 5.2, streng): Kopfhöhen 2,66; Bogen 74 % T; BOGEN-FREI +0,015;
+BOGEN-ARM +0,024 / Haut +0,107; SEHNE-FREI +0,022 (Schiene +0,036); KOECHER-FREI
++0,010 (Riemen +0,063); HAAR-KAPUZE +0,016; BART-KAPUZE +0,000; UMHANG-FREI +0,017;
+AUGEN-/IRIS-/PONY-FREI und MUND-SICHTBAR az0/315/45 je 0 %; sprite_qa 4/4 OK.
+Farbanteile Front: Blau 40 %, Braun 39 %, Haut 15 %, Gold 1 % (v11: 47/31/19);
+3/4: 41/38/15; Rücken: 62/29/5.
+
+- [ ] Referenz-Sheet v12 (`menschen_archer_ref-sheet_v12.png`): Abnahme durch Nutzer.
+- [ ] Offen beim Nutzer: Umhang grün wie in der Referenz? (ART_STYLE: Grün ist für
+      die Elfen reserviert, Königsblau bleibt vorerst.)
+- [ ] Danach: Posen (Ärmel/Umschlag/Armschienen im Posen-Zweig nachprüfen),
+      Bildfolgen 4 Richtungen, App-Einbau.

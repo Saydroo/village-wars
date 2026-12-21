@@ -1,22 +1,23 @@
 # -*- coding: utf-8 -*-
-"""BOGENSCHUETZE (Menschen-Koenigreich) - Anime-Referenz-Figur, Sheet v11 (2026-12-21).
+"""BOGENSCHUETZE (Menschen-Koenigreich) - Anime-Referenz-Figur, Sheet v12 (2026-12-21).
 
 Anime-Look wie der abgenommene Milizionaer v09 (militia_figur.py): gleicher
 Koerper (Gambeson-Rumpf, Polster-Schultern, verjuengte Beine, Stiefel mit
 Stulpe, Rock mit gewelltem Saum, Faeustlings-Faeuste), gleiche Cel-Shader,
 Konturen und Anime-Augen/-Haar-Bauweise. Anders sind nur Ausruestung und Gesicht:
 
-  * KAPUZE "robinhood" mit gerader Goldfeder (abgenommen 2026-07-07/-09,
-    cartoon_parts.build_hood); darunter schauen Anime-Pony und
-    Seitenstraehnen hervor
-  * jung und bartlos wie die abgenommene Referenz v10; freundliche, grosse
-    Anime-Augen, leicht gebogene Brauen, kleines Laecheln
-  * LANGBOGEN aufrecht in der linken Faust (>= 60 % der Koerperhoehe),
-    Sehne innen-vorn, Goldspitzen (Bauweise Referenz v10)
-  * KOECHER auf dem Ruecken ueber der LINKEN Schulter, Pfeile mit
-    Goldspitzen; Koecherriemen schraeg ueber die Brust (linke Schulter ->
-    rechte Huefte)
-  * Lederarmschiene NUR am linken Unterarm (Bogenarm)
+  v12 (Nutzer 2026-12-21, Referenzbild "mach den Bogenschuetzen eher so"):
+  * KAPUZE "robinhood" ohne Feder, vorne bis unten offen; darunter Pony,
+    Seitenstraehnen und dunkles Haar
+  * ernstes Gesicht: schmalere Augen (Lidkante innen tiefer), gerade Brauen,
+    kurzer dunkler Bart + schmaler Schnauzer (Bauweise Milizionaer v09, kurz)
+  * SCHULTERUMHANG in Koenigsblau mit Zackensaum und Goldborte, Brosche vorne
+  * LEDERWAMS statt blauer Tunika, helle Leinenaermel mit Aufschlag,
+    Armschienen an BEIDEN Unterarmen, Gurt mit Stahlschnalle + Guerteltasche
+  * RECURVEBOGEN aufrecht in der linken Faust (>= 60 % der Koerperhoehe),
+    Spitzen nach aussen geschwungen, Ledergriff, Goldspitzen
+  * KOECHER ueber der LINKEN Schulter, Pfeile mit heller Befiederung;
+    Koecherriemen schraeg ueber die Brust (linke Schulter -> rechte Huefte)
 
 Aufruf:
   blender -b --factory-startup --python archer_figur.py -- <outdir> [stage]
@@ -66,6 +67,8 @@ os.makedirs(OUT, exist_ok=True)
 
 bpy.ops.object.select_all(action='SELECT')
 bpy.ops.object.delete()
+# v12 dunkleres Haar (Referenzbild); gilt nur in diesem Prozess
+cp.COL_HAIR = (0.085, 0.050, 0.028)
 M = cp.make_materials()
 # Stahl #A9AEB6 (linear), matt — kein Chrom (ART_STYLE 2.3)
 # matt (ART_STYLE 2.3: kein Chrom) -> wenig Metallic, damit die weisse Welt
@@ -81,6 +84,10 @@ if ANIME:
 M["MOUTH"] = cp.mat("line_mund", (0.20, 0.035, 0.030), rough=0.9)
 M["TONGUE"] = cp.mat("zunge", (0.78, 0.30, 0.27), rough=0.7)
 M["STEEL"] = cp.mat("steel", (0.35, 0.385, 0.43), rough=0.62, metal=0.35, spec=0.3)  # v02 etwas dunkler (Hut las weiss)
+# v12 (Referenzbild): dunkles Lederwams, helle Leinenaermel, helle Befiederung
+M["JERKIN"] = cp.mat("leath_wams", (0.105, 0.042, 0.020), rough=0.7)
+M["LINEN"] = cp.mat("linen", (0.80, 0.70, 0.52), rough=0.9)
+M["FLETCH"] = cp.mat("fletch", (0.86, 0.82, 0.72), rough=0.9)
 
 # === KONSTANTEN (identisch zum abgenommenen Archer) ===========================
 HEAD_S = 0.90
@@ -280,7 +287,75 @@ def ell_normal(p, c, r):
     return Vector((d.x / r[0] ** 2, d.y / r[1] ** 2, d.z / r[2] ** 2)).normalized()
 
 
-# Bogenschuetze: kein Bart (wie Referenz v10), Nacken liegt unter der Kapuze.
+# === v12 KURZER BART + SCHNAUZER (Referenzbild: ernstes Gesicht, kurzer
+# dunkler Bart). Bauweise Milizionaer v09 (Kugelschale unter dem Mund,
+# Straehnen laufen zur Kinnspitze, Glanzband mit Zacken), aber KURZ: Spitzen
+# nur BEARD_LEN der Milizionaer-Laenge, kein breiter Kiefer. Was unter dem
+# Kapuzenstoff liegt, faellt nach dem Kapuzenbau weg. Nacken: unter der Kapuze.
+BEARD_W = 0.62
+BEARD_TIPS = (1.0, 0.78, 0.55, 0.34, 0.20)
+BEARD_LEN = 0.15
+
+
+def beard_lock(u, s_):
+    """(Wulst, Spitze, Index) der Bart-Straehne; Index 0 = Mitte. Straehnen
+    laufen nach unten zur Kinnspitze zusammen (u-Skalierung mit s_)."""
+    phi = u * (1.0 + 0.30 * s_) / BEARD_W + 0.5
+    k = math.floor(phi); f = phi - k
+    return math.sin(math.pi * f) ** 0.55, (1.0 - abs(2.0 * f - 1.0)) ** 1.5, k
+
+
+BEARD_TOP_FRONT, BEARD_RISE = -0.250, -0.06     # Oberkante knapp unter der Mundlinie,
+# seitlich etwas TIEFER: Wangen frei, Bart nur an Kinn und Kieferlinie
+# (kurzer, gepflegter Bart statt Vollbart-Band)
+BEARD_R = (HR * HSX * 1.020, HR * HSY * 1.040, HR * HSZ * 1.025)
+_BC = Vector((0.0, 0.012, -0.030)); _BRZ = BEARD_R[2]
+beard = uv_sphere("bart", tuple(_BC), BEARD_R, M["HAIR"], segs=192, rings=120)
+_c = BEARD_TOP_FRONT + BEARD_RISE * (HR * HSY)
+bisect_keep(beard, (0, 0, _c), (0, BEARD_RISE, 1.0), keep_positive=False)
+bisect_keep(beard, (0, -0.10, -0.05), (0, 1.0, 0.35), keep_positive=True)
+_sb = beard.modifiers.new("s", 'SOLIDIFY'); _sb.thickness = 0.020; _sb.offset = -1
+_beard_hd = {}; _beard_dk = {}; _beard_bn = {}
+for v in beard.data.vertices:
+    p0 = v.co.copy()
+    nz = (p0.z - _BC.z) / _BRZ
+    # Licht aus geglaetteter, nach vorn-oben gebogener Normale (wie v09)
+    _beard_bn[v.index] = (ell_normal(p0, _BC, BEARD_R) + Vector((0.0, 0.25, 0.55))).normalized()
+    s_ = max(0.0, min(1.0, (-nz - 0.30) / 0.70)) ** 1.4
+    u = math.atan2(p0.x, p0.y - _BC.y)               # 0 = vorne
+    ridge, tri, k = beard_lock(u, s_)
+    _beard_hd[v.index] = -tri                        # Band erst nach der Verformung
+    _dep = max(0.0, min(1.0, (-nz - 0.62) / 0.34))   # dunkle Keile zwischen den Spitzen
+    _beard_dk[v.index] = 0.5 + (0.30 * _dep - tri) * 9.0 if _dep > 0.0 else 0.0
+    v.co += ell_normal(p0, _BC, BEARD_R) * LOCK_A * (0.8 + 0.4 * _hash(k)) * ridge
+    if s_ <= 0.0:
+        continue
+    tip = tri * 1.15 * BEARD_TIPS[min(abs(k), 4)]
+    chin = math.exp(-(u / 0.55) ** 2)
+    v.co.z -= s_ * BEARD_LEN * (0.095 * TIP_K * tip + 0.085 * chin)
+    v.co.y += s_ * BEARD_LEN * 0.050 * chin
+for v in beard.data.vertices:
+    _t = -_beard_hd[v.index]
+    _hw = 0.020 + 0.120 * _t ** 3.0
+    _beard_hd[v.index] = 10.0 + 0.030 * (-(v.co.z - _BC.z) / _BRZ - 0.62 - _hw) / _hw
+beard.data.materials[0] = M["BEARD"]
+_hd = beard.data.attributes.new("hd", 'FLOAT', 'POINT')
+_dk = beard.data.attributes.new("dk", 'FLOAT', 'POINT')
+_bn = beard.data.attributes.new("bn", 'FLOAT_VECTOR', 'POINT')
+for i_, val in _beard_hd.items():
+    _hd.data[i_].value = val
+    _dk.data[i_].value = _beard_dk[i_]
+    _bn.data[i_].vector = _beard_bn[i_]
+head_objs.append(beard)
+
+# Schmaler Schnauzer: unter der Nase, an den Mundwinkeln vorbei in den Bart
+SCHN_PROF = [(0.000, -0.138, 0.019), (0.034, -0.144, 0.023), (0.068, -0.158, 0.022),
+             (0.096, -0.182, 0.018), (0.114, -0.212, 0.014), (0.124, -0.244, 0.011),
+             (0.128, -0.272, 0.008)]
+for sgn in (1, -1):
+    head_objs.append(cp.tube([(Vector((sgn * x, cp.yface(sgn * x, z) + 0.008 - 0.04 * x, z)), r)
+                              for x, z, r in SCHN_PROF],
+                             f"schnauzer_{'R' if sgn > 0 else 'L'}", M["HAIR"], bevres=8))
 
 # KOPFHAAR-Kalotte (Bauweise Milizionaer v05, glatt im Anime-Modus); unter der
 # Kapuze wird sie nach dem Kapuzenbau entfernt, sichtbar bleibt der Haaransatz.
@@ -334,11 +409,11 @@ if ANIME:
     M["IRIS_A"] = cp.mat("iris_anime", (0.16, 0.075, 0.03), rough=0.3)
     M["PUPIL"] = cp.mat("iris_pupil", (0.025, 0.010, 0.005), rough=0.3)
     M["BROW"] = cp.mat("hair_brow", cp.COL_HAIR, rough=0.95)
-    # Bogenschuetze: groessere, offene Augen, Lidkante fast waagrecht
-    # (freundlich, PROMPT_TEMPLATES Archer "big friendly eyes")
-    AEX, AEZ = 0.172, 0.030
-    ARX, ARY, ARZ = 0.132, 0.060, 0.140
-    LID_SLOPE, LID_H = 0.10, 0.74          # Lidkante: Steigung nach aussen, Hoehe (x ARZ)
+    # v12 ernster Blick (Referenzbild): Lidkante innen tiefer, Augen schmaler
+    # als v11 -- zwischen freundlichem Archer v11 und grimmigem Milizionaer
+    AEX, AEZ = 0.170, 0.030
+    ARX, ARY, ARZ = 0.126, 0.058, 0.124
+    LID_SLOPE, LID_H = 0.30, 0.50          # Lidkante: Steigung nach aussen, Hoehe (x ARZ)
     for sgn in (1, -1):
         sd = 'R' if sgn > 0 else 'L'
         ex = sgn * AEX
@@ -358,14 +433,14 @@ if ANIME:
             q = 1.0 - ((x - ex) / ARX) ** 2 - ((z - AEZ) / ARZ) ** 2
             return max(ey + ARY * math.sqrt(max(0.0, q)), cp.yface(x, z))
 
-        ix, iz = ex - sgn * 0.014, AEZ - 0.010
+        ix, iz = ex - sgn * 0.012, AEZ - 0.012
         iy = eye_y(ix, iz) - 0.010
-        head_objs.append(cp.sphere("iris", (ix, iy, iz), 1.0, M["IRIS_A"], scale=(0.074, 0.022, 0.102)))
-        head_objs.append(cp.sphere("iris_pupille", (ix, iy + 0.010, iz - 0.006), 1.0, M["PUPIL"],
-                                   scale=(0.032, 0.013, 0.050)))
+        head_objs.append(cp.sphere("iris", (ix, iy, iz), 1.0, M["IRIS_A"], scale=(0.066, 0.021, 0.090)))
+        head_objs.append(cp.sphere("iris_pupille", (ix, iy + 0.009, iz - 0.006), 1.0, M["PUPIL"],
+                                   scale=(0.029, 0.012, 0.044)))
         # Glanz: gross oben auf der Lichtseite (+x = Bild links), klein unten
-        head_objs.append(cp.sphere("glanz", (ix + 0.028, iy + 0.022, iz + 0.036), 0.026, M["WHITE"]))
-        head_objs.append(cp.sphere("glanz_klein", (ix - 0.026, iy + 0.018, iz - 0.050), 0.012, M["WHITE"]))
+        head_objs.append(cp.sphere("glanz", (ix + 0.025, iy + 0.020, iz + 0.030), 0.022, M["WHITE"]))
+        head_objs.append(cp.sphere("glanz_klein", (ix - 0.023, iy + 0.016, iz - 0.044), 0.010, M["WHITE"]))
         # Wimpernstrich entlang der Lidkante, aussen dicker mit Schwung
         lash = []
         n_ = 15
@@ -380,14 +455,14 @@ if ANIME:
             r = 0.008 + 0.012 * math.sin(math.pi * (0.10 + 0.80 * t)) ** 0.6
             lash.append((Vector((x, eye_y(x, z) + 0.006, z + 0.004)), r))
         head_objs.append(cp.tube(lash, f"wimper_{sd}", M["LASH"], bevres=6))
-        # Brauen (Bogenschuetze): freundlicher Bogen, hoch ueber dem Auge,
-        # innen kaum tiefer als aussen, schmal auslaufend
+        # v12 Brauen: gerade und ernst, innen tiefer und kraeftiger, aussen
+        # schmal auslaufend (weniger steil als beim Milizionaer)
         bpts = []
         for i in range(13):
             xn = -1 + 2 * i / 12
-            x = sgn * (0.166 + 0.112 * xn)
-            z = 0.184 + 0.018 * (1.0 - xn * xn) - 0.006 * xn
-            r = 0.016 * (1.0 - 0.45 * (xn + 1) / 2) + 0.004
+            x = sgn * (0.168 + 0.122 * xn)
+            z = 0.142 + 0.026 * xn - 0.006 * xn * xn
+            r = 0.020 * (1.0 - 0.60 * (xn + 1) / 2) + 0.004
             bpts.append((Vector((x, cp.yface(x, z) + 0.004, z)), r))
         head_objs.append(cp.tube(bpts, f"Braue_anime_{sd}", M["BROW"], bevres=6))
     # === v07 ANIME-HAAR AUS BUESCHELN (Nutzer: Haare "sehen noch nicht so gut
@@ -499,18 +574,20 @@ if ANIME:
     _nz = -0.070
     head_objs.append(cp.sphere("nase", (0, cp.yface(0, _nz) - 0.010, _nz), 1.0, M["NOSE"],
                                scale=(0.050, 0.060, 0.056)))
-    # Mund: kleines Laecheln (flaches Decal wie Referenz v10, schmaler, Mundwinkel hoch)
+    # v12 Mund: ernste, gerade Linie zwischen Schnauzer und Bart, Mundwinkel
+    # leicht nach unten
     drop(("MundDecal",))
-    _mz = -0.225
-    head_objs.append(cp.decal_strip("MundDecal", [((-1 + 2 * i / 16) * 0.078,
-                                                   _mz + 0.026 * (-1 + 2 * i / 16) ** 2)
+    _mz = -0.212
+    head_objs.append(cp.decal_strip("MundDecal", [((-1 + 2 * i / 16) * 0.056,
+                                                   _mz - 0.010 * (-1 + 2 * i / 16) ** 2)
                                                   for i in range(17)],
-                                    0.011, M["LINE"], head, offset=0.010))
+                                    0.010, M["LINE"], head, offset=0.010))
 
 # --- KAPUZE + GOLDFEDER (abgenommen, cartoon_parts.build_hood "robinhood") ----
 # Kopf-lokal gebaut wie der Eisenhut des Milizionaers; der Kragen kommt separat
 # (build_collar). build_hood prueft Sitz, sichtbare Stirn und Wandstaerke.
-head_objs += cp.build_hood(M, head, style="robinhood", with_collar=False)
+head_objs += cp.build_hood(M, head, style="robinhood", with_collar=False, op_bot=-0.70)
+drop(("feder",))      # v12: Referenzbild ohne Feder (las im Anime-Look als Dorn)
 
 for o in list(head_objs):
     if o.type == 'MESH' and o.modifiers:
@@ -537,6 +614,17 @@ _hdel = [v for v in _hbm.verts
 bmesh.ops.delete(_hbm, geom=_hdel, context='VERTS')
 _hbm.to_mesh(_hr.data); _hbm.free()
 print(f"HAAR-KALOTTE: {len(_hdel)} Punkte unter der Kapuze entfernt, {len(_hr.data.vertices)} bleiben")
+# v12 Bart ebenso: seitlich/unten liegt er unter dem Kapuzenstoff (unsichtbar)
+# und stiesse sonst am Kiefer durch die Schale
+_bd = next(o for o in head_objs if o.name == "bart")
+_bbm = bmesh.new(); _bbm.from_mesh(_bd.data)
+_bdel = [v for v in _bbm.verts
+         if _kbvh.ray_cast(Vector((0, 0, 0)), (_bd.matrix_world @ v.co).normalized(),
+                           (_bd.matrix_world @ v.co).length + 0.08)[0] is not None]
+bmesh.ops.delete(_bbm, geom=_bdel, context='VERTS')
+_bbm.to_mesh(_bd.data); _bbm.free()
+print(f"BART: {len(_bdel)} Punkte unter der Kapuze entfernt, {len(_bd.data.vertices)} bleiben | "
+      f"Attribute {sorted(a.name for a in _bd.data.attributes if a.name in ('hd', 'dk', 'bn'))}")
 
 # (Offener Mund fuer Angriff/Sieg folgt mit den Posen.)
 
@@ -545,22 +633,44 @@ head_cz = CHIN_Z - HEAD_S * _loc_chin
 HEADM = Matrix.Translation((0, 0, head_cz)) @ Matrix.Scale(HEAD_S, 4)
 cp.place(head_objs, HEADM)
 
-# === KRAGEN + KLEIDUNG (abgenommen) ===========================================
-cp.build_collar(M)
+# === KLEIDUNG v12 (Referenzbild): Lederwams statt blauer Tunika, helle
+# Leinenaermel bis zum Ellbogen mit Aufschlag; statt Kragen ein Schulterumhang
+# (unten, nach Armen und Riemen gebaut, weil er auf ihnen aufliegt).
 if POSE == "ref":
-    _sleeve_to = {"R": line_pt("R", 0.338), "L": line_pt("L", 0.338)}
+    _sleeve_to = {"R": line_pt("R", 0.645), "L": line_pt("L", 0.645)}   # Rohr endet t 0.40
 else:
     # Aermel endet wie beim Referenz-Arm ~0.17 unter der Schulter, entlang
     # des Oberarms (build_outfit: Rohr bis 0.62 * sleeve_to)
-    _sleeve_to = {s: SH[s] + (ELBOW[s] - SH[s]).normalized() * (0.17 / 0.62) for s in ("R", "L")}
+    _sleeve_to = {s: SH[s] + (ELBOW[s] - SH[s]).normalized() * (0.24 / 0.62) for s in ("R", "L")}
 _outfit = cp.build_outfit(M, sleeve_to=_sleeve_to, shoulders={"R": SH["R"], "L": SH["L"]})
 
 # --- v02: Rock + Stiefel aus build_outfit ersetzen, Aermelkappen polstern -------
+def set_mat(o_, m_):
+    o_.data.materials.clear()
+    o_.data.materials.append(m_)
+
+
 for _o in _outfit:
     if _o.name.startswith(("rock", "stiefel")):
         bpy.data.objects.remove(_o, do_unlink=True)
-    elif _o.name.startswith("aermel_kappe"):
+        continue
+    if _o.name.startswith("aermel_kappe"):
         _o.scale = (1.10, 1.10, 1.06)             # gepolsterte Gambeson-Schulter
+    if _o.name.startswith("aermel"):
+        set_mat(_o, M["LINEN"])
+    elif _o.name.startswith("tunika"):
+        set_mat(_o, M["JERKIN"])
+    elif _o.name.startswith("schnalle"):
+        set_mat(_o, M["STEEL"])                    # Referenzbild: silberne Vierkantschnalle
+
+# Umgeschlagener Aermelaufschlag (Rolle) am Aermelende, etwas dicker als der Aermel
+for side in ("R", "L"):
+    if POSE == "ref":
+        _ra, _rb = line_pt(side, 0.375), line_pt(side, 0.415)
+    else:
+        _ue_ = (ELBOW[side] - SH[side]).normalized()
+        _ra, _rb = SH[side] + _ue_ * 0.220, SH[side] + _ue_ * 0.260
+    cp.rod(_ra, _rb, 0.141, M["LINEN"], f"aermel_rolle_{side}", verts=24)
 
 
 def build_rock():
@@ -689,9 +799,11 @@ for side in ("R", "L"):
     cp.place(fo, Matrix.Translation(FIST_C[side]) @ ROT[side].to_4x4()
              @ Matrix.Scale(HAND_S, 4))
 
-# === ARMSCHIENE nur am LINKEN Unterarm (Bogenarm, koaxial, Archer-Bauweise) ======
-BR_T = ((0.2437, arm_r_at_t(0.2437) + 0.004), (0.3066, 0.147), (0.409, 0.145),
-        (0.495, 0.136), (0.558, 0.118))
+# === ARMSCHIENEN an BEIDEN Unterarmen (v12 Referenzbild; koaxial, Archer-
+# Bauweise). Beginnen knapp unter dem Aermelaufschlag (t 0.415), damit
+# zwischen Umhangsaum und Schiene der helle Leinenaermel sichtbar bleibt.
+BR_T = ((0.430, arm_r_at_t(0.430) + 0.004), (0.462, 0.140), (0.500, 0.135),
+        (0.530, 0.128), (0.558, 0.118))
 
 
 def brac_r_at_t(t):
@@ -718,12 +830,12 @@ def brp_r(q):
     return BRP[-1][1]
 
 
-for side in ("L",):
+for side in ("R", "L"):
     if POSE == "ref":
         ch = [(line_pt(side, t), r) for t, r in BR_T]
         ch.append((Vector(ARM_CHAIN[side][-2][0]), ARM_CHAIN[side][-2][1] + 0.004))
         cp.tube(ch, f"armschiene_{side}", M["LEATH"], bevres=16)
-        for tA, tB in ((0.327, 0.365), (0.443, 0.481)):
+        for tA, tB in ((0.466, 0.490), (0.530, 0.554)):
             cp.rod(line_pt(side, tA), line_pt(side, tB), brac_r_at_t((tA + tB) / 2) + 0.003,
                    M["LEATH_D"], f"armschiene_{side}_riemen", verts=24)
     else:
@@ -732,28 +844,281 @@ for side in ("L",):
             cp.rod(fore_pt(side, qA), fore_pt(side, qB), brp_r((qA + qB) / 2) + 0.003,
                    M["LEATH_D"], f"armschiene_{side}_riemen", verts=24)
 
-# === LANGBOGEN (linke Faust, aufrecht) - Bauweise Referenz v10 ================
+# === v12 GUERTELTASCHE rechts vorn an der Huefte (Referenzbild) =============
+def build_beutel():
+    evr = cp._steffen_eval(cp.TORSO_PROFILE)
+    evF = cp._steffen_eval(cp.TORSO_FRONT)
+    evB = cp._steffen_eval(cp.TORSO_BACK)
+    u = math.radians(38.0)
+    zc = 0.722
+    w = math.cos(6 * u)
+    hem = 0.565 - 0.022 * w
+    t = (0.83 - zc) / (0.83 - hem)
+    r_rock = cp._surf_r(evr, evF, evB, u, 0.82) + 0.028 + 0.10 * t ** 1.3 + 0.016 * w * t * t
+    hx, hy, hz = 0.065, 0.040, 0.060
+    rc = r_rock + 0.009 + 0.008 + hy               # Rockschale aussen + Luft + halbe Tiefe
+    out = []
+    for nm, (dx, dy, dz), (sx, sy, sz), m_ in (
+            ("beutel", (0.0, 0.0, 0.0), (hx, hy, hz), M["LEATH"]),
+            ("beutel_klappe", (0.0, 0.006, hz - 0.012), (hx + 0.006, hy + 0.006, 0.026), M["LEATH_D"])):
+        bpy.ops.mesh.primitive_cube_add(size=2.0, location=(0, 0, 0))
+        o = bpy.context.active_object; o.name = nm
+        o.scale = (sx, sy, sz)
+        bpy.ops.object.transform_apply(scale=True)
+        bv = o.modifiers.new("b", 'BEVEL'); bv.width = 0.018; bv.segments = 3
+        o.matrix_world = (Matrix.Translation((rc * math.cos(u), rc * math.sin(u), zc))
+                          @ Matrix.Rotation(u - math.pi / 2, 4, 'Z')
+                          @ Matrix.Translation((dx, dy, dz)))
+        o.data.materials.append(m_)
+        bpy.ops.object.shade_smooth()
+        out.append(o)
+    return out
+
+
+build_beutel()
+
+# === v12 SCHULTERUMHANG (Referenzbild): kurzer Umhang in Koenigsblau mit
+# Zackensaum und Goldborte, vorne von einer Brosche gehalten. Form aus den
+# ECHTEN Mesh-Punkten (Rumpf, Wams, Aermel, Arme, Riemen, Kapuzen-Unterkante):
+# je Winkel faellt der Stoff vom hoechsten Auflagepunkt im Fenster darueber
+# senkrecht nach unten -> liegt auf Schultern/Oberarmen, nichts stoesst durch.
+UM_NDAG, UM_DAG, UM_TRIM = 12, 0.085, 0.055
+UM_GAP, UM_FLARE, UM_TH, UM_WIN, UM_BELOW = 0.034, 0.012, 0.018, 0.30, 0.03
+UM_GAP_TOP = 0.018
+UM_SUP = ("rumpf", "tunika", "schulter", "aermel", "arm_", "armschiene", "riemen", "hals", "kapuze")
+
+
+def um_top(u):
+    """Oberkante am Hals (ueber den Schulterkappen, 1.51) -- so liegt der Umhang
+    oben an und faellt ueber die Schultern ab; von oben sieht man nicht mehr
+    hinein. Vorne begrenzt build_umhang die Kante zusaetzlich unter dem Bart
+    (geschlossener Halsausschnitt, kein nackter Hals zwischen Bart und Stoff)."""
+    sp = max(0.0, math.sin(u))
+    return 1.62 - 0.04 * sp ** 3
+
+
+def um_hem(u):
+    """Zackensaum: Grundlinie vorne 1.20, ueber den Armen 1.26 (der Stoff liegt
+    dort auf dem Oberarm, Bogen/Sehne bleiben frei), hinten 1.12; je Zacke eine
+    Spitze nach unten (Spitze vorne in der Mitte), Kerben gerundet."""
+    sp, sn = max(0.0, math.sin(u)), max(0.0, -math.sin(u))
+    base = 1.26 - 0.06 * sp * sp - 0.14 * sn * sn
+    f = ((u - math.pi / 2) * UM_NDAG / (2 * math.pi) + 0.5) % 1.0
+    return base - UM_DAG * (1.0 - abs(2.0 * f - 1.0)) ** 1.3
+
+
+def _hull2d(pts):
+    """Konvexe Huelle (monotone Kette), gegen den Uhrzeigersinn."""
+    pts = sorted(set(pts))
+    if len(pts) < 3:
+        return pts
+
+    def cr(o, a_, b_):
+        return (a_[0] - o[0]) * (b_[1] - o[1]) - (a_[1] - o[1]) * (b_[0] - o[0])
+    lo, hi = [], []
+    for q in pts:
+        while len(lo) >= 2 and cr(lo[-2], lo[-1], q) <= 0:
+            lo.pop()
+        lo.append(q)
+    for q in reversed(pts):
+        while len(hi) >= 2 and cr(hi[-2], hi[-1], q) <= 0:
+            hi.pop()
+        hi.append(q)
+    return lo[:-1] + hi[:-1]
+
+
+def _ray_hull(hull, cu, su):
+    """Abstand vom Ursprung bis zum Huellenrand in Richtung (cu, su); 0 = kein Treffer."""
+    best = 0.0
+    n = len(hull)
+    for i in range(n):
+        px, py = hull[i]
+        qx, qy = hull[(i + 1) % n]
+        ex, ey = qx - px, qy - py
+        den = su * ex - cu * ey
+        if abs(den) < 1e-12:
+            continue
+        t = (ex * py - px * ey) / den
+        s_ = (cu * py - su * px) / den
+        if -1e-9 <= s_ <= 1.0 + 1e-9 and t > best:
+            best = t
+    return best
+
+
+def build_umhang():
+    """Stoff wie ein echter Umhang: je Hoehe z spannt er sich als konvexe Huelle
+    ueber alles, worauf er von oben faellt (Auflage im Fenster [z, z + UM_WIN]),
+    plus Luft UM_GAP. Die Auflage wird auf den ECHTEN Oberflaechen dicht
+    abgetastet (Dreiecke im 2-cm-Raster) -- Stab-Aermel haben nur Endringe."""
+    bpy.context.view_layer.update()
+    dg_ = bpy.context.evaluated_depsgraph_get()
+    ZLO, ZHI, DZB, STEP = 0.95, 1.75, 0.01, 0.02
+    nzb = int(round((ZHI - ZLO) / DZB)) + 1
+    bands = [[] for _ in range(nzb)]
+    for o in bpy.data.objects:
+        if o.type != 'MESH' or not o.name.startswith(UM_SUP):
+            continue
+        ev = o.evaluated_get(dg_); me = ev.to_mesh(); me.calc_loop_triangles()
+        W = [o.matrix_world @ v.co for v in me.vertices]
+        hood = o.name.startswith("kapuze")
+
+        def add(q):
+            if not (ZLO <= q.z < ZHI):
+                return
+            if hood and q.z > um_top(math.atan2(q.y, q.x)) + 0.04:
+                return                         # nur der Kapuzen-Saum stuetzt den Umhang
+            bands[int((q.z - ZLO) / DZB)].append((round(q.x, 4), round(q.y, 4)))
+        for q in W:
+            add(q)
+        for tri in me.loop_triangles:
+            a_, b_, c_ = (W[i] for i in tri.vertices)
+            if max(a_.z, b_.z, c_.z) < ZLO or min(a_.z, b_.z, c_.z) >= ZHI:
+                continue
+            e = max((b_ - a_).length, (c_ - b_).length, (a_ - c_).length)
+            if e <= STEP:
+                continue
+            n = int(math.ceil(e / STEP))
+            for i in range(n + 1):
+                for j in range(n + 1 - i):
+                    add(a_ + (b_ - a_) * (i / n) + (c_ - a_) * (j / n))
+        ev.to_mesh_clear()
+    bh = [_hull2d(b_) for b_ in bands]
+    nw = int(round(UM_WIN / DZB))
+    nb_ = int(round(UM_BELOW / DZB))   # auch knapp UNTER der Reihe: zwischen zwei
+    # Stoffreihen ist die Flaeche gerade, Kanten/Rundungen darunter (Wams-Oberkante,
+    # Schulterkappe) stiessen sonst durch
+    NU, NR = UM_NDAG * 14, 22
+    us = [2 * math.pi * iu / NU for iu in range(NU)]
+    R = []
+    for k in range(nzb):
+        hull = _hull2d([q for kk in range(max(0, k - nb_), min(nzb, k + nw + 1)) for q in bh[kk]])
+        row_ = [_ray_hull(hull, math.cos(u), math.sin(u)) if len(hull) >= 3 else 0.0 for u in us]
+        if k > 0:
+            row_ = [r_ if r_ > 0.0 else R[-1][iu] for iu, r_ in enumerate(row_)]
+        R.append(row_)
+
+    def support(iu, z):
+        f = min(max((z - ZLO) / DZB, 0.0), nzb - 1.001)
+        k = int(f); w_ = f - k
+        return R[k][iu] * (1.0 - w_) + R[k + 1][iu] * w_
+
+    # Oberkante unter dem Bart: je Winkel hoechstens 2.5 cm unter dem tiefsten
+    # Bart-/Schnauzerpunkt nahe am Hals (+-10 Grad), dann geglaettet -> keine
+    # Kante im Bart, aber auch kein nackter Hals darunter
+    NBB = 180
+    bmin = [9.0] * NBB
+    for o in bpy.data.objects:
+        if o.type == 'MESH' and o.name.startswith(("bart", "schnauzer")):
+            ev = o.evaluated_get(dg_); me = ev.to_mesh()
+            for v in me.vertices:
+                q = o.matrix_world @ v.co
+                if not (0.17 < math.hypot(q.x, q.y) < 0.32):
+                    continue           # im Hals: unsichtbare Bartunterseite; weit vorn:
+                    # Bartspitzen haengen VOR dem Halsausschnitt
+                b_ = int((math.atan2(q.y, q.x) % (2 * math.pi)) / (2 * math.pi) * NBB) % NBB
+                bmin[b_] = min(bmin[b_], q.z)
+            ev.to_mesh_clear()
+    bwin = [min(bmin[(b_ + d) % NBB] for d in range(-5, 6)) for b_ in range(NBB)]
+    tops = []
+    for u in us:
+        b_ = int(u / (2 * math.pi) * NBB) % NBB
+        lim = sum(bwin[(b_ + d) % NBB] for d in range(-3, 4)) / 7.0 - 0.025
+        tops.append(min(um_top(u), lim))
+    rows = []
+    for ir in range(NR + 1):
+        row = []
+        for iu, u in enumerate(us):
+            zt, zh = tops[iu], um_hem(u)
+            if ir <= NR - 2:
+                z = zt + (zh + UM_TRIM - zt) * ir / (NR - 2)
+            else:
+                z = zh + UM_TRIM * (NR - ir) / 2
+            t = (zt - z) / max(1e-3, zt - zh)
+            # oben eng anliegend (kein Spalt zum Hals/Kapuzenrand), weiter unten Luft
+            gap = UM_GAP_TOP + (UM_GAP - UM_GAP_TOP) * min(1.0, t / 0.25)
+            row.append((u, z, support(iu, z) + gap + UM_FLARE * t * t))
+        rows.append(row)
+    bm = bmesh.new()
+    grid = [[bm.verts.new((r * math.cos(u), r * math.sin(u), z)) for u, z, r in row] for row in rows]
+    for ir in range(NR):
+        for iu in range(NU):
+            f = bm.faces.new((grid[ir][iu], grid[ir + 1][iu], grid[ir + 1][(iu + 1) % NU],
+                              grid[ir][(iu + 1) % NU]))
+            f.material_index = 1 if ir >= NR - 2 else 0       # Goldborte am Saum
+            f.smooth = True
+    bmesh.ops.recalc_face_normals(bm, faces=bm.faces)
+    me = bpy.data.meshes.new("umhang"); bm.to_mesh(me); bm.free()
+    o = bpy.data.objects.new("umhang", me); bpy.context.collection.objects.link(o)
+    o.data.materials.append(M["BLUE"])
+    o.data.materials.append(M["GOLD"])
+    s_ = o.modifiers.new("s", 'SOLIDIFY'); s_.thickness = UM_TH; s_.offset = 0
+    # Brosche vorne auf der Brust (Gold, blauer Stein)
+    zb_, iu_f = 1.40, NU // 4                           # u = 90 Grad = vorne
+    tb_ = (tops[iu_f] - zb_) / (tops[iu_f] - um_hem(math.pi / 2))
+    rb_ = support(iu_f, zb_) + UM_GAP + UM_FLARE * tb_ * tb_
+    bpy.ops.mesh.primitive_cylinder_add(vertices=28, radius=0.052, depth=0.022,
+                                        location=(0, rb_ + UM_TH / 2 + 0.013, zb_),
+                                        rotation=(math.pi / 2, 0, 0))
+    br = bpy.context.active_object; br.name = "brosche"
+    br.data.materials.append(M["GOLD"])
+    bpy.ops.object.shade_smooth()
+    cp.sphere("brosche_stein", (0, rb_ + UM_TH / 2 + 0.026, zb_), 0.022, M["BLUE"], scale=(1.0, 0.55, 1.0))
+    print(f"UMHANG: {sum(len(b_) for b_ in bands)} Auflagepunkte | Oberkante vorne/schraeg/hinten "
+          f"{tops[iu_f]:.3f}/{tops[NU // 8]:.3f}/{tops[3 * NU // 4]:.3f}, Saum vorne {um_hem(math.pi / 2):.3f} | "
+          f"Radius Saum seitlich {support(0, um_hem(0)):.3f}, vorne {support(iu_f, um_hem(math.pi / 2)):.3f} | "
+          f"Brosche y {rb_:.3f}")
+    return o
+
+
+build_umhang()
+
+# === RECURVEBOGEN (linke Faust, aufrecht) - Lage wie Referenz v10 ==============
 # Gleichmaessige Sinus-Kurve, Riser in der Faust (Ringmitte = Bogenachse),
 # Sehne gerade auf der Koerperseite und VOR dem Arm: so zeigt die Bogenebene
 # fast frontal zur Spielkamera az315 (ART_STYLE 2.5). Sehnenversatz zur Faust
 # wie v10; untere Spitze knapp ueber der Fusslinie (ART_STYLE 2.6).
-BOW_LEN = 1.76
+BOW_LEN = 1.80
 BOW_CHORD_OFF = Vector((0.22, 0.165, 0.0))      # Faustmitte -> Sehne (innen-vorn)
 GRIP = Vector(FIST_C["L"])
 D_EFF = BOW_CHORD_OFF.length
 E_OUT = -BOW_CHORD_OFF / D_EFF                  # Kruemmungsrichtung (aussen-hinten)
 BOW_AX = Vector((0, 0, 1))
-s_lo = 0.08 - GRIP.z
+s_lo = 0.06 - GRIP.z
 s_hi = s_lo + BOW_LEN
 tau0 = -s_lo / BOW_LEN
-BOW_DEPTH = D_EFF / math.sin(math.pi * tau0)
+# v12 Recurve: der Wurfarm laeuft bis zum Wendepunkt REC_A an die Sehnenlinie,
+# danach schwingt die Spitze um REC_F nach aussen (vom Schuetzen weg). sin^1.3
+# und (1-e/a)^2 haben am Wendepunkt beide Steigung 0 -> glatter Uebergang.
+REC_A, REC_F = 0.085, 0.075
+
+
+def bow_shape(tau):
+    e = min(tau, 1.0 - tau)
+    if e < REC_A:
+        return 0.0
+    return math.sin(math.pi * (e - REC_A) / (1.0 - 2.0 * REC_A)) ** 1.3
+
+
+BOW_DEPTH = D_EFF / bow_shape(tau0)
 P_CHORD = GRIP - E_OUT * D_EFF
+
+
+def bow_d(tau):
+    e = min(tau, 1.0 - tau)
+    return BOW_DEPTH * bow_shape(tau) + REC_F * max(0.0, 1.0 - e / REC_A) ** 2
+
+
 bow_pts = []
-for i in range(17):
-    tau = i / 16
-    bow_pts.append((P_CHORD + BOW_AX * (s_lo + BOW_LEN * tau) + E_OUT * (BOW_DEPTH * math.sin(math.pi * tau)),
-                    0.028 + 0.020 * math.sin(math.pi * tau)))
+for i in range(33):
+    tau = i / 32
+    bow_pts.append((P_CHORD + BOW_AX * (s_lo + BOW_LEN * tau) + E_OUT * bow_d(tau),
+                    0.026 + 0.020 * math.sin(math.pi * tau)))
 cp.tube(bow_pts, "bogen_holz", M["WOOD"], bevres=12)
+# Ledergriff ober- und unterhalb der Faust
+_g0, _g1 = tau0 - 0.17 / BOW_LEN, tau0 + 0.17 / BOW_LEN
+cp.tube([(P_CHORD + BOW_AX * (s_lo + BOW_LEN * tau) + E_OUT * bow_d(tau),
+          0.026 + 0.020 * math.sin(math.pi * tau) + 0.010)
+         for tau in (_g0 + (_g1 - _g0) * i / 8 for i in range(9))], "bogen_griff", M["LEATH_D"], bevres=12)
 for pa, pb, nm in ((bow_pts[1][0], bow_pts[0][0], "bogen_tip_u"),
                    (bow_pts[-2][0], bow_pts[-1][0], "bogen_tip_o")):
     d_ = (pb - pa).normalized()
@@ -763,8 +1128,8 @@ for pa, pb, nm in ((bow_pts[1][0], bow_pts[0][0], "bogen_tip_u"),
     _c.rotation_euler = Vector((0, 0, 1)).rotation_difference(d_).to_euler()
     _c.data.materials.append(M["GOLD"])
 M["STRING"] = cp.mat("sehne", (0.055, 0.045, 0.038), rough=0.8)
-cp.rod(P_CHORD + BOW_AX * (s_lo + 0.03), P_CHORD + BOW_AX * (s_hi - 0.03), 0.020,
-       M["STRING"], "sehne", verts=10)
+cp.rod(P_CHORD + BOW_AX * (s_lo + BOW_LEN * REC_A), P_CHORD + BOW_AX * (s_lo + BOW_LEN * (1.0 - REC_A)),
+       0.020, M["STRING"], "sehne", verts=10)
 print(f"BOGEN: GRIP ({GRIP.x:+.3f},{GRIP.y:+.3f},{GRIP.z:+.3f}) Sehnenabstand {D_EFF:.3f} "
       f"Tiefe {BOW_DEPTH:.3f} | Enden z {bow_pts[0][0].z:.3f}..{bow_pts[-1][0].z:.3f}")
 
@@ -782,7 +1147,8 @@ _qbody = []
 for _o in bpy.data.objects:
     if _o.type == 'MESH' and _o.name.startswith(("rumpf", "tunika", "kragen", "schulter", "aermel",
                                                  "riemen", "guertel", "rock", "hals", "kopf",
-                                                 "kapuze", "feder", "arm_", "haar", "bueschel")):
+                                                 "kapuze", "feder", "arm_", "haar", "bueschel",
+                                                 "umhang", "brosche", "bart", "schnauzer")):
         _ev = _o.evaluated_get(_dgq); _me = _ev.to_mesh()
         _qbody += [_o.matrix_world @ v.co for v in _me.vertices]
         _ev.to_mesh_clear()
@@ -818,13 +1184,30 @@ _qs2 = q_dir.cross(_qs1).normalized()
 for k in range(3):
     phi = math.radians(k * 120 + 30)
     off = (_qs1 * math.cos(phi) + _qs2 * math.sin(phi)) * 0.034
-    a1 = q_top + q_dir * 0.17 + off
+    a1 = q_top + q_dir * 0.19 + off
     cp.rod(q_top + off, a1, 0.012, M["WOOD"], "pfeil_schaft", verts=8)
-    bpy.ops.mesh.primitive_cone_add(vertices=10, radius1=0.028, radius2=0.002,
-                                    depth=0.062, location=a1 + q_dir * 0.028)
-    _p = bpy.context.active_object; _p.name = "pfeil_spitze"
-    _p.rotation_euler = Vector((0, 0, 1)).rotation_difference(q_dir).to_euler()
-    _p.data.materials.append(M["GOLD"])
+    # v12 helle Befiederung oben (Referenzbild) statt Goldspitzen; die
+    # Goldspitzen zeigen im Koecher nach unten (Schusspfeil der Posen: Gold)
+    # drei flache Federfahnen je Pfeil (unten breit, oben spitz auslaufend)
+    _ax = q_dir.normalized()
+    _e1 = _ax.cross(Vector((0, 0, 1)) if abs(_ax.z) < 0.9 else Vector((1, 0, 0))).normalized()
+    _e2 = _ax.cross(_e1)
+    for kv in range(3):
+        ph = math.radians(kv * 120 + 15 + k * 40)
+        rd = _e1 * math.cos(ph) + _e2 * math.sin(ph)
+        bmf = bmesh.new(); ins, outs = [], []
+        for i in range(9):
+            sv = i / 8
+            pc = a1 - _ax * (0.115 - 0.105 * sv)
+            w_ = 0.030 * math.sin(math.pi * (0.10 + 0.80 * sv)) ** 0.6 * (1.0 - 0.45 * sv)
+            ins.append(bmf.verts.new(pc + rd * 0.008))
+            outs.append(bmf.verts.new(pc + rd * (0.010 + w_)))
+        for i in range(8):
+            bmf.faces.new((ins[i], ins[i + 1], outs[i + 1], outs[i]))
+        mef = bpy.data.meshes.new("pfeil_feder"); bmf.to_mesh(mef); bmf.free()
+        of = bpy.data.objects.new("pfeil_feder", mef); bpy.context.collection.objects.link(of)
+        of.data.materials.append(M["FLETCH"])
+        sf = of.modifiers.new("s", 'SOLIDIFY'); sf.thickness = 0.005; sf.offset = 0
 print(f"KOECHER: Basis {tuple(round(k, 3) for k in q_base)} -> Oben {tuple(round(k, 3) for k in q_top)}")
 
 # === MESSUNG + ASSERTS ========================================================
@@ -880,7 +1263,8 @@ def clearance(a_prefixes, b_prefixes):
 WEAPON = ("bogen", "sehne", "koecher", "pfeil")
 FIG = ("rumpf", "bein", "arm", "schulter", "hals", "kopf", "haar", "bueschel", "kapuze", "feder",
        "kragen", "hand", "sklera", "iris", "nase", "tunika", "rock", "guertel",
-       "schnalle", "aermel", "stiefel", "armschiene", "riemen") + WEAPON
+       "schnalle", "aermel", "stiefel", "armschiene", "riemen",
+       "bart", "schnauzer", "umhang", "brosche", "beutel") + WEAPON
 allp = obj_pts(FIG)                   # inkl. Bogen/Koecher (Bild-Rahmung)
 # Figurenhoehe OHNE Waffen und Feder (bei der Referenz bleibt der Bogen unter
 # dem Kopf; die Feder ist ein duenner Akzent, keine Silhouettenhoehe)
@@ -973,7 +1357,7 @@ def contact_diag(tag, parts, bodies):
 BOW_PARTS = ("bogen_holz", "bogen_tip")
 BODY_B = ("aermel", "schulter", "rumpf", "tunika", "rock", "guertel",
           "schnalle", "kopf", "kapuze", "feder", "bueschel", "bein", "stiefel", "kragen", "hals",
-          "riemen", "handR_", "koecher", "pfeil")
+          "riemen", "handR_", "koecher", "pfeil", "umhang", "brosche", "beutel", "bart", "schnauzer")
 c_bow = clearance(BOW_PARTS, BODY_B)
 if c_bow < 0.01:
     contact_diag("BOGEN", BOW_PARTS, BODY_B)
@@ -1011,7 +1395,8 @@ must(c_str_br >= 0.0, f"Sehne dringt in die Armschiene ({c_str_br:+.3f})")
 # auf dem Riemen darf er aufliegen (>= 0)
 Q_PARTS = ("koecher", "pfeil")
 BODY_Q = ("rumpf", "tunika", "rock", "guertel", "schnalle", "kragen", "hals", "kopf", "kapuze",
-          "feder", "arm_", "aermel", "schulter", "armschiene", "hand")
+          "feder", "arm_", "aermel", "schulter", "armschiene", "hand", "umhang", "brosche",
+          "bart", "schnauzer")
 c_q = clearance(Q_PARTS, BODY_Q)
 c_q_r = clearance(Q_PARTS, ("riemen",))
 if c_q < 0.005:
@@ -1025,6 +1410,22 @@ c_hk = clearance(("bueschel_", "haar"), ("kapuze",))
 print(f"HAAR-KAPUZE: Bueschel + Kalotte -> Kapuze {c_hk:+.3f} (>= 0)")
 must(c_hk >= 0.0, f"Haar stoesst durch die Kapuze ({c_hk:+.3f})")
 
+# --- v12 BART-KAPUZE: Bart + Schnauzer stossen nicht durch den Kapuzenstoff
+c_bk = clearance(("bart", "schnauzer"), ("kapuze",))
+print(f"BART-KAPUZE: Bart + Schnauzer -> Kapuze {c_bk:+.3f} (>= 0)")
+must(c_bk >= 0.0, f"Bart stoesst durch die Kapuze ({c_bk:+.3f})")
+
+# --- v12 UMHANG-FREI: Umhang + Brosche schneiden weder Koerper, Arme, Kapuze
+# noch Bart (der Umhang liegt auf, Luft >= 0)
+UM_PARTS = ("umhang", "brosche")
+UM_BODY = ("rumpf", "tunika", "schulter", "aermel", "arm_", "armschiene", "hand", "riemen", "hals",
+           "kapuze", "bart", "schnauzer", "kopf", "guertel", "rock", "beutel", "bueschel")
+c_um = clearance(UM_PARTS, UM_BODY)
+if c_um < 0.005:
+    contact_diag("UMHANG", UM_PARTS, UM_BODY)
+print(f"UMHANG-FREI: Umhang + Brosche -> Koerper {c_um:+.3f} (>= 0)")
+must(c_um >= 0.0, f"Umhang schneidet den Koerper ({c_um:+.3f})")
+
 
 # --- AUGEN-FREI + MUND-FREI in der SPIELKAMERA (30 Grad von oben) -----------
 # Echte Sichtpruefung per Strahl: von jedem Gesichtsmerkmal zur Kamera. Zaehlt
@@ -1035,6 +1436,8 @@ OCC_HEAD = bvh_of(("kopf", "nase", "sklera", "iris", "haar"))
 OCC_HAT = bvh_of(("kapuze", "feder"))
 OCC_BROWS = bvh_of(("Braue_",))
 OCC_BANGS = bvh_of(("bueschel_",))
+OCC_BEARD = bvh_of(("bart",))
+OCC_SCHN = bvh_of(("schnauzer",))
 MARGIN = 0.02
 
 
@@ -1089,6 +1492,13 @@ for az in (0, 315, 45):
     print(f"PONY-FREI az{az}: Brauen vom Haar verdeckt {pb}/{pv} = {100*pb/max(pv,1):.0f}% "
           f"(<= 20%) | Augen {pa}/{pav} | Mund {pm}/{pmv} (0)")
     assert pa == 0 and pm == 0 and pb / max(pv, 1) <= 0.20, f"Haar verdeckt das Gesicht (az{az})"
+    # v12 MUND-SICHTBAR: der Bart laesst die Mundlinie frei, der Schnauzer
+    # verdeckt hoechstens die Haelfte
+    bm_, bmv = blocked(mund, OCC_BEARD, c)
+    sm_, smv = blocked(mund, OCC_SCHN, c)
+    print(f"MUND-SICHTBAR az{az}: vom Bart verdeckt {bm_}/{bmv} (0) | vom Schnauzer {sm_}/{smv} "
+          f"= {100 * sm_ / max(smv, 1):.0f}% (<= 50%)")
+    assert bm_ == 0 and sm_ / max(smv, 1) <= 0.50, f"Bart/Schnauzer verdecken den Mund (az{az})"
 
 if POSE != "ref":
     # --- GESICHT-FREI (Posen): Schwert, Schild, Arme, Faeuste verdecken weder
@@ -1271,10 +1681,24 @@ if ANIME:
         "blue_d": dict(tint=(0.50, 0.52, 0.78), hi=0.0, rim=0.22),
         "leath": dict(tint=(0.56, 0.48, 0.56), hi=0.45, hi_thr=0.70, rim=0.10),
         "leath_d": dict(tint=(0.56, 0.48, 0.56), hi=0.45, hi_thr=0.70, rim=0.10),
+        "leath_wams": dict(tint=(0.56, 0.48, 0.56), hi=0.35, hi_thr=0.72, rim=0.10),
+        "linen": dict(tint=(0.74, 0.68, 0.80), hi=0.0, rim=0.15),
+        "fletch": dict(tint=(0.74, 0.68, 0.80), hi=0.0, rim=0.0),
         "wood":  dict(tint=(0.56, 0.48, 0.56), hi=0.30, hi_thr=0.75, rim=0.0),
         "steel": dict(tint=(0.60, 0.64, 0.82), hi=0.90, hi_thr=0.50, rim=0.0),
         "gold":  dict(tint=(0.70, 0.46, 0.36), hi=1.10, hi_thr=0.45, rim=0.0),
+        # v12 Hals + Rumpf-Oberkante: immer in einer dunklen Schattenstufe
+        # (Anime-Halsschatten unter Kinn/Kapuze), sonst blitzt zwischen Bart,
+        # Kapuze und Umhang ein heller Hautstreifen
+        "skin_hals": dict(tint=(0.40, 0.25, 0.26), hi=0.0, rim=0.0, thr=2.0),
     }
+    _hm = None
+    for _nm in ("hals", "rumpf"):
+        _o = bpy.data.objects.get(_nm)
+        if _o is not None and _o.active_material is not None:
+            if _hm is None:
+                _hm = _o.active_material.copy(); _hm.name = "skin_hals"
+            _o.material_slots[0].material = _hm
 
     def cel(mat_, tint=(0.62, 0.58, 0.74), hi=0.0, hi_thr=0.6, rim=0.0, thr=CEL_THR, band=False,
             bent=False):
@@ -1397,7 +1821,7 @@ if ANIME:
     OL_SMALL = {"sklera": 0.006, "Braue": 0.007, "nase": 0.007, "schnauzer": 0.008,
                 "lippe": 0.005, "ohr": 0.007, "bart": 0.010, "haar": 0.010, "bueschel": 0.008,
                 "feder": 0.006, "sehne": 0.006, "pfeil": 0.006, "bogen_tip": 0.006, "bogen_holz": 0.011,
-                "mund_hoehle": 0.005}
+                "mund_hoehle": 0.005, "brosche": 0.006, "beutel": 0.010, "bogen_griff": 0.010}
     OL_SKIP = ("glanz", "iris", "ohr_innen", "nase_fluegel", "nase_ruecken", "wimper", "bartlinie", "linie_",
                "mund_zaehne", "mund_zunge", "MundDecal")
     _olm = {}

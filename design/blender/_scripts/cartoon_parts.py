@@ -307,7 +307,7 @@ def _build_hair(M):
 
 
 # === KAPUZE ====================================================================
-def build_hood(M, head, style="robinhood", with_collar=True, y_shift=None):
+def build_hood(M, head, style="robinhood", with_collar=True, y_shift=None, op_bot=None):
     """Zwei saubere Endfassungen (Bild-Entscheidung 2026-07-09):
       "kompakt"   kleine runde Frontoeffnung, eng anliegend, Seite geschlossener.
       "robinhood" vordere Haelfte offen (volles Profil frei), lockerer Stoffrand,
@@ -319,7 +319,10 @@ def build_hood(M, head, style="robinhood", with_collar=True, y_shift=None):
     die Haut wuerde die 0.014 duenne Schale hinten durchstossen."""
     objs = []
     hood_top = BROW_Z + 0.10                # oberer Rand auf Stirnmitte (beide)
-    op_bot = -0.36                          # unterer Rand, Kinn frei (beide)
+    # unterer Rand, Kinn frei (beide). op_bot tiefer als der Kopf (z. B. -0.70)
+    # = vorne bis unten offen (Bogenschuetze v12 mit Bart, 2026-12-21)
+    if op_bot is None:
+        op_bot = -0.36
     KAP_S = 1.02 if style == "kompakt" else 1.06
     # Tiefe (y) groesser als Breite/Hoehe + Vorwaerts-Schub: Gesicht sitzt
     # zurueckversetzt, Hinterkopf angelegt (Werte s. Asserts unten)
