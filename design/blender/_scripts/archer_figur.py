@@ -136,6 +136,17 @@ D_EFF = Vector((0.22, 0.165, 0.0)).length
 TAU0 = None
 AIM = NOCK = ARROW_Q = None
 YAW = 0.0
+# Auszug des Schusspfeils (Angriff): voller Auszug der abgenommenen Pose und
+# Auszug des aktuellen Schluesselbilds (Bildfolge)
+DRAW_FULL = DRAW = 0.0
+# Loesen: Zughand schwingt um REL_BACK entgegen der Schussrichtung nach hinten
+# und um REL_OFF (Welt) zur Seite
+REL_BACK, REL_OFF = 0.22, (0.0, 0.04, -0.02)
+# Spannen: neuer Pfeil eingelegt, Zughand schon am Kinn (wie beim Zielen -
+# weiter vorn schnitte der kurze Chibi-Arm den Umhang), der Bogenarm schiebt
+# den Bogen erst noch hinaus (gebeugt, Bogen um den fehlenden Auszug naeher)
+SPANN_DRAW = 0.70
+SPANN_POLE_L = (-1.0, -0.3, -0.3)   # Ellbogenrichtung des Bogenarms beim Spannen (None = wie Zielen)
 
 
 def bow_frame(ax, out):
@@ -207,17 +218,32 @@ if POSE != "ref":
         _ax0 = Vector((0, 0, 1)) - AIM * AIM.z
         BOW_AX = (Matrix.Rotation(math.radians(P["cant"]), 3, AIM) @ _ax0).normalized()
         E_OUT = AIM.copy()
-        D_EFF = 0.34                                   # Wurfarme gespannt: tiefer gebogen
+        # Bildfolge (Export): KEY 0 = Zielen (abgenommen, voller Auszug),
+        # 1 = Loesen (Pfeil fort, Sehne gerade, Wurfarme entspannt, die Zughand
+        # schwingt am Kinn vorbei nach hinten), 2 = Spannen (neuer Pfeil
+        # eingelegt, Bogenarm noch gebeugt). Die Wurfarme biegen mit dem Auszug.
+        DRAW_FULL = P["draw"]
+        DRAW = {0: DRAW_FULL, 1: DRAW_FULL, 2: SPANN_DRAW}[KEY]
+        D_EFF = {0: 0.34, 1: 0.26, 2: 0.26 + 0.08 * DRAW / DRAW_FULL}[KEY]
         TAU0 = 0.45
         GRIP_P = Vector(P["grip"])
+        if KEY == 2:
+            # Nock + Zughand bleiben wie beim Zielen, der Bogen sitzt naeher
+            GRIP_P = GRIP_P + AIM * (DRAW - DRAW_FULL)
         # Pfeil liegt auf der Bogenfaust (0.19 ueber der Faustmitte) und seitlich
         # neben dem Griffstueck (Kameraseite); Nock = Auszug hinter dem Bogen
         _lat = AIM.cross(BOW_AX).normalized()
         if _lat.y < 0:
             _lat = -_lat
         ARROW_Q = GRIP_P + BOW_AX * 0.215 + _lat * 0.062
-        NOCK = ARROW_Q - AIM * P["draw"] - _lat * 0.062
+        NOCK = ARROW_Q - AIM * DRAW - _lat * 0.062
         FIST_C = {"L": GRIP_P, "R": NOCK - AIM * 0.04 - BOW_AX * 0.03}
+        if KEY == 2 and SPANN_POLE_L is not None:
+            POLE["L"] = Vector(SPANN_POLE_L)
+        if KEY == 1:
+            # Loesen: kein Pfeil, Sehne gerade; Zughand schwingt nach hinten
+            FIST_C["R"] = FIST_C["R"] - AIM * REL_BACK + Vector(REL_OFF)
+            NOCK = None
         ROT = {"L": cp.orient_matrix(-BOW_AX, Vector((0.707, -0.707, 0.0))),
                "R": cp.orient_matrix(-BOW_AX, Vector((0.0, -1.0, 0.0)), mirror=True)}
     else:
@@ -1370,11 +1396,12 @@ def build_fletching(a1, ax, rot0, name):
         sf = of.modifiers.new("s", 'SOLIDIFY'); sf.thickness = 0.005; sf.offset = 0
 
 
-if AIM is not None:
+if NOCK is not None:
     # Schusspfeil: Schaft vom Nock (in der Zughand) ueber die Bogenfaust hinaus,
-    # Goldspitze vorn, helle Befiederung hinten (Federfahnen zeigen zur Nock)
+    # Goldspitze vorn, helle Befiederung hinten (Federfahnen zeigen zur Nock).
+    # Gleiche Pfeillaenge bei jedem Auszug: halb gezogen ragt er weiter vor.
     _n0 = ARROW_Q - AIM * (ARROW_Q - NOCK).dot(AIM)
-    _tip = ARROW_Q + AIM * 0.20
+    _tip = ARROW_Q + AIM * (0.20 + DRAW_FULL - DRAW)
     cp.rod(_n0 - AIM * 0.02, _tip, 0.012, M["WOOD"], "pfeil_schuss", verts=8)
     bpy.ops.mesh.primitive_cone_add(vertices=12, radius1=0.030, radius2=0.002, depth=0.09,
                                     location=_tip + AIM * 0.040)
@@ -1655,7 +1682,7 @@ must(c_q_r >= 0.0, f"Koecher schneidet den Riemen ({c_q_r:+.3f})")
 
 # --- PFEIL-FREI (Angriff): der Schusspfeil liegt frei vor dem Koerper; er
 # beruehrt nur die Zughand (Nock) und liegt am Bogen an, ohne ihn zu schneiden
-if AIM is not None:
+if NOCK is not None:
     A_PARTS = ("pfeil_schuss",)
     A_BODY = tuple(p for p in BODY_B if p != "handR_") + ("handL_", "bogen_griff", "armschiene")
     c_ar = clearance(A_PARTS, A_BODY)
@@ -2197,6 +2224,13 @@ if stage in ("measure", "clip"):
         _root.scale = (-1.0 if on else 1.0, 1.0, 1.0)
         bpy.context.view_layer.update()
 
+    def game_cam(az):
+        # Kamera-Azimut + Spiegelung je SPIEL-Facing. Angriff: die Figur steht
+        # im Spiel um YAW gedreht (Pfeil zum Ziel) = Kamera um -YAW um die
+        # ungedrehte Figur; beim Spiegelbild dreht die Kamera gegengleich
+        cam_az, mir = GAME_VIEW[az]
+        return (cam_az + YAW if mir else cam_az - YAW), mir
+
     def view_axes(az_deg):
         el_, az_ = math.radians(60), math.radians(az_deg)
         Cdir = Vector((math.sin(el_) * math.sin(az_), math.sin(el_) * math.cos(az_), math.cos(el_)))
@@ -2254,7 +2288,7 @@ elif stage == "measure":
     import json
     res_ = {"T": T, "DZ": DZ}
     for az in FACINGS:
-        cam_az, mir = GAME_VIEW[az]
+        cam_az, mir = game_cam(az)
         set_mirror(mir)
         Cdir, u_ax, w_ax = view_axes(cam_az)
         pts = obj_pts(FIG)
@@ -2272,7 +2306,7 @@ elif stage == "clip":
         rahmen = json.load(f_)
     sc.render.resolution_x = sc.render.resolution_y = RES
     for az in FACINGS:
-        cam_az, mir = GAME_VIEW[az]
+        cam_az, mir = game_cam(az)
         set_mirror(mir)
         Cdir, u_ax, w_ax = view_axes(cam_az)
         fr = rahmen[str(az)]

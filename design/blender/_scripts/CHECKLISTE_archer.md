@@ -133,5 +133,37 @@ Gesamtanteil Braun liegt bei Angriff (az45/135) und Sieg az45 über Blau
       Schiene +0,049, Haut +0,051, Sehne +0,040 / Schiene +0,039, Umhang
       +0,008; Laufen (Pose) Holz +0,095, Sehne +0,028, Umhang +0,011; Laufzyklus
       in 21 Phasen ohne Warnung; sprite_qa 4/4 OK; größte Fläche Blau.
-- [ ] Danach: Bildfolgen 4 Richtungen (Laufphasen, Angriffs-Schlüsselbilder),
-      App-Einbau (ersetzt die alten Archer-Bilder), Gerätetest.
+- [x] Posen v10: vom Nutzer abgenommen (2026-12-21, „jetzt passt alles").
+
+## Bildfolgen v01 (2026-12-21, Posen v10 abgenommen)
+
+Export: `archer_export_clips.py` (Muster `militia_export_clips.py`), je Clip
+EIN Bildausschnitt über alle Frames und Richtungen (ortho = 1,13 × größte
+Ausdehnung), 512er Render → 256er App-Assets `archer_{clip}_az{AZ}_fNN.png`,
+Manifest `unit_poses.archer` (Anker je Clip/Richtung, master = ortho · 512 / 3,10
+wie beim Milizionär). Kontaktbogen `menschen_archer_bildfolgen_v01.png`.
+
+- [x] Stehen: 1 Bild (abgenommene Standpose v10). master 466.
+- [x] Laufen: 10 Phasen (0 … 0,9) des Zyklus, t = 0 = abgenommene Laufpose v10.
+      master 483. Anker je Richtung über alle 10 Bilder identisch (geprüft).
+- [x] Angriff: 3 Schlüsselbilder, master 481, Reihenfolge
+      `[1,1,2,2,0,0,0,0,0,0]` bei 10 fps (1,0 s):
+      - 0 Zielen = abgenommene Angriffspose v08 (pixelgleich, 0 Pixel Abweichung)
+      - 1 Lösen: kein Pfeil, Sehne gerade, Zughand schwingt 0,22 hinter das Kinn
+      - 2 Spannen: neuer Pfeil eingelegt, Zughand am Kinn, Auszug 0,70; der
+        Bogenarm ist noch gebeugt (Ellbogen seitlich), der Bogen sitzt näher am
+        Körper. Weiter vorn schnitte der kurze Chibi-Arm den Umhang (geprüft).
+      Prüfungen streng alle drei bestanden. Spannen: Holz +0,016, Schiene
+      +0,041, Haut +0,038, Sehne +0,047, Pfeil +0,032 / Bogen +0,006, Umhang
+      +0,001, Gesicht in az45/315 frei.
+- [x] Richtungen wie beim Milizionär: az45 unten-links, az315 unten-rechts,
+      az135 oben-rechts, az225 oben-links; nach links schauend = Spiegelbild.
+      Beim Angriff steht die Figur seitlich zum Ziel (YAW 90 über die Kamera,
+      `game_cam` in archer_figur.py), der Pfeil zeigt in Blickrichtung (zum Ziel).
+- [x] sprite_qa 56/56 ohne Warnung.
+- [x] App: `humanUnitAssets.ts` lädt den Bogenschützen wie den Milizionär
+      (ARCHER_FRAMES idle 1 / walk 10 / attack 3). Die alten Mixamo-Laufbilder
+      (Bogen am Rücken) und der alte Custom-Angriff werden nicht mehr geladen;
+      die alten Dateien (`archer_*_az*.png` Standbilder, `archer_walk_az*_f10.png`)
+      liegen noch im Ordner, werden aber nicht gebündelt.
+- [x] Typecheck Mobile + Gesamtprojekt 0 Fehler, Shared 246/246, Server 182/182.
