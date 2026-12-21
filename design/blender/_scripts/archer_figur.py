@@ -157,16 +157,17 @@ if POSE != "ref":
     # ueber die Silhouette hinaus; seine Ebene steht zu beiden Kameras ~45 Grad
     # (Kruemmung nach aussen -x), damit der Schwung in beiden Ansichten liest.
     P = {
-        # Stand: Bogen locker in der linken Faust, oben deutlich nach aussen
-        # geneigt (weg vom Unterarm, steht in beiden Spielansichten seitlich
-        # ueber die Silhouette hinaus); Holz hinten, Sehne vorn
-        "idle": dict(fist={"R": (0.79, 0.02, 0.77), "L": (-0.80, 0.10, 0.80)},
+        # Stand: Bogen locker in der linken Faust, leicht nach vorn geneigt.
+        # Richtig herum wie im Referenz-Sheet und beim Schuss: Holzbogen nach
+        # AUSSEN (in beiden Spielansichten seitlich abstehend), Sehne zum
+        # Koerper (innen, etwas vorn: frei von Rock und Umhang)
+        "idle": dict(fist={"R": (0.79, 0.02, 0.77), "L": (-0.90, 0.10, 0.92)},
                      pole={"R": (0.6, -0.8, 0.0), "L": (-0.5, -1.0, 0.0)},
-                     bow_ax=(-0.45, 0.30, 1.0), bow_out=(-0.3, -1.0, 0.0), tau0=0.36,
+                     bow_ax=(-0.28, -0.10, 1.0), bow_out=(-1.0, -0.38, 0.0), tau0=0.40,
                      smile=0.012),
-        "walk": dict(fist={"R": (0.79, 0.04, 0.78), "L": (-0.80, 0.16, 0.84)},
+        "walk": dict(fist={"R": (0.79, 0.04, 0.78), "L": (-0.90, 0.17, 0.92)},
                      pole={"R": (0.6, -0.8, 0.0), "L": (-0.5, -1.0, 0.0)},
-                     bow_ax=(-0.45, 0.42, 1.0), bow_out=(-0.3, -1.0, 0.0), tau0=0.32,
+                     bow_ax=(-0.28, -0.10, 1.0), bow_out=(-1.0, -0.38, 0.0), tau0=0.40,
                      stride={"R": 0.30, "L": -0.30}),
         # Sieg: linker Arm schraeg hochgereckt, Bogen senkrecht in der Faust
         # (wie die Referenz, nur nach oben gespiegelt: Unterarm kommt schraeg von
@@ -188,8 +189,9 @@ if POSE != "ref":
         # Laufzyklus auf der Stelle: t=0 = abgenommene Laufpose (rechter Fuss
         # vorn); Schwungbein hebt ab, Rumpf wippt, die Arme pendeln gegengleich
         _c, _s = math.cos(2 * math.pi * PHASE), math.sin(2 * math.pi * PHASE)
+        _fR, _fL = P["fist"]["R"], P["fist"]["L"]
         P = dict(P, stride={"R": 0.30 * _c, "L": -0.30 * _c},
-                 fist={"R": (0.79, 0.04 - 0.10 * _c, 0.78), "L": (-0.80, 0.16 + 0.08 * _c, 0.84)})
+                 fist={"R": (_fR[0], _fR[1] - 0.10 * _c, _fR[2]), "L": (_fL[0], _fL[1] + 0.08 * _c, _fL[2])})
         DZ = -WALK_BOB * (1 + math.cos(4 * math.pi * PHASE)) / 2
         LIFT = {"R": WALK_LIFT * max(0.0, -_s) - DZ, "L": WALK_LIFT * max(0.0, _s) - DZ}
     POLE = {k: Vector(v) for k, v in P["pole"].items()}

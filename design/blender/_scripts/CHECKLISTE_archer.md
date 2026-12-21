@@ -107,6 +107,20 @@ Prüfungen (streng, Stehen / Laufen / Angriff / Sieg): BOGEN-FREI +0,068 / +0,13
 Gesamtanteil Braun liegt bei Angriff (az45/135) und Sieg az45 über Blau
 (Wams, Bogen, Armschienen werden durch die gehobenen Arme frei).
 
-- [ ] Posen v08: Abnahme durch Nutzer.
+- [x] Posen v08: vom Nutzer abgenommen (2026-12-21, „ja mach").
+- [x] **Korrektur v09 (Nutzer: „hält den Bogen falsch rum"):** Bei Stehen und
+      Laufen zeigte die Sehne nach außen/vorn und der Holzbogen zum Körper —
+      umgekehrt zu Referenz-Sheet und Angriff. Jetzt Holz nach AUSSEN, Sehne
+      zum Körper (innen, leicht vorn vor dem Unterarm). Bogen fast senkrecht,
+      oben leicht nach außen/hinten: von vorn ein klares D neben dem Körper,
+      von hinten ragt der obere Wurfarm über die Schulter. Linke Faust etwas
+      weiter außen/höher (−0,90 / 0,92). Laufzyklus pendelt jetzt um die
+      Faustlage aus der Posen-Tabelle. Dateien `..._idle|walk-az45|az135_v09.png`,
+      Übersicht `menschen_archer_posen_v09.png` (Angriff/Sieg unverändert).
+      Prüfungen streng: Stehen Holz +0,076, Schiene +0,044, Haut +0,047, Sehne
+      +0,026 / Schiene +0,041, Umhang +0,008; Laufen in 12 Phasen ohne Warnung
+      (Sehne ≥ +0,021); Referenz-Sheet unberührt; sprite_qa 4/4 OK.
+- [ ] Offen: Beim Sieg (Bogen hochgereckt) zeigt die Sehne ebenfalls nach
+      außen, das Holz zum Kopf — beim Nutzer nachfragen.
 - [ ] Danach: Bildfolgen 4 Richtungen (Laufphasen, Angriffs-Schlüsselbilder),
       App-Einbau (ersetzt die alten Archer-Bilder), Gerätetest.
