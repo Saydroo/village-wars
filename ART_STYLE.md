@@ -8,8 +8,10 @@
 
 ## 1. Ziel-Look in einem Satz
 
-Stilisierter, freundlicher Mobile-Strategy-Look: übertriebene Chibi-Proportionen,
-große flache Farbflächen, dicke saubere Outlines, sofort lesbar bei 80 px Höhe.
+Stilisierter, freundlicher Mobile-Strategy-Look im Anime-Stil: übertriebene
+Chibi-Proportionen, große flache Farbflächen mit harten Cel-Schatten, farbige
+saubere Outlines, Anime-Augen und Haar aus großen Büscheln, sofort lesbar bei
+80 px Höhe (Entscheidung 2026-12-21, Referenz: Milizionär v09).
 
 **Nicht-Ziel:** Semi-realistische, painterly Fantasy-Illustration. Keine realistische
 Anatomie, keine Mikromuster, kein fotorealistisches Licht.
@@ -37,23 +39,30 @@ Anatomie, keine Mikromuster, kein fotorealistisches Licht.
   dann kompensieren mit großem farbigem Kleidungsstück wie Kilt + Umhang)
 
 ### 2.3 Shading und Linien
-- Flat Cel-Shading: max. 2 Schattenstufen + 1 Highlight
-- Outlines sind OPTIONAL. Standard ist der glatte Soft-Figuren-Look OHNE
-  Outlines (Entscheidung 2026-07-05). Wenn Outlines in Sonderfällen eingesetzt
-  werden: dick und sauber, dunkler Ton der jeweiligen Lokalfarbe, kein reines
-  Schwarz
-- Materialregel (2026-07-05, gilt für ALLE Einheiten): Materialien MATT halten.
-  Kleiner, weicher Glanzpunkt erlaubt, kein Chrom-Effekt / keine großen weißen
-  Glanzflächen — auch nicht auf Metall
+- Anime-Cel-Shading (Entscheidung 2026-12-21, ersetzt den Soft-Look vom
+  2026-07-05): harte Licht-/Schattenkante, max. 2 Schattenstufen + 1 Highlight.
+  Schatten sind farbig (Haut rosig, Stoff/Metall kühl), nie grau
+- Outlines sind PFLICHT für Einheiten: jedes Teil bekommt eine saubere
+  Umrisslinie im dunklen Ton SEINER Lokalfarbe (ca. 22 % Helligkeit), kein
+  reines Schwarz. Dünne Teile (Sehne, Pfeile, Brauen, Federn) mit dünnerer Linie
+- Highlights: kleine, harte Glanzform (Haar als Anime-Glanzband mit Zacken
+  zu den Spitzen, Metall als schmaler Streifen). Kein Chrom-Effekt, keine
+  großen weißen Glanzflächen — auch nicht auf Metall
 - Keine Texturen unter 4 px Strukturgröße im finalen Sprite:
   KEIN Karo/Tartan, KEINE Kettenhemd-Ringe, KEINE Fell-Einzelhaare,
   KEINE Adern/Muskeldefinition, KEINE Stofffalten-Schraffur
 - Fell/Stoff nur als gewellte Silhouettenkante andeuten, nicht als Muster
 
 ### 2.4 Gesicht
-- Große, einfache Gesichtszüge: klare Augen (oder markante Augenbrauen),
-  große Nase erlaubt, Bart als eine geschlossene Form
-- Augen dürfen NIEMALS von Kopfbedeckung/Stirnband verdeckt sein
+- Große, einfache Gesichtszüge im Anime-Stil: Augen mit Wimpernstrich, Iris
+  mit Farbverlauf, Pupille und zwei Glanzpunkten; schmale, spitz auslaufende
+  Brauen; kleine Nase. Charakter über Augenform und Brauen (grimmig: oben
+  schräg angeschnitten, freundlich: offen und rund)
+- Haar und Bart als wenige GROSSE Büschel mit Spitzen und gezeichneten
+  Strähnenlinien, Bart als geschlossene Grundform mit Strähnen-Spitzen —
+  keine Einzelhaare (Regel 2.3: nichts unter 4 px)
+- Augen und Brauen dürfen NIEMALS von Kopfbedeckung, Stirnband oder Pony
+  verdeckt sein (Asserts AUGEN-FREI / PONY-FREI in den Blender-Skripten)
 - Gesicht muss bei 80 px noch als Gesicht erkennbar sein
 
 ### 2.5 Silhouette
@@ -100,9 +109,10 @@ Anatomie, keine Mikromuster, kein fotorealistisches Licht.
    abgesegnete Referenz-Sheet als Bildinput. Reine Text-Prompts sind ab diesem
    Punkt verboten, weil sie Inkonsistenz erzeugen (wechselnde Ausrüstung,
    Farben, Details).
-3. **Ausrüstungs-Checkliste** pro Einheit führen (z. B. Archer: Stirnband ÜBER
-   den Augen, Köcher auf dem Rücken links, Armschiene nur linker Unterarm,
-   Pfeilspitzen grau). Nach jeder Generierung gegen die Liste prüfen.
+3. **Ausrüstungs-Checkliste** pro Einheit führen (z. B. Archer: Kapuze mit
+   Goldfeder, Augen frei, Köcher auf dem Rücken über der linken Schulter,
+   Armschiene nur linker Unterarm, Pfeilspitzen gold). Nach jeder Generierung
+   gegen die Liste prüfen (`design/blender/_scripts/CHECKLISTE_<einheit>.md`).
 4. **QA-Pflichttests vor Abnahme** (Skript: tools/sprite_qa.py):
    - Scale-Test: Sprite auf 80 px Höhe auf Grasgrün (#6A994E). Einheit und Rolle
      in unter 1 Sekunde erkennbar? Sonst Rework.
@@ -115,8 +125,13 @@ Anatomie, keine Mikromuster, kein fotorealistisches Licht.
      keine halbtransparenten Artefakte (bekanntes Problem aus dem v0.2-Pack).
 5. **Dateinamen-Konvention:** `fraktion_einheit_zweck_vXX.png`
    Beispiel: `menschen_archer_ref-sheet_v01.png`, `menschen_archer_idle_v01.png`
-6. **Rendering-Standard (Entscheidung 2026-07-05):** Alle Spiel-Sprites sind
-   PURE Soft-Renders aus Blender (Cycles, weiches Licht, ohne KI-Nachbearbeitung).
+6. **Rendering-Standard Einheiten (Entscheidung 2026-12-21):** Einheiten-Sprites
+   sind PURE Renders aus Blender 5.2 im Anime-Look: EEVEE mit Cel-Shader pro
+   Material (harte Lichtkante, Schattenstufen, Glanz, Lichtrand) und
+   Inverted-Hull-Outlines, ohne KI-Nachbearbeitung. Referenz-Pipeline:
+   `design/blender/_scripts/militia_figur.py` (Argument `anime`) und
+   `archer_figur.py`. Gebäude bleiben vorerst bei den Cycles-Soft-Renders
+   (Entscheidung 2026-07-05), bis dafür eigens entschieden wird.
    Der img2img-Pass mit IP-Adapter (`design/blender/_scripts/gen_ai_pass.py`) bleibt als
    OPTIONALES Werkzeug ausschließlich für Marketing-Renders erhalten und wird
    für Einheiten-Sprites NICHT verwendet.

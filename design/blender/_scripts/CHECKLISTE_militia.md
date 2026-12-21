@@ -313,4 +313,6 @@ von vorn bis in die Grundfläche, von der Seite blicken sie zur Kamera.
 - [x] Bildfolgen v01: vom Nutzer abgenommen (2026-12-21).
 - [x] Kampflogik: Nahkampf-Ziel am Gebäuderand statt am Ursprungsfeld — freigegeben (2026-12-21),
       umgesetzt auf eigenem Branch `fix/nahkampf-gebaeuderand` (ab master, nicht gemergt).
-- [ ] ART_STYLE.md an den Anime-Look anpassen, Bogenschütze nachziehen.
+- [x] ART_STYLE.md an den Anime-Look angepasst (2026-12-21: 1, 2.3, 2.4, 4.3, 4.6).
+- [ ] Bogenschütze nachziehen: Referenz-Sheet v11 im Anime-Look gebaut
+      (`archer_figur.py`, Branch `feat/anime-look`) — wartet auf Abnahme.
