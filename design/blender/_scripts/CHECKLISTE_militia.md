@@ -310,6 +310,7 @@ von vorn bis in die Grundfläche, von der Seite blicken sie zur Kamera.
       der 30°-Kamera, Schwert steht hinter dem Körper) — kein Helmdorn.
 - [x] Posen v01: vom Nutzer abgenommen (2026-12-21).
 - [x] Export der 4 Richtungen, Lauf-/Angriffsbilder, App-Einbau (Bildfolgen v01).
-- [ ] Bildfolgen v01: Abnahme durch den Nutzer.
-- [ ] Kampflogik: Nahkampf-Ziel am Gebäuderand statt am Ursprungsfeld (Freigabe offen).
+- [x] Bildfolgen v01: vom Nutzer abgenommen (2026-12-21).
+- [x] Kampflogik: Nahkampf-Ziel am Gebäuderand statt am Ursprungsfeld — freigegeben (2026-12-21),
+      umgesetzt auf eigenem Branch `fix/nahkampf-gebaeuderand` (ab master, nicht gemergt).
 - [ ] ART_STYLE.md an den Anime-Look anpassen, Bogenschütze nachziehen.
