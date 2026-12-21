@@ -10,6 +10,7 @@ import type {
   UnitVisualState,
 } from '../types/combat';
 import { mod } from './factions';
+import { footprintTiles } from './footprints';
 import { getUnitCombatStats } from './units';
 
 /**
@@ -33,6 +34,33 @@ function dist(ax: number, ay: number, bx: number, by: number): number {
   const dx = ax - bx;
   const dy = ay - by;
   return Math.sqrt(dx * dx + dy * dy);
+}
+
+function clamp(v: number, lo: number, hi: number): number {
+  return v < lo ? lo : v > hi ? hi : v;
+}
+
+/**
+ * Zielpunkt einer Einheit an (x,y) auf einem Gebäude: der nächste Punkt des
+ * Rechtecks der Kachelmitten seiner Grundfläche (footprints.ts). Ein Gebäude ist
+ * damit eine FLÄCHE, keine Ursprungskachel: Einheiten greifen an der ihnen
+ * zugewandten Kante an, statt quer durch die (mittig auf dem Footprint
+ * gezeichnete) Grundfläche zur hinteren Ecke (gx+0.5, gy+0.5) zu laufen.
+ * Für 1×1 (Mauern) ist der Punkt exakt (gx+0.5, gy+0.5) → Mauer-/Bresche-
+ * Verhalten unverändert. Deterministisch, rein geometrisch.
+ */
+function buildingAimPoint(b: BattleBuilding, x: number, y: number): { x: number; y: number } {
+  const [fw, fh] = footprintTiles(b.building_type);
+  return {
+    x: clamp(x, b.gx + 0.5, b.gx + fw - 0.5),
+    y: clamp(y, b.gy + 0.5, b.gy + fh - 0.5),
+  };
+}
+
+/** Abstand (Tiles) von (x,y) zur Grundfläche eines Gebäudes (siehe buildingAimPoint). */
+function distToBuilding(x: number, y: number, b: BattleBuilding): number {
+  const p = buildingAimPoint(b, x, y);
+  return dist(x, y, p.x, p.y);
 }
 
 // --- Gebäude-Kategorie aus Config ableiten (Roadmap P5) ----------------------
@@ -323,7 +351,7 @@ function nearestBuilding(state: BattleState, x: number, y: number): BattleBuildi
   let bestD = Infinity;
   for (const b of state.buildings) {
     if (!b.alive) continue;
-    const d = dist(x, y, b.gx + 0.5, b.gy + 0.5);
+    const d = distToBuilding(x, y, b);
     if (d < bestD) {
       bestD = d;
       best = b;
@@ -348,7 +376,7 @@ function priorityTarget(
     let bestD = Infinity;
     for (const b of state.buildings) {
       if (!b.alive || b.category !== priority) continue;
-      const d = dist(x, y, b.gx + 0.5, b.gy + 0.5);
+      const d = distToBuilding(x, y, b);
       if (d < bestD) {
         bestD = d;
         best = b;
@@ -381,6 +409,27 @@ function nearestInList(
 /** Nächste lebende Angreifer-Einheit (für Verteidigungsgebäude + Verteidiger-Einheiten). */
 function nearestUnit(state: BattleState, x: number, y: number, maxRange: number): BattleUnit | null {
   return nearestInList(state.units, x, y, maxRange);
+}
+
+/**
+ * Nächste lebende Angreifer-Einheit in Reichweite eines Verteidigungsgebäudes,
+ * gemessen ab dessen GRUNDFLÄCHE (wie die Angreifer zum Gebäude messen). So gilt
+ * für jede Seite dasselbe: eine Einheit mit Reichweite R wird von einem Gebäude
+ * mit Reichweite D getroffen, wenn R <= D + 0.5 — unabhängig davon, ob sie von
+ * vorn oder hinten angreift (früher ab der Ursprungskachel gemessen).
+ */
+function nearestUnitInBuildingRange(state: BattleState, b: BattleBuilding): BattleUnit | null {
+  let best: BattleUnit | null = null;
+  let bestD = Infinity;
+  for (const u of state.units) {
+    if (!u.alive) continue;
+    const d = distToBuilding(u.x, u.y, b);
+    if (d <= b.range + 0.5 && d < bestD) {
+      bestD = d;
+      best = u;
+    }
+  }
+  return best;
 }
 
 /** Nächster lebender Clan-Burg-Verteidiger in Reichweite (für Angreifer-Zielwahl). */
@@ -436,7 +485,7 @@ function damageBuilding(b: BattleBuilding, amount: number): void {
 // keine Line-of-Sight — nur Mauern zählen als Hindernis. Deterministisch: feste
 // Array-Reihenfolge, strikt-kleinerer Score gewinnt, keine Set-Iteration.
 
-/** Nächstes lebendes Gebäude, das ein Prädikat erfüllt (Distanz zum Mittelpunkt). */
+/** Nächstes lebendes Gebäude, das ein Prädikat erfüllt (Distanz zur Grundfläche). */
 function nearestWhere(
   state: BattleState,
   x: number,
@@ -447,7 +496,7 @@ function nearestWhere(
   let bestD = Infinity;
   for (const b of state.buildings) {
     if (!b.alive || !pred(b)) continue;
-    const d = dist(x, y, b.gx + 0.5, b.gy + 0.5);
+    const d = distToBuilding(x, y, b);
     if (d < bestD) {
       bestD = d;
       best = b;
@@ -577,8 +626,11 @@ function attackMoveBuilding(
   dt: number,
 ): void {
   u.target_id = target.id;
-  const tx = target.gx + 0.5;
-  const ty = target.gy + 0.5;
+  // Nächster Punkt der Grundfläche: auf einem konvexen Rechteck bleibt er auf dem
+  // geraden Weg dorthin derselbe → die Einheit läuft gerade an die Kante.
+  const aim = buildingAimPoint(target, u.x, u.y);
+  const tx = aim.x;
+  const ty = aim.y;
   const d = dist(u.x, u.y, tx, ty);
   if (d > u.range + EPS) {
     // Auf das Ziel zubewegen. (+ EPS: sonst bleibt die Einheit durch Float-Rundung
@@ -598,7 +650,7 @@ function attackMoveBuilding(
       const r = config.combat.splash_radius_tiles;
       for (const b of state.buildings) {
         if (!b.alive || b.id === target.id) continue;
-        if (dist(tx, ty, b.gx + 0.5, b.gy + 0.5) <= r) {
+        if (distToBuilding(tx, ty, b) <= r) {
           damageBuilding(b, u.dps * dt * 0.5);
         }
       }
@@ -687,8 +739,9 @@ export function stepBattle(config: GameConfig, state: BattleState, dt: number): 
       attackMoveBuilding(config, state, u, end, dt);
       continue;
     }
-    const ex = end.gx + 0.5;
-    const ey = end.gy + 0.5;
+    const aim = buildingAimPoint(end, u.x, u.y);
+    const ex = aim.x;
+    const ey = aim.y;
     if (!liveWallTiles || !lineHitsLiveWall(liveWallTiles, u.x, u.y, ex, ey)) {
       // Freie Bahn zum Endziel (keine Mauern oder direkte Linie ungehindert).
       u.breach_id = null;
@@ -747,7 +800,7 @@ export function stepBattle(config: GameConfig, state: BattleState, dt: number): 
   // 2) Verteidigungsgebäude feuern auf die nächste Einheit in Reichweite.
   for (const b of state.buildings) {
     if (!b.alive || !b.is_defense || b.dps <= 0) continue;
-    const u = nearestUnit(state, b.gx + 0.5, b.gy + 0.5, b.range);
+    const u = nearestUnitInBuildingRange(state, b);
     if (u) damageUnit(u, b.dps * dt);
   }
 
@@ -880,11 +933,15 @@ function quantizeFacing(dx: number, dy: number): UnitFacing {
   return dy >= 0 ? 'az45' : 'az135';
 }
 
-/** Weltposition des aktuell anvisierten Ziels (lebendes Gebäude ODER Einheit), sonst null. */
+/**
+ * Weltposition des aktuell anvisierten Ziels (lebendes Gebäude ODER Einheit), sonst
+ * null. Gebäude: derselbe Zielpunkt wie in der Simulation (nächster Punkt der
+ * Grundfläche) → Blick zur zugewandten Kante, Reichweite exakt wie attackMoveBuilding.
+ */
 function targetPos(state: BattleState, u: BattleUnit): { x: number; y: number } | null {
   if (!u.target_id) return null;
   const b = state.buildings.find((o) => o.id === u.target_id);
-  if (b) return b.alive ? { x: b.gx + 0.5, y: b.gy + 0.5 } : null;
+  if (b) return b.alive ? buildingAimPoint(b, u.x, u.y) : null;
   for (const list of [state.units, state.defenders]) {
     const eu = list.find((o) => o.id === u.target_id);
     if (eu) return eu.alive ? { x: eu.x, y: eu.y } : null;
@@ -933,8 +990,9 @@ export function deriveUnitVisual(
   // dem State — keine neue Kampf-Logik (die echte Zielwahl trifft stepBattle).
   const nb = nearestBuilding(state, u.x, u.y);
   if (nb) {
-    const dx = nb.gx + 0.5 - u.x;
-    const dy = nb.gy + 0.5 - u.y;
+    const aim = buildingAimPoint(nb, u.x, u.y);
+    const dx = aim.x - u.x;
+    const dy = aim.y - u.y;
     const d = Math.sqrt(dx * dx + dy * dy);
     const facing = d > EPS ? quantizeFacing(dx, dy) : DEFAULT_FACING;
     return { state: d <= u.range + EPS ? 'attack' : 'walk', facing };

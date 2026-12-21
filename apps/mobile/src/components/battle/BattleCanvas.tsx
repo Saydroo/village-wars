@@ -372,7 +372,7 @@ export function BattleCanvas({
     const pu = prevU.current;
     const nu = new Map<string, { hp: number; x: number; y: number }>();
     for (const u of update.units) {
-      const c = gridToScreen(u.x + 0.5, u.y + 0.5);
+      const c = gridToScreen(u.x, u.y);
       if (!pu.has(u.id)) {
         if (u.side === 'attacker') {
           unitSpawn.current.set(u.id, Date.now());
@@ -385,7 +385,7 @@ export function BattleCanvas({
     // Gefallene Einheiten (waren da, jetzt weg) → kurzer Funke am letzten Ort.
     for (const [id, last] of pu) {
       if (!nu.has(id)) {
-        const c = gridToScreen(last.x + 0.5, last.y + 0.5);
+        const c = gridToScreen(last.x, last.y);
         particles.emit('hitSpark', c.x, c.y);
         unitSpawn.current.delete(id);
       }
@@ -429,12 +429,18 @@ export function BattleCanvas({
   );
 
   // Gemeinsame TIEFEN-Sortierung (Painter's Algorithm) über Gebäude UND
-  // Einheiten: kleinerer (gx+gy) = weiter hinten = zuerst gezeichnet. So steht
+  // Einheiten: kleinere (x+y) = weiter hinten = zuerst gezeichnet. So steht
   // eine Einheit korrekt vor bzw. hinter einem Gebäude, je nach Y-Tiefe.
+  // Gebäude zählen ab der MITTE ihrer Grundfläche (nicht ab der hinteren Ecke
+  // gx+gy): sonst wird eine Einheit, die an der Rückseite eines großen Gebäudes
+  // angreift, VOR das Gebäude gemalt und steht optisch darin.
   type BUnit = BattleStateUpdate['units'][number];
   const depthItems = useMemo(() => {
     const arr: Array<{ depth: number; b: BattleBuilding; u: null } | { depth: number; b: null; u: BUnit }> = [];
-    for (const b of buildings) arr.push({ depth: b.gx + b.gy, b, u: null });
+    for (const b of buildings) {
+      const [cgx, cgy] = footprintCenter(b.building_type, b.gx, b.gy);
+      arr.push({ depth: cgx + cgy, b, u: null });
+    }
     for (const u of update?.units ?? []) arr.push({ depth: u.x + u.y, b: null, u });
     arr.sort((a, z) => a.depth - z.depth);
     return arr;
@@ -538,8 +544,12 @@ export function BattleCanvas({
   };
 
   // --- Eine Einheit: Bild-Sprite am Anker (Fußpunkt), sonst prozeduraler Kreis ---
+  // Fuß exakt auf der Sim-Position (gridToScreen(u.x, u.y)) — im selben Raster,
+  // in dem die Gebäude ihre Grundfläche [gx, gx+fw] belegen. Früher +0.5: die
+  // Einheiten standen dadurch eine halbe Kachel tiefer als in der Simulation
+  // (vor einer Gebäudekante mit Lücke, an der Rückseite optisch im Gebäude).
   const renderUnit = (u: BUnit): React.ReactElement => {
-    const c = gridToScreen(u.x + 0.5, u.y + 0.5);
+    const c = gridToScreen(u.x, u.y);
     const ratio = Math.max(0, u.hp / u.max_hp);
     const isDefender = u.side === 'defender';
     const sc = spawnScale(u.id);
@@ -630,10 +640,10 @@ export function BattleCanvas({
               weiter hinten stehendes korrekt. */}
           {depthItems.map((it) => {
             // Fuß-Weltpunkt für den Culling-Test — dort sitzt der Sprite-Fuß.
-            // Gebäude footprint-zentriert (exakt wie gezeichnet), Einheiten am Kachelpunkt.
+            // Gebäude footprint-zentriert (exakt wie gezeichnet), Einheiten an der Sim-Position.
             const [wgx, wgy] = it.b
               ? footprintCenter(it.b.building_type, it.b.gx, it.b.gy)
-              : [it.u.x + 0.5, it.u.y + 0.5];
+              : [it.u.x, it.u.y];
             const wc = gridToScreen(wgx, wgy);
             if (offscreen(wc.x, wc.y)) return null;
             return it.b ? renderBuilding(it.b) : renderUnit(it.u);
