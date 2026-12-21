@@ -167,3 +167,9 @@ wie beim Milizionär). Kontaktbogen `menschen_archer_bildfolgen_v01.png`.
       die alten Dateien (`archer_*_az*.png` Standbilder, `archer_walk_az*_f10.png`)
       liegen noch im Ordner, werden aber nicht gebündelt.
 - [x] Typecheck Mobile + Gesamtprojekt 0 Fehler, Shared 246/246, Server 182/182.
+- [x] Gerätetest (Emulator, 2 echte Kämpfe gegen Bot-Dörfer, 2026-12-21):
+      Laufen in allen vier Richtungen mit Bogen in der Hand, Angriff zielt in
+      allen vier Richtungen zum Rathaus, Zielen → Lösen → Spannen läuft im Takt
+      durch, Größe passt zum Milizionär, hinter dem Rathaus korrekt verdeckt.
+- [ ] Bildfolgen v01: Abnahme durch den Nutzer.
+- [ ] Offen: Kapuze/Umhang grün (Referenzbild) oder blau (ART_STYLE: Grün = Elfen).
