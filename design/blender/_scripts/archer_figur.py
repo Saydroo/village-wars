@@ -157,17 +157,19 @@ if POSE != "ref":
     # ueber die Silhouette hinaus; seine Ebene steht zu beiden Kameras ~45 Grad
     # (Kruemmung nach aussen -x), damit der Schwung in beiden Ansichten liest.
     P = {
-        # Stand: Bogen locker in der linken Faust, leicht nach vorn geneigt.
-        # Richtig herum wie im Referenz-Sheet und beim Schuss: Holzbogen nach
-        # AUSSEN (in beiden Spielansichten seitlich abstehend), Sehne zum
-        # Koerper (innen, etwas vorn: frei von Rock und Umhang)
+        # Stand: Bogen locker in der linken Faust, fast senkrecht, oben leicht
+        # nach aussen geneigt. Gehalten wie beim Schuss (v10): Holzbogen nach
+        # VORN, Sehne nach HINTEN. Von vorn (az45) liest das als D mit Holz
+        # aussen und Sehne zum Koerper, von hinten (az135) liegt die Sehne zur
+        # Kamera und das Holz woelbt sich nach vorn. (v09 hatte das Holz rein
+        # seitlich nach aussen - von hinten sah das weiter verkehrt aus.)
         "idle": dict(fist={"R": (0.79, 0.02, 0.77), "L": (-0.90, 0.10, 0.92)},
                      pole={"R": (0.6, -0.8, 0.0), "L": (-0.5, -1.0, 0.0)},
-                     bow_ax=(-0.28, -0.10, 1.0), bow_out=(-1.0, -0.38, 0.0), tau0=0.40,
+                     bow_ax=(-0.28, 0.0, 1.0), bow_out=(-0.3, 1.0, 0.0), tau0=0.40,
                      smile=0.012),
-        "walk": dict(fist={"R": (0.79, 0.04, 0.78), "L": (-0.90, 0.17, 0.92)},
+        "walk": dict(fist={"R": (0.79, 0.04, 0.78), "L": (-0.90, 0.13, 0.92)},
                      pole={"R": (0.6, -0.8, 0.0), "L": (-0.5, -1.0, 0.0)},
-                     bow_ax=(-0.28, -0.10, 1.0), bow_out=(-1.0, -0.38, 0.0), tau0=0.40,
+                     bow_ax=(-0.28, 0.0, 1.0), bow_out=(-0.3, 1.0, 0.0), tau0=0.40,
                      stride={"R": 0.30, "L": -0.30}),
         # Sieg: linker Arm schraeg hochgereckt, Bogen senkrecht in der Faust
         # (wie die Referenz, nur nach oben gespiegelt: Unterarm kommt schraeg von

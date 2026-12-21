@@ -120,7 +120,18 @@ Gesamtanteil Braun liegt bei Angriff (az45/135) und Sieg az45 über Blau
       Prüfungen streng: Stehen Holz +0,076, Schiene +0,044, Haut +0,047, Sehne
       +0,026 / Schiene +0,041, Umhang +0,008; Laufen in 12 Phasen ohne Warnung
       (Sehne ≥ +0,021); Referenz-Sheet unberührt; sprite_qa 4/4 OK.
-- [ ] Offen: Beim Sieg (Bogen hochgereckt) zeigt die Sehne ebenfalls nach
-      außen, das Holz zum Kopf — beim Nutzer nachfragen.
+- [x] Sieg: Nutzer bestätigt, dass er so bleibt („das passt so").
+- [x] **Korrektur v10 (Nutzer: „vom Rücken aus ist der Bogen immer noch falsch
+      rum"):** v09 hatte das Holz nur seitlich nach außen gedreht — das wirkte
+      von vorn richtig, die Rückansicht blieb aber wie v08. Jetzt hält er den
+      Bogen wie beim Schuss: Holz nach VORN, Sehne nach HINTEN (bow_out
+      (−0,3 / 1 / 0), Achse (−0,28 / 0 / 1)). Von vorn weiter das D mit Holz
+      außen, von hinten liegt die Sehne zur Kamera. Linke Faust beim Laufen auf
+      y 0,13 (Umhang/Arm bei Rückschwung, Sehne/Umhang bei Vorschwung frei).
+      Dateien `..._idle|walk-az45|az135_v10.png`, Übersicht
+      `menschen_archer_posen_v10.png`. Prüfungen streng: Stehen Holz +0,090,
+      Schiene +0,049, Haut +0,051, Sehne +0,040 / Schiene +0,039, Umhang
+      +0,008; Laufen (Pose) Holz +0,095, Sehne +0,028, Umhang +0,011; Laufzyklus
+      in 21 Phasen ohne Warnung; sprite_qa 4/4 OK; größte Fläche Blau.
 - [ ] Danach: Bildfolgen 4 Richtungen (Laufphasen, Angriffs-Schlüsselbilder),
       App-Einbau (ersetzt die alten Archer-Bilder), Gerätetest.
