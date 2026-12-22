@@ -1,3 +1,4 @@
+import { useMemo } from 'react';
 import { useImage, type SkImage } from '@shopify/react-native-skia';
 import type { UnitFacing, UnitVisualState } from '@village-wars/shared';
 import { clipSequence } from './clipSequence';
@@ -268,6 +269,8 @@ export interface UnitSprite {
 export interface UnitClip {
   frames: UnitSprite[];
   fps: number;
+  /** Bilder in Abspielreihenfolge ohne Lücken (noch nicht geladene = erstes geladenes); leer = nichts geladen. */
+  images: SkImage[];
 }
 
 export type UnitPoseClips = Record<UnitVisualState, Record<UnitFacing, UnitClip>>;
@@ -326,112 +329,99 @@ export function useHumanUnitSprites(): HumanUnitSprites {
   const mAtk315 = MILITIA_FRAMES.attack.az315.map((src) => useImage(src));
   /* eslint-enable react-hooks/rules-of-hooks */
 
-  const sprite = (type: string, image: SkImage | null, state: UnitVisualState, facing: UnitFacing): UnitSprite => ({
-    image,
-    anchor: poseAnchor(type, state, facing),
-  });
-  const clipOf = (type: string, imgs: (SkImage | null)[], state: UnitVisualState, facing: UnitFacing): UnitClip => {
-    const masterWidth = clipMaster(type, state, facing);
-    const unique = imgs.map((img) => ({ ...sprite(type, img, state, facing), masterWidth }));
-    // Halten = denselben Frame wiederholen: die Reihenfolge verweist nur auf die
-    // eindeutigen Bilder, es wird also nichts doppelt geladen. Ohne Angabe im
-    // Manifest: jeder Frame einmal (walk/idle unverändert).
-    const order = clipSequence(manifest.unit_poses?.[type]?.[state]?.[facing]?.frames?.sequence, unique.length);
-    return {
-      frames: order.map((i) => unique[i]!),
-      fps: clipFps(type, state, facing),
+  // Nur neu bauen, wenn ein weiteres Bild fertig geladen ist: die Clips bleiben
+  // referenzstabil, sonst würde jede Einheit bei jedem Render neu verdrahtet.
+  const all = [
+    aIdle45, aIdle135, aIdle225, aIdle315, aWalk45, aWalk135, aWalk225, aWalk315, aAtk45, aAtk135, aAtk225, aAtk315,
+    mIdle45, mIdle135, mIdle225, mIdle315, mWalk45, mWalk135, mWalk225, mWalk315, mAtk45, mAtk135, mAtk225, mAtk315,
+  ];
+  const loaded = all.reduce((n, imgs) => n + imgs.filter(Boolean).length, 0);
+  return useMemo(() => {
+    const sprite = (type: string, image: SkImage | null, state: UnitVisualState, facing: UnitFacing): UnitSprite => ({
+      image,
+      anchor: poseAnchor(type, state, facing),
+    });
+    const clipOf = (type: string, imgs: (SkImage | null)[], state: UnitVisualState, facing: UnitFacing): UnitClip => {
+      const masterWidth = clipMaster(type, state, facing);
+      const unique = imgs.map((img) => ({ ...sprite(type, img, state, facing), masterWidth }));
+      // Halten = denselben Frame wiederholen: die Reihenfolge verweist nur auf die
+      // eindeutigen Bilder, es wird also nichts doppelt geladen. Ohne Angabe im
+      // Manifest: jeder Frame einmal (walk/idle unverändert).
+      const order = clipSequence(manifest.unit_poses?.[type]?.[state]?.[facing]?.frames?.sequence, unique.length);
+      const frames = order.map((i) => unique[i]!);
+      const first = frames.find((f) => f.image)?.image;
+      return {
+        frames,
+        fps: clipFps(type, state, facing),
+        images: first ? frames.map((f) => f.image ?? first) : [],
+      };
     };
-  };
-  const clip = (imgs: (SkImage | null)[], state: UnitVisualState, facing: UnitFacing): UnitClip =>
-    clipOf('archer', imgs, state, facing);
-  const mClip = (imgs: (SkImage | null)[], state: UnitVisualState, facing: UnitFacing): UnitClip =>
-    clipOf('militia', imgs, state, facing);
+    const clip = (imgs: (SkImage | null)[], state: UnitVisualState, facing: UnitFacing): UnitClip =>
+      clipOf('archer', imgs, state, facing);
+    const mClip = (imgs: (SkImage | null)[], state: UnitVisualState, facing: UnitFacing): UnitClip =>
+      clipOf('militia', imgs, state, facing);
 
-  const archer: UnitPoseClips = {
-    idle: {
-      az45: clip(aIdle45, 'idle', 'az45'),
-      az135: clip(aIdle135, 'idle', 'az135'),
-      az225: clip(aIdle225, 'idle', 'az225'),
-      az315: clip(aIdle315, 'idle', 'az315'),
-    },
-    walk: {
-      az45: clip(aWalk45, 'walk', 'az45'),
-      az135: clip(aWalk135, 'walk', 'az135'),
-      az225: clip(aWalk225, 'walk', 'az225'),
-      az315: clip(aWalk315, 'walk', 'az315'),
-    },
-    attack: {
-      az45: clip(aAtk45, 'attack', 'az45'),
-      az135: clip(aAtk135, 'attack', 'az135'),
-      az225: clip(aAtk225, 'attack', 'az225'),
-      az315: clip(aAtk315, 'attack', 'az315'),
-    },
-  };
+    const archer: UnitPoseClips = {
+      idle: {
+        az45: clip(aIdle45, 'idle', 'az45'),
+        az135: clip(aIdle135, 'idle', 'az135'),
+        az225: clip(aIdle225, 'idle', 'az225'),
+        az315: clip(aIdle315, 'idle', 'az315'),
+      },
+      walk: {
+        az45: clip(aWalk45, 'walk', 'az45'),
+        az135: clip(aWalk135, 'walk', 'az135'),
+        az225: clip(aWalk225, 'walk', 'az225'),
+        az315: clip(aWalk315, 'walk', 'az315'),
+      },
+      attack: {
+        az45: clip(aAtk45, 'attack', 'az45'),
+        az135: clip(aAtk135, 'attack', 'az135'),
+        az225: clip(aAtk225, 'attack', 'az225'),
+        az315: clip(aAtk315, 'attack', 'az315'),
+      },
+    };
 
-  const militia: UnitPoseClips = {
-    idle: {
-      az45: mClip(mIdle45, 'idle', 'az45'),
-      az135: mClip(mIdle135, 'idle', 'az135'),
-      az225: mClip(mIdle225, 'idle', 'az225'),
-      az315: mClip(mIdle315, 'idle', 'az315'),
-    },
-    walk: {
-      az45: mClip(mWalk45, 'walk', 'az45'),
-      az135: mClip(mWalk135, 'walk', 'az135'),
-      az225: mClip(mWalk225, 'walk', 'az225'),
-      az315: mClip(mWalk315, 'walk', 'az315'),
-    },
-    attack: {
-      az45: mClip(mAtk45, 'attack', 'az45'),
-      az135: mClip(mAtk135, 'attack', 'az135'),
-      az225: mClip(mAtk225, 'attack', 'az225'),
-      az315: mClip(mAtk315, 'attack', 'az315'),
-    },
-  };
+    const militia: UnitPoseClips = {
+      idle: {
+        az45: mClip(mIdle45, 'idle', 'az45'),
+        az135: mClip(mIdle135, 'idle', 'az135'),
+        az225: mClip(mIdle225, 'idle', 'az225'),
+        az315: mClip(mIdle315, 'idle', 'az315'),
+      },
+      walk: {
+        az45: mClip(mWalk45, 'walk', 'az45'),
+        az135: mClip(mWalk135, 'walk', 'az135'),
+        az225: mClip(mWalk225, 'walk', 'az225'),
+        az315: mClip(mWalk315, 'walk', 'az315'),
+      },
+      attack: {
+        az45: mClip(mAtk45, 'attack', 'az45'),
+        az135: mClip(mAtk135, 'attack', 'az135'),
+        az225: mClip(mAtk225, 'attack', 'az225'),
+        az315: mClip(mAtk315, 'attack', 'az315'),
+      },
+    };
 
-  return { poses: { archer, militia } };
+    return { poses: { archer, militia } };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [loaded]);
 }
 
 /**
- * Wählt EIN Sprite nach Typ + Anim-Zustand + Blickrichtung.
- *
- * `timeMs` treibt die Bildfolge (Zeit → Frame-Index, feste Bildrate, Modulo =
- * nahtlose Schleife). Für Zustände mit nur EINEM Frame ist der Wert wirkungslos,
- * d. h. Standbilder verhalten sich exakt wie vor der Bildfolgen-Umstellung.
- * Fehlt das Pose-Set (Typ ohne Sprites) → null (Renderer nutzt den Vektor-
- * Fallback). Ein noch nicht geladenes Bild liefert `image=null`, der Renderer
- * fällt dann sauber zurück.
+ * Wählt den Clip nach Typ + Anim-Zustand + Blickrichtung (1 Bild = Standbild).
+ * Welches Bild gerade dran ist, rechnet der Kampf auf dem UI-Thread aus der Uhr
+ * (feste Bildrate, Modulo = nahtlose Schleife). Typ ohne Sprites oder noch nichts
+ * geladen → null, der Renderer nutzt dann den Vektor-Fallback.
  */
-/**
- * Hat diese Kombination eine echte BILDFOLGE (>1 Frame)? Der Kampf-Renderer
- * hält damit seinen Render-Loop nur dann am Laufen, wenn wirklich etwas
- * abgespielt wird — Standbild-Zustände kosten weiterhin keine Frames.
- */
-export function hasAnimatedClip(
+export function selectUnitClip(
   sprites: HumanUnitSprites,
   type: string,
   state: UnitVisualState,
   facing: UnitFacing,
-): boolean {
-  return (sprites.poses[type]?.[state]?.[facing]?.frames.length ?? 0) > 1;
-}
-
-export function selectUnitSprite(
-  sprites: HumanUnitSprites,
-  type: string,
-  state: UnitVisualState,
-  facing: UnitFacing,
-  timeMs = 0,
-): UnitSprite | null {
+): UnitClip | null {
   const pose = sprites.poses[type];
   if (!pose) return null;
   const clip = pose[state]?.[facing] ?? pose.idle.az315;
-  const frames = clip.frames;
-  if (frames.length === 0) return null;
-  if (frames.length === 1) return frames[0]!; // Standbild: Zeit ignorieren
-  const idx = Math.floor((timeMs / 1000) * clip.fps) % frames.length;
-  const frame = frames[idx]!;
-  // Während des asynchronen Ladens kann ein einzelner Frame noch fehlen —
-  // dann den ersten bereits geladenen nehmen, statt kurz zu flackern.
-  return frame.image ? frame : (frames.find((f) => f.image) ?? frame);
+  return clip.images.length > 0 ? clip : null;
 }

@@ -62,7 +62,8 @@ export interface BuildingSpriteProps {
   idle?: IdleConfig;
   reduceEffects?: boolean;
   extraScale?: number;
-  flash?: number;
+  /** Treffer-Aufblitzen 0..1 (Kampf, UI-Thread-Wert). */
+  flash?: SharedValue<number> | null;
   /** Angewandter Gebäude-Skin (rein kosmetisch): überschreibt Wand-/Dach-/Akzentfarbe. */
   skin?: { primary?: string; accent?: string };
   /** Fraktion des Gebäude-Besitzers → fraktionseigener Baustil (z.B. Menschen: blaue Dächer, Grassockel). */
@@ -438,7 +439,7 @@ function door(g: BoxGeom, color: string): React.ReactElement {
 
 function BuildingSpriteImpl({
   type, level, maxLevel, cx, cy, selected, isUpgrading,
-  idle, reduceEffects = false, extraScale = 1, flash = 0, skin, faction, image,
+  idle, reduceEffects = false, extraScale = 1, flash = null, skin, faction, image,
   imageAnchor, imageDisplayWidth, imageEffects, imageRingRadius,
 }: BuildingSpriteProps): React.ReactElement {
   // Dorf: animierte Werte vom UI-Thread (VillageAnimContext); Kampf bzw.
@@ -525,8 +526,8 @@ function BuildingSpriteImpl({
             {/* Das Gebäude-Sprite */}
             <SkiaImage image={image} x={ix} y={iy} width={dispW} height={dispH} fit="contain" />
             {/* Hit-Flash: dasselbe Sprite weiß eingefärbt darüber */}
-            {flash > 0 && (
-              <Group opacity={Math.min(1, flash)}>
+            {flash && (
+              <Group opacity={flash}>
                 <SkiaImage image={image} x={ix} y={iy} width={dispW} height={dispH} fit="contain">
                   <ColorMatrix matrix={[0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 1, 0]} />
                 </SkiaImage>
@@ -1121,11 +1122,11 @@ function BuildingSpriteImpl({
         ))}
 
         {/* Hit-Flash über die Bounding-Box */}
-        {flash > 0 && (
+        {flash && (
           <>
-            <Path path={poly([flashG.L, flashG.B, flashG.Bt, flashG.Lt])} color="#ffffff" opacity={Math.min(1, flash)} />
-            <Path path={poly([flashG.B, flashG.R, flashG.Rt, flashG.Bt])} color="#ffffff" opacity={Math.min(1, flash)} />
-            <Path path={poly([flashG.Tt, flashG.Rt, flashG.Bt, flashG.Lt])} color="#ffffff" opacity={Math.min(1, flash)} />
+            <Path path={poly([flashG.L, flashG.B, flashG.Bt, flashG.Lt])} color="#ffffff" opacity={flash} />
+            <Path path={poly([flashG.B, flashG.R, flashG.Rt, flashG.Bt])} color="#ffffff" opacity={flash} />
+            <Path path={poly([flashG.Tt, flashG.Rt, flashG.Bt, flashG.Lt])} color="#ffffff" opacity={flash} />
           </>
         )}
 

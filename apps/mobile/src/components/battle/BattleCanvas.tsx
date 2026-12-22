@@ -1,25 +1,18 @@
 import React, { useEffect, useMemo, useRef } from 'react';
 import { View } from 'react-native';
-import { Canvas, Circle, Fill, Group, Image as SkiaImage, Path, Rect, vec } from '@shopify/react-native-skia';
+import { Canvas, Circle, Fill, Group, Image as SkiaImage, Path, Picture, Rect, vec, type SkImage } from '@shopify/react-native-skia';
+import { useDerivedValue } from 'react-native-reanimated';
 import type { BattleBuilding, BattleStateUpdate, EffectsConfig, DeployZoneBuilding, WallConnection } from '@village-wars/shared';
 import { gridToScreen, screenToGrid, lerpColor, unitDisplayWidth, wallPredicate, wallConnectionAt, footprintCenter, isDeployBlocked, deployBlockedTiles, buildingDisplayWidth, buildingDisplayScale } from '@village-wars/shared';
 import { BuildingSprite } from '../../rendering/buildingSprite';
 import { WallSprite } from '../../rendering/wallSprite';
 import { useBuildingLevelSprite, useHumanBuildingSprites } from '../../rendering/humanBuildingAssets';
 import { SPRITE_CONTENT_BOX, FULL_CONTENT_BOX } from '../../rendering/spriteContentBox';
-import { useHumanUnitSprites, selectUnitSprite, hasAnimatedClip } from '../../rendering/humanUnitAssets';
+import { useHumanUnitSprites, selectUnitClip } from '../../rendering/humanUnitAssets';
 import { useWorldCamera } from '../../rendering/useWorldCamera';
-import { CameraGroup } from '../../rendering/CameraGroup';
 import { Terrain } from '../../rendering/terrain';
-import {
-  FloatingTextLayer,
-  FloatingTextSystem,
-  ParticleField,
-  ParticleSystem,
-  ScreenShake,
-  playCue,
-  useAnimationFrame,
-} from '../../rendering/effects';
+import { playCue } from '../../rendering/effects';
+import { COLLAPSE_MS, collapseAt, flashAt, shakeOffset, spawnAt, useBattleFx, type BattleFx } from '../../rendering/effects/battleFx';
 
 interface Props {
   width: number;
@@ -41,13 +34,6 @@ interface Props {
   onTapTile: (gx: number, gy: number) => void;
 }
 
-const COLLAPSE_MS = 500;
-/** Rechenschritt der Effekte (Spec: 60 je Sekunde); gezeichnet wird seltener, aber gleich schnell. */
-const EFFECT_STEP_MS = 1000 / 60;
-/** Bilder/s mit laufenden Effekten bzw. wenn sich nur Bildfolgen bewegen (die haben 10 Bilder/s). */
-const FPS_EFFECTS = 30;
-const FPS_CLIPS = 20;
-const SPAWN_MS = 300;
 // Die Anzeigegröße der Einheiten-Sprites kommt aus dem GEMEINSAMEN WELTMASSSTAB
 // (`unitDisplayWidth`, packages/shared → worldScale.ts) — dieselbe Rechnung wie
 // bei den Gebäuden. Keine feste UNIT_DISP_W-Konstante mehr.
@@ -97,18 +83,22 @@ const UNIT_CULL_EXT: CullExt = { up: CULL_UP, down: CULL_DOWN, side: CULL_SIDE }
  * wurde im Skia-Baum neu gesetzt, obwohl sich nichts änderte.
  */
 const BattleWallNode = React.memo(function BattleWallNode({
+  id,
+  fx,
   cx,
   cy,
-  scale,
   connection,
 }: {
+  id: string;
+  fx: BattleFx;
   cx: number;
   cy: number;
-  scale: number;
   connection: WallConnection;
 }): React.ReactElement {
+  const { clock, marks } = fx;
+  const transform = useDerivedValue(() => [{ scale: collapseAt(marks.value, id, clock.value) }]);
   return (
-    <Group transform={[{ scale }]} origin={vec(cx, cy)}>
+    <Group transform={transform} origin={vec(cx, cy)}>
       <WallSprite cx={cx} cy={cy} connection={connection} />
     </Group>
   );
@@ -120,13 +110,13 @@ const BattleWallNode = React.memo(function BattleWallNode({
  * abgeglichen werden. Inhalt unverändert zur vorherigen Inline-Fassung.
  */
 const BattleBuildingNode = React.memo(function BattleBuildingNode({
+  id,
+  fx,
   type,
   level,
   maxLevel,
   cx,
   cy,
-  extraScale,
-  flash,
   faction,
   image,
   imageAnchor,
@@ -136,13 +126,13 @@ const BattleBuildingNode = React.memo(function BattleBuildingNode({
   alive,
   ratio,
 }: {
+  id: string;
+  fx: BattleFx;
   type: string;
   level: number;
   maxLevel: number;
   cx: number;
   cy: number;
-  extraScale: number;
-  flash: number;
   faction?: string;
   image: React.ComponentProps<typeof BuildingSprite>['image'];
   imageAnchor: React.ComponentProps<typeof BuildingSprite>['imageAnchor'];
@@ -153,8 +143,11 @@ const BattleBuildingNode = React.memo(function BattleBuildingNode({
   ratio: number;
 }): React.ReactElement {
   const barColor = ratio > 0.5 ? '#4ade80' : ratio > 0.25 ? '#ffd24a' : '#ff5a5a';
+  const { clock, marks } = fx;
+  const transform = useDerivedValue(() => [{ scale: collapseAt(marks.value, id, clock.value) }]);
+  const flash = useDerivedValue(() => flashAt(marks.value, id, clock.value));
   return (
-    <Group>
+    <Group transform={transform} origin={vec(cx, cy)}>
       <BuildingSprite
         type={type}
         level={level}
@@ -163,8 +156,8 @@ const BattleBuildingNode = React.memo(function BattleBuildingNode({
         cy={cy}
         selected={false}
         isUpgrading={false}
-        extraScale={extraScale}
-        flash={flash}
+        // Unbeschädigt kann nichts aufblitzen → die zweite Bildlage sparen.
+        flash={ratio < 1 ? flash : null}
         faction={faction}
         image={image}
         imageAnchor={imageAnchor}
@@ -178,6 +171,65 @@ const BattleBuildingNode = React.memo(function BattleBuildingNode({
           <Rect x={cx - BAR_W / 2} y={cy - 34} width={BAR_W * ratio} height={4} color={barColor} />
         </Group>
       ) : null}
+    </Group>
+  );
+});
+
+/** Einheit mit Bildern: das laufende Bild und das Aufploppen rechnet der UI-Thread. */
+const BattleUnitNode = React.memo(function BattleUnitNode({
+  id, fx, images, fps, offset, cx, cy, x, y, w, h, ratio, barColor, spawnFrom, spawnOver,
+}: {
+  id: string; fx: BattleFx; images: SkImage[]; fps: number; offset: number;
+  cx: number; cy: number; x: number; y: number; w: number; h: number;
+  ratio: number; barColor: string; spawnFrom: number; spawnOver: number;
+}): React.ReactElement {
+  const { clock, epoch, marks } = fx;
+  const image = useDerivedValue(() => images[Math.floor(((epoch + clock.value + offset) / 1000) * fps) % images.length]!);
+  const transform = useDerivedValue(() => [{ scale: spawnAt(marks.value, id, clock.value, spawnFrom, spawnOver) }]);
+  return (
+    <Group transform={transform} origin={vec(cx, cy)}>
+      {/* Boden-Schatten am Fußpunkt (skaliert mit der Sprite-Größe). */}
+      <Group transform={[{ scaleY: 0.4 }]} origin={vec(cx, cy)}>
+        <Circle cx={cx} cy={cy} r={w * 0.11} color="#00000044" />
+      </Group>
+      <SkiaImage image={images.length > 1 ? image : images[0]!} x={x} y={y} width={w} height={h} fit="contain" />
+      {/* HP-Balken über dem Kopf. */}
+      {ratio < 1 ? (
+        <Group>
+          <Rect x={cx - 9} y={y + 4} width={18} height={3} color="#000000aa" />
+          <Rect x={cx - 9} y={y + 4} width={18 * ratio} height={3} color={barColor} />
+        </Group>
+      ) : null}
+    </Group>
+  );
+});
+
+/** Einheit ohne Bilder: gezeichnete Spielfigur, wippt leicht. */
+const BattleTokenNode = React.memo(function BattleTokenNode({
+  id, fx, phase, cx, cy, body, isDefender, ratio, spawnFrom, spawnOver,
+}: {
+  id: string; fx: BattleFx; phase: number; cx: number; cy: number; body: string; isDefender: boolean;
+  ratio: number; spawnFrom: number; spawnOver: number;
+}): React.ReactElement {
+  const { clock, marks } = fx;
+  const head = lighten(body, 0.28);
+  const outline = darken(body, 0.4);
+  const transform = useDerivedValue(() => [{ scale: spawnAt(marks.value, id, clock.value, spawnFrom, spawnOver) }]);
+  const bob = useDerivedValue(() => [{ translateY: Math.sin(clock.value / 170 + phase) * 1.4 }]);
+  return (
+    <Group transform={transform} origin={vec(cx, cy)}>
+      <Group transform={[{ scaleY: 0.4 }]} origin={vec(cx, cy + 4)}>
+        <Circle cx={cx} cy={cy + 4} r={6} color="#00000044" />
+      </Group>
+      <Group transform={bob}>
+        {isDefender ? <Circle cx={cx} cy={cy} r={9} color="#c0202055" /> : null}
+        <Circle cx={cx} cy={cy - 1} r={5.4} color={outline} />
+        <Circle cx={cx} cy={cy - 1} r={4.4} color={body} />
+        <Circle cx={cx} cy={cy - 5.5} r={3} color={outline} />
+        <Circle cx={cx} cy={cy - 5.5} r={2.2} color={head} />
+        <Rect x={cx - 7} y={cy - 15} width={14} height={3} color="#000000aa" />
+        <Rect x={cx - 7} y={cy - 15} width={14 * ratio} height={3} color={isDefender ? '#ffd24a' : ratio > 0.4 ? '#7cdc5a' : '#ff5a5a'} />
+      </Group>
     </Group>
   );
 });
@@ -238,25 +290,23 @@ export function BattleCanvas({
     return m;
   }, [buildings, buildingSprites, townHallSprite]);
 
-  // --- Effekt-Systeme ---
-  const particles = useRef(new ParticleSystem(effects, reduceEffects)).current;
-  const floating = useRef(new FloatingTextSystem(effects.floating_text)).current;
-  const shake = useRef(new ScreenShake(effects.screenshake)).current;
-  const clockRef = useRef(0);
-  const shakeOffset = useRef({ x: 0, y: 0 });
-  // Animationszustände.
-  const collapse = useRef(new Map<string, number>()); // buildingId → Zerstör-Zeit
-  const flash = useRef(new Map<string, number>()); // buildingId → Flash 0..1
-  const unitSpawn = useRef(new Map<string, number>()); // unitId → Spawn-Zeit
+  // --- Effekte: laufen auf dem UI-Thread (battleFx), hier werden nur Ereignisse gemeldet. ---
+  // Die Uhr läuft auch für Bildfolgen; gezählt wird nur, was WIRKLICH eine Folge hat.
+  const anyClipPlaying = (update?.units ?? []).some(
+    (u) => (selectUnitClip(unitSprites, u.unit_type, u.state, u.facing)?.images.length ?? 0) > 1,
+  );
+  const fx = useBattleFx(effects, reduceEffects, anyClipPlaying);
+  // Zerstörte Gebäude bleiben gezeichnet, bis ihr Einsturz vorbei ist.
+  const collapsing = useRef(new Set<string>());
+  const timers = useRef(new Set<ReturnType<typeof setTimeout>>());
+  useEffect(() => {
+    const t = timers.current;
+    return () => t.forEach(clearTimeout);
+  }, []);
   const prevB = useRef<Map<string, { hp: number; alive: boolean }> | null>(null);
   const prevU = useRef<Map<string, { hp: number; x: number; y: number }>>(new Map());
   // Aktuelle Sperrzonen-Gebäude für den Tap-Reject (stets der neueste Render-Stand).
   const zoneBuildingsRef = useRef<DeployZoneBuilding[]>([]);
-
-  useEffect(() => {
-    particles.setReduce(reduceEffects);
-    shake.setEnabled(!reduceEffects);
-  }, [particles, shake, reduceEffects]);
 
   // Gemeinsame Kamera (Pan + Zoom) — identisch zum VillageCanvas.
   const camApi = useRef<ReturnType<typeof useWorldCamera> | null>(null);
@@ -273,8 +323,8 @@ export function BattleCanvas({
     if (isDeployBlocked(zoneBuildingsRef.current, gx, gy, gridWidth, gridHeight)) return;
     onTapTile(gx, gy);
   };
-  // renderOnMove=false: Ziehen/Zoomen rendert NICHT den ganzen Canvas neu, nur die
-  // CameraGroup (Abo). Taps/Schadenszahlen lesen die Kamera live (toWorld/worldToScreen).
+  // renderOnMove=false: Ziehen/Zoomen rendert NICHT neu, die Kamera-Group hängt am
+  // UI-Thread-Wert (transformSV). Taps/Schadenszahlen lesen die Kamera live (toWorld/worldToScreen).
   const camera = useWorldCamera({ base, onTap: handleTap, renderOnMove: false });
   camApi.current = camera;
 
@@ -391,6 +441,7 @@ export function BattleCanvas({
     const w2s = camApi.current?.worldToScreen ?? ((x: number, y: number) => ({ x, y }));
 
     // Gebäude: HP-Verlust → Funken/Flash/Schadenszahl; Zerstörung → Burst/Shake.
+    let collapsed = false;
     const prev = prevB.current;
     if (prev) {
       for (const b of update.buildings) {
@@ -402,18 +453,20 @@ export function BattleCanvas({
         const [cgx, cgy] = footprintCenter(pos.type, pos.gx, pos.gy);
         const c = gridToScreen(cgx, cgy);
         if (p.alive && !b.alive) {
-          collapse.current.set(b.id, Date.now());
-          particles.emit('destroyBurst', c.x, c.y);
-          shake.trigger(pos.type === 'town_hall' ? 'town_hall_destroyed' : 'building_destroyed');
+          collapsing.current.add(b.id);
+          collapsed = true;
+          fx.mark('collapse', b.id);
+          fx.emit('destroyBurst', c.x, c.y);
+          fx.shake(pos.type === 'town_hall' ? 'town_hall_destroyed' : 'building_destroyed');
           playCue('destroy');
         } else if (b.hp < p.hp) {
           const dmg = Math.round(p.hp - b.hp);
-          particles.emit('hitSpark', c.x, c.y - 12);
-          flash.current.set(b.id, 1);
+          fx.emit('hitSpark', c.x, c.y - 12);
+          fx.mark('flash', b.id);
           if (dmg > 0) {
             const crit = dmg >= 300;
             const s = w2s(c.x, c.y - 30);
-            floating.spawn(crit ? `-${dmg}!` : `-${dmg}`, s.x, s.y, crit ? 'crit' : 'damage');
+            fx.text(crit ? `-${dmg}!` : `-${dmg}`, s.x, s.y, crit ? 'crit' : 'damage');
           }
           playCue('hit');
         }
@@ -430,8 +483,8 @@ export function BattleCanvas({
       const c = gridToScreen(u.x, u.y);
       if (!pu.has(u.id)) {
         if (u.side === 'attacker') {
-          unitSpawn.current.set(u.id, Date.now());
-          particles.emit('deploySpawn', c.x, c.y);
+          fx.mark('spawn', u.id);
+          fx.emit('deploySpawn', c.x, c.y);
           playCue('deploy');
         }
       }
@@ -441,53 +494,22 @@ export function BattleCanvas({
     for (const [id, last] of pu) {
       if (!nu.has(id)) {
         const c = gridToScreen(last.x, last.y);
-        particles.emit('hitSpark', c.x, c.y);
-        unitSpawn.current.delete(id);
+        fx.emit('hitSpark', c.x, c.y);
       }
     }
     prevU.current = nu;
-  }, [update, buildingPos, particles, floating, shake]);
-
-  // --- Render-Loop (nur solange sich etwas bewegt) ---
-  // Bildfolgen brauchen den Loop ebenfalls: ohne ihn steht die Uhr und die
-  // Einheit friert auf einem Frame ein. Nur zählen, was WIRKLICH eine Folge hat
-  // (Standbild-Zustände halten den Loop weiterhin nicht am Leben).
-  const anyClipPlaying = (update?.units ?? []).some((u) =>
-    hasAnimatedClip(unitSprites, u.unit_type, u.state, u.facing),
-  );
-  const effectsActive =
-    particles.isActive() ||
-    floating.isActive() ||
-    shake.isActive() ||
-    flash.current.size > 0 ||
-    collapse.current.size > 0 ||
-    unitSpawn.current.size > 0;
-  const animating = effectsActive || anyClipPlaying;
-  const stepRest = useRef(0);
-  useAnimationFrame(
-    (now, dt) => {
-      clockRef.current = now;
-      const due = stepRest.current + dt / EFFECT_STEP_MS;
-      const steps = Math.min(12, Math.floor(due)); // nach einem Hänger nicht alles auf einmal nachholen
-      stepRest.current = due - Math.floor(due);
-      for (let i = 0; i < steps; i++) {
-        particles.step();
-        floating.step();
-        shake.step();
-      }
-      shakeOffset.current = shake.offset();
-      for (const [id, v] of flash.current) {
-        const nv = v - 0.12 * steps; // Spec 3.3
-        if (nv <= 0) flash.current.delete(id);
-        else flash.current.set(id, nv);
-      }
-      for (const [id, start] of collapse.current) if (now - start > COLLAPSE_MS + 50) collapse.current.delete(id);
-      for (const [id, start] of unitSpawn.current) if (now - start > SPAWN_MS) unitSpawn.current.delete(id);
+    fx.commit();
+    if (collapsed) {
+      const ids = [...collapsing.current];
+      const timer = setTimeout(() => {
+        timers.current.delete(timer);
+        for (const id of ids) collapsing.current.delete(id);
+        force();
+      }, COLLAPSE_MS + 50);
+      timers.current.add(timer);
       force();
-    },
-    animating,
-    effectsActive ? FPS_EFFECTS : FPS_CLIPS,
-  );
+    }
+  }, [update, buildingPos, fx]);
 
   // Gemeinsame TIEFEN-Sortierung (Painter's Algorithm) über Gebäude UND
   // Einheiten: kleinere (x+y) = weiter hinten = zuerst gezeichnet. So steht
@@ -507,14 +529,19 @@ export function BattleCanvas({
     return arr;
   }, [buildings, update]);
 
-  const now = clockRef.current;
-  // Bildfolgen nach der ECHTEN Uhrzeit dieses Renders wählen, nicht nach dem
-  // letzten Loop-Takt: Renders, die ein state_update auslöst, laufen sonst mit
-  // veralteter Uhr (auf dem Emulator gemessen bis ~0,5 s) und überspringen kurze
-  // Phasen wie das Lösen des Pfeils (200 ms). Fließende Effekte bleiben auf `now`.
-  const clipNow = Date.now();
-  // Kamera-Stand DIESES Renders — nur fürs Culling. Die eigentliche Transform
-  // (inkl. Screen-Shake) setzt die CameraGroup, die beim Ziehen allein neu rendert.
+  // Kamera auf dem UI-Thread, inklusive Wackeln nach Einschlägen.
+  const { transformSV } = camera;
+  const { clock, shakeSV } = fx;
+  const shakeCfg = useMemo(
+    () => ({ decay: effects.screenshake.decay_per_frame, min: effects.screenshake.min_intensity }),
+    [effects.screenshake],
+  );
+  const camTransform = useDerivedValue(() => {
+    const o = shakeOffset(shakeSV.value, clock.value, shakeCfg);
+    const c = transformSV.value;
+    return [{ translateX: c.tx + o.x }, { translateY: c.ty + o.y }, { scale: c.zoom }];
+  });
+  // Kamera-Stand DIESES Renders — nur fürs Culling.
   const { tx, ty, zoom } = camera.getTransform();
   cullCam.current = { tx, ty, zoom };
 
@@ -540,19 +567,7 @@ export function BattleCanvas({
     );
   };
 
-  // Einsturz-Skala (1 → 0) bzw. Spawn-Skala (0.2 → 1.1 → 1).
-  const collapseScale = (id: string): number => {
-    const start = collapse.current.get(id);
-    if (start === undefined) return 1;
-    return Math.max(0, 1 - (now - start) / COLLAPSE_MS);
-  };
-  const spawnScale = (id: string): number => {
-    const start = unitSpawn.current.get(id);
-    if (start === undefined) return 1;
-    const tp = Math.min(1, (now - start) / SPAWN_MS);
-    const { spawn_start_scale: s0, spawn_overshoot_scale: s1 } = effects.squash;
-    return tp < 0.6 ? s0 + (s1 - s0) * (tp / 0.6) : s1 + (1 - s1) * ((tp - 0.6) / 0.4);
-  };
+  const { spawn_start_scale: spawnFrom, spawn_overshoot_scale: spawnOver } = effects.squash;
 
   // --- Ein Gebäude (Bild-Sprite oder Vektor via BuildingSprite) ---
   const renderBuilding = (b: BattleBuilding): React.ReactElement | null => {
@@ -565,23 +580,24 @@ export function BattleCanvas({
     // versetzt gezeichnet wurden. Für 1×1 (Mauern) ist footprintCenter == gx+0.5.
     const [cgx, cgy] = footprintCenter(b.building_type, b.gx, b.gy);
     const c = gridToScreen(cgx, cgy);
-    const cs = collapse.current.get(b.id);
+    const falling = collapsing.current.has(b.id);
     // Mauern: 1×1-Auto-Connect wie im Dorf (WallSprite, connection aus der
     // Nachbarschaft), NICHT das große wall.png. Zerstörte Mauer → Lücke (kein
     // weißer Riesen-Rest); der Einsturz skaliert die kleine Mauer kurz herunter.
     if (b.building_type === 'wall') {
-      if (!alive && cs === undefined) return null;
+      if (!alive && !falling) return null;
       return (
         <BattleWallNode
           key={b.id}
+          id={b.id}
+          fx={fx}
           cx={c.x}
           cy={c.y}
-          scale={collapseScale(b.id)}
           connection={wallConnById.get(b.id) ?? wallConnectionAt(isWallTile, b.gx, b.gy)}
         />
       );
     }
-    if (!alive && cs === undefined) {
+    if (!alive && !falling) {
       return <Circle key={b.id} cx={c.x} cy={c.y} r={6} color="#00000066" />;
     }
     const ratio = live ? Math.max(0, live.hp / live.max_hp) : 1;
@@ -589,13 +605,13 @@ export function BattleCanvas({
     return (
       <BattleBuildingNode
         key={b.id}
+        id={b.id}
+        fx={fx}
         type={b.building_type}
         level={b.level}
         maxLevel={maxLevelFor(b.building_type)}
         cx={c.x}
         cy={c.y}
-        extraScale={collapseScale(b.id)}
-        flash={flash.current.get(b.id) ?? 0}
         faction={faction}
         image={lvSprite?.image ?? buildingSprites[b.building_type]?.image ?? null}
         imageAnchor={lvSprite?.anchor ?? buildingSprites[b.building_type]?.anchor}
@@ -617,63 +633,57 @@ export function BattleCanvas({
     const c = gridToScreen(u.x, u.y);
     const ratio = Math.max(0, u.hp / u.max_hp);
     const isDefender = u.side === 'defender';
-    const sc = spawnScale(u.id);
-    // Sprite-Wahl PRO FRAME nach dem vom Server gelieferten Zustand + Blickrichtung
-    // (laufend=walk in Laufrichtung, angreifend=attack Richtung Ziel, sonst idle).
-    // Hat der Zustand eine BILDFOLGE, liefert die Zeit den Frame; Standbilder
-    // ignorieren sie. Der Pro-Einheit-Versatz verhindert, dass alle Figuren im
-    // Gleichschritt laufen (gleiche stabile Phase wie beim Vektor-Fallback).
+    // Bild-Wahl nach dem vom Server gelieferten Zustand + Blickrichtung (laufend=walk
+    // in Laufrichtung, angreifend=attack Richtung Ziel, sonst idle). Der Versatz je
+    // Einheit läuft über den GANZEN Zyklus (0–900 ms bei ~1 s Clips): sonst laufen alle
+    // im Gleichschritt und viele Bogenschützen lösen fast gleichzeitig (Salve).
     const phase = (u.id.charCodeAt(0) + u.id.charCodeAt(u.id.length - 1)) % 10;
-    // Phasenversatz je Einheit über den GANZEN Zyklus (0–900 ms bei ~1 s Clips):
-    // sonst lösen viele Bogenschützen fast gleichzeitig (Gleichtakt-Salve).
-    const sprite = selectUnitSprite(unitSprites, u.unit_type, u.state, u.facing, clipNow + phase * 100);
-    if (sprite?.image) {
-      const iw = sprite.image.width() || 1;
-      const ih = sprite.image.height() || 1;
+    const clip = selectUnitClip(unitSprites, u.unit_type, u.state, u.facing);
+    if (clip) {
+      const { masterWidth, anchor } = clip.frames[0]!;
+      const iw = clip.images[0]!.width() || 1;
+      const ih = clip.images[0]!.height() || 1;
       // Bildfolgen liefern eine logische Master-Breite mit (kleinere Datei +
       // eigener ortho_scale); Standbilder nutzen wie bisher die Dateibreite.
-      const dispW = unitDisplayWidth(sprite.masterWidth ?? iw);
+      const dispW = unitDisplayWidth(masterWidth ?? iw);
       const dispH = dispW * (ih / iw);
-      // Anker (Fußpunkt, 0..1 der Leinwand) auf den Kachelpunkt c legen.
-      const ix = c.x - sprite.anchor[0] * dispW;
-      const iy = c.y - sprite.anchor[1] * dispH;
-      const barColor = isDefender ? '#ffd24a' : ratio > 0.4 ? '#7cdc5a' : '#ff5a5a';
       return (
-        <Group key={u.id} transform={[{ scale: sc }]} origin={vec(c.x, c.y)}>
-          {/* Boden-Schatten am Fußpunkt (skaliert mit der Sprite-Größe). */}
-          <Group transform={[{ scaleY: 0.4 }]} origin={vec(c.x, c.y)}>
-            <Circle cx={c.x} cy={c.y} r={dispW * 0.11} color="#00000044" />
-          </Group>
-          <SkiaImage image={sprite.image} x={ix} y={iy} width={dispW} height={dispH} fit="contain" />
-          {/* HP-Balken über dem Kopf. */}
-          {ratio < 1 ? (
-            <Group>
-              <Rect x={c.x - 9} y={iy + 4} width={18} height={3} color="#000000aa" />
-              <Rect x={c.x - 9} y={iy + 4} width={18 * ratio} height={3} color={barColor} />
-            </Group>
-          ) : null}
-        </Group>
+        <BattleUnitNode
+          key={u.id}
+          id={u.id}
+          fx={fx}
+          images={clip.images}
+          fps={clip.fps}
+          offset={phase * 100}
+          cx={c.x}
+          cy={c.y}
+          // Anker (Fußpunkt, 0..1 der Leinwand) auf den Kachelpunkt c legen.
+          x={c.x - anchor[0] * dispW}
+          y={c.y - anchor[1] * dispH}
+          w={dispW}
+          h={dispH}
+          ratio={ratio}
+          barColor={isDefender ? '#ffd24a' : ratio > 0.4 ? '#7cdc5a' : '#ff5a5a'}
+          spawnFrom={spawnFrom}
+          spawnOver={spawnOver}
+        />
       );
     }
-    // Fallback: prozeduraler Kreis (unveränderte Alt-Optik).
-    const body = isDefender ? '#e84545' : (unitSkins?.[u.unit_type]?.primary ?? unitColor(u.unit_type));
-    const head = lighten(body, 0.28);
-    const outline = darken(body, 0.4);
-    const bob = Math.sin(now / 170 + phase) * 1.4; // phase oben bereits berechnet
-    const fy = c.y + bob;
+    // Fallback: prozeduraler Kreis (Fraktionen ohne Einheiten-Bilder).
     return (
-      <Group key={u.id} transform={[{ scale: sc }]} origin={vec(c.x, c.y)}>
-        <Group transform={[{ scaleY: 0.4 }]} origin={vec(c.x, c.y + 4)}>
-          <Circle cx={c.x} cy={c.y + 4} r={6} color="#00000044" />
-        </Group>
-        {isDefender ? <Circle cx={c.x} cy={fy} r={9} color="#c0202055" /> : null}
-        <Circle cx={c.x} cy={fy - 1} r={5.4} color={outline} />
-        <Circle cx={c.x} cy={fy - 1} r={4.4} color={body} />
-        <Circle cx={c.x} cy={fy - 5.5} r={3} color={outline} />
-        <Circle cx={c.x} cy={fy - 5.5} r={2.2} color={head} />
-        <Rect x={c.x - 7} y={fy - 15} width={14} height={3} color="#000000aa" />
-        <Rect x={c.x - 7} y={fy - 15} width={14 * ratio} height={3} color={isDefender ? '#ffd24a' : ratio > 0.4 ? '#7cdc5a' : '#ff5a5a'} />
-      </Group>
+      <BattleTokenNode
+        key={u.id}
+        id={u.id}
+        fx={fx}
+        phase={phase}
+        cx={c.x}
+        cy={c.y}
+        body={isDefender ? '#e84545' : (unitSkins?.[u.unit_type]?.primary ?? unitColor(u.unit_type))}
+        isDefender={isDefender}
+        ratio={ratio}
+        spawnFrom={spawnFrom}
+        spawnOver={spawnOver}
+      />
     );
   };
 
@@ -686,10 +696,9 @@ export function BattleCanvas({
       {/* opaque + deckende Fläche: direkter Anzeigeweg wie im Dorf (siehe VillageCanvas). */}
       <Canvas style={{ width, height }} opaque>
         <Fill color="#0d1117" />
-        {/* Kamera-Group: Pan (translate) → Zoom (scale) + Screen-Shake. Rendert beim
-            Ziehen ALLEIN neu (Abo auf die Kamera) — die Welt darin bleibt unberührt. */}
-        <CameraGroup camera={camera} offset={shakeOffset}>
-          <Terrain gridWidth={gridWidth} gridHeight={gridHeight} variant="battle" clock={now} />
+        {/* Kamera-Group: Pan (translate) → Zoom (scale) + Wackeln, alles auf dem UI-Thread. */}
+        <Group transform={camTransform}>
+          <Terrain gridWidth={gridWidth} gridHeight={gridHeight} variant="battle" />
 
           {/* Rote Deploy-Sperrzone auf dem Boden (unter Gebäuden/Einheiten).
               Dieselbe geteilte Logik, die der Server autoritativ durchsetzt.
@@ -718,10 +727,11 @@ export function BattleCanvas({
           })}
 
           {/* Partikel in Welt-Koordinaten (teilen Kamera + Shake). */}
-          <ParticleField particles={particles.snapshot()} clock={now} />
-        </CameraGroup>
+          <Picture picture={fx.sparks} />
+        </Group>
+        {/* Aufsteigende Schadenszahlen in Bildschirm-Koordinaten. */}
+        <Picture picture={fx.texts} />
       </Canvas>
-      <FloatingTextLayer items={floating.snapshot()} shadow={effects.floating_text.shadow} />
     </View>
   );
 }

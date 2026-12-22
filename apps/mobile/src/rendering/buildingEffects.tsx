@@ -437,8 +437,8 @@ interface FxImageProps {
   /** Lage des Grundbilds in Weltpixeln. */
   frame: EffectFrame;
   image: SkImage;
-  /** Treffer-Aufblitzen (Kampf) 0..1. */
-  flash: number;
+  /** Treffer-Aufblitzen (Kampf) 0..1 als UI-Thread-Wert; null = keins. */
+  flash: SharedValue<number> | null;
   /** Effekte ausgeschaltet („Effekte reduzieren") → Ruhebild. */
   still: boolean;
 }
@@ -509,8 +509,8 @@ export function BuildingFxImage({ fx, frame, image, flash, still }: FxImageProps
         </Group>
       )}
       {/* Hit-Flash: dasselbe Sprite weiß eingefärbt darüber */}
-      {flash > 0 && (
-        <Group opacity={Math.min(1, flash)}>
+      {flash && (
+        <Group opacity={flash}>
           <SkiaImage image={image} x={ix} y={iy} width={w} height={h} fit="contain">
             <ColorMatrix matrix={WHITE} />
           </SkiaImage>

@@ -9,8 +9,6 @@ export { ParticleSystem, buildPreset } from './particles';
 export type { Particle, ParticleType } from './particles';
 export { FloatingTextSystem } from './floatingText';
 export type { FloatingText, FloatingKind } from './floatingText';
-export { ScreenShake } from './shake';
-export type { ShakeEvent } from './shake';
 export { playCue, setSoundEnabled, isSoundEnabled, setSoundPlayer } from './sound';
 export type { SoundCue, SoundPlayer } from './sound';
 export { useAnimationFrame } from './useAnimationFrame';

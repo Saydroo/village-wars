@@ -75,8 +75,8 @@ interface Options {
   /**
    * true (Standard, Dorf): jede Pan/Zoom-Bewegung rendert den Besitzer neu.
    * false (Kampf): KEIN Neu-Render des Besitzers — nur Abonnenten (`subscribe`)
-   * werden benachrichtigt. Dort hängt allein die Kamera-Group (CameraGroup) am
-   * Abo; die Welt wird nicht pro Fingerbewegung neu aufgebaut. Auf dem Emulator
+   * werden benachrichtigt. Die Kamera-Group folgt dort `transformSV` auf dem
+   * UI-Thread; die Welt wird nicht pro Fingerbewegung neu aufgebaut. Auf dem Emulator
    * gemessen kostete ein voller Kampf-Render 120–180 ms — bei jeder Fingerbewegung
    * war der JS-Thread damit dauerhaft voll und das Ziehen kam ~1 s verspätet an.
    */
