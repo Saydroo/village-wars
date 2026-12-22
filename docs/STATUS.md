@@ -23,9 +23,9 @@ Tests: Shared 246, Server 182 (`npm test`, `npm run test:server`, `npm run test:
 
 - **Node 26** unter `C:\Program Files\nodejs`, ist NICHT im PATH der Tool-Shells. Vor node/npm:
   `$env:Path = [Environment]::GetEnvironmentVariable('Path','Machine') + ';' + [Environment]::GetEnvironmentVariable('Path','User')`
-- **PostgreSQL 17** portabel unter `C:\Users\Ufuk\vw_pgtest`, Port **55432**, User `postgres` ohne Passwort,
+- **PostgreSQL 17** portabel unter `C:\Users\Ufuk\Claude Code\Werkzeuge\vw_pgtest`, Port **55432**, User `postgres` ohne Passwort,
   DB `village_wars`. Kein Docker, kein Redis (Matchmaking und Kampf laufen bewusst im Prozess).
-  Von Hand: `& C:\Users\Ufuk\vw_pgtest\pgsql\bin\pg_ctl.exe -D C:\Users\Ufuk\vw_pgtest\data -o "-p 55432" -l C:\Users\Ufuk\vw_pgtest\pg.log start`.
+  Von Hand: `& "C:\Users\Ufuk\Claude Code\Werkzeuge\vw_pgtest\pgsql\bin\pg_ctl.exe" -D "C:\Users\Ufuk\Claude Code\Werkzeuge\vw_pgtest\data" -o "-p 55432" -l "C:\Users\Ufuk\Claude Code\Werkzeuge\vw_pgtest\pg.log" start`.
   Migrationen: `npm run migrate --workspace @village-wars/server` (mit `DATABASE_URL=postgresql://postgres@localhost:55432/village_wars`).
 - **Dev-Stack nur über die Scheduled Tasks** (laufen im Taskplaner-Dienst, überleben Shell-Ende, starten bei Absturz neu):
   `VW_Postgres` (:55432), `VW_Backend` (:4000), `VW_Metro` (:8081, startet mit Cache-Reset `-c`),
@@ -38,7 +38,7 @@ Tests: Shared 246, Server 182 (`npm test`, `npm run test:server`, `npm run test:
   Windows-Defender-Ausnahme für `apps\mobile\android` ist gesetzt (sonst scheitert Gradle).
 - **App-Stack:** Expo SDK 58.1.4, React Native 0.88.2, React 19.3, Skia 2.14, Reanimated 4.7.1 + Worklets,
   neue Architektur, Hermes. App mit TypeScript 6, Server/Shared mit TypeScript 5.9.
-- **Blender 5.2.6 LTS** portabel unter `C:\Users\Ufuk\vw_blender\blender-5.2.6-windows-x64\` (gepflegt bis 07/2028),
+- **Blender 5.2.6 LTS** portabel unter `C:\Users\Ufuk\Claude Code\Werkzeuge\vw_blender\blender-5.2.6-windows-x64\` (gepflegt bis 07/2028),
   4.2.3 als Rückfall daneben. Pfad zentral in `design/blender/_scripts/blender_exe.py` (überschreibbar per `VW_BLENDER`).
 
 ### Android-Build (nur nach nativen Änderungen nötig)

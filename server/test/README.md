@@ -11,8 +11,8 @@ durch dauerhaften Regressionsschutz.
 Das **portable Test-Postgres** muss laufen (siehe [docs/STATUS.md](../../docs/STATUS.md) §2):
 
 ```powershell
-$bin = "C:\Users\Ufuk\vw_pgtest\pgsql\bin"; $data = "C:\Users\Ufuk\vw_pgtest\data"
-& "$bin\pg_ctl.exe" -D $data -o "-p 55432" -l "C:\Users\Ufuk\vw_pgtest\pg.log" start
+$bin = "C:\Users\Ufuk\Claude Code\Werkzeuge\vw_pgtest\pgsql\bin"; $data = "C:\Users\Ufuk\Claude Code\Werkzeuge\vw_pgtest\data"
+& "$bin\pg_ctl.exe" -D $data -o "-p 55432" -l "C:\Users\Ufuk\Claude Code\Werkzeuge\vw_pgtest\pg.log" start
 ```
 
 ## Ausführen

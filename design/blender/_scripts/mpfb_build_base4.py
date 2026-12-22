@@ -202,5 +202,5 @@ clone("Boot_L", "z_boot_L", (0.16, 0.10, 0.055), 0.85, 0.012, 0.005, threshold=0
 clone("Kilt", "z_kilt", (0.48, 0.07, 0.06), 0.8, 0.010, 0.012, threshold=0.4)
 
 print("BASE4:", [(o.name, o.type) for o in bpy.data.objects])
-bpy.ops.wm.save_as_mainfile(filepath=r"C:\Users\Ufuk\vw_blender\tools\unit_base_male.blend")
+bpy.ops.wm.save_as_mainfile(filepath=r"C:\Users\Ufuk\Claude Code\Werkzeuge\vw_blender\tools\unit_base_male.blend")
 print("SAVED v4")

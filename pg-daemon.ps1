@@ -8,8 +8,8 @@
 # postgres.exe DIREKT (kein pg_ctl-Wrapper): pg_ctl haengt in nicht-interaktiven
 # Kontexten; direkt ist robust und blockiert -> die Task bleibt "Running".
 
-$pgbin  = 'C:\Users\Ufuk\vw_pgtest\pgsql\bin'
-$pgdata = 'C:\Users\Ufuk\vw_pgtest\data'
+$pgbin  = 'C:\Users\Ufuk\Claude Code\Werkzeuge\vw_pgtest\pgsql\bin'
+$pgdata = 'C:\Users\Ufuk\Claude Code\Werkzeuge\vw_pgtest\data'
 
 # Stale PG auf 55432 idempotent raeumen (falls von frueherem Start uebrig).
 $c = Get-NetTCPConnection -LocalPort 55432 -State Listen -ErrorAction SilentlyContinue

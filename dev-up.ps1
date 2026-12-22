@@ -24,8 +24,8 @@ $env:Path = [Environment]::GetEnvironmentVariable('Path','Machine') + ';' + [Env
 
 $repo   = $PSScriptRoot
 $adb    = 'C:\Users\Ufuk\AppData\Local\Android\Sdk\platform-tools\adb.exe'
-$pgbin  = 'C:\Users\Ufuk\vw_pgtest\pgsql\bin'
-$pgdata = 'C:\Users\Ufuk\vw_pgtest\data'
+$pgbin  = 'C:\Users\Ufuk\Claude Code\Werkzeuge\vw_pgtest\pgsql\bin'
+$pgdata = 'C:\Users\Ufuk\Claude Code\Werkzeuge\vw_pgtest\data'
 
 function Log($m) { Write-Host "[dev-up] $m" -ForegroundColor Cyan }
 function Test-Port($port) { return [bool](Test-NetConnection -ComputerName 127.0.0.1 -Port $port -WarningAction SilentlyContinue -InformationLevel Quiet) }
