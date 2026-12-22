@@ -68,6 +68,12 @@ export interface BuildingSpriteProps {
   image?: SkImage | null;
   /** Anker [x,y] in 0..1 der Master-Leinwand (Fußpunkt = Kachelmitte), aus der manifest.json. */
   imageAnchor?: [number, number];
+  /**
+   * Feste Anzeigebreite des Bildes in Weltpixeln (Zoom 1), z.B. aus den Pro-Level-
+   * Einträgen des Manifests. Gesetzt → ersetzt buildingDisplayWidth × Typ-Faktor
+   * komplett (der alte town_hall-Faktor 1,22 wirkt dann NICHT zusätzlich).
+   */
+  imageDisplayWidth?: number;
 }
 
 type P = [number, number];
@@ -411,7 +417,7 @@ function door(g: BoxGeom, color: string): React.ReactElement {
 function BuildingSpriteImpl({
   type, level, maxLevel, cx, cy, selected, isUpgrading,
   clock = 0, idle, reduceEffects = false, extraScale = 1, flash = 0, skin, faction, image,
-  imageAnchor,
+  imageAnchor, imageDisplayWidth,
 }: BuildingSpriteProps): React.ReactElement {
   const t = tierProgress(level, maxLevel);
   const isHuman = faction === 'humans';
@@ -459,7 +465,9 @@ function BuildingSpriteImpl({
     // Tile-Faustformel). Danach eine BEWUSSTE Pro-Typ-Feinjustierung der
     // Größenhierarchie (buildingDisplayScale, CoC-Style: Rathaus dominant,
     // Lager/Verteidigung kompakt) — rein optisch, reversibel, Master unberührt.
-    const dispW = buildingDisplayWidth(iw) * buildingDisplayScale(type);
+    // Pro-Level-Sprites bringen ihre Anzeigebreite selbst mit (Manifest) — dann
+    // gilt NUR diese, ohne Typ-Faktor.
+    const dispW = imageDisplayWidth ?? buildingDisplayWidth(iw) * buildingDisplayScale(type);
     const dispH = dispW * (ih / iw);
     // Anker aus dem Manifest = Fußpunkt (Weltursprung des Gebäudes) → exakt auf
     // die Kachelmitte legen. Fallback: unten-mitte.

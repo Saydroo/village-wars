@@ -2,10 +2,11 @@ import React, { useEffect, useMemo, useRef } from 'react';
 import { View } from 'react-native';
 import { Canvas, Circle, Group, Image as SkiaImage, Path, Rect, vec } from '@shopify/react-native-skia';
 import type { BattleBuilding, BattleStateUpdate, EffectsConfig, DeployZoneBuilding, WallConnection } from '@village-wars/shared';
-import { gridToScreen, screenToGrid, lerpColor, unitDisplayWidth, wallPredicate, wallConnectionAt, footprintCenter, isDeployBlocked, deployBlockedTiles } from '@village-wars/shared';
+import { gridToScreen, screenToGrid, lerpColor, unitDisplayWidth, wallPredicate, wallConnectionAt, footprintCenter, isDeployBlocked, deployBlockedTiles, buildingDisplayWidth, buildingDisplayScale } from '@village-wars/shared';
 import { BuildingSprite } from '../../rendering/buildingSprite';
 import { WallSprite } from '../../rendering/wallSprite';
-import { useHumanBuildingSprites } from '../../rendering/humanBuildingAssets';
+import { useBuildingLevelSprite, useHumanBuildingSprites } from '../../rendering/humanBuildingAssets';
+import { SPRITE_CONTENT_BOX, FULL_CONTENT_BOX } from '../../rendering/spriteContentBox';
 import { useHumanUnitSprites, selectUnitSprite, hasAnimatedClip } from '../../rendering/humanUnitAssets';
 import { useWorldCamera } from '../../rendering/useWorldCamera';
 import { CameraGroup } from '../../rendering/CameraGroup';
@@ -75,6 +76,15 @@ function tapTileDiamond(gx: number, gy: number): string {
 
 const BAR_W = 28;
 
+// Off-Screen-Culling: Mindest-Ränder in WELT-Einheiten um den Fußpunkt (Einheiten
+// und Vektor-Gebäude). Bild-Gebäude bekommen zusätzlich ihre ECHTE Bildausdehnung
+// (siehe buildingCullExt), damit hohe Sprites nicht zu früh verschwinden.
+const CULL_SIDE = 140;
+const CULL_UP = 260;
+const CULL_DOWN = 160;
+interface CullExt { up: number; down: number; side: number }
+const UNIT_CULL_EXT: CullExt = { up: CULL_UP, down: CULL_DOWN, side: CULL_SIDE };
+
 /**
  * Eine Mauer im Kampf — memoisiert mit reinen Zahl-Props: Solange sie steht und
  * nicht einstürzt (scale 1), überspringt React sie bei jedem Render komplett.
@@ -115,6 +125,7 @@ const BattleBuildingNode = React.memo(function BattleBuildingNode({
   faction,
   image,
   imageAnchor,
+  imageDisplayWidth,
   alive,
   ratio,
 }: {
@@ -128,6 +139,7 @@ const BattleBuildingNode = React.memo(function BattleBuildingNode({
   faction?: string;
   image: React.ComponentProps<typeof BuildingSprite>['image'];
   imageAnchor: React.ComponentProps<typeof BuildingSprite>['imageAnchor'];
+  imageDisplayWidth?: number;
   alive: boolean;
   ratio: number;
 }): React.ReactElement {
@@ -147,6 +159,7 @@ const BattleBuildingNode = React.memo(function BattleBuildingNode({
         faction={faction}
         image={image}
         imageAnchor={imageAnchor}
+        imageDisplayWidth={imageDisplayWidth}
       />
       {alive && ratio < 1 ? (
         <Group>
@@ -182,6 +195,37 @@ export function BattleCanvas({
   const unitSprites = useHumanUnitSprites();
   // Gebäude-Sprites (Blender-Master, Fußpunkt-Anker) — Fallback: Vektor-Optik.
   const buildingSprites = useHumanBuildingSprites();
+  // Rathaus: eigenes Bild je Level (Manifest building_levels), nur dieses eine wird geladen.
+  const townHallLevel = useMemo(
+    () => buildings.find((b) => b.building_type === 'town_hall')?.level,
+    [buildings],
+  );
+  const townHallSprite = useBuildingLevelSprite('town_hall', townHallLevel);
+  // Echte Bildausdehnung je Gebäudetyp in Weltpixeln ab dem Fußpunkt (opake
+  // Fläche, gleiche Größen-/Anker-Rechnung wie BuildingSprite), nie kleiner als
+  // die alten festen Ränder. Rathaus Stufe 10 ragt ~570 px über seinen Fußpunkt.
+  const buildingCullExt = useMemo(() => {
+    const m = new Map<string, CullExt>();
+    for (const type of new Set(buildings.map((b) => b.building_type))) {
+      if (type === 'wall') continue;
+      const lv = type === 'town_hall' ? townHallSprite : null;
+      const sp = lv ?? buildingSprites[type];
+      const img = sp?.image;
+      if (!sp || !img) continue;
+      const iw = img.width() || 1;
+      const ih = img.height() || 1;
+      const dispW = lv ? lv.displayWidth : buildingDisplayWidth(iw) * buildingDisplayScale(type);
+      const dispH = dispW * (ih / iw);
+      const [fL, fT, fR, fB] = lv?.contentBox ?? SPRITE_CONTENT_BOX[type] ?? FULL_CONTENT_BOX;
+      const [ax, ay] = sp.anchor;
+      m.set(type, {
+        up: Math.max(CULL_UP, (ay - fT) * dispH),
+        down: Math.max(CULL_DOWN, (fB - ay) * dispH),
+        side: Math.max(CULL_SIDE, Math.max(ax - fL, fR - ax) * dispW),
+      });
+    }
+    return m;
+  }, [buildings, buildingSprites, townHallSprite]);
 
   // --- Effekt-Systeme ---
   const particles = useRef(new ParticleSystem(effects, reduceEffects)).current;
@@ -465,17 +509,17 @@ export function BattleCanvas({
   // Dazu ein Bildschirm-Puffer CULL_PAD: Beim Ziehen wird NICHT neu gerendert,
   // also muss das Gezeichnete auch ein Stück neben dem Bild schon da sein. Erst
   // wenn die Kamera weiter als RECULL_PX wandert, wird neu ausgewählt (s. Abo). ---
-  const CULL_SIDE = 140;
-  const CULL_UP = 260;
-  const CULL_DOWN = 160;
-  const offscreen = (wx: number, wy: number): boolean => {
+  // Ränder je Objekt (ext): Einheiten/Vektor-Gebäude die festen CULL_*-Werte,
+  // Bild-Gebäude ihre echte Bildausdehnung (buildingCullExt). Wichtig fürs untere
+  // Bildende: der Fußpunkt darf weit darunter liegen, solange die Spitze noch ragt.
+  const offscreen = (wx: number, wy: number, ext: CullExt): boolean => {
     const sx = wx * zoom + tx;
     const sy = wy * zoom + ty;
     return (
-      sx < -CULL_SIDE * zoom - cullPad ||
-      sx > width + CULL_SIDE * zoom + cullPad ||
-      sy < -CULL_UP * zoom - cullPad ||
-      sy > height + CULL_DOWN * zoom + cullPad
+      sx < -ext.side * zoom - cullPad ||
+      sx > width + ext.side * zoom + cullPad ||
+      sy > height + ext.up * zoom + cullPad ||
+      sy < -ext.down * zoom - cullPad
     );
   };
 
@@ -524,6 +568,7 @@ export function BattleCanvas({
       return <Circle key={b.id} cx={c.x} cy={c.y} r={6} color="#00000066" />;
     }
     const ratio = live ? Math.max(0, live.hp / live.max_hp) : 1;
+    const lvSprite = b.building_type === 'town_hall' ? townHallSprite : null;
     return (
       <BattleBuildingNode
         key={b.id}
@@ -535,8 +580,9 @@ export function BattleCanvas({
         extraScale={collapseScale(b.id)}
         flash={flash.current.get(b.id) ?? 0}
         faction={faction}
-        image={buildingSprites[b.building_type]?.image ?? null}
-        imageAnchor={buildingSprites[b.building_type]?.anchor}
+        image={lvSprite?.image ?? buildingSprites[b.building_type]?.image ?? null}
+        imageAnchor={lvSprite?.anchor ?? buildingSprites[b.building_type]?.anchor}
+        imageDisplayWidth={lvSprite?.displayWidth}
         alive={alive}
         ratio={ratio}
       />
@@ -645,7 +691,8 @@ export function BattleCanvas({
               ? footprintCenter(it.b.building_type, it.b.gx, it.b.gy)
               : [it.u.x, it.u.y];
             const wc = gridToScreen(wgx, wgy);
-            if (offscreen(wc.x, wc.y)) return null;
+            const ext = (it.b && buildingCullExt.get(it.b.building_type)) || UNIT_CULL_EXT;
+            if (offscreen(wc.x, wc.y, ext)) return null;
             return it.b ? renderBuilding(it.b) : renderUnit(it.u);
           })}
 

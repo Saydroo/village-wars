@@ -6,7 +6,7 @@ import { gridToScreen, screenToGrid, buildingDisplayWidth, buildingDisplayScale,
 import { BuildingSprite } from '../../rendering/buildingSprite';
 import { WallSprite } from '../../rendering/wallSprite';
 import { SPRITE_CONTENT_BOX, FULL_CONTENT_BOX } from '../../rendering/spriteContentBox';
-import { useHumanBuildingSprites } from '../../rendering/humanBuildingAssets';
+import { useBuildingLevelSprite, useHumanBuildingSprites } from '../../rendering/humanBuildingAssets';
 import { useWorldCamera } from '../../rendering/useWorldCamera';
 import { Terrain } from '../../rendering/terrain';
 import { backdropEffect } from '../../rendering/shaders';
@@ -79,6 +79,13 @@ export function VillageCanvas({
 
   // Gebäude-Sprites (Blender-Master, Fußpunkt-Anker) — Fallback: Vektor-Optik.
   const buildingSprites = useHumanBuildingSprites();
+  // Rathaus: eigenes Bild je Level (Manifest building_levels), geladen wird nur
+  // das Bild des aktuellen Levels. Bis es da ist bzw. ohne Eintrag: altes Bild.
+  const townHallLevel = useMemo(
+    () => buildings.find((b) => b.building_type === 'town_hall')?.level,
+    [buildings],
+  );
+  const townHallSprite = useBuildingLevelSprite('town_hall', townHallLevel);
 
   const [, setTick] = useState(0);
   const force = () => setTick((t) => t + 1);
@@ -164,19 +171,23 @@ export function VillageCanvas({
       // Sprite) → ihre alte wall.png-Content-Box würde die Scroll-Grenze
       // aufblähen; die Kachel-Ecke unten deckt sie über die anderen Gebäude ab.
       if (b.building_type === 'wall') continue;
-      const sprite = buildingSprites[b.building_type];
+      const lvSprite = b.building_type === 'town_hall' ? townHallSprite : null;
+      const sprite = lvSprite ?? buildingSprites[b.building_type];
       const img = sprite?.image;
-      if (!img) continue; // Vektor-Fallback: keine feste Sprite-Box → Kachel-Ecke genügt
+      if (!sprite || !img) continue; // Vektor-Fallback: keine feste Sprite-Box → Kachel-Ecke genügt
       const iw = img.width() || 1;
       const ih = img.height() || 1;
-      const dispW = buildingDisplayWidth(iw) * buildingDisplayScale(b.building_type);
+      const dispW = lvSprite
+        ? lvSprite.displayWidth
+        : buildingDisplayWidth(iw) * buildingDisplayScale(b.building_type);
       const dispH = dispW * (ih / iw);
       const ax = sprite.anchor[0];
       const ay = sprite.anchor[1];
       // Nur die SICHTBARE (opake) Fläche des Masters zählt: der transparente
       // Rand über/neben der Silhouette (town_hall ~37 % oben) darf die
       // Scroll-Grenze nicht aufblähen, sonst bliebe dort Leerraum stehen.
-      const [fL, fT, fR, fB] = SPRITE_CONTENT_BOX[b.building_type] ?? FULL_CONTENT_BOX;
+      // Pro-Level-Sprites bringen ihre Box aus dem Manifest mit.
+      const [fL, fT, fR, fB] = lvSprite?.contentBox ?? SPRITE_CONTENT_BOX[b.building_type] ?? FULL_CONTENT_BOX;
       const [cgx, cgy] = footprintCenter(b.building_type, b.grid_x, b.grid_y);
       const c = gridToScreen(cgx, cgy);
       minX = Math.min(minX, c.x - (ax - fL) * dispW);
@@ -187,7 +198,7 @@ export function VillageCanvas({
     // Kein Sprite geladen (leeres Dorf / Sprites noch am Dekodieren) → volles Grid.
     if (!Number.isFinite(minX)) { minX = gridMinX; maxX = gridMaxX; minY = gridMinY; maxY = gridMaxY; }
     return { minX, maxX, minY, maxY };
-  }, [gridWidth, gridHeight, buildings, buildingSprites, placing]);
+  }, [gridWidth, gridHeight, buildings, buildingSprites, townHallSprite, placing]);
   const camera = useWorldCamera({
     base,
     onTap: handleTap,
@@ -330,6 +341,7 @@ export function VillageCanvas({
                 />
               );
             }
+            const lvSprite = b.building_type === 'town_hall' ? townHallSprite : null;
             return (
               <BuildingSprite
                 key={b.id}
@@ -346,8 +358,9 @@ export function VillageCanvas({
                 extraScale={extraScaleFor(b.id, clock)}
                 skin={activeSkins.buildings[b.building_type]}
                 faction={faction}
-                image={buildingSprites[b.building_type]?.image ?? null}
-                imageAnchor={buildingSprites[b.building_type]?.anchor}
+                image={lvSprite?.image ?? buildingSprites[b.building_type]?.image ?? null}
+                imageAnchor={lvSprite?.anchor ?? buildingSprites[b.building_type]?.anchor}
+                imageDisplayWidth={lvSprite?.displayWidth}
               />
             );
           })}
