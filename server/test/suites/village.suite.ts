@@ -62,6 +62,41 @@ test('Upgrade erneut starten, während es läuft → 409', async () => {
   assert.equal(again.status, 409);
 });
 
+test('Fälliges Upgrade ist beim nächsten Abruf fertig, ohne auf den Minuten-Cron zu warten', async () => {
+  const p = await registerPlayer();
+  const thId = await townHallId(p.id);
+  await api('POST', `/api/village/buildings/${thId}/upgrade/start`, { token: p.token });
+  // Noch nicht fällig → Abruf ändert nichts.
+  const early = await api('GET', `/api/village/${p.id}`);
+  assert.equal(early.body.buildings[0].level, 1);
+  assert.equal(early.body.buildings[0].is_upgrading, true);
+
+  await sql(`UPDATE buildings SET upgrade_finish_at = NOW() - INTERVAL '1 second' WHERE id = $1`, [thId]);
+  // Die App ruft beides gleichzeitig ab: Gebäudestufe und village_level müssen zusammenpassen.
+  const [me, village] = await Promise.all([
+    api('GET', '/api/player/me', { token: p.token }),
+    api('GET', `/api/village/${p.id}`),
+  ]);
+  assert.equal(village.body.buildings[0].level, 2);
+  assert.equal(village.body.buildings[0].is_upgrading, false);
+  assert.equal(me.body.player.village_level, 2);
+});
+
+test('Abruf schließt nur Upgrades des abgerufenen Spielers ab', async () => {
+  const a = await registerPlayer();
+  const b = await registerPlayer();
+  for (const p of [a, b]) {
+    const id = await townHallId(p.id);
+    await api('POST', `/api/village/buildings/${id}/upgrade/start`, { token: p.token });
+    await sql(`UPDATE buildings SET upgrade_finish_at = NOW() - INTERVAL '1 second' WHERE id = $1`, [id]);
+  }
+  await api('GET', `/api/village/${a.id}`);
+  const rows = await sql('SELECT player_id, level FROM buildings WHERE player_id = ANY($1::uuid[])', [[a.id, b.id]]);
+  const level = (id: string) => Number((rows as any[]).find((r) => r.player_id === id).level);
+  assert.equal(level(a.id), 2);
+  assert.equal(level(b.id), 1);
+});
+
 test('Upgrade-Skip gegen Goldbarren → Stufe steigt + village_level synct', async () => {
   const p = await registerPlayer();
   const thId = await townHallId(p.id);

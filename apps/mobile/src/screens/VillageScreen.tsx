@@ -99,6 +99,20 @@ export function VillageScreen(): React.ReactElement {
     return () => clearInterval(id);
   }, [refreshAll, loadDungeon]);
 
+  // Genau dann nachladen, wenn der nächste Ausbau fertig ist (der Server schließt ihn beim Abruf ab).
+  // Geht die Uhr des Geräts etwas vor, wird kurz nachgefasst; größere Abweichungen fängt der 30-s-Takt.
+  useEffect(() => {
+    const now = Date.now();
+    const waits = buildings
+      .filter((b) => b.is_upgrading && b.upgrade_finish_at)
+      .map((b) => new Date(b.upgrade_finish_at as string).getTime() - now)
+      .filter((ms) => ms > -20_000);
+    if (waits.length === 0) return;
+    const next = Math.min(...waits);
+    const id = setTimeout(() => void refreshAll(), next > 0 ? next + 500 : 3_000);
+    return () => clearTimeout(id);
+  }, [buildings, refreshAll]);
+
   if (!config || !player) {
     return (
       <View style={styles.center}>

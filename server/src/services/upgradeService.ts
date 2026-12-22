@@ -219,25 +219,26 @@ export async function skipUpgrade(playerId: string, buildingId: string): Promise
 }
 
 /**
- * Schließt alle fälligen Upgrades ab (Cron, jede Minute). Hebt die Stufe an und
- * synchronisiert village_level, wenn ein Rathaus fertig wird.
+ * Schließt fällige Upgrades ab: beim Abruf eines Spielers sofort für diesen (`playerId`), sonst
+ * per Cron jede Minute für alle. Gebäudestufe und village_level (Rathaus) wechseln in einer
+ * Anweisung, damit parallele Abrufe nie das eine ohne das andere sehen.
  */
-export async function finishDueUpgrades(): Promise<number> {
+export async function finishDueUpgrades(playerId?: string): Promise<number> {
   const res = await query(
-    `UPDATE buildings
-        SET level = level + 1, is_upgrading = FALSE,
-            upgrade_started_at = NULL, upgrade_finish_at = NULL
-      WHERE is_upgrading = TRUE AND upgrade_finish_at <= NOW()
-    RETURNING id, player_id, building_type, level`,
+    `WITH fertig AS (
+       UPDATE buildings
+          SET level = level + 1, is_upgrading = FALSE,
+              upgrade_started_at = NULL, upgrade_finish_at = NULL
+        WHERE is_upgrading = TRUE AND upgrade_finish_at <= NOW()
+          AND ($1::uuid IS NULL OR player_id = $1::uuid)
+      RETURNING player_id, building_type, level
+     ), rathaus AS (
+       UPDATE players p SET village_level = f.level
+         FROM fertig f
+        WHERE f.building_type = 'town_hall' AND p.id = f.player_id
+     )
+     SELECT COUNT(*)::int AS n FROM fertig`,
+    [playerId ?? null],
   );
-
-  for (const r of res.rows) {
-    if (r.building_type === 'town_hall') {
-      await query('UPDATE players SET village_level = $1 WHERE id = $2', [
-        Number(r.level),
-        r.player_id,
-      ]);
-    }
-  }
-  return res.rows.length;
+  return Number(res.rows[0]?.n ?? 0);
 }

@@ -12,7 +12,7 @@ import {
   placeFromInventory,
 } from '../services/villageService';
 import { settlePlayerResources } from '../services/resourceService';
-import { startUpgrade, skipUpgrade, upgradeWalls } from '../services/upgradeService';
+import { finishDueUpgrades, startUpgrade, skipUpgrade, upgradeWalls } from '../services/upgradeService';
 import { trade } from '../services/tradeService';
 
 export const villageRouter = Router();
@@ -22,7 +22,8 @@ villageRouter.get(
   '/:playerId',
   asyncHandler(async (req, res) => {
     const playerId = String(req.params.playerId);
-    // Passive Produktion vor dem Lesen verrechnen (zeitbasiert).
+    // Fällige Upgrades abschließen, dann passive Produktion verrechnen (zeitbasiert).
+    await finishDueUpgrades(playerId).catch(() => undefined);
     await settlePlayerResources(playerId).catch(() => undefined);
     const data = await getVillageWithBuildings(playerId);
     res.json(data);
