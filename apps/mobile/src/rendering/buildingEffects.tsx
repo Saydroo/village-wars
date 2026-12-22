@@ -67,6 +67,18 @@ export interface EffectLayer {
 
 export type EffectGlow = EffectSpot;
 
+/**
+ * Bereich eines FLACHEN Einzelbilds, den der Stoff-Shader an Ort und Stelle
+ * verformt (alte Gebäude: die Fahne ist fest ins Bild gezeichnet). Der Bereich
+ * darf Mast/Dach nicht enthalten; `flip` = Mast rechts vom Tuch.
+ */
+export interface EffectWarp {
+  box: [number, number, number, number];
+  cloth: 'flag' | 'banner' | 'bush';
+  amp: number;
+  flip: boolean;
+}
+
 export interface BuildingEffects {
   layers: EffectLayer[];
   glows: EffectGlow[];
@@ -77,6 +89,7 @@ export interface BuildingEffects {
   orbits: EffectOrbit[];
   parts: EffectParts[];
   arcs: EffectSpot[];
+  warps: EffectWarp[];
 }
 
 /** Färbt ein Bild Richtung Weiß-Cyan auf (Wolke/Gebäude im Blitzlicht). */
@@ -87,7 +100,7 @@ type V = SharedValue<AnimValues>;
 
 interface Box { x: number; y: number; w: number; h: number }
 
-function boxOf(l: EffectLayer, f: EffectFrame): Box {
+function boxOf(l: { box: [number, number, number, number] }, f: EffectFrame): Box {
   return {
     x: f.ix + l.box[0] * f.w,
     y: f.iy + l.box[1] * f.h,
@@ -103,20 +116,24 @@ function boxOf(l: EffectLayer, f: EffectFrame): Box {
 const CLOTH_MODE = { flag: 0, banner: 1, bush: 2 } as const;
 
 /** Fahne, Banner oder Busch im Wind. Die Zeichenfläche ist um den Ausschlag größer als das Bild. */
-const ClothLayer = React.memo(function ClothLayer({ image, b, cloth, amp, seed, clock }: {
+const ClothLayer = React.memo(function ClothLayer({ image, b, cloth, amp, seed, clock, whole, flip }: {
   image: SkImage; b: Box; cloth: 'flag' | 'banner' | 'bush'; amp: number; seed: number; clock: SharedValue<number>;
+  /** Gesetzt: `image` ist das ganze Gebäudebild an dieser Lage, `b` nur der Ausschnitt mit dem Stoff. */
+  whole?: Box;
+  flip?: boolean;
 }) {
   const { x, y, w, h } = b;
   const mode = CLOTH_MODE[cloth];
   const uniforms = useDerivedValue(() => {
     const t = clock.value / 1000;
-    return { u_box: [x, y, w, h], u_t: t + seed * 1.37, u_amp: t > 0 ? amp * windAt(t, x) : 0, u_mode: mode };
+    return { u_box: flip ? [x + w, y, -w, h] : [x, y, w, h], u_t: t + seed * 1.37, u_amp: t > 0 ? amp * windAt(t, x) : 0, u_mode: mode };
   });
-  const m = amp * 2;
+  const m = whole ? 0 : amp * 2;
+  const src = whole ?? b;
   return (
     <Rect x={x - m} y={y - m} width={w + 2 * m} height={h + 2 * m}>
       <Shader source={clothEffect!} uniforms={uniforms}>
-        <ImageShader image={image} fit="fill" rect={rect(x, y, w, h)} tx="decal" ty="decal" />
+        <ImageShader image={image} fit="fill" rect={rect(src.x, src.y, src.w, src.h)} tx="decal" ty="decal" />
       </Shader>
     </Rect>
   );
@@ -465,13 +482,24 @@ export function BuildingFxImage({ fx, frame, image, flash, still }: FxImageProps
     const c = clock ? clock.value : 0;
     return computeFx(spec, c > 0 ? c / 1000 : null);
   });
+  // Stoffbereiche: das Grundbild spart sie aus, der Shader zeichnet sie verformt.
+  const warps = useMemo(() => fx.warps.map((q) => ({ ...q, b: boxOf(q, { ix, iy, w, h }) })), [fx, ix, iy, w, h]);
+  const hole = useMemo(() => warps.map(({ b }) => `M ${b.x} ${b.y} h ${b.w} v ${b.h} h ${-b.w} Z`).join(' '), [warps]);
+  const base = <SkiaImage image={image} x={ix} y={iy} width={w} height={h} fit="contain" />;
   const litable = useMemo(() => new Set((fx.lightning?.bolts ?? []).map((b) => b.layer)), [fx]);
   return (
     <Group>
       {clock && renderParts(fx.parts, v, ['meteor'])}
       {clock && renderOrbits(fx.orbits, v, 'b')}
       {renderLayers(fx, frame, v, 'back', litable, clock)}
-      <SkiaImage image={image} x={ix} y={iy} width={w} height={h} fit="contain" />
+      {clock && clothEffect && warps.length > 0 ? (
+        <>
+          <Group clip={hole} invertClip>{base}</Group>
+          {warps.map((q, i) => (
+            <ClothLayer key={`W${i}`} image={image} b={q.b} whole={{ x: ix, y: iy, w, h }} cloth={q.cloth} amp={q.amp} flip={q.flip} seed={i + ix * 0.01} clock={clock} />
+          ))}
+        </>
+      ) : base}
       {/* Blitzlicht: das Gebäude leuchtet beim Einschlag kurz bläulich auf */}
       {fx.lightning && (
         <Group opacity={sel<number>(v, 'tint')}>

@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState } from 'react';
 import { Skia, loadData, useImage, type SkImage } from '@shopify/react-native-skia';
 import type { ContentBox } from './spriteContentBox';
-import type { BuildingEffects, EffectLayer, EffectOrbit, EffectParts, EffectSpot, Vec2 } from './buildingEffects';
+import type { BuildingEffects, EffectLayer, EffectOrbit, EffectParts, EffectSpot, EffectWarp, Vec2 } from './buildingEffects';
 
 /**
  * Lädt die MENSCHEN-Gebäude-Sprites (Blender-Renders, 512er-Master mit
@@ -21,6 +21,8 @@ import type { BuildingEffects, EffectLayer, EffectOrbit, EffectParts, EffectSpot
 
 const manifest = require('../assets/factions/humans/manifest.json') as {
   buildings?: Record<string, { file: string; anchor?: number[] }>;
+  /** Bewegte Teile der flachen Einzelbilder (Fahnen, Fackeln, Glanz). */
+  building_effects?: Record<string, ManifestEffects>;
   building_levels?: Record<
     string,
     Record<string, { file: string; anchor?: number[]; display_width?: number; content_box?: number[]; effects?: ManifestEffects }>
@@ -45,17 +47,33 @@ interface ManifestEffects {
   }[];
   parts?: { at?: number[]; w?: number; h?: number; n?: number; period?: number; kind?: string; color?: string }[];
   arcs?: { at?: number[]; r?: number; color?: string }[];
+  warps?: { box?: number[]; cloth?: string; amp?: number; flip?: boolean }[];
 }
 
 export interface BuildingSprite {
   image: SkImage | null;
   /** Verankerungspunkt [x,y] in 0..1 der Master-Leinwand (Fußpunkt = Kachelmitte). */
   anchor: [number, number];
+  /** Bewegte Teile des Einzelbilds (Fahnen, Fackeln, Glanz); null = keine. */
+  effects: BuildingEffects | null;
 }
 
 function anchorOf(type: string): [number, number] {
   const a = manifest.buildings?.[type]?.anchor;
   return Array.isArray(a) && a.length === 2 ? [a[0]!, a[1]!] : [0.5, 1.0];
+}
+
+/** Einmal gelesen → referenzstabil. Kaputte Einträge fallen weg (Gebäude ohne Bewegung). */
+let baseEffects: Record<string, BuildingEffects> | null = null;
+function baseEffectsTable(): Record<string, BuildingEffects> {
+  if (baseEffects) return baseEffects;
+  baseEffects = {};
+  for (const [type, fx] of Object.entries(manifest.building_effects ?? {})) {
+    const e = parseEffects(fx);
+    // Einzelbilder haben keine eigenen Ebenen-Bilder; Einträge mit Ebenen wären ein Fehler.
+    if (e && e.layers.length === 0) baseEffects[type] = { ...e, layers: [] };
+  }
+  return baseEffects;
 }
 
 export function useHumanBuildingSprites(): Record<string, BuildingSprite> {
@@ -77,24 +95,25 @@ export function useHumanBuildingSprites(): Record<string, BuildingSprite> {
   // Sprite fertig dekodiert (SkImage-Ref wechselt). So bleiben Objekt UND Anker-
   // Arrays über die vielen Frames konstant → React.memo(BuildingSprite) kann
   // unveränderte Gebäude überspringen (sonst wäre der Anker jeden Frame neu).
+  const fx = baseEffectsTable();
   return useMemo(
     () => ({
-      town_hall: { image: town_hall, anchor: anchorOf('town_hall') },
-      clan_castle: { image: clan_castle, anchor: anchorOf('clan_castle') },
-      barracks: { image: barracks, anchor: anchorOf('barracks') },
-      watchtower: { image: watchtower, anchor: anchorOf('watchtower') },
-      cannon: { image: cannon, anchor: anchorOf('cannon') },
-      wall: { image: wall, anchor: anchorOf('wall') },
-      gold_mine: { image: gold_mine, anchor: anchorOf('gold_mine') },
-      quarry: { image: quarry, anchor: anchorOf('quarry') },
-      lumber_camp: { image: lumber_camp, anchor: anchorOf('lumber_camp') },
-      storage_gold: { image: storage_gold, anchor: anchorOf('storage_gold') },
-      storage_stone: { image: storage_stone, anchor: anchorOf('storage_stone') },
-      storage_wood: { image: storage_wood, anchor: anchorOf('storage_wood') },
-      research_lab: { image: research_lab, anchor: anchorOf('research_lab') },
-      hero_hall: { image: hero_hall, anchor: anchorOf('hero_hall') },
+      town_hall: { image: town_hall, anchor: anchorOf('town_hall'), effects: fx['town_hall'] ?? null },
+      clan_castle: { image: clan_castle, anchor: anchorOf('clan_castle'), effects: fx['clan_castle'] ?? null },
+      barracks: { image: barracks, anchor: anchorOf('barracks'), effects: fx['barracks'] ?? null },
+      watchtower: { image: watchtower, anchor: anchorOf('watchtower'), effects: fx['watchtower'] ?? null },
+      cannon: { image: cannon, anchor: anchorOf('cannon'), effects: fx['cannon'] ?? null },
+      wall: { image: wall, anchor: anchorOf('wall'), effects: fx['wall'] ?? null },
+      gold_mine: { image: gold_mine, anchor: anchorOf('gold_mine'), effects: fx['gold_mine'] ?? null },
+      quarry: { image: quarry, anchor: anchorOf('quarry'), effects: fx['quarry'] ?? null },
+      lumber_camp: { image: lumber_camp, anchor: anchorOf('lumber_camp'), effects: fx['lumber_camp'] ?? null },
+      storage_gold: { image: storage_gold, anchor: anchorOf('storage_gold'), effects: fx['storage_gold'] ?? null },
+      storage_stone: { image: storage_stone, anchor: anchorOf('storage_stone'), effects: fx['storage_stone'] ?? null },
+      storage_wood: { image: storage_wood, anchor: anchorOf('storage_wood'), effects: fx['storage_wood'] ?? null },
+      research_lab: { image: research_lab, anchor: anchorOf('research_lab'), effects: fx['research_lab'] ?? null },
+      hero_hall: { image: hero_hall, anchor: anchorOf('hero_hall'), effects: fx['hero_hall'] ?? null },
     }),
-    [town_hall, clan_castle, barracks, watchtower, cannon, wall, gold_mine, quarry, lumber_camp, storage_gold, storage_stone, storage_wood, research_lab, hero_hall],
+    [town_hall, clan_castle, barracks, watchtower, cannon, wall, gold_mine, quarry, lumber_camp, storage_gold, storage_stone, storage_wood, research_lab, hero_hall, fx],
   );
 }
 
@@ -332,7 +351,12 @@ function parseEffects(fx: ManifestEffects | undefined): EffectsEntry | null | un
     }
     lightning = { every: lt.every, color: lt.color, bolts };
   }
-  return { layers, glows, smoke, lightning, clocks, twinkles, orbits, parts, arcs };
+  const warps: BuildingEffects['warps'] = [];
+  for (const q of fx.warps ?? []) {
+    if (q.box?.length !== 4 || !isNum(...q.box, q.amp) || !CLOTHS.includes(q.cloth ?? '')) return undefined;
+    warps.push({ box: q.box as EffectWarp['box'], cloth: q.cloth as EffectWarp['cloth'], amp: q.amp!, flip: q.flip === true });
+  }
+  return { layers, glows, smoke, lightning, clocks, twinkles, orbits, parts, arcs, warps };
 }
 
 /** Manifest einmal lesen; Einträge ohne passende require()-Zeile fallen weg (→ Fallback). */

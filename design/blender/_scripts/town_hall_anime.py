@@ -47,6 +47,7 @@ LEVELS = [int(x) for x in (argv[0] if argv else "1").split(",")]
 OUT = argv[1] if len(argv) > 1 else os.path.dirname(os.path.abspath(__file__))
 RES = int(argv[2]) if len(argv) > 2 else 1024
 TAG = argv[3] if len(argv) > 3 else "v01"
+ONLY = argv[4] if len(argv) > 4 else ""    # nur Ebenen mit diesem Namensanfang neu rendern (Rest liegt schon in OUT)
 
 ORTHO = 10.7          # Bildbreite in Kacheln
 TZ = 3.42             # Bildmitte = Weltpunkt (0, 0, TZ) -> Bodenmitte bei y 0,7768
@@ -160,7 +161,9 @@ BASE_PAL = {
     "flag":    ("#2F64B8", (0.50, 0.55, 0.82), 0, False),
     "crystal": ("#86E9FF", (0.42, 0.66, 0.96), 1.0, False),
     "cloud":   ("#FFFFFF", (0.78, 0.84, 1.00), 0, False),
-    "leaf":    ("#6FAE4B", (0.55, 0.66, 0.80), 0, False),
+    "leaf":    ("#55A84A", (0.60, 0.72, 0.80), 0, False),
+    "leaf_l":  ("#9AD45C", (0.66, 0.78, 0.76), 0, False),
+    "leaf_d":  ("#2F7B47", (0.70, 0.78, 0.90), 0, False),
     "flower":  ("#F27A8A", (0.70, 0.55, 0.80), 0, False),
     "white":   ("#FBF8F2", (0.72, 0.72, 0.92), 0, False),
     "clockf":  ("#FFF6DE", (0.78, 0.74, 0.90), 0, False),
@@ -897,20 +900,34 @@ def _cut_below(ob, z):
 
 
 def bush(name, c, s=1.0, seed=0, flowers=None):
-    """Busch aus Kugeln (Cel-Schatten), optional mit Blueten zur Kamera hin."""
+    """Busch aus Blattbueschel-Kugeln in drei Gruentoenen (oben hell), optional mit fuenfblaettrigen Blueten."""
     FOOT.append((c[0] - 0.2 * s, c[0] + 0.2 * s, c[1] - 0.2 * s, c[1] + 0.2 * s))
     rnd = random.Random(seed)
-    pts = [(0, 0, 0.0, 1.0)] + [(rnd.uniform(-0.7, 0.7), rnd.uniform(-0.7, 0.7), rnd.uniform(-0.15, 0.2),
-                                 rnd.uniform(0.62, 0.82)) for _ in range(3)]
-    for i, (dx, dy, dz, rr) in enumerate(pts):
-        sphere(f"{name}{i}", (c[0] + dx * 0.15 * s, c[1] + dy * 0.15 * s, c[2] + 0.12 * s + dz * 0.1 * s),
-               0.16 * s * rr, "leaf", sz=0.85, seg=14, olw=OLW_S)
+    R = 0.155 * s
+    m0 = Vector((c[0], c[1], c[2] + 0.115 * s))
+    sphere(name + "_kern", m0, R, "leaf_d", sz=0.9, seg=16, olw=OLW_S)
+    n = 26
+    for i in range(n):                             # Sonnenblumen-Verteilung auf der Halbkugel
+        z = 1 - 1.25 * (i + 0.5) / n
+        a = i * 2.39996 + rnd.uniform(-0.25, 0.25)
+        q = math.sqrt(max(0.0, 1 - z * z))
+        d = Vector((q * math.cos(a), q * math.sin(a), z))
+        hell = z * 0.75 + d.dot(CAMD) * 0.35 + rnd.uniform(-0.12, 0.12)
+        sphere(f"{name}{i}", m0 + Vector((d.x * R, d.y * R, d.z * R * 0.9)), rnd.uniform(0.044, 0.062) * s,
+               "leaf_l" if hell > 0.62 else ("leaf" if hell > 0.12 else "leaf_d"), sz=0.9, seg=10, olw=OLW_S * 0.7,
+               shadow=False)
     if flowers:
         for k in range(5):
-            a = math.radians(45 + rnd.uniform(-75, 75))
-            sphere(f"{name}_bl{k}", (c[0] + math.cos(a) * 0.13 * s, c[1] + math.sin(a) * 0.13 * s,
-                                     c[2] + (0.2 + rnd.uniform(-0.04, 0.05)) * s),
-                   0.034 * s, flowers, seg=8, olw=None, shadow=False)
+            a = math.radians(45 + (k - 2) * 34 + rnd.uniform(-9, 9))
+            e = math.radians(rnd.uniform(18, 62))
+            d = Vector((math.cos(e) * math.cos(a), math.cos(e) * math.sin(a), math.sin(e)))
+            p = m0 + d * (R + 0.05 * s) + CAMD * 0.04
+            r = 0.026 * s
+            for j in range(5):
+                t = 2 * math.pi * j / 5 + k
+                cam_prism(f"{name}_bl{k}{j}", p, circle(r * 1.15 * math.cos(t), r * 1.15 * math.sin(t), r, 8), 0.01,
+                          flowers, olw=OLW_S * 0.6, shadow=False)
+            cam_prism(f"{name}_bm{k}", p + CAMD * 0.012, circle(0, 0, r * 0.75, 8), 0.01, "gold_l", olw=None, shadow=False)
 
 
 def woodpile(name, c, rz=0.0):
@@ -1268,9 +1285,9 @@ def sun_disc(name, c, R, m_disc="gold", m_ray="sun", spin=None):
 
 
 def crescent(name, c, R, m="moon"):
-    a = math.radians(40)
+    a = math.radians(58)                           # spitze, geschlossene Hoerner
     ex, ey = R * math.cos(a), R * math.sin(a)
-    cx_ = 0.25 * R
+    cx_ = 0.34 * R
     ri = math.hypot(ex - cx_, ey)
     outer = [(R * math.cos(t), R * math.sin(t)) for t in
              [a + (2 * math.pi - 2 * a) * i / 28 for i in range(29)]]
@@ -1278,7 +1295,7 @@ def crescent(name, c, R, m="moon"):
     b1 = math.atan2(ey, ex - cx_)
     inner = [(cx_ + ri * math.cos(t), ri * math.sin(t)) for t in
              [b0 + (b1 - b0) * i / 24 for i in range(1, 24)]]
-    cam_prism(name, c, outer + inner, 0.12, m, olw=OLW, fx=True)
+    cam_prism(name, c, outer + inner, 0.012, m, olw=OLW * 0.8, fx=True)   # duenn: Dicke waere an den Hoernern als Kante sichtbar
 
 
 def island(name, c, r=0.42, depth=0.55):
@@ -1674,7 +1691,7 @@ def level_7():
         dict(a="w0", b="stab", layer="gewitter0"), dict(a="w1", b="stab", layer="gewitter1"),
         dict(a="w0", b="turm-1", layer="gewitter0"), dict(a="w1", b="turm1", layer="gewitter1")])
     ARCS.append(dict(at=POINTS["stab"], r=0.34, color="#C9F6FF"))
-    PARTS.append(dict(at=Vector((kc[0], kc[1], cz - 0.95)) - TO_CAM * 0.2, w=2.9, h=1.9, n=16, period=0.9, kind="rain",
+    PARTS.append(dict(at=Vector((kc[0], kc[1], cz - 1.75)), w=2.9, h=3.5, n=22, period=1.15, kind="rain",
                       color="#BFD9FF"))
     banner_wall('y', y1, cx, zt - 0.12, w=0.32, h=0.62, m="roof", trim="steel", name="ban1")
     for k, y in enumerate((-0.78, 0.72)):
@@ -1853,7 +1870,11 @@ for L in LEVELS:
     add_auto_layers()
     add_outlines()
     stem = os.path.join(OUT, f"menschen_town-hall_l{L:02d}_{TAG}")
-    render(L, stem + ".png")
+    # Kamera auswerten, BEVOR Punkte projiziert werden (sonst erst beim ersten Rendern -> falsche Lage bei ONLY)
+    bpy.context.view_layer.update()
+    must(proj((0, 0, 1))[1] < proj((0, 0, 0))[1] - 0.01, f"L{L}: Kamera nicht ausgewertet, Punkte waeren falsch")
+    if not (ONLY and os.path.exists(stem + ".png")):
+        render(L, stem + ".png")
     meta = dict(level=L, res=RES, frame_display_width=484, anchor=[0.5, 0.7768], layers=[],
                 glows=[dict(at=proj(g["at"]), r=g["r"], color=g["color"]) for g in GLOWS],
                 smoke=[proj(p_) for p_ in SMOKE], points={k: proj(v) for k, v in POINTS.items()},
@@ -1868,7 +1889,9 @@ for L in LEVELS:
                 arcs=[dict(at=proj(q["at"]), r=q["r"], color=q["color"]) for q in ARCS])
     for fxd in FX:
         lp = f"{stem}_fx_{fxd['name']}.png"
-        if not render(L, lp, fxd):
+        if ONLY and os.path.exists(lp) and not fxd["name"].startswith(ONLY):
+            pass                                   # Bild vom letzten Lauf bleibt gueltig
+        elif not render(L, lp, fxd):
             os.remove(lp)
             continue
         mo = dict(fxd["motion"])

@@ -17,6 +17,109 @@
     "research_lab":  { "file": "research_lab.png",   "anchor": [0.5005, 0.8809] },
     "hero_hall":     { "file": "hero_hall.png",      "anchor": [0.4991, 0.8809] }
   },
+  "_building_effects_note": "Bewegung fuer die alten Einzelbilder: warps = Bereich des Bilds, den der Stoff-Shader verformt (flip = Mast rechts); Punkte in 0..1 der Leinwand, Radien in Weltpixeln.",
+  "building_effects": {
+    "barracks": {
+      "warps": [
+        {"cloth": "flag", "box": [0.4152, 0.5156, 0.4464, 0.5597], "amp": 1.5, "flip": true}
+      ],
+      "glows": [
+        {"at": [0.4941, 0.755], "r": 9, "color": "#FFC05A"},
+        {"at": [0.6238, 0.6893], "r": 9, "color": "#FFC05A"}
+      ]
+    },
+    "hero_hall": {
+      "warps": [
+        {"cloth": "flag", "box": [0.5758, 0.6852, 0.5912, 0.7109], "amp": 1.4, "flip": true},
+        {"cloth": "flag", "box": [0.5988, 0.697, 0.615, 0.7281], "amp": 1.4, "flip": true}
+      ],
+      "glows": [
+        {"at": [0.4348, 0.8184], "r": 13, "color": "#FFC05A"},
+        {"at": [0.5302, 0.8162], "r": 13, "color": "#FFC05A"}
+      ],
+      "twinkles": [
+        {"at": [0.5021, 0.698], "r": 6, "color": "#FFFFFF"}
+      ],
+      "parts": [
+        {"at": [0.4348, 0.7861], "w": 8, "h": 22, "n": 4, "period": 1.5, "kind": "ember", "color": "#FF9A3C"},
+        {"at": [0.5302, 0.784], "w": 8, "h": 22, "n": 4, "period": 1.5, "kind": "ember", "color": "#FF9A3C"}
+      ]
+    },
+    "research_lab": {
+      "warps": [
+        {"cloth": "flag", "box": [0.537, 0.6627, 0.5532, 0.6938], "amp": 1.4, "flip": true}
+      ],
+      "glows": [
+        {"at": [0.5056, 0.7779], "r": 9, "color": "#FFC05A"},
+        {"at": [0.5397, 0.7604], "r": 9, "color": "#FFC05A"}
+      ],
+      "twinkles": [
+        {"at": [0.4673, 0.6869], "r": 6, "color": "#FFFFFF"}
+      ],
+      "parts": [
+        {"at": [0.4806, 0.6339], "w": 16, "h": 34, "n": 5, "period": 3.0, "kind": "mote", "color": "#FFE27A"}
+      ]
+    },
+    "watchtower": {
+      "warps": [
+        {"cloth": "flag", "box": [0.4665, 0.4316, 0.4962, 0.4745], "amp": 1.6, "flip": true}
+      ],
+      "twinkles": [
+        {"at": [0.5511, 0.5535], "r": 5, "color": "#FFFFFF"}
+      ]
+    },
+    "clan_castle": {
+      "glows": [
+        {"at": [0.5624, 0.7748], "r": 11, "color": "#FFC05A"},
+        {"at": [0.5096, 0.8009], "r": 11, "color": "#FFC05A"}
+      ],
+      "twinkles": [
+        {"at": [0.4983, 0.6392], "r": 6, "color": "#FFF1B0"},
+        {"at": [0.5691, 0.6736], "r": 6, "color": "#FFF1B0"},
+        {"at": [0.4027, 0.6872], "r": 6, "color": "#FFF1B0"},
+        {"at": [0.473, 0.7229], "r": 6, "color": "#FFF1B0"}
+      ]
+    },
+    "cannon": {
+      "glows": [
+        {"at": [0.4812, 0.8641], "r": 9, "color": "#FFC05A"}
+      ],
+      "twinkles": [
+        {"at": [0.5414, 0.7594], "r": 5, "color": "#FFFFFF"}
+      ],
+      "parts": [
+        {"at": [0.4812, 0.8396], "w": 6, "h": 16, "n": 3, "period": 1.3, "kind": "ember", "color": "#FF9A3C"}
+      ]
+    },
+    "storage_gold": {
+      "glows": [
+        {"at": [0.4303, 0.839], "r": 8, "color": "#FFC05A"}
+      ],
+      "twinkles": [
+        {"at": [0.4627, 0.7195], "r": 8, "color": "#FFFFFF"},
+        {"at": [0.5383, 0.6937], "r": 6, "color": "#FFF1B0"},
+        {"at": [0.5575, 0.8456], "r": 6, "color": "#FFF1B0"},
+        {"at": [0.4953, 0.8656], "r": 5, "color": "#FFF1B0"}
+      ]
+    },
+    "gold_mine": {
+      "glows": [
+        {"at": [0.6182, 0.7461], "r": 10, "color": "#FFC05A"}
+      ],
+      "twinkles": [
+        {"at": [0.5583, 0.6338], "r": 6, "color": "#FFF1B0"},
+        {"at": [0.4697, 0.6848], "r": 6, "color": "#FFF1B0"},
+        {"at": [0.5903, 0.6967], "r": 5, "color": "#FFF1B0"},
+        {"at": [0.5221, 0.8081], "r": 6, "color": "#FFF1B0"},
+        {"at": [0.6498, 0.7889], "r": 6, "color": "#FFF1B0"}
+      ]
+    },
+    "lumber_camp": {
+      "warps": [
+        {"cloth": "bush", "box": [0.2871, 0.6983, 0.3565, 0.7837], "amp": 1.6}
+      ]
+    }
+  },
   "_building_levels_note": "Pro-Level-Sprites des Rathauses, selbst in Blender gebaut (design/blender/_scripts/town_hall_anime.py, Anime-Look wie die Einheiten), Themen nach der Vorlage town_hall_anime_manifest_v02. Level = Stufe (town_hall max_level 10 in game-config). Alle Stufen: 512er Leinwand, gleicher Massstab (Kamera ORTHO 10,7 Kacheln), anchor = Bodenmitte [0.5, 0.7768], weil der Renderer auf die GRUNDRISSMITTE ankert (footprintCenter). display_width = Anzeigebreite in Weltpixeln bei Zoom 1 (64-px-Kachel) und ersetzt buildingDisplayWidth * BUILDING_DISPLAY_SCALE (kein 1,22-Faktor). Hoehenbudget je Stufe 4,0 + (Stufe-1) * 0,42 Kacheln (Nutzerwunsch 2026-12-22: ab Stufe 5 war die Vorlage zu gross). content_box = opake Bildflaeche [l, t, r, b] in 0..1 fuer Kamera-Klemmung und Culling. Fehlt ein Level, gilt der Eintrag unter buildings (alter Render) als Fallback.",
   "building_levels": {
     "town_hall": {
@@ -26,8 +129,8 @@
             {"file": "town_hall_l01_fx_glocke_x_v03.png", "box": [0.4388, 0.2165, 0.5087, 0.2975], "z": "front", "period": 1.1, "swing": 13.0, "ring": 9.0, "pivot": [0.4771, 0.2244]},
             {"file": "town_hall_l01_fx_glocke_y_v03.png", "box": [0.5315, 0.2165, 0.5944, 0.2975], "z": "front", "period": 1.1, "swing": 13.0, "ring": 9.0, "pivot": [0.5629, 0.2244]},
             {"file": "town_hall_l01_fx_fahne_tuch_v03.png", "box": [0.514, 0.0229, 0.6993, 0.125], "z": "front", "cloth": "flag", "amp": 3.2066666666666666},
-            {"file": "town_hall_l01_fx_busch0_v03.png", "box": [0.5909, 0.7588, 0.6993, 0.8521], "z": "front", "cloth": "bush", "amp": 1.3},
-            {"file": "town_hall_l01_fx_busch1_v03.png", "box": [0.8392, 0.6356, 0.9476, 0.7254], "z": "front", "cloth": "bush", "amp": 1.3},
+            {"file": "town_hall_l01_fx_busch0_v03.png", "box": [0.5839, 0.7518, 0.7028, 0.8556], "z": "front", "cloth": "bush", "amp": 1.3},
+            {"file": "town_hall_l01_fx_busch1_v03.png", "box": [0.8322, 0.6303, 0.9493, 0.7306], "z": "front", "cloth": "bush", "amp": 1.3},
             {"file": "town_hall_l01_fx_licht_a_v03.png", "box": [0.0699, 0.463, 0.7535, 0.7658], "z": "front", "kind": "light", "windows": [[0.2134, 0.5448, 35.4], [0.1189, 0.5585, 17.7], [0.6916, 0.6886, 29.5]], "warm": true},
             {"file": "town_hall_l01_fx_licht_b_v03.png", "box": [0.3969, 0.412, 0.7815, 0.7553], "z": "front", "kind": "light", "windows": [[0.7214, 0.4693, 21.6], [0.4545, 0.6655, 35.4]], "warm": true}
           ],
@@ -40,8 +143,8 @@
         "effects": {
           "layers": [
             {"file": "town_hall_l02_fx_fahne_tuch_v03.png", "box": [0.2339, 0.0202, 0.4136, 0.112], "z": "front", "cloth": "flag", "amp": 3.2066666666666666},
-            {"file": "town_hall_l02_fx_busch0_v03.png", "box": [0.3932, 0.818, 0.4966, 0.8974], "z": "front", "cloth": "bush", "amp": 1.3},
-            {"file": "town_hall_l02_fx_busch1_v03.png", "box": [0.8407, 0.6734, 0.9458, 0.7481], "z": "front", "cloth": "bush", "amp": 1.3},
+            {"file": "town_hall_l02_fx_busch0_v03.png", "box": [0.3831, 0.8134, 0.5, 0.9005], "z": "front", "cloth": "bush", "amp": 1.3},
+            {"file": "town_hall_l02_fx_busch1_v03.png", "box": [0.8373, 0.6687, 0.9475, 0.7527], "z": "front", "cloth": "bush", "amp": 1.3},
             {"file": "town_hall_l02_fx_licht_a_v03.png", "box": [0.1729, 0.4401, 0.7949, 0.7589], "z": "front", "kind": "light", "windows": [[0.3318, 0.5462, 55.1], [0.2289, 0.645, 23.6], [0.7373, 0.6893, 29.5]], "warm": true},
             {"file": "town_hall_l02_fx_licht_b_v03.png", "box": [0.1288, 0.4635, 0.7508, 0.8274], "z": "front", "kind": "light", "windows": [[0.1747, 0.5238, 27.5], [0.6898, 0.5919, 31.5], [0.4629, 0.6393, 29.5], [0.4629, 0.7579, 29.5]], "warm": true}
           ],
@@ -55,9 +158,9 @@
         "effects": {
           "layers": [
             {"file": "town_hall_l03_fx_ban3_v03.png", "box": [0.6188, 0.6067, 0.7079, 0.7675], "z": "front", "cloth": "banner", "amp": 1.7},
-            {"file": "town_hall_l03_fx_busch0_v03.png", "box": [0.3647, 0.8129, 0.4604, 0.8845], "z": "front", "cloth": "bush", "amp": 1.3},
-            {"file": "town_hall_l03_fx_busch1_v03.png", "box": [0.1667, 0.7295, 0.264, 0.7968], "z": "front", "cloth": "bush", "amp": 1.3},
-            {"file": "town_hall_l03_fx_busch2_v03.png", "box": [0.6073, 0.7895, 0.7046, 0.8596], "z": "front", "cloth": "bush", "amp": 1.3},
+            {"file": "town_hall_l03_fx_busch0_v03.png", "box": [0.3564, 0.8085, 0.4637, 0.8874], "z": "front", "cloth": "bush", "amp": 1.3},
+            {"file": "town_hall_l03_fx_busch1_v03.png", "box": [0.1634, 0.7251, 0.2657, 0.8026], "z": "front", "cloth": "bush", "amp": 1.3},
+            {"file": "town_hall_l03_fx_busch2_v03.png", "box": [0.599, 0.7836, 0.7079, 0.8626], "z": "front", "cloth": "bush", "amp": 1.3},
             {"file": "town_hall_l03_fx_licht_a_v03.png", "box": [0.2046, 0.3202, 0.901, 0.7266], "z": "front", "kind": "light", "windows": [[0.564, 0.3816, 31.5], [0.8534, 0.5821, 19.7], [0.2493, 0.6367, 37.4], [0.7438, 0.6488, 37.4]], "warm": true},
             {"file": "town_hall_l03_fx_licht_b_v03.png", "box": [0.1056, 0.5263, 0.797, 0.8012], "z": "front", "kind": "light", "windows": [[0.1466, 0.5705, 19.7], [0.7616, 0.584, 17.7], [0.5893, 0.7185, 37.4], [0.4456, 0.7249, 37.4]], "warm": true},
             {"file": "town_hall_l03_fx_glanz_v03.png", "box": [0.1551, -0.0132, 0.8515, 0.8202], "z": "front", "kind": "shine"}
@@ -76,8 +179,8 @@
             {"file": "town_hall_l04_fx_ban1_v03.png", "box": [0.584, 0.6199, 0.6688, 0.7643], "z": "front", "cloth": "banner", "amp": 1.7},
             {"file": "town_hall_l04_fx_fahne1_tuch_v03.png", "box": [0.124, 0.6035, 0.2637, 0.6771], "z": "front", "cloth": "flag", "amp": 2.5133333333333336},
             {"file": "town_hall_l04_fx_fahne2_tuch_v03.png", "box": [0.8446, 0.5804, 0.9843, 0.6553], "z": "front", "cloth": "flag", "amp": 2.5133333333333336},
-            {"file": "town_hall_l04_fx_busch0_v03.png", "box": [0.3595, 0.7984, 0.4474, 0.861], "z": "front", "cloth": "bush", "amp": 1.3},
-            {"file": "town_hall_l04_fx_busch1_v03.png", "box": [0.5526, 0.7698, 0.6452, 0.8351], "z": "front", "cloth": "bush", "amp": 1.3},
+            {"file": "town_hall_l04_fx_busch0_v03.png", "box": [0.3516, 0.7943, 0.4505, 0.8638], "z": "front", "cloth": "bush", "amp": 1.3},
+            {"file": "town_hall_l04_fx_busch1_v03.png", "box": [0.5495, 0.767, 0.6468, 0.8379], "z": "front", "cloth": "bush", "amp": 1.3},
             {"file": "town_hall_l04_fx_licht_a_v03.png", "box": [0.1837, 0.1894, 0.8022, 0.7139], "z": "front", "kind": "light", "windows": [[0.4644, 0.263, 127.8], [0.7569, 0.3834, 17.7], [0.3681, 0.515, 35.4], [0.2198, 0.5722, 9.8], [0.7163, 0.5773, 9.8], [0.2254, 0.6434, 33.4], [0.7059, 0.6478, 33.4]], "warm": false},
             {"file": "town_hall_l04_fx_licht_b_v03.png", "box": [0.0973, 0.3392, 0.8446, 0.7902], "z": "front", "kind": "light", "windows": [[0.179, 0.3823, 17.7], [0.5613, 0.515, 35.4], [0.1328, 0.5825, 17.7], [0.8032, 0.5864, 19.7], [0.5416, 0.7197, 33.4], [0.4119, 0.7239, 33.4]], "warm": false},
             {"file": "town_hall_l04_fx_glanz_v03.png", "box": [0.0942, 0.549, 0.8917, 0.7507], "z": "front", "kind": "shine"},
@@ -101,8 +204,8 @@
             {"file": "town_hall_l05_fx_ban2_v03.png", "box": [0.5881, 0.6268, 0.6693, 0.7664], "z": "front", "cloth": "banner", "amp": 1.7},
             {"file": "town_hall_l05_fx_fahne1_tuch_v03.png", "box": [0.1326, 0.6094, 0.2543, 0.6805], "z": "front", "cloth": "flag", "amp": 2.426666666666667},
             {"file": "town_hall_l05_fx_fahne2_tuch_v03.png", "box": [0.8487, 0.5933, 0.9844, 0.6658], "z": "front", "cloth": "flag", "amp": 2.426666666666667},
-            {"file": "town_hall_l05_fx_busch0_v03.png", "box": [0.3869, 0.8121, 0.4727, 0.8738], "z": "front", "cloth": "bush", "amp": 1.3},
-            {"file": "town_hall_l05_fx_busch1_v03.png", "box": [0.4743, 0.8121, 0.5663, 0.8765], "z": "front", "cloth": "bush", "amp": 1.3},
+            {"file": "town_hall_l05_fx_busch0_v03.png", "box": [0.3791, 0.8081, 0.4758, 0.8765], "z": "front", "cloth": "bush", "amp": 1.3},
+            {"file": "town_hall_l05_fx_busch1_v03.png", "box": [0.4727, 0.8081, 0.5679, 0.8779], "z": "front", "cloth": "bush", "amp": 1.3},
             {"file": "town_hall_l05_fx_licht_a_v03.png", "box": [0.0936, 0.3128, 0.7551, 0.796], "z": "front", "kind": "light", "windows": [[0.3997, 0.374, 37.4], [0.5426, 0.374, 37.4], [0.1296, 0.5865, 19.7], [0.7145, 0.5758, 11.8], [0.2351, 0.6608, 35.4], [0.3968, 0.7305, 35.4]], "warm": true},
             {"file": "town_hall_l05_fx_licht_b_v03.png", "box": [0.1934, 0.4389, 0.8549, 0.796], "z": "front", "kind": "light", "windows": [[0.3984, 0.4797, 19.7], [0.5426, 0.4891, 27.5], [0.8114, 0.5892, 21.6], [0.2246, 0.5758, 7.9], [0.7045, 0.6617, 35.4], [0.5455, 0.7305, 35.4]], "warm": true},
             {"file": "town_hall_l05_fx_glanz_v03.png", "box": [-0.0125, -0.0094, 0.961, 1.0054], "z": "front", "kind": "shine"}
@@ -117,8 +220,8 @@
         "effects": {
           "layers": [
             {"file": "town_hall_l06_fx_ban1_v03.png", "box": [0.6164, 0.6562, 0.7082, 0.7892], "z": "front", "cloth": "banner", "amp": 1.7},
-            {"file": "town_hall_l06_fx_busch0_v03.png", "box": [0.4082, 0.8243, 0.4984, 0.8821], "z": "front", "cloth": "bush", "amp": 1.3},
-            {"file": "town_hall_l06_fx_busch1_v03.png", "box": [0.5, 0.8243, 0.5967, 0.8846], "z": "front", "cloth": "bush", "amp": 1.3},
+            {"file": "town_hall_l06_fx_busch0_v03.png", "box": [0.4, 0.8206, 0.5016, 0.8846], "z": "front", "cloth": "bush", "amp": 1.3},
+            {"file": "town_hall_l06_fx_busch1_v03.png", "box": [0.4984, 0.8206, 0.5984, 0.8858], "z": "front", "cloth": "bush", "amp": 1.3},
             {"file": "town_hall_l06_fx_licht_a_v03.png", "box": [0.1885, 0.3639, 0.5705, 0.8118], "z": "front", "kind": "light", "windows": [[0.4967, 0.4404, 49.2], [0.4148, 0.5533, 7.9], [0.2452, 0.686, 33.4], [0.4238, 0.7523, 33.4]], "warm": false},
             {"file": "town_hall_l06_fx_licht_b_v03.png", "box": [0.3738, 0.527, 0.7984, 0.8118], "z": "front", "kind": "light", "windows": [[0.582, 0.5602, 17.7], [0.7453, 0.6857, 33.4], [0.5721, 0.7517, 33.4], [0.415, 0.7483, 15.7]], "warm": false},
             {"file": "town_hall_l06_fx_glanz_v03.png", "box": [-0.0115, 0.4141, 1.0115, 1.005], "z": "front", "kind": "shine"},
@@ -154,7 +257,7 @@
           "lightning": {"every": 3.4, "color": "#C9F6FF", "bolts": [{"a": [0.4057, 0.1196], "b": [0.5, 0.0867], "layer": 4}, {"a": [0.5943, 0.1053], "b": [0.5, 0.0867], "layer": 5}, {"a": [0.4057, 0.1196], "b": [0.1878, 0.4452], "layer": 4}, {"a": [0.5943, 0.1053], "b": [0.8122, 0.4452], "layer": 5}]},
           "twinkles": [{"at": [0.1878, 0.4486], "r": 5.9, "color": "#FFFFFF"}, {"at": [0.8122, 0.4486], "r": 5.9, "color": "#FFFFFF"}],
           "parts": [
-            {"at": [0.5, 0.2105], "w": 131.2, "h": 85.9, "n": 16, "period": 0.9, "kind": "rain", "color": "#BFD9FF"}
+            {"at": [0.5, 0.319], "w": 131.2, "h": 158.3, "n": 22, "period": 1.15, "kind": "rain", "color": "#BFD9FF"}
           ],
           "arcs": [{"at": [0.5, 0.0867], "r": 15.4, "color": "#C9F6FF"}]
         }
@@ -165,8 +268,8 @@
             {"file": "town_hall_l08_fx_ban1_v03.png", "box": [0.5832, 0.7071, 0.6703, 0.8188], "z": "front", "cloth": "banner", "amp": 1.7},
             {"file": "town_hall_l08_fx_fahne2_tuch_v03.png", "box": [0.846, 0.6754, 0.9844, 0.7334], "z": "front", "cloth": "flag", "amp": 2.5133333333333336},
             {"file": "town_hall_l08_fx_fahne_tuch_v03.png", "box": [0.1322, 0.6934, 0.2535, 0.7503], "z": "front", "cloth": "flag", "amp": 2.5133333333333336},
-            {"file": "town_hall_l08_fx_busch0_v03.png", "box": [0.3857, 0.8525, 0.4712, 0.9009], "z": "front", "cloth": "bush", "amp": 1.3},
-            {"file": "town_hall_l08_fx_busch1_v03.png", "box": [0.4728, 0.8525, 0.5645, 0.9031], "z": "front", "cloth": "bush", "amp": 1.3},
+            {"file": "town_hall_l08_fx_busch0_v03.png", "box": [0.3779, 0.8493, 0.4743, 0.9031], "z": "front", "cloth": "bush", "amp": 1.3},
+            {"file": "town_hall_l08_fx_busch1_v03.png", "box": [0.4712, 0.8493, 0.5661, 0.9041], "z": "front", "cloth": "bush", "amp": 1.3},
             {"file": "town_hall_l08_fx_licht_a_v03.png", "box": [0.1089, 0.5279, 0.7621, 0.843], "z": "front", "kind": "light", "windows": [[0.3796, 0.5746, 35.4], [0.1434, 0.6652, 17.7], [0.7278, 0.6691, 13.8], [0.2335, 0.7337, 35.4], [0.3992, 0.7899, 35.4]], "warm": true},
             {"file": "town_hall_l08_fx_licht_b_v03.png", "box": [0.1835, 0.5279, 0.8367, 0.843], "z": "front", "kind": "light", "windows": [[0.5599, 0.5747, 35.4], [0.796, 0.6652, 17.7], [0.2115, 0.6691, 13.8], [0.7031, 0.7344, 35.4], [0.541, 0.7892, 35.4]], "warm": true},
             {"file": "town_hall_l08_fx_glanz_v03.png", "box": [-0.0124, 0.1423, 0.958, 1.0042], "z": "front", "kind": "shine"},
@@ -179,26 +282,26 @@
           ]
         }
       },
-      "9": { "file": "town_hall_l09_v03.png", "theme": "Kosmos", "anchor": [0.5, 0.8307], "display_width": 229.9, "content_box": [0.0099, 0.0071, 0.9901, 0.9934],
+      "9": { "file": "town_hall_l09_v03.png", "theme": "Kosmos", "anchor": [0.5, 0.83], "display_width": 229.9, "content_box": [0.0099, 0.0071, 0.9901, 0.9934],
         "effects": {
           "layers": [
-            {"file": "town_hall_l09_fx_ban1_v03.png", "box": [0.6168, 0.6982, 0.7089, 0.815], "z": "front", "cloth": "banner", "amp": 1.7},
-            {"file": "town_hall_l09_fx_busch0_v03.png", "box": [0.4079, 0.8458, 0.4984, 0.8965], "z": "front", "cloth": "bush", "amp": 1.3},
-            {"file": "town_hall_l09_fx_busch1_v03.png", "box": [0.5, 0.8458, 0.597, 0.8987], "z": "front", "cloth": "bush", "amp": 1.3},
-            {"file": "town_hall_l09_fx_licht_a_v03.png", "box": [0.1086, 0.4857, 0.8026, 0.8359], "z": "front", "kind": "light", "windows": [[0.3918, 0.5371, 35.4], [0.1475, 0.6568, 19.7], [0.7599, 0.652, 15.7], [0.2445, 0.7232, 35.4], [0.4248, 0.7838, 33.4]], "warm": false},
-            {"file": "town_hall_l09_fx_licht_b_v03.png", "box": [0.1974, 0.4857, 0.8914, 0.8359], "z": "front", "kind": "light", "windows": [[0.6016, 0.5371, 35.4], [0.2331, 0.6501, 13.8], [0.846, 0.6568, 19.7], [0.7464, 0.7227, 35.4], [0.5725, 0.7821, 33.4], [0.4148, 0.7773, 15.7]], "warm": false},
-            {"file": "town_hall_l09_fx_glanz_v03.png", "box": [-0.0132, 0.1894, 1.0132, 1.0044], "z": "front", "kind": "shine"},
-            {"file": "town_hall_l09_fx_planet_v03.png", "box": [0.3799, 0.1189, 0.6201, 0.2775], "z": "front", "move": [0, -3], "period": 4.6, "phase": 0.0},
-            {"file": "town_hall_l09_fx_mond_v03.png", "box": [0.5724, 0.0121, 0.8043, 0.174], "z": "back", "move": [0, -4], "period": 6.0, "phase": 0.5}
+            {"file": "town_hall_l09_fx_ban1_v03.png", "box": [0.6168, 0.6969, 0.7089, 0.8142], "z": "front", "cloth": "banner", "amp": 1.7},
+            {"file": "town_hall_l09_fx_busch0_v03.png", "box": [0.3997, 0.8418, 0.5016, 0.8982], "z": "front", "cloth": "bush", "amp": 1.3},
+            {"file": "town_hall_l09_fx_busch1_v03.png", "box": [0.4984, 0.8418, 0.5987, 0.8993], "z": "front", "cloth": "bush", "amp": 1.3},
+            {"file": "town_hall_l09_fx_licht_a_v03.png", "box": [0.1086, 0.4834, 0.8026, 0.8352], "z": "front", "kind": "light", "windows": [[0.3918, 0.535, 35.4], [0.1475, 0.6553, 19.7], [0.7599, 0.6504, 15.7], [0.2445, 0.722, 35.4], [0.4248, 0.7828, 33.4]], "warm": false},
+            {"file": "town_hall_l09_fx_licht_b_v03.png", "box": [0.1974, 0.4834, 0.8914, 0.8352], "z": "front", "kind": "light", "windows": [[0.6016, 0.535, 35.4], [0.2331, 0.6485, 13.8], [0.846, 0.6553, 19.7], [0.7464, 0.7214, 35.4], [0.5725, 0.7812, 33.4], [0.4148, 0.7763, 15.7]], "warm": false},
+            {"file": "town_hall_l09_fx_glanz_v03.png", "box": [-0.0132, 0.1858, 1.0132, 1.0044], "z": "front", "kind": "shine"},
+            {"file": "town_hall_l09_fx_planet_v03.png", "box": [0.3799, 0.115, 0.6201, 0.2743], "z": "front", "move": [0, -3], "period": 4.6, "phase": 0.0},
+            {"file": "town_hall_l09_fx_mond_v03.png", "box": [0.574, 0.0122, 0.778, 0.1659], "z": "back", "move": [0, -4], "period": 6.0, "phase": 0.5}
           ],
-          "glows": [{"at": [0.2259, 0.7164], "r": 9.0, "color": "#8DEBFF"}, {"at": [0.4124, 0.7788], "r": 9.0, "color": "#8DEBFF"}, {"at": [0.1939, 0.4404], "r": 11.8, "color": "#FFF0B8"}, {"at": [0.8061, 0.4404], "r": 11.8, "color": "#FFF0B8"}],
-          "twinkles": [{"at": [0.385, 0.3897], "r": 5.9, "color": "#FFF6D0"}, {"at": [0.5244, 0.3969], "r": 5.9, "color": "#FFF6D0"}, {"at": [0.627, 0.3679], "r": 5.9, "color": "#FFF6D0"}, {"at": [0.2049, 0.1755], "r": 7.7, "color": "#FFF6D0"}, {"at": [0.2836, 0.1014], "r": 5.4, "color": "#FFF6D0"}, {"at": [0.1557, 0.2497], "r": 5.4, "color": "#FFF6D0"}, {"at": [0.8443, 0.2383], "r": 7.2, "color": "#FFF6D0"}, {"at": [0.6417, 0.1276], "r": 5.0, "color": "#FFF6D0"}],
+          "glows": [{"at": [0.2259, 0.7152], "r": 9.0, "color": "#8DEBFF"}, {"at": [0.4124, 0.7778], "r": 9.0, "color": "#8DEBFF"}, {"at": [0.1939, 0.4379], "r": 11.8, "color": "#FFF0B8"}, {"at": [0.8061, 0.4379], "r": 11.8, "color": "#FFF0B8"}],
+          "twinkles": [{"at": [0.385, 0.387], "r": 5.9, "color": "#FFF6D0"}, {"at": [0.5244, 0.3943], "r": 5.9, "color": "#FFF6D0"}, {"at": [0.627, 0.3651], "r": 5.9, "color": "#FFF6D0"}, {"at": [0.2049, 0.1719], "r": 7.7, "color": "#FFF6D0"}, {"at": [0.2836, 0.0974], "r": 5.4, "color": "#FFF6D0"}, {"at": [0.1557, 0.2464], "r": 5.4, "color": "#FFF6D0"}, {"at": [0.8443, 0.2349], "r": 7.2, "color": "#FFF6D0"}, {"at": [0.6417, 0.1238], "r": 5.0, "color": "#FFF6D0"}],
           "orbits": [
-            {"c": [0.5, 0.1984], "u": [35.28, 0.0], "v": [0.0, 7.22], "du": 0.0, "dv": 0.716, "n": 1, "period": 6.5, "r": 5.4, "color": "#FFE9A6", "kind": "ball"},
-            {"c": [0.5, 0.1984], "u": [45.23, 0.0], "v": [0.0, -32.1], "du": 0.0, "dv": -0.629, "n": 3, "period": 9.0, "r": 4.5, "color": "#BFE3FF", "kind": "star"}
+            {"c": [0.5, 0.1948], "u": [35.28, 0.0], "v": [0.0, 7.22], "du": 0.0, "dv": 0.716, "n": 1, "period": 6.5, "r": 5.4, "color": "#FFE9A6", "kind": "ball"},
+            {"c": [0.5, 0.1948], "u": [45.23, 0.0], "v": [0.0, -32.1], "du": 0.0, "dv": -0.629, "n": 3, "period": 9.0, "r": 4.5, "color": "#BFE3FF", "kind": "star"}
           ],
           "parts": [
-            {"at": [0.5, 0.2212], "w": 162.8, "h": 63.3, "n": 1, "period": 7.5, "kind": "meteor", "color": "#EAF6FF"}
+            {"at": [0.5, 0.2177], "w": 162.8, "h": 63.3, "n": 1, "period": 7.5, "kind": "meteor", "color": "#EAF6FF"}
           ]
         }
       },
@@ -208,8 +311,8 @@
             {"file": "town_hall_l10_fx_ban1_v03.png", "box": [0.6031, 0.6872, 0.6892, 0.8056], "z": "front", "cloth": "banner", "amp": 1.7},
             {"file": "town_hall_l10_fx_fahne1_tuch_v03.png", "box": [0.18, 0.6804, 0.2938, 0.7408], "z": "front", "cloth": "flag", "amp": 2.426666666666667},
             {"file": "town_hall_l10_fx_fahne2_tuch_v03.png", "box": [0.8046, 0.6804, 0.9369, 0.7408], "z": "front", "cloth": "flag", "amp": 2.426666666666667},
-            {"file": "town_hall_l10_fx_busch0_v03.png", "box": [0.3708, 0.8223, 0.4569, 0.8749], "z": "front", "cloth": "bush", "amp": 1.3},
-            {"file": "town_hall_l10_fx_busch1_v03.png", "box": [0.5431, 0.8235, 0.6338, 0.876], "z": "front", "cloth": "bush", "amp": 1.3},
+            {"file": "town_hall_l10_fx_busch0_v03.png", "box": [0.3631, 0.8201, 0.4585, 0.8771], "z": "front", "cloth": "bush", "amp": 1.3},
+            {"file": "town_hall_l10_fx_busch1_v03.png", "box": [0.54, 0.8201, 0.6354, 0.8782], "z": "front", "cloth": "bush", "amp": 1.3},
             {"file": "town_hall_l10_fx_licht_a_v03.png", "box": [0.1415, 0.5095, 0.7646, 0.8257], "z": "front", "kind": "light", "windows": [[0.4085, 0.5584, 33.4], [0.1772, 0.6517, 19.7], [0.7249, 0.6444, 13.8], [0.2707, 0.7138, 35.4], [0.4306, 0.7717, 35.4]], "warm": false},
             {"file": "town_hall_l10_fx_licht_b_v03.png", "box": [0.2354, 0.5095, 0.8585, 0.8257], "z": "front", "kind": "light", "windows": [[0.5853, 0.5584, 33.4], [0.2659, 0.6444, 13.8], [0.8167, 0.6517, 19.7], [0.7204, 0.7144, 35.4], [0.5639, 0.771, 35.4]], "warm": false},
             {"file": "town_hall_l10_fx_glanz_v03.png", "box": [0.02, -0.0078, 0.98, 1.0034], "z": "front", "kind": "shine"},

@@ -456,7 +456,7 @@ export function VillageCanvas({
                 image={lvSprite?.image ?? buildingSprites[b.building_type]?.image ?? null}
                 imageAnchor={lvSprite?.anchor ?? buildingSprites[b.building_type]?.anchor}
                 imageDisplayWidth={lvSprite?.displayWidth}
-                imageEffects={lvSprite?.effects}
+                imageEffects={lvSprite ? lvSprite.effects : buildingSprites[b.building_type]?.effects}
                 imageRingRadius={lvSprite?.ringRadius}
               />
             );
