@@ -72,6 +72,7 @@ export function buildingDisplayWidth(masterWidthPx: number = SPRITE_MASTER_CANVA
  * Footprint, Anker-Verhältnis und Master-PNG bleiben unberührt. Die Hierarchie
  * ist damit rein optisch, in-App und jederzeit reversibel (kein Neu-Render).
  * 1.0 bzw. fehlender Eintrag = unverändert.
+ * Keine Struktur darf größer als das Rathaus sein (ART_STYLE.md 2.7) → tools/size_check.py.
  *
  * hero_hall & research_lab fehlen bewusst: ihre Zielgröße kommt später beim
  * Neu-Render (Gebäude-Aufwärmung), nicht per In-App-Upscale. wall bleibt bei 1.0.
@@ -89,7 +90,7 @@ export const BUILDING_DISPLAY_SCALE: Record<string, number> = {
   storage_stone: 0.91,
   clan_castle: 0.99,
   cannon: 0.84,
-  watchtower: 1.04,
+  watchtower: 0.72, // vorher 1.04: war höher als das Rathaus Stufe 1–4
 };
 
 /** Anzeige-Skalierungsfaktor für einen Gebäudetyp (Default 1.0, fehlt = unverändert). */

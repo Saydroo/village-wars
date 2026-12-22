@@ -1,6 +1,6 @@
 # ART_STYLE.md – Verbindlicher Art-Style für Village-Wars
 
-> Oberste Instanz für alle Charakter- und Einheiten-Grafiken. Bei Konflikt mit
+> Oberste Instanz für alle Grafiken: Einheiten, Gebäude, Mauern und sonstige Strukturen. Bei Konflikt mit
 > einem Skript, Prompt oder einer Checkliste gewinnt diese Datei.
 
 ## 1. Ziel-Look
@@ -53,6 +53,33 @@ Referenz: Milizionär v09 und Bogenschütze v12.
 - Transparenter Hintergrund, Figur füllt 85 bis 90 % der Bildhöhe.
 - Beide Füße auf einer Bodenlinie. Kein Bodenschatten im Sprite (macht die Engine).
 - Kein Text und keine Level-Zahlen im Bild (gehören in die UI).
+
+### 2.7 Größe: Das Rathaus ist immer das größte
+- Keine Struktur (Gebäude, Mauer, Deko …) ist größer als das Rathaus derselben Stufe:
+  weder in Höhe noch Breite noch Grundfläche, Fahnen und schwebende Teile zählen mit.
+- Prüfung vor jeder Abnahme: `python tools/size_check.py`.
+
+### 2.8 Stufen-Themen: Alles richtet sich nach dem Rathaus
+Jede Struktur und jede Einheit der Stufe N übernimmt das Thema der Rathausstufe N:
+den Farbton und mindestens ein Motiv, das zu ihrer Funktion passt (Stufe 7 z. B.
+Blitzspulen an der Kanone, Mauer aus dunklem Schiefer, Funken am Bogen).
+
+| Stufe | Thema     | Farbton                             | Motive                                   |
+|-------|-----------|-------------------------------------|------------------------------------------|
+| 1     | Holz      | warmes Holz, cremefarbener Putz     | Fachwerk, Schindeln, Laterne             |
+| 2     | Stein     | heller Naturstein, Holz             | Steinsockel, Uhr, Kaminrauch             |
+| 3     | Metall    | Naturstein, Stahlgrau               | Stahlbeschläge, Spitzhelme               |
+| 4     | Magie     | Naturstein, Türkis #8DEBFF          | schwebende Kristalle, Zauberring         |
+| 5     | Legendär  | Weiß #ECE8E1, Gold                  | Krone, Goldkanten, Banner                |
+| 6     | Himmel    | Marmor #F4F2F8, Gold, Himmelblau    | Wolken, schwebende Inseln                |
+| 7     | Sturm     | Schiefer #8E97B5, Nachtblau #24448E | Gewitterwolke, Regen, Blitze             |
+| 8     | Sonne     | Sandstein #F3E3C4, Gold             | Sonnenscheibe, Strahlen, Zwiebelkuppel   |
+| 9     | Kosmos    | Flieder #ECE7F6, Violett #4B3FA8    | Sterne, Mond, Planetenringe              |
+| 10    | Göttlich  | Marmor, Gold, Eiskristall #BFF4FF   | Flügel, Heiligenschein, Kristallkrone    |
+
+- Vorbild: `design/blender/buildings/town_hall_anime/menschen_town-hall_stufen_v03.png`.
+- Die Fraktionsfarbe bleibt nach 2.2 die größte Fläche der Einheiten; das Thema
+  bestimmt ihren Ton, die Nebenfarben und die Akzente.
 
 ## 3. Fraktionsfarben
 
