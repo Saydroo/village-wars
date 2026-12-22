@@ -1,6 +1,9 @@
-"""Rathaus-Stufen (v02+) aus den 2560er-Renders von town_hall_anime.py fuer die App aufbereiten.
+"""Gebaeude-Stufen aus den 2560er-Renders von town_hall_anime.py / gebaeude_anime.py fuer die App aufbereiten.
 
-  python design/blender/_scripts/town_hall_export.py <render_dir> <tag>
+  python design/blender/_scripts/town_hall_export.py <render_dir> <tag> [stufen] [--typ=storage_gold] [--entwurf]
+
+Ohne --typ das Rathaus. --entwurf schreibt nur Design-Master und Uebersichtsbogen (nichts in der App) und
+vergleicht die Groesse mit dem Rathaus derselben Stufe (ART_STYLE 2.7).
 
 Je Stufe liest es <render_dir>/menschen_town-hall_lNN_<tag>.png (+ _fx_<ebene>.png, + .json) und
 - verkleinert alles auf 1280 px (vormultipliziertes Alpha, keine hellen Raender),
@@ -28,7 +31,12 @@ from PIL import Image, ImageDraw, ImageFilter, ImageFont
 
 ROOT = os.path.abspath(os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..", ".."))
 APP_DIR = os.path.join(ROOT, "apps", "mobile", "src", "assets", "factions", "humans", "buildings")
-DESIGN_DIR = os.path.join(ROOT, "design", "blender", "buildings", "town_hall_anime")
+OPT = [a for a in sys.argv[1:] if a.startswith("--")]
+ARGS = [a for a in sys.argv[1:] if not a.startswith("--")]
+TYP = next((a[6:] for a in OPT if a.startswith("--typ=")), "town_hall")
+ENTWURF = "--entwurf" in OPT
+SLUG = TYP.replace("_", "-")
+DESIGN_DIR = os.path.join(ROOT, "design", "blender", "buildings", TYP + "_anime")
 MANIFEST = os.path.join(ROOT, "apps", "mobile", "src", "assets", "factions", "humans", "manifest.json")
 
 OUT_RES = 1280            # App-Leinwand (volle Kamera-Flaeche)
@@ -134,7 +142,7 @@ def windows_of(im):
 
 
 def export_level(src, tag, L):
-    stem = os.path.join(src, f"menschen_town-hall_l{L:02d}_{tag}")
+    stem = os.path.join(src, f"menschen_{SLUG}_l{L:02d}_{tag}")
     meta = json.load(open(stem + ".json", encoding="utf-8"))
     base = load_small(stem + ".png")
     layers = []
@@ -165,8 +173,9 @@ def export_level(src, tag, L):
     def npt(fr):  # Bildkoordinate 0..1 der vollen Leinwand -> 0..1 des Zuschnitts
         return [nx(fr[0] * OUT_RES), ny(fr[1] * OUT_RES)]
 
-    name = f"town_hall_l{L:02d}_{tag}.png"
-    base.crop((X0, Y0, X1, Y1)).save(os.path.join(APP_DIR, name), optimize=True)
+    name = f"{TYP}_l{L:02d}_{tag}.png"
+    if not ENTWURF:
+        base.crop((X0, Y0, X1, Y1)).save(os.path.join(APP_DIR, name), optimize=True)
     files = [name]
     fx_layers = []
     for ly, im, bb in layers:
@@ -179,11 +188,12 @@ def export_level(src, tag, L):
             out = lighten(im, 0.62)
         elif kind == "shine":
             out = Image.merge("RGBA", (*[Image.new("L", im.size, 255)] * 3, im.getchannel("A")))
-        fname = f"town_hall_l{L:02d}_fx_{ly['name']}_{tag}.png"
+        fname = f"{TYP}_l{L:02d}_fx_{ly['name']}_{tag}.png"
         out = out.crop((lx0, ly0, lx1, ly1))
         if kind:
             out = half(out)
-        out.save(os.path.join(APP_DIR, fname), optimize=True)
+        if not ENTWURF:
+            out.save(os.path.join(APP_DIR, fname), optimize=True)
         files.append(fname)
         e = {"file": fname, "box": [nx(lx0), ny(ly0), nx(lx1), ny(ly1)], "z": ly["z"]}
         for k in ("move", "period", "phase", "spin", "swing", "ring", "cloth", "amp", "kind"):
@@ -240,14 +250,17 @@ def export_level(src, tag, L):
     for ly, im, bb in layers:
         if ly["z"] != "back" and not ly.get("kind"):
             rest.alpha_composite(im)
-    d = ImageDraw.Draw(rest)                       # Uhrzeiger zeichnet sonst die App (hier 10:10)
-    for k in meta.get("clocks", []):
-        for turn, ln, wd in ((10.17 / 12, 0.62, 9), (10 / 60, 0.95, 6)):
+    for k in meta.get("clocks", []):               # Uhrzeiger zeichnet sonst die App (hier 10:10); doppelt gross -> glatt
+        rk = math.hypot(*k["v"]) * OUT_RES         # Zeigerlaenge = Massstab fuer die Strichstaerke
+        big = Image.new("RGBA", (rest.width * 2, rest.height * 2), (0, 0, 0, 0))
+        d = ImageDraw.Draw(big)
+        for turn, ln, wd in ((10.17 / 12, 0.62, 0.36), (10 / 60, 0.95, 0.24)):
             t = 2 * math.pi * turn
-            p = [(k["c"][i] + (k["u"][i] * math.sin(t) + k["v"][i] * math.cos(t)) * ln) * OUT_RES for i in (0, 1)]
-            d.line([k["c"][0] * OUT_RES, k["c"][1] * OUT_RES, *p], fill=(59, 43, 36, 255), width=wd)
+            p = [(k["c"][i] + (k["u"][i] * math.sin(t) + k["v"][i] * math.cos(t)) * ln) * OUT_RES * 2 for i in (0, 1)]
+            d.line([k["c"][0] * OUT_RES * 2, k["c"][1] * OUT_RES * 2, *p], fill=(59, 43, 36, 255), width=max(5, round(rk * wd * 2)))
+        rest.alpha_composite(big.convert("RGBa").resize(rest.size, Image.LANCZOS).convert("RGBA"))
     rest = rest.crop((X0, Y0, X1, Y1))
-    rest.save(os.path.join(DESIGN_DIR, f"menschen_town-hall_l{L:02d}_{tag}.png"), optimize=True)
+    rest.save(os.path.join(DESIGN_DIR, f"menschen_{SLUG}_l{L:02d}_{tag}.png"), optimize=True)
     return entry, files, rest
 
 
@@ -294,26 +307,54 @@ def write_manifest(entries):
 
 
 def sheet(rests, tag):
-    h = 640
-    tiles = [r.resize((max(1, round(r.width * h / r.height)), h), Image.LANCZOS) for r in rests]
-    W = sum(t.width for t in tiles) + 20 * (len(tiles) + 1)
-    out = Image.new("RGBA", (W, h + 90), (236, 228, 205, 255))
+    """Uebersichtsbogen: Rathaus in einer Reihe, Gebaeude mit 8 Stufen in zwei Reihen (gemeinsamer Massstab)."""
+    n = len(rests) if TYP == "town_hall" else 4
+    k = None if TYP == "town_hall" else 640 / max(r.height for r in rests)
+    tiles = [r.resize((max(1, round(r.width * (k or 640 / r.height))), round(r.height * k) if k else 640), Image.LANCZOS) for r in rests]
+    rows = [tiles[i:i + n] for i in range(0, len(tiles), n)]
+    cw = max(t.width for t in tiles) if k else 0
+    W = max(sum(max(t.width, cw) for t in row) + 20 * (len(row) + 1) for row in rows)
+    heights = [max(t.height for t in row) + 90 for row in rows]
+    out = Image.new("RGBA", (W, sum(heights)), (236, 228, 205, 255))
     try:
         font = ImageFont.truetype("C:/Windows/Fonts/segoeuib.ttf", 34)
     except OSError:
         font = ImageFont.load_default()
     d = ImageDraw.Draw(out)
-    x = 20
-    for L, t in enumerate(tiles, start=1):
-        out.alpha_composite(t, (x, 20))
-        d.text((x + t.width / 2, h + 50), f"Stufe {L} · {THEMES[L]}", fill=(60, 50, 40, 255), font=font, anchor="mm")
-        x += t.width + 20
-    out.save(os.path.join(DESIGN_DIR, f"menschen_town-hall_stufen_{tag}.png"), optimize=True)
+    y, L = 0, 1
+    for row, hh in zip(rows, heights):
+        x = 20
+        for t in row:
+            w = max(t.width, cw)
+            out.alpha_composite(t, (x + (w - t.width) // 2, y + 20 + hh - 90 - t.height))
+            d.text((x + w / 2, y + hh - 40), f"Stufe {L} · {THEMES[L]}", fill=(60, 50, 40, 255), font=font, anchor="mm")
+            x += w + 20
+            L += 1
+        y += hh
+    out.save(os.path.join(DESIGN_DIR, f"menschen_{SLUG}_stufen_{tag}.png"), optimize=True)
+
+
+def compare_size(entries):
+    """ART_STYLE 2.7: sichtbare Groesse (px bei Zoom 1, inkl. Bewegung) gegen das Rathaus derselben Stufe."""
+    hall = json.load(open(MANIFEST, encoding="utf-8"))["building_levels"]["town_hall"]
+
+    def size(e):
+        c = e["content_box"]
+        im = Image.open(os.path.join(DESIGN_DIR, e["master"]) if "master" in e else os.path.join(APP_DIR, e["file"]))
+        return (c[2] - c[0]) * e["display_width"], (c[3] - c[1]) * e["display_width"] * im.height / im.width
+    bad = 0
+    for L, e in sorted(entries.items()):
+        (w, h), (W, H) = size(e), size(hall[str(L)])
+        bad += w >= W or h >= H
+        print(f"[{'ZU GROSS' if w >= W or h >= H else 'OK'}] {TYP} Stufe {L}: {w:.0f} x {h:.0f} px, Rathaus {W:.0f} x {H:.0f} px")
+    return bad
 
 
 def main():
-    src, tag = sys.argv[1], sys.argv[2]
-    levels = [int(x) for x in sys.argv[3].split(",")] if len(sys.argv) > 3 else list(range(1, 11))
+    src, tag = ARGS[0], ARGS[1]
+    alle = list(range(1, 11 if TYP == "town_hall" else 9))
+    levels = [int(x) for x in ARGS[2].split(",")] if len(ARGS) > 2 else alle
+    os.makedirs(DESIGN_DIR, exist_ok=True)
     entries, all_files, rests = {}, [], []
     for L in levels:
         e, files, rest = export_level(src, tag, L)
@@ -321,9 +362,14 @@ def main():
         all_files += files
         rests.append(rest)
         print(f"L{L}: {e['file']}  Anzeige {e['display_width']} px  Ebenen {len(e.get('effects', {}).get('layers', []))}")
-    if levels == list(range(1, 11)):
-        write_manifest(entries)
+    if levels == alle:
         sheet(rests, tag)
+        if not ENTWURF:
+            write_manifest(entries)
+    if ENTWURF:
+        for L, e in entries.items():
+            e["master"] = f"menschen_{SLUG}_l{L:02d}_{tag}.png"
+        sys.exit(1 if compare_size(entries) else 0)
     print("APP-DATEIEN", " ".join(all_files))
 
 

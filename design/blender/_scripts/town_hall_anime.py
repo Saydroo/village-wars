@@ -42,7 +42,8 @@ from mathutils import Vector, Matrix, Euler
 sys.path.append(os.path.dirname(os.path.abspath(__file__)))
 import lib_iso
 
-argv = sys.argv[sys.argv.index("--") + 1:] if "--" in sys.argv else []
+# Als Modul importiert (gebaeude_anime.py) liefert das Skript nur die Bausteine; run() rendert.
+argv = sys.argv[sys.argv.index("--") + 1:] if __name__ == "__main__" and "--" in sys.argv else []
 LEVELS = [int(x) for x in (argv[0] if argv else "1").split(",")]
 OUT = argv[1] if len(argv) > 1 else os.path.dirname(os.path.abspath(__file__))
 RES = int(argv[2]) if len(argv) > 2 else 1024
@@ -347,6 +348,11 @@ def _uv_apply(bm, mode):
     lay = bm.loops.layers.uv.new("UVMap")
     bm.normal_update()
     Z = Vector((0, 0, 1))
+    if callable(mode):                    # eigene Abbildung: (Flaeche, Punkt) -> (u, v)
+        for f in bm.faces:
+            for l in f.loops:
+                l[lay].uv = mode(f, l.vert.co)
+        return
     kind = mode[0]
 
     def angles(f, cx, cy):
@@ -1857,49 +1863,57 @@ LEVEL_FN = {1: level_1, 2: level_2, 3: level_3, 4: level_4, 5: level_5, 6: level
 
 # ---------------------------------------------------------------- Lauf
 import json
-os.makedirs(OUT, exist_ok=True)
-for L in LEVELS:
-    setup_scene()
-    if RES >= 2000:
-        bpy.context.scene.eevee.taa_render_samples = 32   # 2-fach verkleinert -> weiter glatt
-    PAL.clear(); PAL.update(BASE_PAL)
-    reset_registers()
-    CUR_H[0] = HMAX[L]
-    LEVEL_FN[L]()
-    check_budget(L)
-    add_auto_layers()
-    add_outlines()
-    stem = os.path.join(OUT, f"menschen_town-hall_l{L:02d}_{TAG}")
-    # Kamera auswerten, BEVOR Punkte projiziert werden (sonst erst beim ersten Rendern -> falsche Lage bei ONLY)
-    bpy.context.view_layer.update()
-    must(proj((0, 0, 1))[1] < proj((0, 0, 0))[1] - 0.01, f"L{L}: Kamera nicht ausgewertet, Punkte waeren falsch")
-    if not (ONLY and os.path.exists(stem + ".png")):
-        render(L, stem + ".png")
-    meta = dict(level=L, res=RES, frame_display_width=484, anchor=[0.5, 0.7768], layers=[],
-                glows=[dict(at=proj(g["at"]), r=g["r"], color=g["color"]) for g in GLOWS],
-                smoke=[proj(p_) for p_ in SMOKE], points={k: proj(v) for k, v in POINTS.items()},
-                lightning=None,
-                clocks=[dict(c=proj(k["c"]), u=projv(k["c"], k["u"]), v=projv(k["c"], k["v"])) for k in CLOCKS],
-                twinkles=[dict(at=proj(t["at"]), r=t["r"], color=t["color"]) for t in TWINKLES],
-                orbits=[dict(c=proj(o["c"]), u=projv(o["c"], o["u"]), v=projv(o["c"], o["v"]),
-                             du=round(Vector(o["u"]).dot(CAMD), 3), dv=round(Vector(o["v"]).dot(CAMD), 3),
-                             n=o["n"], period=o["period"], r=o["r"], color=o["color"], kind=o["kind"]) for o in ORBITS],
-                parts=[dict(at=proj(q["at"]), w=q["w"], h=q["h"], n=q["n"], period=q["period"], kind=q["kind"],
-                            color=q["color"]) for q in PARTS],
-                arcs=[dict(at=proj(q["at"]), r=q["r"], color=q["color"]) for q in ARCS])
-    for fxd in FX:
-        lp = f"{stem}_fx_{fxd['name']}.png"
-        if ONLY and os.path.exists(lp) and not fxd["name"].startswith(ONLY):
-            pass                                   # Bild vom letzten Lauf bleibt gueltig
-        elif not render(L, lp, fxd):
-            os.remove(lp)
-            continue
-        mo = dict(fxd["motion"])
-        if "pivot" in mo:
-            mo["pivot"] = proj(mo["pivot"])
-        meta["layers"].append(dict(name=fxd["name"], file=os.path.basename(lp), z="back" if fxd["z"] == "back" else "front", **mo))
-    if LIGHTNING:
-        meta["lightning"] = dict(LIGHTNING)
-    with open(stem + ".json", "w", encoding="utf-8") as fh:
-        json.dump(meta, fh, indent=1)
-    print("DONE", stem + ".png", "Ebenen:", [f["name"] for f in FX])
+
+
+def run(slug, level_fn, levels):
+  """Rendert die Stufen eines Gebaeudes: Grundbild, Effekt-Ebenen und <name>.json nach OUT."""
+  os.makedirs(OUT, exist_ok=True)
+  for L in levels:
+      setup_scene()
+      if RES >= 2000:
+          bpy.context.scene.eevee.taa_render_samples = 32   # 2-fach verkleinert -> weiter glatt
+      PAL.clear(); PAL.update(BASE_PAL)
+      reset_registers()
+      CUR_H[0] = HMAX[L]
+      level_fn[L]()
+      check_budget(L)
+      add_auto_layers()
+      add_outlines()
+      stem = os.path.join(OUT, f"menschen_{slug}_l{L:02d}_{TAG}")
+      # Kamera auswerten, BEVOR Punkte projiziert werden (sonst erst beim ersten Rendern -> falsche Lage bei ONLY)
+      bpy.context.view_layer.update()
+      must(proj((0, 0, 1))[1] < proj((0, 0, 0))[1] - 0.01, f"L{L}: Kamera nicht ausgewertet, Punkte waeren falsch")
+      if not (ONLY and os.path.exists(stem + ".png")):
+          render(L, stem + ".png")
+      meta = dict(level=L, res=RES, frame_display_width=484, anchor=[0.5, 0.7768], layers=[],
+                  glows=[dict(at=proj(g["at"]), r=g["r"], color=g["color"]) for g in GLOWS],
+                  smoke=[proj(p_) for p_ in SMOKE], points={k: proj(v) for k, v in POINTS.items()},
+                  lightning=None,
+                  clocks=[dict(c=proj(k["c"]), u=projv(k["c"], k["u"]), v=projv(k["c"], k["v"])) for k in CLOCKS],
+                  twinkles=[dict(at=proj(t["at"]), r=t["r"], color=t["color"]) for t in TWINKLES],
+                  orbits=[dict(c=proj(o["c"]), u=projv(o["c"], o["u"]), v=projv(o["c"], o["v"]),
+                               du=round(Vector(o["u"]).dot(CAMD), 3), dv=round(Vector(o["v"]).dot(CAMD), 3),
+                               n=o["n"], period=o["period"], r=o["r"], color=o["color"], kind=o["kind"]) for o in ORBITS],
+                  parts=[dict(at=proj(q["at"]), w=q["w"], h=q["h"], n=q["n"], period=q["period"], kind=q["kind"],
+                              color=q["color"]) for q in PARTS],
+                  arcs=[dict(at=proj(q["at"]), r=q["r"], color=q["color"]) for q in ARCS])
+      for fxd in FX:
+          lp = f"{stem}_fx_{fxd['name']}.png"
+          if ONLY and os.path.exists(lp) and not fxd["name"].startswith(ONLY):
+              pass                                   # Bild vom letzten Lauf bleibt gueltig
+          elif not render(L, lp, fxd):
+              os.remove(lp)
+              continue
+          mo = dict(fxd["motion"])
+          if "pivot" in mo:
+              mo["pivot"] = proj(mo["pivot"])
+          meta["layers"].append(dict(name=fxd["name"], file=os.path.basename(lp), z="back" if fxd["z"] == "back" else "front", **mo))
+      if LIGHTNING:
+          meta["lightning"] = dict(LIGHTNING)
+      with open(stem + ".json", "w", encoding="utf-8") as fh:
+          json.dump(meta, fh, indent=1)
+      print("DONE", stem + ".png", "Ebenen:", [f["name"] for f in FX])
+
+
+if __name__ == "__main__":
+    run("town-hall", LEVEL_FN, LEVELS)
