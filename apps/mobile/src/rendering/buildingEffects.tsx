@@ -1,15 +1,15 @@
 import React, { useContext, useMemo } from 'react';
 import {
   Group, Path, Circle, Line, Rect, RadialGradient, LinearGradient, BlurMask, ColorMatrix, Shader, ImageShader,
-  Image as SkiaImage, vec, rect, type SkImage, type SkPoint, type Transforms3d,
+  Image as SkiaImage, vec, rect, type SkImage, type SkPoint, type Transforms3d, type Uniforms,
 } from '@shopify/react-native-skia';
 import { useDerivedValue, type SharedValue } from 'react-native-reanimated';
 import { batched } from './uiValues';
 import { VillageAnimContext, sel, type AnimValues } from './villageAnim';
-import { clothEffect, shineEffect } from './shaders';
+import { clothEffect, shineEffect, sparkEffect, sparkSlots, sparkTurns, type SparkKind } from './shaders';
 import {
   ARC_N, MAX_BOLTS, MAX_BRANCHES, PUFFS, computeFx, windAt,
-  type EffectBolt, type EffectClock, type EffectFrame, type EffectOrbit, type EffectParts, type EffectSpot, type FxSpec, type Vec2,
+  type EffectBolt, type EffectClock, type EffectFrame, type EffectOrbit, type EffectParts, type EffectSpot, type FxSpec, type SparkSpec, type Vec2,
 } from './buildingFxMath';
 
 export type { EffectBolt, EffectClock, EffectFrame, EffectOrbit, EffectParts, EffectSpot, Vec2 } from './buildingFxMath';
@@ -179,8 +179,9 @@ function renderLayers(fx: BuildingEffects, f: EffectFrame, v: V, z: 'back' | 'fr
     const img = <SkiaImage image={l.image} x={b.x} y={b.y} width={b.w} height={b.h} fit="fill" />;
     if (l.kind === 'light') {
       const color = l.warm ? '#ffb84d' : '#6fe6ff';
+      const moves = !!(l.move || l.spin || l.swing); // Fenster in festen Mauern: keine Bewegung abfragen
       out.push(
-        <Group key={`L${i}`} transform={sel<Transforms3d>(v, `L${i}`)} origin={pv}>
+        <Group key={`L${i}`} transform={moves ? sel<Transforms3d>(v, `L${i}`) : undefined} origin={pv}>
           <Group opacity={sel<number>(v, `L${i}a`)}>{img}</Group>
           <Group opacity={sel<number>(v, `L${i}g`)} blendMode="screen">
             {(l.windows ?? []).map(([wx, wy, r], k) => {
@@ -248,23 +249,48 @@ function starPath(r: number): string {
   return `M 0 ${-r} Q ${q * 0.6} ${-q * 0.6} ${r} 0 Q ${q * 0.6} ${q * 0.6} 0 ${r} Q ${-q * 0.6} ${q * 0.6} ${-r} 0 Q ${-q * 0.6} ${-q * 0.6} 0 ${-r} Z`;
 }
 
-function renderTwinkles(spots: EffectSpot[], f: EffectFrame, v: V): React.ReactElement[] {
-  return spots.map((s, i) => {
-    const c = vec(f.ix + s.at[0] * f.w, f.iy + s.at[1] * f.h);
-    return (
-      <Group key={`T${i}`} opacity={sel<number>(v, `T${i}a`)} transform={[{ translateX: c.x }, { translateY: c.y }]}>
-        <Circle cx={0} cy={0} r={s.r * 1.1}>
-          <RadialGradient c={vec(0, 0)} r={s.r * 1.1} colors={[`${s.color}99`, `${s.color}00`]} />
-        </Circle>
-        <Group transform={sel<Transforms3d>(v, `T${i}`)}>
-          <Path path={starPath(s.r * 1.35)} color="#ffffff" />
-        </Group>
-      </Group>
-    );
-  });
+// ---------------------------------------------------------------------------
+// Teilchengruppen: ein Shader je Gruppe (shaders.ts, sparkEffect).
+// ---------------------------------------------------------------------------
+
+/** '#rrggbb' → [r, g, b] in 0..1. */
+function rgb(hex: string): number[] {
+  return [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16) / 255);
 }
 
-const FEATHER = 'M 0 -7 Q 3.4 -3 1.6 3 L 0.4 6.5 L -0.4 6.5 L -1.6 3 Q -3.4 -3 0 -7 Z';
+function sparkSpec(kind: SparkKind, n: number, fixed: SparkSpec['fixed']): SparkSpec {
+  return { slots: sparkSlots(n), turns: sparkTurns(kind), fixed };
+}
+
+function twinkleSpec(spots: EffectSpot[]): SparkSpec {
+  const q = spots.flatMap((s) => [...rgb(s.color), s.r]);
+  const spec = sparkSpec('twinkle', spots.length, {});
+  while (q.length < spec.slots * 4) q.push(0);
+  return { ...spec, fixed: { u_q: q } };
+}
+
+/** So weit reichen Teilchen über ihre Fläche hinaus (Pendeln + eigener Radius). */
+const PART_MARGIN: Partial<Record<EffectParts['kind'], number>> = { ember: 7, mote: 11, star: 7, rain: 17, feather: 19 };
+
+function renderSpark(key: string, v: V, kind: SparkKind, n: number, x: number, y: number, w: number, h: number): React.ReactElement | null {
+  const source = sparkEffect(kind, sparkSlots(n));
+  if (!source) return null;
+  return (
+    <Rect key={key} x={x} y={y} width={w} height={h}>
+      <Shader source={source} uniforms={sel<Uniforms>(v, key)} />
+    </Rect>
+  );
+}
+
+function renderTwinkles(spots: EffectSpot[], f: EffectFrame, v: V): React.ReactElement | null {
+  if (spots.length === 0) return null;
+  const m = Math.max(...spots.map((s) => s.r)) * 1.8;
+  const xs = spots.map((s) => f.ix + s.at[0] * f.w);
+  const ys = spots.map((s) => f.iy + s.at[1] * f.h);
+  const x = Math.min(...xs) - m;
+  const y = Math.min(...ys) - m;
+  return renderSpark('T', v, 'twinkle', spots.length, x, y, Math.max(...xs) + m - x, Math.max(...ys) + m - y);
+}
 
 function orbitShape(q: EffectOrbit): React.ReactElement {
   const r = q.r;
@@ -292,16 +318,23 @@ function orbitShape(q: EffectOrbit): React.ReactElement {
           <Circle cx={0} cy={0} r={r * 1.5}>
             <RadialGradient c={vec(0, 0)} r={r * 1.5} colors={[`${q.color}aa`, `${q.color}00`]} />
           </Circle>
-          {q.kind === 'star' ? <Path path={starPath(r)} color="#ffffff" /> : <Circle cx={0} cy={0} r={r * 0.5} color="#ffffff" />}
+          <Circle cx={0} cy={0} r={r * 0.5} color="#ffffff" />
         </>
       );
   }
 }
 
 /** Kreisende Lichter, Sterne, Vögel: `side` b = Anteil hinter dem Gebäude, f = davor. */
-function renderOrbits(orbits: EffectOrbit[], v: V, side: 'b' | 'f'): React.ReactElement[] {
+function renderOrbits(orbits: EffectOrbit[], f: EffectFrame, v: V, side: 'b' | 'f'): React.ReactElement[] {
   const out: React.ReactElement[] = [];
   orbits.forEach((q, i) => {
+    if (q.kind === 'star') {
+      const rx = Math.hypot(q.u[0], q.v[0]) + q.r * 2;
+      const ry = Math.hypot(q.u[1], q.v[1]) + q.r * 2;
+      const el = renderSpark(`O${i}${side}`, v, 'orbit', q.n, f.ix + q.c[0] * f.w - rx, f.iy + q.c[1] * f.h - ry, 2 * rx, 2 * ry);
+      if (el) out.push(el);
+      return;
+    }
     for (let k = 0; k < q.n; k++) {
       const id = `O${i}_${k}`;
       out.push(
@@ -314,54 +347,34 @@ function renderOrbits(orbits: EffectOrbit[], v: V, side: 'b' | 'f'): React.React
   return out;
 }
 
-function partShape(q: EffectParts): React.ReactElement {
-  switch (q.kind) {
-    case 'ember':
-      return (
-        <>
-          <Circle cx={0} cy={0} r={3.4} color={`${q.color}55`} />
-          <Circle cx={0} cy={0} r={1.5} color="#ffe2a0" />
-        </>
-      );
-    case 'mote':
-      return (
-        <Circle cx={0} cy={0} r={4.2}>
-          <RadialGradient c={vec(0, 0)} r={4.2} colors={['#ffffff', `${q.color}bb`, `${q.color}00`]} positions={[0, 0.3, 1]} />
-        </Circle>
-      );
-    case 'star':
-      return <Path path={starPath(6)} color={q.color} />;
-    case 'rain':
-      return <Line p1={vec(1.5, -5)} p2={vec(-0.5, 5)} strokeWidth={1.3} strokeCap="round" color={q.color} />;
-    case 'feather':
-      return (
-        <>
-          <Path path={FEATHER} style="stroke" strokeWidth={1.4} strokeJoin="round" color="#8fa6cc" />
-          <Path path={FEATHER} color={q.color} />
-        </>
-      );
-    case 'meteor':
-      return (
-        <>
-          <Line p1={vec(0, 0)} p2={vec(34, -15)} strokeWidth={2.4} strokeCap="round">
-            <LinearGradient start={vec(0, 0)} end={vec(34, -15)} colors={['#ffffff', `${q.color}99`, `${q.color}00`]} />
-          </Line>
-          <Path path={starPath(5.5)} color="#ffffff" />
-        </>
-      );
-  }
+/** Sternschnuppe: Schweif + Stern (einzeln, deshalb eigener Zeichenknoten). */
+function meteorShape(color: string): React.ReactElement {
+  return (
+    <>
+      <Line p1={vec(0, 0)} p2={vec(34, -15)} strokeWidth={2.4} strokeCap="round">
+        <LinearGradient start={vec(0, 0)} end={vec(34, -15)} colors={['#ffffff', `${color}99`, `${color}00`]} />
+      </Line>
+      <Path path={starPath(5.5)} color="#ffffff" />
+    </>
+  );
 }
 
 /** Regen und Sternschnuppen liegen hinter den vorderen Ebenen, der Rest ganz vorn. */
-function renderParts(parts: EffectParts[], v: V, kinds: EffectParts['kind'][]): React.ReactElement[] {
+function renderParts(parts: EffectParts[], f: EffectFrame, v: V, kinds: EffectParts['kind'][]): React.ReactElement[] {
   const out: React.ReactElement[] = [];
   parts.forEach((q, i) => {
     if (!kinds.includes(q.kind)) return;
+    if (q.kind !== 'meteor') {
+      const m = PART_MARGIN[q.kind]!;
+      const el = renderSpark(`P${i}`, v, q.kind, q.n, f.ix + q.at[0] * f.w - q.w / 2 - m, f.iy + q.at[1] * f.h - q.h / 2 - m, q.w + 2 * m, q.h + 2 * m);
+      if (el) out.push(el);
+      return;
+    }
     for (let k = 0; k < q.n; k++) {
       const id = `P${i}_${k}`;
       out.push(
         <Group key={id} opacity={sel<number>(v, `${id}a`)} transform={sel<Transforms3d>(v, id)}>
-          {partShape(q)}
+          {meteorShape(q.color)}
         </Group>,
       );
     }
@@ -467,9 +480,12 @@ export function BuildingFxImage({ fx, frame, image, still }: FxImageProps): Reac
       smoke: fx.smoke,
       every: fx.lightning?.every ?? 0,
       bolts: fx.lightning?.bolts.map((b) => ({ a: b.a, b: b.b, layer: b.layer })) ?? [],
-      twinkleCount: fx.twinkles.length,
+      twinkles: fx.twinkles.map((s) => s.at),
+      twinkleSpark: twinkleSpec(fx.twinkles),
       orbits: fx.orbits,
+      orbitSparks: fx.orbits.map((q) => (q.kind === 'star' ? sparkSpec('orbit', q.n, { u_col: rgb(q.color), u_size: q.r }) : null)),
       parts: fx.parts,
+      partSparks: fx.parts.map((q) => (q.kind === 'meteor' ? null : sparkSpec(q.kind, q.n, { u_col: rgb(q.color) }))),
       arcs: fx.arcs,
       clocks: fx.clocks,
       tz: new Date().getTimezoneOffset(),
@@ -487,8 +503,8 @@ export function BuildingFxImage({ fx, frame, image, still }: FxImageProps): Reac
   const litable = useMemo(() => new Set((fx.lightning?.bolts ?? []).map((b) => b.layer)), [fx]);
   return (
     <Group>
-      {clock && renderParts(fx.parts, v, ['meteor'])}
-      {clock && renderOrbits(fx.orbits, v, 'b')}
+      {clock && renderParts(fx.parts, frame, v, ['meteor'])}
+      {clock && renderOrbits(fx.orbits, frame, v, 'b')}
       {renderLayers(fx, frame, v, 'back', litable, clock)}
       {clock && clothEffect && warps.length > 0 ? (
         <>
@@ -507,13 +523,13 @@ export function BuildingFxImage({ fx, frame, image, still }: FxImageProps): Reac
         </Group>
       )}
       {renderClocks(fx.clocks, frame, v, clock !== undefined)}
-      {clock && renderParts(fx.parts, v, ['rain'])}
+      {clock && renderParts(fx.parts, frame, v, ['rain'])}
       {renderLayers(fx, frame, v, 'front', litable, clock)}
       {renderGlows(fx.glows, frame, v)}
       {clock && renderSmoke(fx.smoke, v)}
-      {clock && renderOrbits(fx.orbits, v, 'f')}
+      {clock && renderOrbits(fx.orbits, frame, v, 'f')}
       {clock && renderArcs(fx.arcs, v)}
-      {clock && renderParts(fx.parts, v, ['ember', 'mote', 'star', 'feather'])}
+      {clock && renderParts(fx.parts, frame, v, ['ember', 'mote', 'star', 'feather'])}
       {clock && renderTwinkles(fx.twinkles, frame, v)}
       {clock && fx.lightning && renderLightning(fx.lightning.color, v)}
     </Group>

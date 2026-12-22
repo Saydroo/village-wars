@@ -4,8 +4,6 @@ import {
   MATERIAL_COLORS,
   TILE_HEIGHT,
   TILE_WIDTH,
-  buildingDisplayWidth,
-  buildingDisplayScale,
   lerpColor,
   tierProgress,
   hasGoldAccents,
@@ -14,7 +12,8 @@ import {
   type IdleConfig,
 } from '@village-wars/shared';
 import { materialEffect, MAT } from './shaders';
-import { BuildingFxImage, type BuildingEffects } from './buildingEffects';
+import { BuildingFxImage } from './buildingEffects';
+import type { LevelBuildingSprite } from './humanBuildingAssets';
 import { useDerivedValue, type SharedValue } from 'react-native-reanimated';
 import { VillageAnimContext, sel, type AnimProp, type AnimValues } from './villageAnim';
 
@@ -65,20 +64,8 @@ export interface BuildingSpriteProps {
   skin?: { primary?: string; accent?: string };
   /** Fraktion des Gebäude-Besitzers → fraktionseigener Baustil (z.B. Menschen: blaue Dächer, Grassockel). */
   faction?: string;
-  /** Ausgeschnittenes Bild-Sprite (z.B. Menschen-Gebäude aus der Vorlage). Hat Vorrang vor der Vektorgrafik. */
-  image?: SkImage | null;
-  /** Anker [x,y] in 0..1 der Master-Leinwand (Fußpunkt = Kachelmitte), aus der manifest.json. */
-  imageAnchor?: [number, number];
-  /**
-   * Feste Anzeigebreite des Bildes in Weltpixeln (Zoom 1), z.B. aus den Pro-Level-
-   * Einträgen des Manifests. Gesetzt → ersetzt buildingDisplayWidth × Typ-Faktor
-   * komplett (der alte town_hall-Faktor 1,22 wirkt dann NICHT zusätzlich).
-   */
-  imageDisplayWidth?: number;
-  /** Bewegte Ebenen, Blitz, Rauch, Lampenschein eines Level-Sprites (buildingEffects.tsx). */
-  imageEffects?: BuildingEffects | null;
-  /** Auswahlring-Radius in Weltpixeln (Level-Sprites: folgt dem Grundriss, nicht dem Bildzuschnitt). */
-  imageRingRadius?: number;
+  /** Stufenbild mit Anker, Größe und bewegten Ebenen (humanBuildingAssets.ts). Hat Vorrang vor der Vektorgrafik. */
+  sprite?: LevelBuildingSprite | null;
 }
 
 type P = [number, number];
@@ -436,8 +423,7 @@ function door(g: BoxGeom, color: string): React.ReactElement {
 
 function BuildingSpriteImpl({
   type, level, maxLevel, cx, cy, selected, isUpgrading,
-  idle, reduceEffects = false, skin, faction, image,
-  imageAnchor, imageDisplayWidth, imageEffects, imageRingRadius,
+  idle, reduceEffects = false, skin, faction, sprite,
 }: BuildingSpriteProps): React.ReactElement {
   // Dorf: animierte Werte vom UI-Thread (VillageAnimContext); Kampf bzw.
   // „Effekte reduzieren": kein Kontext → feste Ruhewerte.
@@ -474,35 +460,22 @@ function BuildingSpriteImpl({
   // Sprites bleiben daher im Ruhezustand fix bei Scale 1.0; die
   // EINMALIGE Pop-In-/Upgrade-Animation legt die Dorfkarte außen herum (popV).
   // Die Atmung (breathT) liegt als eigene animierte Group im Vektor-Rahmen.
-  const scale = image ? 1 : (TYPE_SCALE[type] ?? 1);
+  const scale = sprite ? 1 : (TYPE_SCALE[type] ?? 1);
   // Puls-abhängige Deckkräfte (Fenster, Auren, Upgrade-Ring) als animierte Props.
   const pv = (key: string) => sel<number>(av, key);
 
-  // --- BILD-SPRITE-Pfad (z.B. Menschen-Gebäude aus der Vorlage) ---
+  // --- BILD-SPRITE-Pfad (Stufenbilder der Menschen-Gebäude) ---
   // Hat Vorrang vor der Vektorgrafik; behält Auswahl/Upgrade bei.
-  if (image) {
-    const iw = image.width() || 1;
-    const ih = image.height() || 1;
-    // GEMEINSAMER WELTMASSSTAB: die Breite folgt aus den px/Welteinheit des
-    // Masters — dieselbe Rechnung, die auch die Einheiten benutzen (keine
-    // Tile-Faustformel). Danach eine BEWUSSTE Pro-Typ-Feinjustierung der
-    // Größenhierarchie (buildingDisplayScale, CoC-Style: Rathaus dominant,
-    // Lager/Verteidigung kompakt) — rein optisch, reversibel, Master unberührt.
-    // Pro-Level-Sprites bringen ihre Anzeigebreite selbst mit (Manifest) — dann
-    // gilt NUR diese, ohne Typ-Faktor.
-    const dispW = imageDisplayWidth ?? buildingDisplayWidth(iw) * buildingDisplayScale(type);
-    const dispH = dispW * (ih / iw);
-    // Anker aus dem Manifest = Fußpunkt (Weltursprung des Gebäudes) → exakt auf
-    // die Kachelmitte legen. Fallback: unten-mitte.
-    const ax = imageAnchor?.[0] ?? 0.5;
-    const ay = imageAnchor?.[1] ?? 1.0;
-    const ix = cx - ax * dispW;
-    const iy = cy - ay * dispH;
+  if (sprite) {
+    // Breite und Anker (= Grundrissmitte) kommen je Stufe aus dem Manifest.
+    const { image } = sprite;
+    const dispW = sprite.displayWidth;
+    const dispH = dispW * (image.height() / (image.width() || 1));
+    const ix = cx - sprite.anchor[0] * dispW;
+    const iy = cy - sprite.anchor[1] * dispH;
     const baseY = cy;
-    // Level-Sprites sind eng auf ihren Inhalt zugeschnitten → Oberkante = Bildkante.
-    const topY = imageDisplayWidth !== undefined ? iy + 6 : iy + dispH * 0.12;
-    // Auswahl-Ring am Sockel folgt der Sprite-Größe (bzw. dem Grundriss bei Level-Sprites).
-    const ringR = imageRingRadius ?? dispW * 0.26;
+    // Eng auf den Inhalt zugeschnitten → Oberkante = Bildkante.
+    const topY = iy + 6;
     const fxFrame = { ix, iy, w: dispW, h: dispH };
     return (
       <Group transform={[{ scale }]} origin={vec(cx, baseY)}>
@@ -512,12 +485,12 @@ function BuildingSpriteImpl({
         {/* Auswahl-Ring am Sockel */}
         {selected && (
           <Group transform={[{ scaleY: 0.5 }]} origin={vec(cx, baseY - 6)}>
-            <Circle cx={cx} cy={baseY - 6} r={ringR} color="#ffffff" style="stroke" strokeWidth={3} opacity={0.9} />
+            <Circle cx={cx} cy={baseY - 6} r={sprite.ringRadius} color="#ffffff" style="stroke" strokeWidth={3} opacity={0.9} />
           </Group>
         )}
-        {imageEffects ? (
+        {sprite.effects ? (
           // Bild MIT bewegten Effekten (Wolken, Blitze, Rauch, Lampen) — UI-Thread.
-          <BuildingFxImage fx={imageEffects} frame={fxFrame} image={image} still={reduceEffects} />
+          <BuildingFxImage fx={sprite.effects} frame={fxFrame} image={image} still={reduceEffects} />
         ) : (
           <SkiaImage image={image} x={ix} y={iy} width={dispW} height={dispH} fit="contain" />
         )}
@@ -1133,7 +1106,7 @@ function BuildingSpriteImpl({
  * React.memo — RENDER-PERFORMANCE. Ohne Memo würde JEDES der ~80 Gebäude bei
  * jedem Render des Canvas komplett neu aufgebaut. Der Vergleich überspringt
  * Gebäude mit unveränderten Props; Voraussetzung sind referenzstabile
- * `image`/`imageAnchor` (siehe useHumanBuildingSprites, useMemo). Bewegung
+ * `sprite`-Objekte (siehe useBuildingLevelSprites). Bewegung
  * (Atmung, Fahnen, Rauch, Lampen, Rathaus-Effekte) kommt im DORF über die
  * UI-Thread-Uhr (VillageAnimContext) — dafür rendert kein Gebäude neu. Der KAMPF
  * zeichnet jede Optik einmal ohne Kontext (Ruhebild) auf, siehe battleScene.

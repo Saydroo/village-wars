@@ -117,5 +117,4 @@ Führende Quelle: die Fraktionsblätter in `design/referenzen/fraktionen/`.
 6. **Rendering:** Einheiten sind reine Blender-5.2-Renders mit EEVEE, Cel-Shader
    und Inverted-Hull-Umrisslinien, ohne KI-Nachbearbeitung. Referenz:
    `militia_figur.py` (Argument `anime`) und `archer_figur.py`.
-   Gebäude werden ebenfalls auf den Anime-Look umgestellt (Entscheidung 2026-12-22);
-   bis zu ihrem Neu-Render bleiben die bisherigen Cycles-Renders im Spiel.
+   Gebäude und Mauern entstehen genauso (Baukasten `town_hall_anime.py`, je Stufe ein Bild).

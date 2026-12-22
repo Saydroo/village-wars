@@ -2,11 +2,10 @@ import React, { useEffect, useMemo, useRef } from 'react';
 import { View } from 'react-native';
 import { Canvas, Group, Rect, Circle, RadialGradient, Fill, ImageShader, Picture, Shader, vec, type Transforms3d } from '@shopify/react-native-skia';
 import type { Building, EffectsConfig } from '@village-wars/shared';
-import { gridToScreen, screenToGrid, buildingDisplayWidth, buildingDisplayScale, wallPredicate, wallConnectionAt, wallPiece, footprintCenter, footprintContains, footprintTiles, fitZoom, VILLAGE_ZOOM_MAX, ZOOM_DEFAULT, ZOOM_MIN } from '@village-wars/shared';
+import { gridToScreen, screenToGrid, wallPredicate, wallConnectionAt, wallPiece, footprintCenter, footprintContains, footprintTiles, fitZoom, VILLAGE_ZOOM_MAX, ZOOM_DEFAULT, ZOOM_MIN } from '@village-wars/shared';
 import { BuildingSprite } from '../../rendering/buildingSprite';
 import { WallSprite } from '../../rendering/wallSprite';
-import { SPRITE_CONTENT_BOX, FULL_CONTENT_BOX } from '../../rendering/spriteContentBox';
-import { useBuildingLevelSprites, useHumanBuildingSprites } from '../../rendering/humanBuildingAssets';
+import { useBuildingLevelSprites } from '../../rendering/humanBuildingAssets';
 import { useWorldCamera } from '../../rendering/useWorldCamera';
 import { ZoomControls } from './ZoomControls';
 import { useDerivedValue, useSharedValue } from 'react-native-reanimated';
@@ -96,10 +95,8 @@ export function VillageCanvas({
     return { x: width / 2 - wc.x, y: height / 2 - wc.y };
   }, [width, height, gridWidth, gridHeight]);
 
-  // Gebäude-Sprites (Blender-Master, Fußpunkt-Anker) — Fallback: Vektor-Optik.
-  const buildingSprites = useHumanBuildingSprites();
   // Eigenes Bild je Level (Manifest building_levels); geladen werden nur die Levels,
-  // die im Dorf stehen. Ohne Eintrag: Einzelbild. Lädt noch (undefined): Platz bleibt leer.
+  // die im Dorf stehen. Ohne Eintrag: Vektor-Optik. Lädt noch (undefined): Platz bleibt leer.
   // Mauern: welches Bildteil auf die Kachel gehört, folgt aus den Nachbarn (shared/wallConnect).
   const looks = useMemo(() => {
     const isWall = wallPredicate(buildings.filter((b) => b.building_type === 'wall'));
@@ -200,29 +197,15 @@ export function VillageCanvas({
     // Gebäude-SPRITES ragen über ihre Kacheln hinaus — vor allem nach OBEN
     // (Turmspitzen der town_hall). Die Clamp-Box umschließt die tatsächliche
     // (opake) Sprite-Silhouette, damit hohe Gebäude am Rand komplett bleiben.
-    // Dieselbe Größen-/Anker-Rechnung wie der Renderer (buildingSprite.tsx),
-    // aber NUR gelesen — Rendering, Sprites, Footprints und
-    // BUILDING_DISPLAY_SCALE bleiben unberührt.
+    // Dieselbe Größen-/Anker-Rechnung wie der Renderer (buildingSprite.tsx).
     const boxes: typeof spriteBoxes.current = [];
     for (const b of buildings) {
-      const lvSprite = levelSprite(lookById.get(b.id)!, b.level);
-      if (lvSprite === undefined) continue; // lädt noch → Kachel-Ecke genügt
-      const sprite = lvSprite ?? buildingSprites[b.building_type];
-      const img = sprite?.image;
-      if (!sprite || !img) continue; // Vektor-Fallback: keine feste Sprite-Box → Kachel-Ecke genügt
-      const iw = img.width() || 1;
-      const ih = img.height() || 1;
-      const dispW = lvSprite
-        ? lvSprite.displayWidth
-        : buildingDisplayWidth(iw) * buildingDisplayScale(b.building_type);
-      const dispH = dispW * (ih / iw);
-      const ax = sprite.anchor[0];
-      const ay = sprite.anchor[1];
-      // Nur die SICHTBARE (opake) Fläche des Masters zählt: der transparente
-      // Rand über/neben der Silhouette (town_hall ~37 % oben) darf die
-      // Scroll-Grenze nicht aufblähen, sonst bliebe dort Leerraum stehen.
-      // Pro-Level-Sprites bringen ihre Box aus dem Manifest mit.
-      const [fL, fT, fR, fB] = lvSprite?.contentBox ?? SPRITE_CONTENT_BOX[b.building_type] ?? FULL_CONTENT_BOX;
+      const sprite = levelSprite(lookById.get(b.id)!, b.level);
+      if (!sprite) continue; // lädt noch oder Vektor-Optik → Kachel-Ecke genügt
+      const dispW = sprite.displayWidth;
+      const dispH = dispW * (sprite.image.height() / (sprite.image.width() || 1));
+      const [ax, ay] = sprite.anchor;
+      const [fL, fT, fR, fB] = sprite.contentBox; // nur die sichtbare Fläche zählt
       const [cgx, cgy] = footprintCenter(b.building_type, b.grid_x, b.grid_y);
       const c = gridToScreen(cgx, cgy);
       const x0 = c.x - (ax - fL) * dispW;
@@ -242,7 +225,7 @@ export function VillageCanvas({
     // Kein Sprite geladen (leeres Dorf / Sprites noch am Dekodieren) → volles Grid.
     if (!Number.isFinite(minX)) { minX = gridMinX; maxX = gridMaxX; minY = gridMinY; maxY = gridMaxY; }
     return { minX, maxX, minY, maxY };
-  }, [gridWidth, gridHeight, buildings, buildingSprites, levelSprite, lookById, placing]);
+  }, [gridWidth, gridHeight, buildings, levelSprite, lookById, placing]);
   // Zoom-Grenzen wachsen mit dem Dorf: so weit raus, dass alles ins Bild passt.
   const overviewZoom = Math.min(VILLAGE_ZOOM_MAX, fitZoom(worldBounds, { width, height }, OVERVIEW_MARGIN));
   const minZoom = Math.min(ZOOM_MIN, overviewZoom);
@@ -422,11 +405,7 @@ export function VillageCanvas({
                 reduceEffects={reduceEffects}
                 skin={activeSkins.buildings[b.building_type]}
                 faction={faction}
-                image={lvSprite?.image ?? buildingSprites[b.building_type]?.image ?? null}
-                imageAnchor={lvSprite?.anchor ?? buildingSprites[b.building_type]?.anchor}
-                imageDisplayWidth={lvSprite?.displayWidth}
-                imageEffects={lvSprite ? lvSprite.effects : buildingSprites[b.building_type]?.effects}
-                imageRingRadius={lvSprite?.ringRadius}
+                sprite={lvSprite}
               />
               </Group>
             );

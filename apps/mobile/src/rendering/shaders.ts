@@ -252,6 +252,102 @@ half4 main(float2 xy){
 }
 `;
 
+/**
+ * TEILCHENGRUPPE: zeichnet alle Teilchen einer Gruppe in EINEM Rechteck. Vorher war
+ * jedes Teilchen ein eigener Zeichenknoten mit eigenen animierten Werten, die Skia
+ * jedes Bild einzeln abholt — auf Stufe 10 fast die halbe Dauerlast des Dorfs.
+ * u_p = [x, y, Größe, Deckkraft] je Platz (Deckkraft 0 = leer), u_r = Drehung.
+ */
+export type SparkKind = 'ember' | 'mote' | 'star' | 'rain' | 'feather' | 'orbit' | 'twinkle';
+
+const SPARK_LIB = `
+float cov(float x){ return clamp(x / 0.6 + 0.5, 0.0, 1.0); }
+half4 ink(float3 c, float a){ return half4(half3(c * a), half(a)); }
+half4 over(half4 a, half4 b){ return a + b * (1.0 - a.a); }
+// Vierzackiger Glanzstern mit Radius r
+float star(float2 d, float r){
+  float2 q = sqrt(abs(d) / r);
+  float e = 1.0 + 0.36 * q.x * q.y / max((q.x + q.y) * (q.x + q.y), 0.001);
+  return clamp((e - q.x - q.y) * r * 0.9 + 0.5, 0.0, 1.0);
+}
+`;
+
+/** Aussehen je Art: d = Abstand zur Mitte (gedreht, unskaliert), s = Größe. `reach` = Radius in Weltpixeln. */
+const SPARK_SHAPES: Record<SparkKind, { reach: number; body: string }> = {
+  ember: { reach: 4, body: `
+    float l = length(d);
+    return over(ink(float3(1.0, 0.886, 0.627), cov(1.5 * s - l)), ink(col, 0.333 * cov(3.4 * s - l)));` },
+  mote: { reach: 5.5, body: `
+    float t = length(d) / (4.2 * s);
+    if (t >= 1.0) return half4(0.0);
+    return t < 0.3 ? ink(mix(float3(1.0), col, t / 0.3), mix(1.0, 0.733, t / 0.3)) : ink(col, 0.733 * (1.0 - t) / 0.7);` },
+  star: { reach: 6.5, body: `
+    return ink(col, star(d, 6.0 * s));` },
+  rain: { reach: 6.5, body: `
+    float2 a = d - float2(1.5, -5.0);
+    float2 b = float2(-2.0, 10.0);
+    return ink(col, cov(0.65 - length(a - b * clamp(dot(a, b) / 104.0, 0.0, 1.0))));` },
+  feather: { reach: 9.5, body: `
+    float2 q = d / s;
+    float t = clamp((sqrt(max(64.0 + 8.0 * (q.y + 7.0), 0.0)) - 8.0) / 4.0, 0.0, 1.0);
+    float w = q.y < 3.0 ? 6.8 * t * (1.0 - t) + 1.6 * t * t : 1.6 - 1.2 * (q.y - 3.0) / 3.5;
+    float e = min(w - abs(q.x), min(q.y + 7.0, 6.5 - q.y)) * s;
+    return over(ink(col, cov(e)), ink(float3(0.561, 0.651, 0.8), cov(e + 0.7)));` },
+  orbit: { reach: 14, body: `
+    float r = u_size * s;
+    float g = max(0.0, 1.0 - length(d) / (r * 1.5));
+    return over(ink(float3(1.0), star(d, r)), ink(col, 0.667 * g));` },
+  twinkle: { reach: 0, body: `
+    float g = max(0.0, 1.0 - length(d) / (size * 1.1));
+    return over(ink(float3(1.0), star(d, size * 1.35 * s)), ink(col, 0.6 * g));` },
+};
+
+/** Plätze im Shader für n Teilchen (wenige feste Größen → wenige Übersetzungen). */
+export function sparkSlots(n: number): number {
+  return [4, 6, 8, 12, 16, 24].find((k) => n <= k) ?? n;
+}
+
+const sparkCache = new Map<string, SkRuntimeEffect | null>();
+
+export function sparkEffect(kind: SparkKind, slots: number): SkRuntimeEffect | null {
+  const key = kind + slots;
+  let fx = sparkCache.get(key);
+  if (fx === undefined) {
+    const { reach, body } = SPARK_SHAPES[kind];
+    const own = kind === 'twinkle'; // eigene Farbe und Größe je Stern
+    const turns = sparkTurns(kind);
+    fx = compile(`
+uniform float4 u_p[${slots}];
+${turns ? `uniform float u_r[${slots}];` : ''}
+${own ? `uniform float4 u_q[${slots}];` : 'uniform float3 u_col;'}
+${kind === 'orbit' ? 'uniform float u_size;' : ''}
+${SPARK_LIB}
+half4 shape(float2 d, float s, float3 col, float size){${body}
+}
+half4 main(float2 xy){
+  half4 o = half4(0.0);
+  for (int i = 0; i < ${slots}; i++) {
+    float4 p = u_p[i];
+    float2 d = xy - p.xy;
+    float reach = ${own ? 'u_q[i].w * 1.8' : reach.toFixed(1)};
+    if (p.w > 0.004 && dot(d, d) < reach * reach) {
+      ${turns ? 'float c = cos(u_r[i]); float n = sin(u_r[i]); d = float2(c * d.x + n * d.y, c * d.y - n * d.x);' : ''}
+      o = over(shape(d, p.z, ${own ? 'u_q[i].rgb, u_q[i].w' : 'u_col, 0.0'}) * half(p.w), o);
+    }
+  }
+  return o;
+}
+`);
+    sparkCache.set(key, fx);
+  }
+  return fx;
+}
+
+/** Dreht sich die Art? (Sonst braucht der Shader keine Winkel.) */
+export function sparkTurns(kind: SparkKind): boolean {
+  return kind === 'star' || kind === 'feather' || kind === 'orbit' || kind === 'twinkle';
+}
+
 function compile(src: string): SkRuntimeEffect | null {
   try {
     return Skia.RuntimeEffect.Make(src) ?? null;

@@ -13,11 +13,33 @@ const images = new Map<number, SkImage>();
 const loading = new Map<number, Promise<void>>();
 const fromEncoded = Skia.Image.MakeImageFromEncoded.bind(Skia.Image);
 
+/**
+ * Skia öffnet je Datei einen eigenen Thread (und im Dev-Build eine eigene Verbindung).
+ * 156 Stufenbilder auf einmal blockierten sich gegenseitig: 5 s Warten im leeren Dorf.
+ */
+const MAX_PARALLEL = 8;
+let running = 0;
+const waiting: (() => void)[] = [];
+
+/** Ein Bild laden, höchstens MAX_PARALLEL gleichzeitig. */
+export async function loadImage(source: number): Promise<SkImage | null> {
+  if (running >= MAX_PARALLEL) await new Promise<void>((go) => waiting.push(go));
+  else running++;
+  try {
+    return await loadData<SkImage>(source, fromEncoded);
+  } finally {
+    // Platz direkt an den Nächsten weitergeben, sonst freigeben.
+    const next = waiting.shift();
+    if (next) next();
+    else running--;
+  }
+}
+
 function load(source: number): Promise<void> {
   if (images.has(source)) return Promise.resolve();
   let p = loading.get(source);
   if (!p) {
-    p = loadData(source, fromEncoded)
+    p = loadImage(source)
       .then((img) => {
         if (img) images.set(source, img);
       })

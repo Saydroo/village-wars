@@ -1,31 +1,19 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
-import { Skia, loadData, type SkImage } from '@shopify/react-native-skia';
+import type { SkImage } from '@shopify/react-native-skia';
 import { footprintTiles } from '@village-wars/shared';
 import { LEVEL_SOURCES } from './buildingLevelSources';
-import { useImages } from './imageCache';
+import { loadImage } from './imageCache';
 import type { ContentBox } from './spriteContentBox';
 import type { BuildingEffects, EffectLayer, EffectOrbit, EffectParts, EffectSpot, EffectWarp, Vec2 } from './buildingEffects';
 
 /**
- * Lädt die MENSCHEN-Gebäude-Sprites (Blender-Renders, 512er-Master mit
- * Fußpunkt-Anker) als Skia-Bilder — analog zum Einheiten-Weg
- * (humanUnitAssets.ts) und INKLUSIVE Anker aus der manifest.json.
- * Fehlt für einen Typ ein Sprite, rendert der Renderer weiter die
- * prozedurale Vektor-Optik.
- *
- * RN `require()` braucht statische String-Literale → die real vorhandenen
- * Gebäude-PNGs stehen in BUILDING_SOURCES; der Anker kommt generisch aus dem
- * Manifest. Rathaus, Goldtresor, Wachturm, Kanone, Mauer, Kaserne, Labor und Heldenhalle haben
- * stattdessen Stufenbilder (unten).
- *
- * Die Anzeigegröße kommt NICHT von hier, sondern aus dem gemeinsamen
- * Weltmaßstab (`buildingDisplayWidth`, packages/shared → worldScale.ts).
+ * Lädt die MENSCHEN-Gebäude: jedes Gebäude hat ein eigenes Bild je Stufe
+ * (Blender-Renders im Anime-Look) mit Anker, Größe und bewegten Ebenen aus der
+ * manifest.json. Fehlt für einen Typ ein Bild (Spezialgebäude, andere Fraktionen),
+ * zeichnet der Renderer die prozedurale Vektor-Optik.
  */
 
 const manifest = require('../assets/factions/humans/manifest.json') as {
-  buildings?: Record<string, { file: string; anchor?: number[] }>;
-  /** Bewegte Teile der flachen Einzelbilder (Fahnen, Fackeln, Glanz). */
-  building_effects?: Record<string, ManifestEffects>;
   building_levels?: Record<
     string,
     Record<string, { file: string; anchor?: number[]; display_width?: number; content_box?: number[]; effects?: ManifestEffects }>
@@ -53,60 +41,6 @@ interface ManifestEffects {
   warps?: { box?: number[]; cloth?: string; amp?: number; flip?: boolean }[];
 }
 
-export interface BuildingSprite {
-  image: SkImage | null;
-  /** Verankerungspunkt [x,y] in 0..1 der Master-Leinwand (Fußpunkt = Kachelmitte). */
-  anchor: [number, number];
-  /** Bewegte Teile des Einzelbilds (Fahnen, Fackeln, Glanz); null = keine. */
-  effects: BuildingEffects | null;
-}
-
-function anchorOf(type: string): [number, number] {
-  const a = manifest.buildings?.[type]?.anchor;
-  return Array.isArray(a) && a.length === 2 ? [a[0]!, a[1]!] : [0.5, 1.0];
-}
-
-/** Einmal gelesen → referenzstabil. Kaputte Einträge fallen weg (Gebäude ohne Bewegung). */
-let baseEffects: Record<string, BuildingEffects> | null = null;
-function baseEffectsTable(): Record<string, BuildingEffects> {
-  if (baseEffects) return baseEffects;
-  baseEffects = {};
-  for (const [type, fx] of Object.entries(manifest.building_effects ?? {})) {
-    const e = parseEffects(fx);
-    // Einzelbilder haben keine eigenen Ebenen-Bilder; Einträge mit Ebenen wären ein Fehler.
-    if (e && e.layers.length === 0) baseEffects[type] = { ...e, layers: [] };
-  }
-  return baseEffects;
-}
-
-const BUILDING_SOURCES: Record<string, number> = {
-  clan_castle: require('../assets/factions/humans/buildings/clan_castle.png'),
-  gold_mine: require('../assets/factions/humans/buildings/gold_mine.png'),
-  quarry: require('../assets/factions/humans/buildings/quarry.png'),
-  lumber_camp: require('../assets/factions/humans/buildings/lumber_camp.png'),
-  storage_stone: require('../assets/factions/humans/buildings/storage_stone.png'),
-  storage_wood: require('../assets/factions/humans/buildings/storage_wood.png'),
-};
-const BUILDING_TYPES = Object.keys(BUILDING_SOURCES);
-const BUILDING_FILES = Object.values(BUILDING_SOURCES);
-
-/**
- * Referenzstabil: Objekt UND Anker bleiben über die vielen Frames gleich, damit
- * React.memo(BuildingSprite) unveränderte Gebäude überspringen kann.
- */
-export function useHumanBuildingSprites(): Record<string, BuildingSprite> {
-  const loaded = useImages(BUILDING_FILES);
-  return useMemo(() => {
-    const fx = baseEffectsTable();
-    return Object.fromEntries(
-      BUILDING_TYPES.map((type, i) => [type, { image: loaded[i] ?? null, anchor: anchorOf(type), effects: fx[type] ?? null }]),
-    );
-  }, [loaded]);
-}
-
-// ---------------------------------------------------------------------------
-// PRO-LEVEL-SPRITES (Anime-Gebäude: Rathaus, Goldtresor, Wachturm, Kanone, Mauerteile, Kaserne, Labor, Heldenhalle)
-// ---------------------------------------------------------------------------
 // Welches Bild zu welchem Level gehört, steht im Manifest (`building_levels`).
 // Die require()-Liste dazu (buildingLevelSources.ts) schreibt der Export:
 // design/blender/_scripts/town_hall_export.py. Neues Gebäude = nur exportieren.
@@ -278,7 +212,6 @@ const LEVEL_TABLE: Map<string, Map<number, LevelEntry>> = (() => {
 const levelImageCache = new Map<string, SkImage>();
 /** Fertige Sprites je Level-Eintrag → dasselbe Objekt bei jedem Wiedersehen (React.memo). */
 const levelSpriteCache = new Map<LevelEntry, LevelBuildingSprite>();
-const imgFactory = Skia.Image.MakeImageFromEncoded.bind(Skia.Image);
 
 function filesOf(entry: LevelEntry): string[] {
   return [entry.file, ...(entry.effects?.layers.map((l) => l.file) ?? [])];
@@ -314,7 +247,7 @@ function spriteFromCache(entry: LevelEntry): LevelBuildingSprite | null {
 
 /**
  * Stufenbild eines Gebäudes. undefined = lädt noch (nichts zeichnen, sonst blitzt ein
- * falsches Gebäude auf); null = gibt es nicht (→ Einzelbild bzw. Vektor-Optik).
+ * falsches Gebäude auf); null = gibt es nicht (→ Vektor-Optik).
  */
 export type LevelSpriteLookup = (type: string, level: number) => LevelBuildingSprite | null | undefined;
 
@@ -341,7 +274,7 @@ export function useBuildingLevelSprites(buildings: readonly { building_type: str
     });
     let alive = true;
     const load = async (file: string) => {
-      const img = await loadData<SkImage>(LEVEL_SOURCES[file], imgFactory);
+      const img = await loadImage(LEVEL_SOURCES[file]!);
       if (img) levelImageCache.set(file, img);
     };
     // Erst melden, wenn alles da ist: ein Neuaufbau statt einer je Bild. Ein defektes

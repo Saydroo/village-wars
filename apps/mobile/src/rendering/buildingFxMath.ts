@@ -77,6 +77,12 @@ export interface LayerSpec {
   /** 0 = keine Lichtebene, 1 = warmes Licht (flackert), 2 = Magie (pulsiert). */
   light: 0 | 1 | 2;
 }
+/** Gruppe, die ein Shader zeichnet (shaders.ts, sparkEffect): Plätze, feste Werte, mit Drehung? */
+export interface SparkSpec {
+  slots: number;
+  turns: boolean;
+  fixed: Record<string, number | number[]>;
+}
 export interface FxSpec {
   f: EffectFrame;
   layers: LayerSpec[];
@@ -84,9 +90,13 @@ export interface FxSpec {
   smoke: Vec2[];
   every: number;
   bolts: EffectBolt[];
-  twinkleCount: number;
+  twinkles: Vec2[];
+  twinkleSpark: SparkSpec;
   orbits: EffectOrbit[];
+  /** Je Kreisbahn/Teilchengruppe: Shader-Angaben oder null = einzelne Zeichenknoten. */
+  orbitSparks: (SparkSpec | null)[];
   parts: EffectParts[];
+  partSparks: (SparkSpec | null)[];
   arcs: EffectSpot[];
   clocks: EffectClock[];
   /** Zeitzone in Minuten (Date.getTimezoneOffset), damit die Uhr die Ortszeit zeigt. */
@@ -290,6 +300,18 @@ function particle(q: EffectParts, i: number, k: number, t: number): { x: number;
   }
 }
 
+/** Shader-Werte einer Gruppe aus [x, y, Größe, Deckkraft]- und Winkel-Liste; freie Plätze bleiben leer. */
+function sparkUniforms(q: SparkSpec, p: number[], r: number[]): Record<string, number | number[]> {
+  'worklet';
+  for (let k = p.length; k < q.slots * 4; k++) p.push(0);
+  const u: Record<string, number | number[]> = { ...q.fixed, u_p: p };
+  if (q.turns) {
+    for (let k = r.length; k < q.slots; k++) r.push(0);
+    u.u_r = r;
+  }
+  return u;
+}
+
 /** Blitze: feste Plätze (MAX_BOLTS × MAX_BRANCHES); unbenutzte sind unsichtbar. */
 function finishBolts(sp: FxSpec, o: AnimValues, st: Strike | null, t: number | null, I: number): AnimValues {
   'worklet';
@@ -400,15 +422,25 @@ export function computeFx(sp: FxSpec, t: number | null): AnimValues {
   const on = t === null ? 0 : 1;
   const tt = t ?? 0;
   // Glanzsterne: jeder blitzt alle paar Sekunden kurz auf.
-  for (let i = 0; i < sp.twinkleCount; i++) {
-    const ph = frac(tt / (3.4 + 2.4 * hash(i * 7 + 3)) + hash(i * 7 + 5));
-    const s = ph < 0.24 ? Math.sin((Math.PI * ph) / 0.24) : 0;
-    o[`T${i}`] = [{ rotate: (ph / 0.24) * 0.9 - 0.45 }, { scale: 0.25 + 0.95 * s }];
-    o[`T${i}a`] = s * on;
+  if (sp.twinkles.length > 0) {
+    const p: number[] = [];
+    const r: number[] = [];
+    for (let i = 0; i < sp.twinkles.length; i++) {
+      const at = sp.twinkles[i]!;
+      const ph = frac(tt / (3.4 + 2.4 * hash(i * 7 + 3)) + hash(i * 7 + 5));
+      const s = ph < 0.24 ? Math.sin((Math.PI * ph) / 0.24) : 0;
+      p.push(f.ix + at[0] * f.w, f.iy + at[1] * f.h, 0.25 + 0.95 * s, s * on);
+      r.push((ph / 0.24) * 0.9 - 0.45);
+    }
+    o.T = sparkUniforms(sp.twinkleSpark, p, r);
   }
   // Kreisbahnen: hinter dem Turm (b) bzw. davor (f).
   for (let i = 0; i < sp.orbits.length; i++) {
     const q = sp.orbits[i]!;
+    const spark = sp.orbitSparks[i];
+    const pb: number[] = [];
+    const pf: number[] = [];
+    const turn: number[] = [];
     const cx = f.ix + q.c[0] * f.w;
     const cy = f.iy + q.c[1] * f.h;
     for (let k = 0; k < q.n; k++) {
@@ -433,9 +465,19 @@ export function computeFx(sp: FxSpec, t: number | null): AnimValues {
         sx = sy = size * (0.78 + 0.3 * Math.sin(tt * 4.3 + k * 1.9));
         rot = tt * 0.7;
       }
+      if (spark) {
+        pb.push(x, y, sx, (1 - front) * on);
+        pf.push(x, y, sx, front * on);
+        turn.push(rot);
+        continue;
+      }
       o[`O${i}_${k}`] = [{ translateX: x }, { translateY: y }, { rotate: rot }, { scaleX: sx }, { scaleY: sy }];
       o[`O${i}_${k}f`] = front * on;
       o[`O${i}_${k}b`] = (1 - front) * on;
+    }
+    if (spark) {
+      o[`O${i}b`] = sparkUniforms(spark, pb, turn);
+      o[`O${i}f`] = sparkUniforms(spark, pf, turn);
     }
   }
   // Teilchen: Funken, Lichtpunkte, Sterne, Regen, Federn, Sternschnuppen.
@@ -443,6 +485,18 @@ export function computeFx(sp: FxSpec, t: number | null): AnimValues {
     const q = sp.parts[i]!;
     const cx = f.ix + q.at[0] * f.w;
     const cy = f.iy + q.at[1] * f.h;
+    const spark = sp.partSparks[i];
+    if (spark) {
+      const p: number[] = [];
+      const r: number[] = [];
+      for (let k = 0; k < q.n; k++) {
+        const m = particle(q, i, k, tt);
+        p.push(cx + m.x, cy + m.y, m.s, m.a * on);
+        r.push(m.rot);
+      }
+      o[`P${i}`] = sparkUniforms(spark, p, r);
+      continue;
+    }
     for (let k = 0; k < q.n; k++) {
       const m = particle(q, i, k, tt);
       o[`P${i}_${k}`] = [{ translateX: cx + m.x }, { translateY: cy + m.y }, { rotate: m.rot }, { scale: m.s }];

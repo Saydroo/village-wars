@@ -1,23 +1,10 @@
-/**
- * Opake Bounding-Box der MENSCHEN-Gebäude-Master (sockellose 512er-Blender-
- * Renders) als [links, oben, rechts, unten] in Bruchteilen der Leinwand (0..1).
- *
- * NUR für die Kamera-/Pan-Clamp-Logik (useWorldCamera „contain"). Die Master
- * haben je nach Bauhöhe viel transparenten Rand — town_hall ist erst ab ~37 %
- * der Leinwand opak, eine Kanone erst ab ~73 %. Dieser Rand gehört NICHT zur
- * sichtbaren Silhouette. Würde die Clamp-Box die volle Leinwand mitzählen,
- * bliebe beim Scrollen an die Ränder Leerraum stehen (die transparente Fläche
- * über den Turmspitzen). Mit diesen Trim-Werten umschließt die Box exakt das,
- * was man sieht → kein Scrollen ins Leere, nichts abgeschnitten.
- *
- * WICHTIG: beeinflusst ausschließlich die Scroll-Grenzen. Rendering, Sprites,
- * Footprints und BUILDING_DISPLAY_SCALE bleiben unberührt.
- *
- * Regenerieren nach Neu-Rendern der Master (alpha>16-Scan der PNGs):
- *   scratchpad/genbbox.ps1  (System.Drawing, Schrittweite 2)
- */
+/** Opake Bildfläche [links, oben, rechts, unten] in Bruchteilen der Leinwand (0..1). */
 export type ContentBox = readonly [left: number, top: number, right: number, bottom: number];
 
+/**
+ * Boxen der alten 512er-Einzelbilder. Die App zeichnet sie nicht mehr (Stufenbilder
+ * bringen ihre Box im Manifest mit); nur noch die Layout-Werkzeuge in tools/ lesen sie.
+ */
 export const SPRITE_CONTENT_BOX: Record<string, ContentBox> = {
   town_hall: [0.2891, 0.3672, 0.6738, 0.8848],
   cannon: [0.3828, 0.7305, 0.6465, 0.8809],

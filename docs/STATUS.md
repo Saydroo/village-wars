@@ -77,21 +77,24 @@ Gradle 9.4.1, NDK 27.1, compileSdk 37. Voller Neubau ~6 min. Das Config-Plugin
 
 ## 5. Grafik (Stand)
 
-- **Gebäude:** 14 Menschen-Typen; 6 davon noch als alte Blender-Renders (weicher Cycles-Look, ohne Grassockel). Footprints in
+- **Gebäude:** alle 14 Menschen-Typen im Anime-Look mit eigenem Bild je Stufe; Spezialgebäude noch Vektor-Optik. Footprints in
   `packages/shared/src/game/footprints.ts`, Bild und Anker in `apps/mobile/src/assets/factions/humans/manifest.json`.
   Grid 44×44, Zoom im Kampf 0,5–1,5×, im Dorf bis 2× und heraus bis zur Gesamtübersicht (Knöpfe + / − / Übersicht);
   gemeinsamer Weltmaßstab in `packages/shared/src/game/worldScale.ts`.
-- **Gebäude im Anime-Look mit eigenem Bild je Stufe:** Rathaus 1–10 (v03, `town_hall_anime.py`), Goldtresor und
+- **Blender-Skripte je Gebäude (Stufen 1–10):** Rathaus 1–10 (v03, `town_hall_anime.py`), Goldtresor und
   Wachturm 1–10 (v01, `gebaeude_anime.py`, nutzt das Rathaus-Skript als Baukasten), Kanone 1–10 (v01, `kanone_anime.py`),
   Kaserne, Labor und Heldenhalle 1–10 (v01, `kaserne_anime.py`, `labor_anime.py`, `heldenhalle_anime.py`; gemeinsame
-  Bauteile wie Waffen, Statue und Glaskolben in `militaer_teile.py`).
+  Bauteile wie Waffen, Statue und Glaskolben in `militaer_teile.py`), Clanburg (`clanburg_anime.py`), Goldmine und
+  Steinbruch (`bergbau_anime.py`), Holzfällerlager und Holzlager (`holz_anime.py`), Steinlager (`steinlager_anime.py`;
+  alle v01, gemeinsame Bauteile wie Fels, Stämme, Kräne und Loren in `wirtschaft_teile.py`).
 - **Mauer 1–10 (v01, `mauer_anime.py`):** acht Bildteile je Stufe (gerade, Laterne, Turm; je Richtung), Auswahl über
   `wallPiece()` in shared. Export je Teil mit `--typ=wall_…`, Übersichtsbogen mit `mauer_bogen.py`.
   - Export: `town_hall_export.py <ordner> <tag> --typ=<typ>` schreibt App-Bilder, Manifest `building_levels` und die
     require()-Liste `buildingLevelSources.ts`; mit `--entwurf` nur Design-Bilder und Größenvergleich vor der Abnahme.
   - App: `useBuildingLevelSprites` lädt nur die vorkommenden Stufen; ein neuer Typ braucht keinen App-Code. Solange ein
     Bild lädt, bleibt der Platz leer (beim Ausbau steht so lange die alte Stufe).
-  - Bewegte Ebenen rechnet `buildingFxMath.ts`; Fahnen, Glut und Glanz der alten Renders stehen unter `building_effects`.
+  - Bewegte Ebenen rechnet `buildingFxMath.ts`. Die alten Einzelbilder lädt die App nicht mehr; sie liegen nur noch
+    für die Layout-Werkzeuge in `tools/` im Ordner.
 - **Dorf und Kampf zeichnen komplett auf dem UI-Thread** (Reanimated + Skia). Regeln, damit die Last niedrig bleibt:
   - Keine Animation über React-State. Im Kampf meldet JS nur Ereignisse (`effects/battleFx.tsx`); Gebäude, Einheiten
     und Balken sind EIN Bild (`battleScene.tsx`).
@@ -115,8 +118,7 @@ Gradle 9.4.1, NDK 27.1, compileSdk 37. Voller Neubau ~6 min. Das Config-Plugin
 ## 6. Offene Punkte
 
 - **Grafik:** Ziel (Ufuk, 2026-12-22): Grafik und Technik insgesamt mehrere Stufen aufwerten.
-  Konkret: die 6 übrigen Gebäude (Clanburg, Goldmine, Steinbruch, Holzfällerlager, Holzlager, Steinlager)
-  auf den Anime-Look umstellen (entschieden), weitere Menschen-Einheiten,
+  Konkret: Handelsposten (Spezialgebäude der Menschen) mit 10 Stufen, weitere Menschen-Einheiten,
   Paletten der anderen Fraktionen festlegen.
 - **Stufen:** Jede Struktur hat so viele Stufen wie das Rathaus (10, Entscheidung 2026-12-22; `getBuildingMaxLevel`),
   jede mit eigener Grafik. Kein Gebäude geht über die Rathausstufe hinaus (`needsHigherTownHall`, Server und App). Forschung geht

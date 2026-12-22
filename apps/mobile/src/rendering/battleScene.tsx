@@ -2,10 +2,10 @@ import { useEffect, useMemo, useRef } from 'react';
 import { FilterMode, MipmapMode, Skia, createPicture, drawAsPicture, type SkCanvas, type SkImage, type SkPicture } from '@shopify/react-native-skia';
 import { useDerivedValue, useSharedValue, type SharedValue } from 'react-native-reanimated';
 import type { BattleBuilding, BattleStateUpdate, EffectsConfig } from '@village-wars/shared';
-import { buildingDisplayScale, buildingDisplayWidth, footprintCenter, gridToScreen, lerpColor, unitDisplayWidth, wallConnectionAt, wallPiece, wallPredicate } from '@village-wars/shared';
+import { footprintCenter, gridToScreen, lerpColor, unitDisplayWidth, wallConnectionAt, wallPiece, wallPredicate } from '@village-wars/shared';
 import { BuildingSprite } from './buildingSprite';
 import { WallSprite } from './wallSprite';
-import { useBuildingLevelSprites, useHumanBuildingSprites } from './humanBuildingAssets';
+import { useBuildingLevelSprites } from './humanBuildingAssets';
 import type { HumanUnitSprites } from './humanUnitAssets';
 import { collapseAt, flashAt, rgba, spawnAt, type BattleFx, type Marks, type Rgba } from './effects/battleFx';
 
@@ -163,7 +163,6 @@ export function useBattleScene({ buildings, update, fx, effects, unitSprites, ma
   const clips = useSharedValue<Record<string, SceneClip>>({});
 
   // --- Gebäude: jede Optik einmal aufzeichnen, dann platzieren ---
-  const buildingSprites = useHumanBuildingSprites();
   // Eigenes Bild je Level (Manifest building_levels), geladen werden nur die vorkommenden Levels.
   // Mauern verbinden sich über denselben Weg wie im Dorf (shared/wallConnect).
   const looksOf = useMemo(() => {
@@ -182,16 +181,13 @@ export function useBattleScene({ buildings, update, fx, effects, unitSprites, ma
     // Gebäude, deren Stufenbild noch lädt, kommen beim nächsten Durchlauf dazu (levelSprite wechselt dann).
     const jobs = buildings.map((b, i) => ({ b, type: looksOf[i]!.building_type })).filter(({ b, type }) => levelSprite(type, b.level) !== undefined).map(async ({ b, type }): Promise<SceneBuilding> => {
       const wall = b.building_type === 'wall';
-      const level = levelSprite(type, b.level);
-      const base = buildingSprites[b.building_type];
-      const image = level?.image ?? base?.image ?? null;
-      const anchor = level?.anchor ?? base?.anchor;
+      const sprite = levelSprite(type, b.level) ?? null;
       const key = `${type}|${b.level}`;
       let look = looks.get(key);
       if (!look) {
         look = drawAsPicture(
           wall ? (
-            <WallSprite cx={0} cy={0} sprite={level ?? null} still />
+            <WallSprite cx={0} cy={0} sprite={sprite} still />
           ) : (
             <BuildingSprite
               type={b.building_type}
@@ -202,11 +198,7 @@ export function useBattleScene({ buildings, update, fx, effects, unitSprites, ma
               selected={false}
               isUpgrading={false}
               faction={faction}
-              image={image}
-              imageAnchor={anchor}
-              imageDisplayWidth={level?.displayWidth}
-              imageEffects={level ? level.effects : base?.effects}
-              imageRingRadius={level?.ringRadius}
+              sprite={sprite}
             />
           ),
           WORLD,
@@ -214,10 +206,10 @@ export function useBattleScene({ buildings, update, fx, effects, unitSprites, ma
         looks.set(key, look);
       }
       let area: SceneBuilding['area'] = [-110, -190, 220, 240]; // Vektor-Optik
-      if (image && anchor) {
-        const w = level?.displayWidth ?? buildingDisplayWidth(image.width()) * buildingDisplayScale(b.building_type);
-        const h = w * (image.height() / image.width());
-        area = [-anchor[0] * w, -anchor[1] * h, w, h];
+      if (sprite) {
+        const w = sprite.displayWidth;
+        const h = w * (sprite.image.height() / sprite.image.width());
+        area = [-sprite.anchor[0] * w, -sprite.anchor[1] * h, w, h];
       }
       // Am ZENTRUM der Grundfläche verankert, identisch zu Dorf und Sperrzone; die Tiefe
       // zählt ebenfalls ab der Mitte, sonst stünde eine Einheit an der Rückseite eines
@@ -232,7 +224,7 @@ export function useBattleScene({ buildings, update, fx, effects, unitSprites, ma
     return () => {
       alive = false;
     };
-  }, [buildings, buildingSprites, levelSprite, looksOf, faction, placed]);
+  }, [buildings, levelSprite, looksOf, faction, placed]);
 
   // --- Bildfolgen der Einheiten: einmal übergeben, sobald die Bilder da sind ---
   useEffect(() => {
