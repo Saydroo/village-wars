@@ -1,5 +1,6 @@
 import { useMemo } from 'react';
-import { useImage, type SkImage } from '@shopify/react-native-skia';
+import type { SkImage } from '@shopify/react-native-skia';
+import { preloadImages, useImages } from './imageCache';
 import type { UnitFacing, UnitVisualState } from '@village-wars/shared';
 import { clipSequence } from './clipSequence';
 
@@ -58,7 +59,6 @@ export const DEFAULT_CLIP_FPS = 30;
  * dem Manifest. Beim Angriff steht die Figur seitlich zum Ziel (der Pfeil
  * zeigt in Blickrichtung). 256px, logische Master-Breite aus dem Manifest im
  * selben Maßstab wie der Milizionär. Nach links schauend = Spiegelbild.
- * Längen sind KONSTANT (Hook-Anzahl!).
  */
 const ARCHER_FRAMES = {
   idle: {
@@ -157,8 +157,7 @@ const ARCHER_FRAMES = {
  * logische Master-Breite aus dem Manifest im selben Maßstab wie der
  * Bogenschütze. Nach links schauend (az45 unten-links, az225 oben-links) =
  * Spiegelbild der Figur, damit das Schwert wie beim Bogenschützen immer auf
- * der Kameraseite liegt (Licht bleibt oben-links). Längen sind KONSTANT
- * (Hook-Anzahl!).
+ * der Kameraseite liegt (Licht bleibt oben-links).
  */
 const MILITIA_FRAMES = {
   idle: {
@@ -297,56 +296,31 @@ function clipFps(type: string, state: UnitVisualState, facing: UnitFacing): numb
   return typeof f === 'number' && f > 0 ? f : DEFAULT_CLIP_FPS;
 }
 
-export function useHumanUnitSprites(): HumanUnitSprites {
-  // Bildfolgen: KONSTANTE Längen → immer gleich viele Hooks pro Render.
-  // Deshalb sind die map() hier zulässig (die Lint-Regel kann das nicht sehen).
-  /* eslint-disable react-hooks/rules-of-hooks */
-  // Bogenschütze: 4 Facings × (1 + 10 + 3) Frames, feste Reihenfolge der Hooks.
-  const aIdle45 = ARCHER_FRAMES.idle.az45.map((src) => useImage(src));
-  const aIdle135 = ARCHER_FRAMES.idle.az135.map((src) => useImage(src));
-  const aIdle225 = ARCHER_FRAMES.idle.az225.map((src) => useImage(src));
-  const aIdle315 = ARCHER_FRAMES.idle.az315.map((src) => useImage(src));
-  const aWalk45 = ARCHER_FRAMES.walk.az45.map((src) => useImage(src));
-  const aWalk135 = ARCHER_FRAMES.walk.az135.map((src) => useImage(src));
-  const aWalk225 = ARCHER_FRAMES.walk.az225.map((src) => useImage(src));
-  const aWalk315 = ARCHER_FRAMES.walk.az315.map((src) => useImage(src));
-  const aAtk45 = ARCHER_FRAMES.attack.az45.map((src) => useImage(src));
-  const aAtk135 = ARCHER_FRAMES.attack.az135.map((src) => useImage(src));
-  const aAtk225 = ARCHER_FRAMES.attack.az225.map((src) => useImage(src));
-  const aAtk315 = ARCHER_FRAMES.attack.az315.map((src) => useImage(src));
-  // Milizionär: 4 Facings × (1 + 10 + 3) Frames, feste Reihenfolge der Hooks.
-  const mIdle45 = MILITIA_FRAMES.idle.az45.map((src) => useImage(src));
-  const mIdle135 = MILITIA_FRAMES.idle.az135.map((src) => useImage(src));
-  const mIdle225 = MILITIA_FRAMES.idle.az225.map((src) => useImage(src));
-  const mIdle315 = MILITIA_FRAMES.idle.az315.map((src) => useImage(src));
-  const mWalk45 = MILITIA_FRAMES.walk.az45.map((src) => useImage(src));
-  const mWalk135 = MILITIA_FRAMES.walk.az135.map((src) => useImage(src));
-  const mWalk225 = MILITIA_FRAMES.walk.az225.map((src) => useImage(src));
-  const mWalk315 = MILITIA_FRAMES.walk.az315.map((src) => useImage(src));
-  const mAtk45 = MILITIA_FRAMES.attack.az45.map((src) => useImage(src));
-  const mAtk135 = MILITIA_FRAMES.attack.az135.map((src) => useImage(src));
-  const mAtk225 = MILITIA_FRAMES.attack.az225.map((src) => useImage(src));
-  const mAtk315 = MILITIA_FRAMES.attack.az315.map((src) => useImage(src));
-  /* eslint-enable react-hooks/rules-of-hooks */
+const UNIT_FRAMES: Record<string, Record<UnitVisualState, Record<UnitFacing, readonly number[]>>> = {
+  archer: ARCHER_FRAMES,
+  militia: MILITIA_FRAMES,
+};
+/** Alle Einheiten-Bilder in fester Reihenfolge. */
+const UNIT_SOURCES: readonly number[] = Object.values(UNIT_FRAMES).flatMap((states) =>
+  Object.values(states).flatMap((facings) => Object.values(facings).flat()),
+);
 
-  // Nur neu bauen, wenn ein weiteres Bild fertig geladen ist: die Clips bleiben
-  // referenzstabil, sonst würde jede Einheit bei jedem Render neu verdrahtet.
-  const all = [
-    aIdle45, aIdle135, aIdle225, aIdle315, aWalk45, aWalk135, aWalk225, aWalk315, aAtk45, aAtk135, aAtk225, aAtk315,
-    mIdle45, mIdle135, mIdle225, mIdle315, mWalk45, mWalk135, mWalk225, mWalk315, mAtk45, mAtk135, mAtk225, mAtk315,
-  ];
-  const loaded = all.reduce((n, imgs) => n + imgs.filter(Boolean).length, 0);
+/** Lädt die Einheiten-Bilder vorab, damit der Kampf fertig bebildert startet. */
+export function preloadHumanUnitSprites(): void {
+  void preloadImages(UNIT_SOURCES);
+}
+
+/** Referenzstabil: die Tabelle entsteht einmal ohne und einmal mit allen Bildern. */
+export function useHumanUnitSprites(): HumanUnitSprites {
+  const loaded = useImages(UNIT_SOURCES);
   return useMemo(() => {
-    const sprite = (type: string, image: SkImage | null, state: UnitVisualState, facing: UnitFacing): UnitSprite => ({
-      image,
-      anchor: poseAnchor(type, state, facing),
-    });
-    const clipOf = (type: string, imgs: (SkImage | null)[], state: UnitVisualState, facing: UnitFacing): UnitClip => {
+    const bySource = new Map(UNIT_SOURCES.map((source, i) => [source, loaded[i] ?? null]));
+    const clip = (type: string, state: UnitVisualState, facing: UnitFacing): UnitClip => {
       const masterWidth = clipMaster(type, state, facing);
-      const unique = imgs.map((img) => ({ ...sprite(type, img, state, facing), masterWidth }));
+      const anchor = poseAnchor(type, state, facing);
+      const unique = UNIT_FRAMES[type]![state][facing].map((source) => ({ image: bySource.get(source) ?? null, anchor, masterWidth }));
       // Halten = denselben Frame wiederholen: die Reihenfolge verweist nur auf die
-      // eindeutigen Bilder, es wird also nichts doppelt geladen. Ohne Angabe im
-      // Manifest: jeder Frame einmal (walk/idle unverändert).
+      // eindeutigen Bilder. Ohne Angabe im Manifest: jeder Frame einmal.
       const order = clipSequence(manifest.unit_poses?.[type]?.[state]?.[facing]?.frames?.sequence, unique.length);
       const frames = order.map((i) => unique[i]!);
       const first = frames.find((f) => f.image)?.image;
@@ -356,55 +330,17 @@ export function useHumanUnitSprites(): HumanUnitSprites {
         images: first ? frames.map((f) => f.image ?? first) : [],
       };
     };
-    const clip = (imgs: (SkImage | null)[], state: UnitVisualState, facing: UnitFacing): UnitClip =>
-      clipOf('archer', imgs, state, facing);
-    const mClip = (imgs: (SkImage | null)[], state: UnitVisualState, facing: UnitFacing): UnitClip =>
-      clipOf('militia', imgs, state, facing);
-
-    const archer: UnitPoseClips = {
-      idle: {
-        az45: clip(aIdle45, 'idle', 'az45'),
-        az135: clip(aIdle135, 'idle', 'az135'),
-        az225: clip(aIdle225, 'idle', 'az225'),
-        az315: clip(aIdle315, 'idle', 'az315'),
-      },
-      walk: {
-        az45: clip(aWalk45, 'walk', 'az45'),
-        az135: clip(aWalk135, 'walk', 'az135'),
-        az225: clip(aWalk225, 'walk', 'az225'),
-        az315: clip(aWalk315, 'walk', 'az315'),
-      },
-      attack: {
-        az45: clip(aAtk45, 'attack', 'az45'),
-        az135: clip(aAtk135, 'attack', 'az135'),
-        az225: clip(aAtk225, 'attack', 'az225'),
-        az315: clip(aAtk315, 'attack', 'az315'),
-      },
-    };
-
-    const militia: UnitPoseClips = {
-      idle: {
-        az45: mClip(mIdle45, 'idle', 'az45'),
-        az135: mClip(mIdle135, 'idle', 'az135'),
-        az225: mClip(mIdle225, 'idle', 'az225'),
-        az315: mClip(mIdle315, 'idle', 'az315'),
-      },
-      walk: {
-        az45: mClip(mWalk45, 'walk', 'az45'),
-        az135: mClip(mWalk135, 'walk', 'az135'),
-        az225: mClip(mWalk225, 'walk', 'az225'),
-        az315: mClip(mWalk315, 'walk', 'az315'),
-      },
-      attack: {
-        az45: mClip(mAtk45, 'attack', 'az45'),
-        az135: mClip(mAtk135, 'attack', 'az135'),
-        az225: mClip(mAtk225, 'attack', 'az225'),
-        az315: mClip(mAtk315, 'attack', 'az315'),
-      },
-    };
-
-    return { poses: { archer, militia } };
-    // eslint-disable-next-line react-hooks/exhaustive-deps
+    const facings = (type: string, state: UnitVisualState): Record<UnitFacing, UnitClip> => ({
+      az45: clip(type, state, 'az45'),
+      az135: clip(type, state, 'az135'),
+      az225: clip(type, state, 'az225'),
+      az315: clip(type, state, 'az315'),
+    });
+    const poses: HumanUnitSprites['poses'] = {};
+    for (const type of Object.keys(UNIT_FRAMES)) {
+      poses[type] = { idle: facings(type, 'idle'), walk: facings(type, 'walk'), attack: facings(type, 'attack') };
+    }
+    return { poses };
   }, [loaded]);
 }
 

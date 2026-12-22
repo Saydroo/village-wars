@@ -1,0 +1,55 @@
+import { useEffect, useState } from 'react';
+import { Skia, loadData, type SkImage } from '@shopify/react-native-skia';
+
+/**
+ * Gemeinsamer Bildspeicher: jedes App-Bild wird EINMAL geladen und bleibt da.
+ *
+ * Vorher lud jede Ansicht ihre Bilder einzeln (`useImage` je Bild) und baute sich
+ * nach JEDEM fertigen Bild komplett neu auf. Beim Kampfstart waren das ~100
+ * Neuaufbauten der ganzen Szene; bei einem vollen Dorf stand die App dadurch
+ * mehrere Sekunden still. Jetzt gibt es genau einen Neuaufbau, wenn alles da ist.
+ */
+const images = new Map<number, SkImage>();
+const loading = new Map<number, Promise<void>>();
+const fromEncoded = Skia.Image.MakeImageFromEncoded.bind(Skia.Image);
+
+function load(source: number): Promise<void> {
+  if (images.has(source)) return Promise.resolve();
+  let p = loading.get(source);
+  if (!p) {
+    p = loadData(source, fromEncoded)
+      .then((img) => {
+        if (img) images.set(source, img);
+      })
+      // Fehlt ein Bild, zeichnet der Renderer seine Vektor-Optik; der nächste Aufruf versucht es neu.
+      .catch(() => undefined)
+      .finally(() => loading.delete(source));
+    loading.set(source, p);
+  }
+  return p;
+}
+
+/** Bilder vorab laden (z. B. während der Gegnersuche). */
+export function preloadImages(sources: readonly number[]): Promise<void> {
+  return Promise.all(sources.map(load)).then(() => undefined);
+}
+
+/**
+ * Bilder in der Reihenfolge von `sources` (null = nicht da). `sources` muss
+ * referenzstabil sein; das Ergebnis ist es auch und wechselt höchstens einmal.
+ */
+export function useImages(sources: readonly number[]): readonly (SkImage | null)[] {
+  const [list, setList] = useState(() => sources.map((s) => images.get(s) ?? null));
+  useEffect(() => {
+    if (list.every(Boolean)) return undefined;
+    let alive = true;
+    void preloadImages(sources).then(() => {
+      if (alive) setList(sources.map((s) => images.get(s) ?? null));
+    });
+    return () => {
+      alive = false;
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [sources]);
+  return list;
+}

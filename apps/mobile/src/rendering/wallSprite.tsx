@@ -84,13 +84,8 @@ function WallSpriteImpl({ cx, cy, connection }: WallSpriteProps): React.ReactEle
 }
 
 /**
- * React.memo — RENDER-PERFORMANCE: Der Kampf zeichnet jeden Frame/State-Update neu.
- * Ohne Memo wurde JEDE Mauer (~40 im Ring) jeden Render komplett neu als Iso-Block-
- * Baum aufgebaut (Messung: ~205 WallSprite-Bodies/s — die Haupt-Render-Bremse).
- * Voraussetzung ist eine referenzstabile `connection`-Prop: `wallConnectionAt()`
- * erzeugt sonst pro Render ein frisches Objekt. In BattleCanvas via `wallConnById`
- * (useMemo) vorberechnet, analog zu useHumanBuildingSprites bei den Gebäuden. Die
- * Zerstörungs-Animation läuft über den `scale`-Transform der umschließenden Group
- * (nicht über WallSprite) und bleibt daher voll erhalten.
+ * React.memo: unveränderte Mauern werden bei einem Render des Dorfs übersprungen.
+ * Voraussetzung ist eine referenzstabile `connection`-Prop. Der Kampf zeichnet jede
+ * Verbindungsart nur EINMAL auf und platziert danach die Aufzeichnung (battleScene).
  */
 export const WallSprite = React.memo(WallSpriteImpl);

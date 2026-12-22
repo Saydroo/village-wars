@@ -1,5 +1,5 @@
 import React, { useContext } from 'react';
-import { Group, Path, Circle, RoundedRect, LinearGradient, RadialGradient, Shader, vec, Image as SkiaImage, ColorMatrix, type SkImage, type Transforms3d } from '@shopify/react-native-skia';
+import { Group, Path, Circle, RoundedRect, LinearGradient, RadialGradient, Shader, vec, Image as SkiaImage, type SkImage, type Transforms3d } from '@shopify/react-native-skia';
 import {
   MATERIAL_COLORS,
   TILE_HEIGHT,
@@ -62,8 +62,6 @@ export interface BuildingSpriteProps {
   idle?: IdleConfig;
   reduceEffects?: boolean;
   extraScale?: number;
-  /** Treffer-Aufblitzen 0..1 (Kampf, UI-Thread-Wert). */
-  flash?: SharedValue<number> | null;
   /** Angewandter Gebäude-Skin (rein kosmetisch): überschreibt Wand-/Dach-/Akzentfarbe. */
   skin?: { primary?: string; accent?: string };
   /** Fraktion des Gebäude-Besitzers → fraktionseigener Baustil (z.B. Menschen: blaue Dächer, Grassockel). */
@@ -439,7 +437,7 @@ function door(g: BoxGeom, color: string): React.ReactElement {
 
 function BuildingSpriteImpl({
   type, level, maxLevel, cx, cy, selected, isUpgrading,
-  idle, reduceEffects = false, extraScale = 1, flash = null, skin, faction, image,
+  idle, reduceEffects = false, extraScale = 1, skin, faction, image,
   imageAnchor, imageDisplayWidth, imageEffects, imageRingRadius,
 }: BuildingSpriteProps): React.ReactElement {
   // Dorf: animierte Werte vom UI-Thread (VillageAnimContext); Kampf bzw.
@@ -482,7 +480,7 @@ function BuildingSpriteImpl({
   const pv = (key: string) => sel<number>(av, key);
 
   // --- BILD-SPRITE-Pfad (z.B. Menschen-Gebäude aus der Vorlage) ---
-  // Hat Vorrang vor der Vektorgrafik; behält Schatten/Auswahl/Upgrade/Flash bei.
+  // Hat Vorrang vor der Vektorgrafik; behält Auswahl/Upgrade bei.
   if (image) {
     const iw = image.width() || 1;
     const ih = image.height() || 1;
@@ -520,20 +518,9 @@ function BuildingSpriteImpl({
         )}
         {imageEffects ? (
           // Bild MIT bewegten Effekten (Wolken, Blitze, Rauch, Lampen) — UI-Thread.
-          <BuildingFxImage fx={imageEffects} frame={fxFrame} image={image} flash={flash} still={reduceEffects} />
+          <BuildingFxImage fx={imageEffects} frame={fxFrame} image={image} still={reduceEffects} />
         ) : (
-          <>
-            {/* Das Gebäude-Sprite */}
-            <SkiaImage image={image} x={ix} y={iy} width={dispW} height={dispH} fit="contain" />
-            {/* Hit-Flash: dasselbe Sprite weiß eingefärbt darüber */}
-            {flash && (
-              <Group opacity={flash}>
-                <SkiaImage image={image} x={ix} y={iy} width={dispW} height={dispH} fit="contain">
-                  <ColorMatrix matrix={[0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 1, 0]} />
-                </SkiaImage>
-              </Group>
-            )}
-          </>
+          <SkiaImage image={image} x={ix} y={iy} width={dispW} height={dispH} fit="contain" />
         )}
         {/* Upgrade-Indikator */}
         {isUpgrading && (
@@ -568,7 +555,7 @@ function BuildingSpriteImpl({
 
   // --- TYP-SPEZIFISCHE KÖRPER ---
   let body: React.ReactElement;
-  let flashG: BoxGeom; // Bounding-Box für den Hit-Flash
+  let mainG: BoxGeom; // Hauptkörper (trägt die Goldkanten)
   let topY: number; // höchster Punkt (für Aura/Funken)
 
   switch (type) {
@@ -581,7 +568,7 @@ function BuildingSpriteImpl({
         const hall = boxGeom(cx, cy, hw, hh, wh);
         const tr = 11, tsh = 44, tcone = 24;
         const blue = '#2f5fbf';
-        flashG = hall;
+        mainG = hall;
         topY = cy - 100; // höchster Punkt (zentraler Bergfried)
         const dCol = '#16273d';
         // ein leuchtendes Bogenfenster auf der linken Wand bei Quer-Position s
@@ -653,7 +640,7 @@ function BuildingSpriteImpl({
       }
       const base = boxGeom(cx, cy, FW * 0.56, FH * 0.56, 30);
       const tier2 = boxGeom(cx, cy - 30, FW * 0.36, FH * 0.36, 26);
-      flashG = base; topY = cy - 30 - 26 - 40;
+      mainG = base; topY = cy - 30 - 26 - 40;
       body = (
         <Group>
           <Box g={base} color={wall} />
@@ -674,7 +661,7 @@ function BuildingSpriteImpl({
         // Kompakte Burg im Keep-Stil: 3 Rundtürme + Zinnen-Saal + Tor + Banner.
         const hw = FW * 0.4, hh = FH * 0.4, wh = 26;
         const hall = boxGeom(cx, cy, hw, hh, wh);
-        flashG = hall; topY = (cy - hh) - 38 - 22 - 16;
+        mainG = hall; topY = (cy - hh) - 38 - 22 - 16;
         const cg = '#1c1726';
         return wrap(
           <Group>
@@ -695,7 +682,7 @@ function BuildingSpriteImpl({
       }
       const base = boxGeom(cx, cy, FW * 0.54, FH * 0.54, 34);
       const turret = boxGeom(cx + FW * 0.34, cy - 6, FW * 0.18, FH * 0.18, 52);
-      flashG = base; topY = cy - 6 - 52 - 18;
+      mainG = base; topY = cy - 6 - 52 - 18;
       body = (
         <Group>
           <Box g={base} color={wall} />
@@ -715,7 +702,7 @@ function BuildingSpriteImpl({
     case 'gold_mine': {
       // Erdhügel + Mineneingang + Stützbalken + Lore mit Gold.
       const hill = boxGeom(cx, cy, FW * 0.5, FH * 0.5, 16);
-      flashG = boxGeom(cx, cy, FW * 0.5, FH * 0.5, 30); topY = cy - 30;
+      mainG = boxGeom(cx, cy, FW * 0.5, FH * 0.5, 30); topY = cy - 30;
       const ent = [onLeft(hill, 0.3, 0.15), onLeft(hill, 0.7, 0.15), onLeft(hill, 0.7, 1), onLeft(hill, 0.3, 1)] as P[];
       return wrap(
         <Group>
@@ -737,7 +724,7 @@ function BuildingSpriteImpl({
     }
     case 'lumber_camp': {
       const cabin = boxGeom(cx - FW * 0.14, cy, FW * 0.4, FH * 0.4, 26);
-      flashG = boxGeom(cx, cy, FW * 0.5, FH * 0.5, 30); topY = cy - 26 - 24;
+      mainG = boxGeom(cx, cy, FW * 0.5, FH * 0.5, 30); topY = cy - 26 - 24;
       return wrap(
         <Group>
           <Box g={cabin} color={wall} />
@@ -756,7 +743,7 @@ function BuildingSpriteImpl({
     }
     case 'quarry': {
       const shed = boxGeom(cx - FW * 0.16, cy, FW * 0.34, FH * 0.34, 22);
-      flashG = boxGeom(cx, cy, FW * 0.5, FH * 0.5, 26); topY = cy - 22 - 16;
+      mainG = boxGeom(cx, cy, FW * 0.5, FH * 0.5, 26); topY = cy - 22 - 16;
       const block = (bx: number, by: number, s: number, col: string) => <Box g={boxGeom(bx, by, s, s * 0.5, s)} color={col} />;
       return wrap(
         <Group>
@@ -774,7 +761,7 @@ function BuildingSpriteImpl({
     }
     case 'storage_wood': {
       const g = boxGeom(cx, cy, FW * 0.5, FH * 0.5, 22);
-      flashG = g; topY = cy - 22 - 18;
+      mainG = g; topY = cy - 22 - 18;
       return wrap(
         <Group>
           <Box g={g} color={dk(wall, 0.1)} />
@@ -785,7 +772,7 @@ function BuildingSpriteImpl({
       );
     }
     case 'storage_stone': {
-      flashG = boxGeom(cx, cy, FW * 0.5, FH * 0.5, 30); topY = cy - 34;
+      mainG = boxGeom(cx, cy, FW * 0.5, FH * 0.5, 30); topY = cy - 34;
       const block = (bx: number, by: number, s: number, col: string) => <Box g={boxGeom(bx, by, s, s * 0.5, s)} color={col} />;
       return wrap(
         <Group>
@@ -799,7 +786,7 @@ function BuildingSpriteImpl({
     }
     case 'storage_gold': {
       const g = boxGeom(cx, cy, FW * 0.46, FH * 0.46, 30);
-      flashG = g; topY = cy - 30 - 8;
+      mainG = g; topY = cy - 30 - 8;
       return wrap(
         <Group>
           <Box g={g} color={wall} />
@@ -824,7 +811,7 @@ function BuildingSpriteImpl({
         // Wappen mit gekreuzten Schwertern, Wimpel.
         const g = boxGeom(cx, cy, FW * 0.5, FH * 0.5, 26);
         const e = onLeft(g, 0.5, 0.36);
-        flashG = g; topY = cy - 26 - 40 - 18;
+        mainG = g; topY = cy - 26 - 40 - 18;
         return wrap(
           <Group>
             {/* Wach-Rundturm hinten rechts */}
@@ -845,7 +832,7 @@ function BuildingSpriteImpl({
         );
       }
       const g = boxGeom(cx, cy, FW * 0.5, FH * 0.5, 28);
-      flashG = g; topY = cy - 28 - 20;
+      mainG = g; topY = cy - 28 - 20;
       const e = onLeft(g, 0.5, 0.34); // Emblem-Zentrum
       return wrap(
         <Group>
@@ -863,7 +850,7 @@ function BuildingSpriteImpl({
     case 'watchtower': {
       if (isHuman) {
         // Sauberer runder Wachturm im Keep-Stil (Steinschaft, blaues Kegeldach, Gold-Knauf, Wimpel).
-        flashG = boxGeom(cx, cy, FW * 0.32, FH * 0.32, 56); topY = cy - 56 - 26 - 18;
+        mainG = boxGeom(cx, cy, FW * 0.32, FH * 0.32, 56); topY = cy - 56 - 26 - 18;
         return wrap(
           <Group>
             <RoundTower x={cx} baseY={cy} r={13} h={54} coneH={26} wall={wall} roof={roof} gold={humanGold!} pennant={HUMAN_ROOF} />
@@ -872,7 +859,7 @@ function BuildingSpriteImpl({
       }
       const shaft = boxGeom(cx, cy, FW * 0.3, FH * 0.3, 56);
       const platform = boxGeom(cx, cy - 56, FW * 0.42, FH * 0.42, 12);
-      flashG = boxGeom(cx, cy, FW * 0.36, FH * 0.36, 56); topY = cy - 56 - 12 - 18;
+      mainG = boxGeom(cx, cy, FW * 0.36, FH * 0.36, 56); topY = cy - 56 - 12 - 18;
       return wrap(
         <Group>
           <Box g={shaft} color={wall} />
@@ -889,7 +876,7 @@ function BuildingSpriteImpl({
       if (isHuman) {
         // Kanonenturm: Steinturm mit Zinnen + Kanonenrohr auf der Plattform.
         const twr = boxGeom(cx, cy, FW * 0.4, FH * 0.4, 38);
-        flashG = twr; topY = cy - 66;
+        mainG = twr; topY = cy - 66;
         const pivot: P = [cx - 5, cy - 46];
         const ang = -0.55;
         const d: P = [Math.cos(ang), Math.sin(ang)];
@@ -919,7 +906,7 @@ function BuildingSpriteImpl({
         );
       }
       const base = boxGeom(cx, cy, FW * 0.46, FH * 0.46, 10);
-      flashG = boxGeom(cx, cy, FW * 0.46, FH * 0.46, 38); topY = cy - 44;
+      mainG = boxGeom(cx, cy, FW * 0.46, FH * 0.46, 38); topY = cy - 44;
       // Lauf-Geometrie (zielt hoch-rechts).
       const pivot: P = [cx - 6, cy - 18];
       const ang = -0.5;
@@ -990,7 +977,7 @@ function BuildingSpriteImpl({
     }
     case 'wall': {
       const g = boxGeom(cx, cy, FW * 0.5, FH * 0.5, 26);
-      flashG = g; topY = cy - 38;
+      mainG = g; topY = cy - 38;
       const seam = dk(wall, 0.3);
       // Merlon (Zinne) als kleiner 3D-Block auf der Mauerkrone.
       const merlon = (f: number, edge: 'l' | 'r') => {
@@ -1026,7 +1013,7 @@ function BuildingSpriteImpl({
     default: {
       // Fraktionsexklusiv/unbekannt: schmuckes „magisches" Gebäude mit Kristall.
       const g = boxGeom(cx, cy, FW * 0.5, FH * 0.5, 30);
-      flashG = g; topY = cy - 30 - 24;
+      mainG = g; topY = cy - 30 - 24;
       body = (
         <Group>
           <Box g={g} color={wall} />
@@ -1108,8 +1095,8 @@ function BuildingSpriteImpl({
         {/* Gold-Zierband am Sockel ab Lvl 5 */}
         {showGold && (
           <>
-            <Path path={lineP(flashG.Lt, flashG.Bt)} color={MATERIAL_COLORS.gold_accent} style="stroke" strokeWidth={2.5} opacity={0.9} />
-            <Path path={lineP(flashG.Bt, flashG.Rt)} color={lt(MATERIAL_COLORS.gold_accent, 0.1)} style="stroke" strokeWidth={2.5} opacity={0.9} />
+            <Path path={lineP(mainG.Lt, mainG.Bt)} color={MATERIAL_COLORS.gold_accent} style="stroke" strokeWidth={2.5} opacity={0.9} />
+            <Path path={lineP(mainG.Bt, mainG.Rt)} color={lt(MATERIAL_COLORS.gold_accent, 0.1)} style="stroke" strokeWidth={2.5} opacity={0.9} />
           </>
         )}
 
@@ -1120,15 +1107,6 @@ function BuildingSpriteImpl({
               r={1.8 + (i % 2) * 0.8} color={i % 2 ? '#dcc4ff' : MATERIAL_COLORS.magic_cyan} opacity={pv('pSpark')} />
           </Group>
         ))}
-
-        {/* Hit-Flash über die Bounding-Box */}
-        {flash && (
-          <>
-            <Path path={poly([flashG.L, flashG.B, flashG.Bt, flashG.Lt])} color="#ffffff" opacity={flash} />
-            <Path path={poly([flashG.B, flashG.R, flashG.Rt, flashG.Bt])} color="#ffffff" opacity={flash} />
-            <Path path={poly([flashG.Tt, flashG.Rt, flashG.Bt, flashG.Lt])} color="#ffffff" opacity={flash} />
-          </>
-        )}
 
         {/* Auswahl-Ring */}
         {selected && (
@@ -1158,8 +1136,7 @@ function BuildingSpriteImpl({
  * Gebäude mit unveränderten Props; Voraussetzung sind referenzstabile
  * `image`/`imageAnchor` (siehe useHumanBuildingSprites, useMemo). Bewegung
  * (Atmung, Fahnen, Rauch, Lampen, Rathaus-Effekte) kommt im DORF über die
- * UI-Thread-Uhr (VillageAnimContext) — dafür rendert kein Gebäude neu. Im KAMPF
- * gibt es keinen Kontext → Ruhebild; nur getroffene/einstürzende Gebäude
- * ändern sich (flash/extraScale).
+ * UI-Thread-Uhr (VillageAnimContext) — dafür rendert kein Gebäude neu. Der KAMPF
+ * zeichnet jede Optik einmal ohne Kontext (Ruhebild) auf, siehe battleScene.
  */
 export const BuildingSprite = React.memo(BuildingSpriteImpl);

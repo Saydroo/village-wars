@@ -94,7 +94,6 @@ export interface BuildingEffects {
 
 /** Färbt ein Bild Richtung Weiß-Cyan auf (Wolke/Gebäude im Blitzlicht). */
 export const LIGHTNING_TINT = [0.45, 0, 0, 0, 0.5, 0, 0.45, 0, 0, 0.55, 0, 0, 0.45, 0, 0.6, 0, 0, 0, 1, 0];
-const WHITE = [0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 1, 0];
 
 type V = SharedValue<AnimValues>;
 
@@ -437,18 +436,16 @@ interface FxImageProps {
   /** Lage des Grundbilds in Weltpixeln. */
   frame: EffectFrame;
   image: SkImage;
-  /** Treffer-Aufblitzen (Kampf) 0..1 als UI-Thread-Wert; null = keins. */
-  flash: SharedValue<number> | null;
   /** Effekte ausgeschaltet („Effekte reduzieren") → Ruhebild. */
   still: boolean;
 }
 
 /**
  * Gebäudebild MIT Effekten: hintere Ebenen, Grundbild, Blitzlicht-Tönung,
- * Treffer-Flash, vordere Ebenen + Lampen + Rauch + Blitze. Im Dorf hängen alle
+ * vordere Ebenen + Lampen + Rauch + Blitze. Im Dorf hängen alle
  * Bewegungen an der UI-Thread-Uhr, im Kampf (kein Kontext) bleibt das Ruhebild.
  */
-export function BuildingFxImage({ fx, frame, image, flash, still }: FxImageProps): React.ReactElement {
+export function BuildingFxImage({ fx, frame, image, still }: FxImageProps): React.ReactElement {
   const anim = useContext(VillageAnimContext);
   const clock = still ? undefined : anim?.clock;
   const { ix, iy, w, h } = frame;
@@ -505,14 +502,6 @@ export function BuildingFxImage({ fx, frame, image, flash, still }: FxImageProps
         <Group opacity={sel<number>(v, 'tint')}>
           <SkiaImage image={image} x={ix} y={iy} width={w} height={h} fit="contain">
             <ColorMatrix matrix={LIGHTNING_TINT} />
-          </SkiaImage>
-        </Group>
-      )}
-      {/* Hit-Flash: dasselbe Sprite weiß eingefärbt darüber */}
-      {flash && (
-        <Group opacity={flash}>
-          <SkiaImage image={image} x={ix} y={iy} width={w} height={h} fit="contain">
-            <ColorMatrix matrix={WHITE} />
           </SkiaImage>
         </Group>
       )}

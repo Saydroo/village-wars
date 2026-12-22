@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useState } from 'react';
-import { Skia, loadData, useImage, type SkImage } from '@shopify/react-native-skia';
+import { Skia, loadData, type SkImage } from '@shopify/react-native-skia';
+import { useImages } from './imageCache';
 import type { ContentBox } from './spriteContentBox';
 import type { BuildingEffects, EffectLayer, EffectOrbit, EffectParts, EffectSpot, EffectWarp, Vec2 } from './buildingEffects';
 
@@ -12,8 +13,7 @@ import type { BuildingEffects, EffectLayer, EffectOrbit, EffectParts, EffectSpot
  *
  * RN `require()` braucht statische String-Literale → die real vorhandenen
  * Gebäude-PNGs stehen in BUILDING_SOURCES; der Anker kommt generisch aus dem
- * Manifest. Neues Gebäude = EINE Zeile in BUILDING_SOURCES + eine useImage-
- * Zeile unten. useImage MUSS unkonditional laufen (feste Hook-Anzahl).
+ * Manifest. Neues Gebäude = EINE Zeile in BUILDING_SOURCES.
  *
  * Die Anzeigegröße kommt NICHT von hier, sondern aus dem gemeinsamen
  * Weltmaßstab (`buildingDisplayWidth`, packages/shared → worldScale.ts).
@@ -76,45 +76,37 @@ function baseEffectsTable(): Record<string, BuildingEffects> {
   return baseEffects;
 }
 
+const BUILDING_SOURCES: Record<string, number> = {
+  town_hall: require('../assets/factions/humans/buildings/town_hall.png'),
+  clan_castle: require('../assets/factions/humans/buildings/clan_castle.png'),
+  barracks: require('../assets/factions/humans/buildings/barracks.png'),
+  watchtower: require('../assets/factions/humans/buildings/watchtower.png'),
+  cannon: require('../assets/factions/humans/buildings/cannon.png'),
+  wall: require('../assets/factions/humans/buildings/wall.png'),
+  gold_mine: require('../assets/factions/humans/buildings/gold_mine.png'),
+  quarry: require('../assets/factions/humans/buildings/quarry.png'),
+  lumber_camp: require('../assets/factions/humans/buildings/lumber_camp.png'),
+  storage_gold: require('../assets/factions/humans/buildings/storage_gold.png'),
+  storage_stone: require('../assets/factions/humans/buildings/storage_stone.png'),
+  storage_wood: require('../assets/factions/humans/buildings/storage_wood.png'),
+  research_lab: require('../assets/factions/humans/buildings/research_lab.png'),
+  hero_hall: require('../assets/factions/humans/buildings/hero_hall.png'),
+};
+const BUILDING_TYPES = Object.keys(BUILDING_SOURCES);
+const BUILDING_FILES = Object.values(BUILDING_SOURCES);
+
+/**
+ * Referenzstabil: Objekt UND Anker bleiben über die vielen Frames gleich, damit
+ * React.memo(BuildingSprite) unveränderte Gebäude überspringen kann.
+ */
 export function useHumanBuildingSprites(): Record<string, BuildingSprite> {
-  const town_hall = useImage(require('../assets/factions/humans/buildings/town_hall.png'));
-  const clan_castle = useImage(require('../assets/factions/humans/buildings/clan_castle.png'));
-  const barracks = useImage(require('../assets/factions/humans/buildings/barracks.png'));
-  const watchtower = useImage(require('../assets/factions/humans/buildings/watchtower.png'));
-  const cannon = useImage(require('../assets/factions/humans/buildings/cannon.png'));
-  const wall = useImage(require('../assets/factions/humans/buildings/wall.png'));
-  const gold_mine = useImage(require('../assets/factions/humans/buildings/gold_mine.png'));
-  const quarry = useImage(require('../assets/factions/humans/buildings/quarry.png'));
-  const lumber_camp = useImage(require('../assets/factions/humans/buildings/lumber_camp.png'));
-  const storage_gold = useImage(require('../assets/factions/humans/buildings/storage_gold.png'));
-  const storage_stone = useImage(require('../assets/factions/humans/buildings/storage_stone.png'));
-  const storage_wood = useImage(require('../assets/factions/humans/buildings/storage_wood.png'));
-  const research_lab = useImage(require('../assets/factions/humans/buildings/research_lab.png'));
-  const hero_hall = useImage(require('../assets/factions/humans/buildings/hero_hall.png'));
-  // Referenzstabil je Bild-Set (useMemo): ein neues Objekt entsteht NUR, wenn ein
-  // Sprite fertig dekodiert (SkImage-Ref wechselt). So bleiben Objekt UND Anker-
-  // Arrays über die vielen Frames konstant → React.memo(BuildingSprite) kann
-  // unveränderte Gebäude überspringen (sonst wäre der Anker jeden Frame neu).
-  const fx = baseEffectsTable();
-  return useMemo(
-    () => ({
-      town_hall: { image: town_hall, anchor: anchorOf('town_hall'), effects: fx['town_hall'] ?? null },
-      clan_castle: { image: clan_castle, anchor: anchorOf('clan_castle'), effects: fx['clan_castle'] ?? null },
-      barracks: { image: barracks, anchor: anchorOf('barracks'), effects: fx['barracks'] ?? null },
-      watchtower: { image: watchtower, anchor: anchorOf('watchtower'), effects: fx['watchtower'] ?? null },
-      cannon: { image: cannon, anchor: anchorOf('cannon'), effects: fx['cannon'] ?? null },
-      wall: { image: wall, anchor: anchorOf('wall'), effects: fx['wall'] ?? null },
-      gold_mine: { image: gold_mine, anchor: anchorOf('gold_mine'), effects: fx['gold_mine'] ?? null },
-      quarry: { image: quarry, anchor: anchorOf('quarry'), effects: fx['quarry'] ?? null },
-      lumber_camp: { image: lumber_camp, anchor: anchorOf('lumber_camp'), effects: fx['lumber_camp'] ?? null },
-      storage_gold: { image: storage_gold, anchor: anchorOf('storage_gold'), effects: fx['storage_gold'] ?? null },
-      storage_stone: { image: storage_stone, anchor: anchorOf('storage_stone'), effects: fx['storage_stone'] ?? null },
-      storage_wood: { image: storage_wood, anchor: anchorOf('storage_wood'), effects: fx['storage_wood'] ?? null },
-      research_lab: { image: research_lab, anchor: anchorOf('research_lab'), effects: fx['research_lab'] ?? null },
-      hero_hall: { image: hero_hall, anchor: anchorOf('hero_hall'), effects: fx['hero_hall'] ?? null },
-    }),
-    [town_hall, clan_castle, barracks, watchtower, cannon, wall, gold_mine, quarry, lumber_camp, storage_gold, storage_stone, storage_wood, research_lab, hero_hall, fx],
-  );
+  const loaded = useImages(BUILDING_FILES);
+  return useMemo(() => {
+    const fx = baseEffectsTable();
+    return Object.fromEntries(
+      BUILDING_TYPES.map((type, i) => [type, { image: loaded[i] ?? null, anchor: anchorOf(type), effects: fx[type] ?? null }]),
+    );
+  }, [loaded]);
 }
 
 // ---------------------------------------------------------------------------

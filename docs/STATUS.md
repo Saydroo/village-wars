@@ -81,8 +81,15 @@ Gradle 9.4.1, NDK 27.1, compileSdk 37. Voller Neubau ~6 min. Das Config-Plugin
 - **Rathaus im Anime-Look, Stufe 1–10 (v03):** `town_hall_anime.py` (Render) → `town_hall_export.py <ordner> v03`
   (App-Bilder + Manifest `building_levels`). Bewegte Ebenen rechnet `apps/mobile/src/rendering/buildingFxMath.ts`;
   Fahnen, Glut und Glanz der übrigen Gebäude stehen im Manifest unter `building_effects`.
-- **Dorfkarte animiert komplett auf dem UI-Thread** (Reanimated + Skia, Takt 30 Bilder/s). Keine Animation über
-  React-State bauen: Das hat die Karte vorher auf ~5 Bilder/s gebremst (jetzt ~27 beim Ziehen, gleiche Bedingungen).
+- **Dorf und Kampf zeichnen komplett auf dem UI-Thread** (Reanimated + Skia). Regeln, damit die Last niedrig bleibt:
+  - Keine Animation über React-State. Im Kampf meldet JS nur Ereignisse (`effects/battleFx.tsx`); Gebäude, Einheiten
+    und Balken sind EIN Bild (`battleScene.tsx`).
+  - Wenige Reanimated-Werte je Canvas: Skia liest beim Aufbau jeden einzeln und wartet dabei auf den UI-Thread
+    (ein Wert je Gebäude = 2–3 s Stillstand).
+  - Vollbild-Canvas mit `opaque` (direkter Anzeigeweg), Umgebungs-Uhr 20 Bilder/s, Pause hinter Menü und Armee.
+  - Bilder nur über `imageCache.ts` laden (ein Neuaufbau statt einem je Bild).
+  - Messwerte Emulator (100 % = 1 Kern): Dorf 98 → 30, Kampf gegen 80 Gebäude 178 → 101, Hänger beim Kampfstart
+    4,4 → 0,3 s. Messskripte: `C:\Users\Ufuk\Claude Code\Werkzeuge\messung`.
 - **Einheiten im Anime-Look** (Regeln: ART_STYLE.md, Blender-Skripte unter `design/blender/_scripts/`):
   - Milizionär: Sheet v09, Posen v01, Bildfolgen v01 — in master.
   - Bogenschütze: Sheet v12, Posen v10, Bildfolgen v01 — in master.

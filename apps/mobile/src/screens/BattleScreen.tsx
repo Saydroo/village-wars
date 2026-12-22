@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import {
   ActivityIndicator,
   Pressable,
@@ -13,6 +13,7 @@ import { BattleCanvas } from '../components/battle/BattleCanvas';
 import { BattleResultOverlay } from '../components/battle/BattleResultOverlay';
 import { DeployBar } from '../components/battle/DeployBar';
 import { JuicyButton } from '../components/ui/JuicyButton';
+import { preloadHumanUnitSprites } from '../rendering/humanUnitAssets';
 
 function fmtTime(seconds: number): string {
   const s = Math.max(0, Math.floor(seconds));
@@ -40,6 +41,9 @@ export function BattleScreen(): React.ReactElement {
     reduceEffects,
     activeSkins,
   } = useAppStore();
+
+  // Schon während der Gegnersuche laden, damit der Kampf ohne Ladepause startet.
+  useEffect(preloadHumanUnitSprites, []);
 
   const [size, setSize] = useState<{ w: number; h: number } | null>(null);
   const onLayout = (e: LayoutChangeEvent) => {

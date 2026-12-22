@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { Platform } from 'react-native';
-import { PaintStyle, Skia, createPicture, matchFont, type SkFont, type SkPicture } from '@shopify/react-native-skia';
+import { Skia, createPicture, matchFont, type SkFont, type SkPicture } from '@shopify/react-native-skia';
 import { useDerivedValue, useFrameCallback, useSharedValue, type SharedValue } from 'react-native-reanimated';
 import type { EffectsConfig, ScreenshakeConfig } from '@village-wars/shared';
 import { buildPreset } from './particles';
@@ -24,11 +24,11 @@ const TICK_EFFECTS_MS = 28;
 const TICK_CLIPS_MS = 45;
 const FLASH_PER_STEP = 0.12; // Spec 3.3
 const SPAWN_MS = 300;
-export const COLLAPSE_MS = 500;
+const COLLAPSE_MS = 500;
 const MAX_TEXTS = 40;
 
 export type ShakeEvent = keyof Omit<ScreenshakeConfig, 'decay_per_frame' | 'min_intensity'>;
-type Rgba = [number, number, number, number];
+export type Rgba = [number, number, number, number];
 
 interface Spark {
   t0: number; x: number; y: number; vx: number; vy: number; g: number; decay: number; size: number; spin: number;
@@ -37,7 +37,7 @@ interface Spark {
 }
 interface Rising { t0: number; x: number; y: number; text: string; big: boolean; c: Rgba }
 /** Startzeiten je Objekt-ID (ms der Kampf-Uhr). */
-interface Marks { flash: Record<string, number>; spawn: Record<string, number>; collapse: Record<string, number> }
+export interface Marks { flash: Record<string, number>; spawn: Record<string, number>; collapse: Record<string, number> }
 
 export interface BattleFx {
   /** Kampf-Uhr: ms seit `epoch`. Steht still, wenn sich nichts bewegt → dann wird nichts gezeichnet. */
@@ -57,7 +57,7 @@ export interface BattleFx {
 }
 
 const colors = new Map<string, Rgba>();
-function rgba(c: string): Rgba {
+export function rgba(c: string): Rgba {
   let v = colors.get(c);
   if (!v) colors.set(c, (v = Array.from(Skia.Color(c)) as Rgba));
   return v;
@@ -181,7 +181,6 @@ export function useBattleFx(effects: EffectsConfig, reduce: boolean, clipsPlayin
     return createPicture((canvas) => {
       const paint = Skia.Paint();
       paint.setAntiAlias(true);
-      paint.setStrokeWidth(3);
       for (let i = 0; i < list.length; i++) {
         const f = list[i]!;
         const n = Math.max(0, t - f.t0) / STEP_MS;
@@ -191,11 +190,11 @@ export function useBattleFx(effects: EffectsConfig, reduce: boolean, clipsPlayin
         // f.y ist die Oberkante der Zeile → Grundlinie ungefähr eine Schrifthöhe tiefer.
         const y = f.y + (f.big ? 22 : 15) - rise * n;
         if (shadow) {
-          paint.setStyle(PaintStyle.Stroke);
-          paint.setColor(Float32Array.of(0, 0, 0, 0.55 * life));
-          canvas.drawText(f.text, f.x - 20, y + 1, paint, font);
+          // Weicher Schlagschatten: zweimal versetzt, dünn deckend.
+          paint.setColor(Float32Array.of(0, 0, 0, 0.45 * life));
+          canvas.drawText(f.text, f.x - 19, y + 1, paint, font);
+          canvas.drawText(f.text, f.x - 20, y + 2, paint, font);
         }
-        paint.setStyle(PaintStyle.Fill);
         paint.setColor(Float32Array.of(f.c[0], f.c[1], f.c[2], f.c[3] * life));
         canvas.drawText(f.text, f.x - 20, y, paint, font);
       }
