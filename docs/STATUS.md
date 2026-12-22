@@ -96,8 +96,8 @@ Gradle 9.4.1, NDK 27.1, compileSdk 37. Voller Neubau ~6 min. Das Config-Plugin
 - **Grafik:** Ziel (Ufuk, 2026-12-22): Grafik und Technik insgesamt mehrere Stufen aufwerten.
   Konkret: übrige Gebäude auf den Anime-Look umstellen (entschieden, Rathaus fertig), weitere Menschen-Einheiten,
   Paletten der anderen Fraktionen festlegen.
-- **Stufen:** Der Server koppelt Gebäudestufen nicht an die Rathausstufe (`upgradeService.ts`), ein Lager kann
-  Stufe 8 haben, das Rathaus Stufe 1. Mit Ufuk klären (betrifft ART_STYLE 2.7 und 2.8).
+- **Stufen:** Kein Gebäude geht über die Rathausstufe hinaus (`needsHigherTownHall`, Server und App). Forschung und
+  Helden sind nicht gekoppelt. Ohne Lager-Ausbau bräuchte das Rathaus Stufe 10 etwa 24 Lager je Rohstoff, mit Ausbau 3.
 - **Bauen:** `placeBuilding` prüft nur die Ursprungskachel, nicht den Footprint — nötig, sobald Spieler frei bauen.
 - **Config-Lücken (keine Werte erfinden, mit Ufuk klären):** Upgrade-Kosten fehlen für Mauer, Wachturm,
   Kanone, Lager, Kaserne und Exklusivgebäude.

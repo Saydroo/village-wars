@@ -8,6 +8,7 @@ import {
   getUpgradeCost,
   getPlacementCost,
   getBuildingMaxLevel,
+  needsHigherTownHall,
   skipCostBars,
   type OwnedBuilding,
 } from '../src/index';
@@ -150,6 +151,13 @@ test('getPlacementCost: fraktionsexklusives Gebäude (Drachenhorst der Drachenme
   const cost = getPlacementCost(cfg, 'dragon_roost', 'dragonfolk')!;
   assert.equal(cost.wood, Math.ceil((ex.wood_cost ?? 0) * costMul));
   assert.equal(cost.stone, Math.ceil((ex.stone_cost ?? 0) * costMul));
+});
+
+test('needsHigherTownHall: Gebäude nie über der Rathausstufe, Rathaus selbst frei', () => {
+  assert.equal(needsHigherTownHall('lumber_camp', 2, 1), true);
+  assert.equal(needsHigherTownHall('lumber_camp', 2, 2), false);
+  assert.equal(needsHigherTownHall('wall', 8, 7), true);
+  assert.equal(needsHigherTownHall('town_hall', 2, 1), false);
 });
 
 test('getBuildingMaxLevel', () => {

@@ -1,5 +1,5 @@
 import type { Building, Player } from '@village-wars/shared';
-import { getUpgradeCost, getBuildingMaxLevel, skipCostBars } from '@village-wars/shared';
+import { getUpgradeCost, getBuildingMaxLevel, needsHigherTownHall, skipCostBars } from '@village-wars/shared';
 import { query, withTransaction } from '../db/pool';
 import { getGameConfig } from '../gameConfig';
 import { badRequest, conflict, notFound } from '../utils/httpError';
@@ -32,10 +32,16 @@ export async function startUpgrade(playerId: string, buildingId: string): Promis
     if (brow.is_upgrading) throw conflict('Gebäude wird bereits aufgewertet');
 
     const pr = await client.query(
-      `SELECT faction, wood, stone, gold FROM players WHERE id = $1 FOR UPDATE`,
+      `SELECT faction, village_level, wood, stone, gold FROM players WHERE id = $1 FOR UPDATE`,
       [playerId],
     );
-    const p = pr.rows[0] as { faction: Player['faction']; wood: string; stone: string; gold: string };
+    const p = pr.rows[0] as {
+      faction: Player['faction'];
+      village_level: number;
+      wood: string;
+      stone: string;
+      gold: string;
+    };
 
     const type = brow.building_type as string;
     const targetLevel = Number(brow.level) + 1;
@@ -50,6 +56,10 @@ export async function startUpgrade(playerId: string, buildingId: string): Promis
 
     const cost = getUpgradeCost(config, type, targetLevel, p.faction);
     if (!cost) throw badRequest('Keine Upgrade-Kostentabelle für diesen Gebäudetyp');
+
+    if (needsHigherTownHall(type, targetLevel, Number(p.village_level))) {
+      throw badRequest(`Stufe ${targetLevel} erst ab Rathaus-Level ${targetLevel} (aktuell ${p.village_level})`);
+    }
 
     const wood = Number(p.wood);
     const stone = Number(p.stone);

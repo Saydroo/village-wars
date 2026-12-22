@@ -243,6 +243,18 @@ export function getBuildingMaxLevel(
 }
 
 /**
+ * Kein Gebäude darf über die Rathausstufe hinaus ausgebaut werden (sonst passen Größe
+ * und Stufen-Thema nicht mehr zusammen, ART_STYLE.md 2.7/2.8). Das Rathaus selbst ist frei.
+ */
+export function needsHigherTownHall(
+  buildingType: string,
+  targetLevel: number,
+  townHallLevel: number,
+): boolean {
+  return buildingType !== 'town_hall' && targetLevel > townHallLevel;
+}
+
+/**
  * Goldbarren-Kosten für einen Bauzeit-Skip bei `remainingMinutes` Restzeit.
  * Degressive Staffelung aus build_time_skip; Mindestkosten gelten immer.
  */

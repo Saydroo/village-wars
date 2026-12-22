@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { api, registerPlayer, grant, sql } from '../harness';
+import { api, registerPlayer, grant, setTownHallLevel, sql } from '../harness';
 
 async function townHallId(playerId: string): Promise<string> {
   const v = await api('GET', `/api/village/${playerId}`);
@@ -82,6 +82,27 @@ test('Upgrade ohne Ressourcen → 400', async () => {
   await grant(p.id, { wood: 0, stone: 0, gold: 0 });
   const res = await api('POST', `/api/village/buildings/${thId}/upgrade/start`, { token: p.token });
   assert.equal(res.status, 400);
+});
+
+test('Ausbau über die Rathausstufe → 400, nach dem Rathaus-Ausbau erlaubt', async () => {
+  const p = await registerPlayer();
+  const place = await api('POST', '/api/village/buildings', {
+    token: p.token,
+    body: { building_type: 'lumber_camp', grid_x: 10, grid_y: 10 },
+  });
+  const id = place.body.building.id;
+  await sql('UPDATE buildings SET level = 1, is_upgrading = FALSE, upgrade_finish_at = NULL WHERE id = $1', [id]);
+  await grant(p.id, { wood: 5000, stone: 5000 });
+
+  const blocked = await api('POST', `/api/village/buildings/${id}/upgrade/start`, { token: p.token });
+  assert.equal(blocked.status, 400);
+  assert.match(JSON.stringify(blocked.body), /Rathaus-Level 2/);
+
+  await setTownHallLevel(p.id, 2);
+  await grant(p.id, { wood: 5000, stone: 5000 });
+  const allowed = await api('POST', `/api/village/buildings/${id}/upgrade/start`, { token: p.token });
+  assert.equal(allowed.status, 200);
+  assert.equal(allowed.body.building.is_upgrading, true);
 });
 
 test('Gebäude einlagern → Inventar → aus Inventar platzieren', async () => {

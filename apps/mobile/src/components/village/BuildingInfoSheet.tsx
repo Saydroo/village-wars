@@ -5,6 +5,7 @@ import {
   buildingProductionPerHour,
   getBuildingMaxLevel,
   getUpgradeCost,
+  needsHigherTownHall,
   skipCostBars,
   tierName,
 } from '@village-wars/shared';
@@ -92,6 +93,10 @@ export function BuildingInfoSheet({
         </View>
       ) : atMax ? (
         <Text style={styles.info}>Maximalstufe erreicht.</Text>
+      ) : nextCost && needsHigherTownHall(building.building_type, building.level + 1, player.village_level) ? (
+        <Text style={styles.info}>
+          🔒 Level {building.level + 1} erst ab Rathaus Level {building.level + 1}. Baue zuerst dein Rathaus aus.
+        </Text>
       ) : nextCost ? (
         <Pressable style={[styles.btn, styles.upBtn]} onPress={onUpgrade}>
           <Text style={styles.btnText}>
