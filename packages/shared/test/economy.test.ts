@@ -106,9 +106,29 @@ test('getUpgradeCost: Fraktions-Multiplikatoren (Riesen: Kosten ×1.15 aufgerund
 });
 
 test('getUpgradeCost: keine Tabelle → null (keine erfundenen Werte)', () => {
-  for (const t of ['wall', 'watchtower', 'cannon', 'storage_wood', 'barracks']) {
+  for (const t of ['wall', 'watchtower', 'cannon', 'barracks']) {
     assert.equal(getUpgradeCost(cfg, t, 2, 'humans'), null, `${t} sollte null liefern`);
   }
+});
+
+test('Lager: Ausbaukosten bis zur Maximalstufe, jede Stufe mit je EINEM Lager bezahlbar', () => {
+  for (const type of ['storage_wood', 'storage_stone', 'storage_gold']) {
+    const max = (cfg.buildings_common[type] as { max_level: number }).max_level;
+    for (let level = 2; level <= max; level += 1) {
+      const cost = getUpgradeCost(cfg, type, level, 'humans');
+      assert.ok(cost, `${type} Stufe ${level}: Kosten fehlen`);
+      // Ein Holz- und ein Steinlager auf der Stufe davor müssen die Kosten fassen können.
+      const owned: OwnedBuilding[] = [
+        { building_type: 'storage_wood', level: level - 1 },
+        { building_type: 'storage_stone', level: level - 1 },
+      ];
+      assert.ok(cost.wood <= resourceCap(cfg, owned, 'wood'), `${type} Stufe ${level}: Holz ${cost.wood}`);
+      assert.ok(cost.stone <= resourceCap(cfg, owned, 'stone'), `${type} Stufe ${level}: Stein ${cost.stone}`);
+    }
+    assert.equal(getUpgradeCost(cfg, type, max + 1, 'humans'), null);
+  }
+  // Die Baukosten (Stufe 1) sind unverändert geblieben.
+  assert.deepEqual(getPlacementCost(cfg, 'storage_gold', 'humans'), { wood: 1500, stone: 800, gold: 0, build_time_minutes: 90 });
 });
 
 test('getPlacementCost: Holzfäller/Steinbruch sind gratis (Stufe-1-Kosten 0)', () => {

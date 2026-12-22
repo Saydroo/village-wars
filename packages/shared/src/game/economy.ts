@@ -128,7 +128,7 @@ function baseUpgradeRequirement(
 /**
  * Upgrade-Kosten/-Zeit für die Zielstufe inkl. Fraktions-Modifikatoren.
  * Liefert null, wenn die Config für diesen Gebäudetyp (noch) keine Kostentabelle
- * definiert (z.B. Mauer, Wachturm, Kanone, Lager — keine erfundenen Werte!).
+ * definiert (z.B. Mauer, Wachturm, Kanone — keine erfundenen Werte!).
  */
 export function getUpgradeCost(
   config: GameConfig,

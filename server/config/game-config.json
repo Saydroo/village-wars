@@ -748,9 +748,61 @@
         { "level": 8, "wood_cost": 85000, "stone_cost": 58000, "build_time_minutes": 7200 }
       ]
     },
-    "storage_wood": { "display_name": "Holzlager", "unlock_town_hall_level": 1, "max_level": 10, "base_capacity": 2000, "capacity_growth_per_level_percent": 35, "wood_cost": 250, "stone_cost": 0, "build_time_minutes": 5 },
-    "storage_stone": { "display_name": "Steinlager", "unlock_town_hall_level": 1, "max_level": 10, "base_capacity": 1500, "capacity_growth_per_level_percent": 35, "wood_cost": 0, "stone_cost": 250, "build_time_minutes": 5 },
-    "storage_gold": { "display_name": "Goldtresor", "unlock_town_hall_level": 3, "max_level": 8, "base_capacity": 500, "capacity_growth_per_level_percent": 35, "wood_cost": 1500, "stone_cost": 800, "build_time_minutes": 90 },
+    "storage_wood": {
+      "display_name": "Holzlager",
+      "unlock_town_hall_level": 1,
+      "max_level": 10,
+      "base_capacity": 2000,
+      "capacity_growth_per_level_percent": 35,
+      "levels": [
+        { "level": 1, "wood_cost": 250, "stone_cost": 0, "build_time_minutes": 5 },
+        { "level": 2, "wood_cost": 400, "stone_cost": 0, "build_time_minutes": 5 },
+        { "level": 3, "wood_cost": 800, "stone_cost": 0, "build_time_minutes": 15 },
+        { "level": 4, "wood_cost": 1600, "stone_cost": 0, "build_time_minutes": 60 },
+        { "level": 5, "wood_cost": 3500, "stone_cost": 0, "build_time_minutes": 180 },
+        { "level": 6, "wood_cost": 7000, "stone_cost": 0, "build_time_minutes": 360 },
+        { "level": 7, "wood_cost": 13000, "stone_cost": 0, "build_time_minutes": 720 },
+        { "level": 8, "wood_cost": 22000, "stone_cost": 0, "build_time_minutes": 1080 },
+        { "level": 9, "wood_cost": 36000, "stone_cost": 0, "build_time_minutes": 1800 },
+        { "level": 10, "wood_cost": 56000, "stone_cost": 0, "build_time_minutes": 2520 }
+      ]
+    },
+    "storage_stone": {
+      "display_name": "Steinlager",
+      "unlock_town_hall_level": 1,
+      "max_level": 10,
+      "base_capacity": 1500,
+      "capacity_growth_per_level_percent": 35,
+      "levels": [
+        { "level": 1, "wood_cost": 0, "stone_cost": 250, "build_time_minutes": 5 },
+        { "level": 2, "wood_cost": 0, "stone_cost": 400, "build_time_minutes": 5 },
+        { "level": 3, "wood_cost": 0, "stone_cost": 700, "build_time_minutes": 15 },
+        { "level": 4, "wood_cost": 0, "stone_cost": 1100, "build_time_minutes": 60 },
+        { "level": 5, "wood_cost": 0, "stone_cost": 2500, "build_time_minutes": 180 },
+        { "level": 6, "wood_cost": 0, "stone_cost": 5000, "build_time_minutes": 360 },
+        { "level": 7, "wood_cost": 0, "stone_cost": 9500, "build_time_minutes": 720 },
+        { "level": 8, "wood_cost": 0, "stone_cost": 17000, "build_time_minutes": 1080 },
+        { "level": 9, "wood_cost": 0, "stone_cost": 28000, "build_time_minutes": 1800 },
+        { "level": 10, "wood_cost": 0, "stone_cost": 44000, "build_time_minutes": 2520 }
+      ]
+    },
+    "storage_gold": {
+      "display_name": "Goldtresor",
+      "unlock_town_hall_level": 3,
+      "max_level": 8,
+      "base_capacity": 500,
+      "capacity_growth_per_level_percent": 35,
+      "levels": [
+        { "level": 1, "wood_cost": 1500, "stone_cost": 800, "build_time_minutes": 90 },
+        { "level": 2, "wood_cost": 2000, "stone_cost": 1000, "build_time_minutes": 5 },
+        { "level": 3, "wood_cost": 2500, "stone_cost": 1500, "build_time_minutes": 15 },
+        { "level": 4, "wood_cost": 3000, "stone_cost": 2000, "build_time_minutes": 60 },
+        { "level": 5, "wood_cost": 4000, "stone_cost": 3000, "build_time_minutes": 180 },
+        { "level": 6, "wood_cost": 7000, "stone_cost": 5000, "build_time_minutes": 360 },
+        { "level": 7, "wood_cost": 13000, "stone_cost": 9500, "build_time_minutes": 720 },
+        { "level": 8, "wood_cost": 22000, "stone_cost": 17000, "build_time_minutes": 1080 }
+      ]
+    },
     "wall": {
       "display_name": "Mauer",
       "unlock_town_hall_level": 2,

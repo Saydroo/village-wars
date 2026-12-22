@@ -104,10 +104,10 @@ Gradle 9.4.1, NDK 27.1, compileSdk 37. Voller Neubau ~6 min. Das Config-Plugin
   Konkret: übrige Gebäude auf den Anime-Look umstellen (entschieden, Rathaus fertig), weitere Menschen-Einheiten,
   Paletten der anderen Fraktionen festlegen.
 - **Stufen:** Kein Gebäude geht über die Rathausstufe hinaus (`needsHigherTownHall`, Server und App). Forschung und
-  Helden sind nicht gekoppelt. Ohne Lager-Ausbau bräuchte das Rathaus Stufe 10 etwa 24 Lager je Rohstoff, mit Ausbau 3.
+  Helden sind nicht gekoppelt. Lager lassen sich ausbauen (Kosten 2026-12-22 freigegeben); Rathaus Stufe 10 braucht je 3.
 - **Bauen:** `placeBuilding` prüft nur die Ursprungskachel, nicht den Footprint — nötig, sobald Spieler frei bauen.
 - **Config-Lücken (keine Werte erfinden, mit Ufuk klären):** Upgrade-Kosten fehlen für Mauer, Wachturm,
-  Kanone, Lager, Kaserne und Exklusivgebäude.
+  Kanone, Kaserne, Labor und Exklusivgebäude.
 - **Nicht simuliert:** textuelle Einheiten-Spezialfähigkeiten (Regen, Dodge, Rage, Slow, Auren …),
   Fishfolk-Wasserbonus (kein Wasser-Tile), Clan-Krieg-Bot-Fallback.
 - **Vor einem Release:** echte IAP-Prüfung (`services/iap/verify.ts`, `IAP_ALLOW_SANDBOX=false`),
