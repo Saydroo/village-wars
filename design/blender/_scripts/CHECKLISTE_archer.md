@@ -172,4 +172,5 @@ wie beim Milizionär). Kontaktbogen `menschen_archer_bildfolgen_v01.png`.
       allen vier Richtungen zum Rathaus, Zielen → Lösen → Spannen läuft im Takt
       durch, Größe passt zum Milizionär, hinter dem Rathaus korrekt verdeckt.
 - [ ] Bildfolgen v01: Abnahme durch den Nutzer.
-- [ ] Offen: Kapuze/Umhang grün (Referenzbild) oder blau (ART_STYLE: Grün = Elfen).
+- [x] Entschieden (2026-12-22, Nutzer): Kapuze/Umhang bleiben **blau** (Menschen = Blau, Grün bleibt den Elfen).
+- [x] Aufgeräumt (2026-12-22): 16 alte App-Bilder der Vorgänger-Pipeline entfernt (`archer_{idle,walk,attack}_az*.png`, `archer_walk_az*_f10.png`), keine Verweise mehr.
