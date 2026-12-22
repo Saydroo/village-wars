@@ -111,10 +111,29 @@ export function unitDisplayWidth(masterWidthPx: number = SPRITE_MASTER_CANVAS): 
 export const ZOOM_MIN = 0.5;
 export const ZOOM_MAX = 1.5;
 export const ZOOM_DEFAULT = 1;
+/** Größter Zoom auf der Dorfkarte (näher ran als im Kampf). */
+export const VILLAGE_ZOOM_MAX = 2;
 
-export function clampZoom(zoom: number): number {
+export function clampZoom(zoom: number, min: number = ZOOM_MIN, max: number = ZOOM_MAX): number {
   if (!Number.isFinite(zoom)) return ZOOM_DEFAULT;
-  return Math.min(ZOOM_MAX, Math.max(ZOOM_MIN, zoom));
+  return Math.min(max, Math.max(min, zoom));
+}
+
+/**
+ * Zoom, bei dem die Welt-Box mit `margin` Pixeln Rand genau in den Viewport
+ * passt („ganzes Dorf"). Wächst das Dorf, sinkt der Wert automatisch mit.
+ */
+export function fitZoom(
+  world: { minX: number; maxX: number; minY: number; maxY: number },
+  viewport: { width: number; height: number },
+  margin = 0,
+): number {
+  const w = world.maxX - world.minX;
+  const h = world.maxY - world.minY;
+  const vw = viewport.width - 2 * margin;
+  const vh = viewport.height - 2 * margin;
+  if (!(w > 0) || !(h > 0) || !(vw > 0) || !(vh > 0)) return ZOOM_DEFAULT;
+  return Math.min(vw / w, vh / h);
 }
 
 /**
@@ -127,8 +146,9 @@ export function zoomAround(
   zoom: number,
   nextZoomRaw: number,
   focus: { x: number; y: number },
+  limits: { min?: number; max?: number } = {},
 ): { cam: { x: number; y: number }; zoom: number } {
-  const next = clampZoom(nextZoomRaw);
+  const next = clampZoom(nextZoomRaw, limits.min, limits.max);
   const k = next / zoom;
   return {
     zoom: next,

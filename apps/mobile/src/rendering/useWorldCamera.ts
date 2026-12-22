@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useReducer, useRef } from 'react';
 import { PanResponder, Platform, type GestureResponderEvent } from 'react-native';
-import { useSharedValue, type SharedValue } from 'react-native-reanimated';
-import { ZOOM_DEFAULT, clampZoom, zoomAround } from '@village-wars/shared';
+import { Easing, useSharedValue, withTiming, type SharedValue } from 'react-native-reanimated';
+import { ZOOM_DEFAULT, ZOOM_MAX, ZOOM_MIN, clampZoom, zoomAround } from '@village-wars/shared';
 
 /**
  * GEMEINSAMER KAMERA-ZUSTAND für VillageCanvas UND BattleCanvas — Pan + Zoom in
@@ -17,13 +17,13 @@ import { ZOOM_DEFAULT, clampZoom, zoomAround } from '@village-wars/shared';
  * werden dadurch nur skaliert — nichts lädt beim Zoomen nach.
  */
 
-export interface CameraTransform {
+export type CameraTransform = {
   /** Verschiebung der Kamera-Group in Bildschirm-Pixeln (base + pan). */
   tx: number;
   ty: number;
-  /** Skalierung der Kamera-Group (0.5 … 1.5). */
+  /** Skalierung der Kamera-Group (minZoom … maxZoom). */
   zoom: number;
-}
+};
 
 export interface WorldCamera {
   /** Aktueller Transform für den `<Group transform={[translate, scale]}>`. */
@@ -48,6 +48,10 @@ export interface WorldCamera {
    * Skia übernimmt den neuen Wert direkt beim nächsten Bild. Referenzstabil.
    */
   transformSV: SharedValue<CameraTransform>;
+  /** Zoomt um `factor`, zentriert auf die Bildschirmmitte (Knöpfe +/−). */
+  zoomBy: (factor: number) => void;
+  /** Rückt einen Weltpunkt in die Bildschirmmitte und setzt den Zoom. */
+  lookAt: (world: { x: number; y: number }, zoom: number) => void;
 }
 
 interface Options {
@@ -77,13 +81,20 @@ interface Options {
    * war der JS-Thread damit dauerhaft voll und das Ziehen kam ~1 s verspätet an.
    */
   renderOnMove?: boolean;
+  /** Kleinster/größter Zoom (Standard ZOOM_MIN/ZOOM_MAX). */
+  minZoom?: number;
+  maxZoom?: number;
+  /** Knopf-Zoom weich überblenden (Standard) oder sofort setzen. */
+  smooth?: boolean;
 }
 
 const TAP_SLOP = 8;
 /** Erlaubter Leerraum-Anteil hinter dem Dorfrand beim Pannen. */
 const EDGE_SLACK = 0.30;
+/** Dauer der Überblendung bei Knopf-Zoom (ms). */
+const ZOOM_MS = 240;
 
-export function useWorldCamera({ base, onTap, wheelStep = 0.0016, viewport, world, containMargin, renderOnMove = true }: Options): WorldCamera {
+export function useWorldCamera({ base, onTap, wheelStep = 0.0016, viewport, world, containMargin, renderOnMove = true, minZoom = ZOOM_MIN, maxZoom = ZOOM_MAX, smooth = true }: Options): WorldCamera {
   const [, bump] = useReducer((n: number) => n + 1, 0);
 
   // Pan (Deviation von base) + Zoom — als Ref, damit Gesten ohne Re-Render laufen.
@@ -92,6 +103,8 @@ export function useWorldCamera({ base, onTap, wheelStep = 0.0016, viewport, worl
   baseRef.current = base;
   const boundsRef = useRef({ viewport, world, containMargin });
   boundsRef.current = { viewport, world, containMargin };
+  const limitsRef = useRef({ min: minZoom, max: maxZoom });
+  limitsRef.current = { min: minZoom, max: maxZoom };
   const containerRef = useRef<unknown>(null);
   const renderOnMoveRef = useRef(renderOnMove);
   renderOnMoveRef.current = renderOnMove;
@@ -134,8 +147,11 @@ export function useWorldCamera({ base, onTap, wheelStep = 0.0016, viewport, worl
   }, []);
 
   /** Kamera hat sich bewegt: UI-Wert setzen, Abonnenten informieren, ggf. neu rendern. */
-  const changed = () => {
-    transformSV.value = live.getTransform();
+  const changed = (animate = false) => {
+    const t = live.getTransform();
+    // Weich: tx, ty und zoom laufen gemeinsam, dadurch bleibt der Fixpunkt
+    // während der Überblendung ruhig stehen.
+    transformSV.value = animate ? withTiming(t, { duration: ZOOM_MS, easing: Easing.out(Easing.cubic) }) : t;
     live.notify();
     if (renderOnMoveRef.current) bump();
   };
@@ -182,26 +198,60 @@ export function useWorldCamera({ base, onTap, wheelStep = 0.0016, viewport, worl
     };
   };
 
+  // Dorf wächst, Modus wechselt oder Bildschirm ändert sich → Zoom und Pan
+  // wieder in die gültigen Grenzen holen (nur Dorf-Modus mit containMargin).
+  const boundsKey = containMargin == null || !world || !viewport
+    ? ''
+    : [viewport.width, viewport.height, world.minX, world.maxX, world.minY, world.maxY, minZoom, maxZoom].map((v) => v.toFixed(2)).join('|');
+  useEffect(() => {
+    if (!boundsKey) return;
+    const cur = cam.current;
+    const zoom = clampZoom(cur.zoom, limitsRef.current.min, limitsRef.current.max);
+    const p = clampPan(cur.panX, cur.panY, zoom);
+    if (p.panX === cur.panX && p.panY === cur.panY && zoom === cur.zoom) return;
+    cam.current = { panX: p.panX, panY: p.panY, zoom };
+    changed();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [boundsKey]);
+
   // Pan-Anker: gestureState.dx/dy ist kumulativ ab Grant; wir merken den Stand
   // bei (Neu-)Beginn einer reinen Verschiebung, damit ein Pinch dazwischen
   // keinen Sprung erzeugt.
   const panAnchor = useRef({ panX: 0, panY: 0, gdx: 0, gdy: 0 });
-  const pinch = useRef({ active: false, startDist: 0, startZoom: 1 });
+  const pinch = useRef({ active: false, startDist: 0, startZoom: 1, world: { x: 0, y: 0 } });
   const moved = useRef(0);
 
   const onTapRef = useRef(onTap);
   onTapRef.current = onTap;
 
   // --- Zoom um einen Bildschirm-Fixpunkt (Maus bzw. Fingermitte) ---
-  const applyZoom = (targetZoom: number, focus: { x: number; y: number }) => {
+  const applyZoom = (targetZoom: number, focus: { x: number; y: number }, animate = false) => {
     const b = baseRef.current;
     const cur = cam.current;
     const t = { x: b.x + cur.panX, y: b.y + cur.panY };
-    const res = zoomAround(t, cur.zoom, clampZoom(targetZoom), focus);
+    const res = zoomAround(t, cur.zoom, targetZoom, focus, limitsRef.current);
     const clamped = clampPan(res.cam.x - b.x, res.cam.y - b.y, res.zoom);
     cam.current = { panX: clamped.panX, panY: clamped.panY, zoom: res.zoom };
-    changed();
+    changed(animate);
   };
+
+  /** Weltpunkt `w` unter den Bildschirmpunkt `at` legen (Pinch, lookAt). */
+  const placeWorld = (w: { x: number; y: number }, at: { x: number; y: number }, targetZoom: number, animate = false) => {
+    const b = baseRef.current;
+    const zoom = clampZoom(targetZoom, limitsRef.current.min, limitsRef.current.max);
+    const p = clampPan(at.x - zoom * w.x - b.x, at.y - zoom * w.y - b.y, zoom);
+    cam.current = { panX: p.panX, panY: p.panY, zoom };
+    changed(animate);
+  };
+
+  const smoothRef = useRef(smooth);
+  smoothRef.current = smooth;
+  const viewCenter = () => {
+    const vp = boundsRef.current.viewport;
+    return { x: (vp?.width ?? 0) / 2, y: (vp?.height ?? 0) / 2 };
+  };
+  const zoomBy = (factor: number) => applyZoom(cam.current.zoom * factor, viewCenter(), smoothRef.current);
+  const lookAt = (w: { x: number; y: number }, zoom: number) => placeWorld(w, viewCenter(), zoom, smoothRef.current);
 
   // --- Web: Mausrad, zentriert auf die Mausposition ---
   useEffect(() => {
@@ -240,9 +290,11 @@ export function useWorldCamera({ base, onTap, wheelStep = 0.0016, viewport, worl
             const dist = Math.hypot(a.locationX - b.locationX, a.locationY - b.locationY);
             const mid = { x: (a.locationX + b.locationX) / 2, y: (a.locationY + b.locationY) / 2 };
             if (!pinch.current.active) {
-              pinch.current = { active: true, startDist: dist || 1, startZoom: cam.current.zoom };
+              pinch.current = { active: true, startDist: dist || 1, startZoom: cam.current.zoom, world: live.toWorld(mid.x, mid.y) };
             } else {
-              applyZoom(pinch.current.startZoom * (dist / pinch.current.startDist), mid);
+              // Der Weltpunkt unter den Fingern folgt den Fingern: Zoomen und
+              // Schieben mit zwei Fingern gehen gleichzeitig.
+              placeWorld(pinch.current.world, mid, pinch.current.startZoom * (dist / pinch.current.startDist));
             }
             moved.current = TAP_SLOP + 1; // kein Tap nach Pinch
             return;
@@ -289,5 +341,7 @@ export function useWorldCamera({ base, onTap, wheelStep = 0.0016, viewport, worl
     subscribe: live.subscribe,
     getVersion: live.getVersion,
     transformSV,
+    zoomBy,
+    lookAt,
   };
 }

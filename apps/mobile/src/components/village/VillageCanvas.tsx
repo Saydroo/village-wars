@@ -2,12 +2,13 @@ import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { View } from 'react-native';
 import { Canvas, Group, Rect, Circle, RadialGradient, Fill, Shader, vec } from '@shopify/react-native-skia';
 import type { Building, EffectsConfig } from '@village-wars/shared';
-import { gridToScreen, screenToGrid, buildingDisplayWidth, buildingDisplayScale, wallPredicate, wallConnectionAt, footprintCenter, footprintContains, footprintTiles } from '@village-wars/shared';
+import { gridToScreen, screenToGrid, buildingDisplayWidth, buildingDisplayScale, wallPredicate, wallConnectionAt, footprintCenter, footprintContains, footprintTiles, fitZoom, VILLAGE_ZOOM_MAX, ZOOM_DEFAULT, ZOOM_MIN } from '@village-wars/shared';
 import { BuildingSprite } from '../../rendering/buildingSprite';
 import { WallSprite } from '../../rendering/wallSprite';
 import { SPRITE_CONTENT_BOX, FULL_CONTENT_BOX } from '../../rendering/spriteContentBox';
 import { useBuildingLevelSprite, useHumanBuildingSprites } from '../../rendering/humanBuildingAssets';
 import { useWorldCamera } from '../../rendering/useWorldCamera';
+import { ZoomControls } from './ZoomControls';
 import { useDerivedValue } from 'react-native-reanimated';
 import { VillageAnimContext, useAnimClock, useGlobalAnim, sel, type AnimValues, type VillageAnim } from '../../rendering/villageAnim';
 import { Terrain } from '../../rendering/terrain';
@@ -56,6 +57,13 @@ function diamondPath(gx: number, gy: number): string {
   void c;
   return `M ${t.x} ${t.y} L ${r.x} ${r.y} L ${b.x} ${b.y} L ${l.x} ${l.y} Z`;
 }
+
+/** Luft über einer Mauerkachel (Mauerhöhe) für die Kamera-Grenzen. */
+const WALL_TOP = 24;
+/** Zusätzliche Trefferfläche um ein Gebäudebild (Bildschirm-Punkte). */
+const TAP_SLACK = 4;
+/** Rand um das Dorf in der Übersicht. */
+const OVERVIEW_MARGIN = 14;
 
 export function VillageCanvas({
   width,
@@ -121,14 +129,16 @@ export function VillageCanvas({
   }, [particles, reduceEffects]);
 
   // Gemeinsame Kamera (Pan + Zoom). Tap-Rückprojektion nutzt Pan UND Zoom.
+  const spriteBoxes = useRef<Array<{ id: string; depth: number; x0: number; x1: number; y0: number; y1: number }>>([]);
   const camApi = useRef<ReturnType<typeof useWorldCamera> | null>(null);
   const handleTap = (lx: number, ly: number) => {
     const cam = camApi.current;
     if (!cam) return;
     const w = cam.toWorld(lx, ly);
     const { gx, gy } = screenToGrid(w.x, w.y);
-    if (gx < 0 || gy < 0 || gx >= gridWidth || gy >= gridHeight) return;
+    const inGrid = gx >= 0 && gy >= 0 && gx < gridWidth && gy < gridHeight;
     if (placing) {
+      if (!inGrid) return;
       onTapTile(gx, gy);
       return;
     }
@@ -146,8 +156,18 @@ export function VillageCanvas({
     const hit = hits.length
       ? hits.reduce((a, b) => (tapDepth(b) >= tapDepth(a) ? b : a))
       : undefined;
-    if (hit) onTapBuilding(hit.id);
-    else onTapTile(gx, gy);
+    if (hit) {
+      onTapBuilding(hit.id);
+      return;
+    }
+    // Keine Grundfläche getroffen: Tipp auf das sichtbare Bild (Dach, Turm)
+    // zählt auch — herausgezoomt sind die Kacheln für den Finger zu klein.
+    const slack = TAP_SLACK / cam.getTransform().zoom;
+    const onSprite = spriteBoxes.current
+      .filter((r) => w.x >= r.x0 - slack && w.x <= r.x1 + slack && w.y >= r.y0 - slack && w.y <= r.y1 + slack)
+      .reduce<{ id: string; depth: number } | null>((a, r) => (!a || r.depth >= a.depth ? r : a), null);
+    if (onSprite) onTapBuilding(onSprite.id);
+    else if (inGrid) onTapTile(gx, gy);
   };
   // Welt-Bounding-Box des Grids (für Pan-Clamping — kein Scrollen ins Leere).
   const worldBounds = useMemo(() => {
@@ -169,11 +189,20 @@ export function VillageCanvas({
     // Dieselbe Größen-/Anker-Rechnung wie der Renderer (buildingSprite.tsx),
     // aber NUR gelesen — Rendering, Sprites, Footprints und
     // BUILDING_DISPLAY_SCALE bleiben unberührt.
+    const boxes: typeof spriteBoxes.current = [];
     for (const b of buildings) {
       // Mauern rendern seit der 1×1-Umstellung prozedural (kein großes Master-
       // Sprite) → ihre alte wall.png-Content-Box würde die Scroll-Grenze
       // aufblähen; die Kachel-Ecke unten deckt sie über die anderen Gebäude ab.
-      if (b.building_type === 'wall') continue;
+      // Ihre Kachel (plus Mauerhöhe) zählt aber mit, damit die Übersicht den
+      // ganzen Mauerring zeigt.
+      if (b.building_type === 'wall') {
+        minX = Math.min(minX, gridToScreen(b.grid_x, b.grid_y + 1).x);
+        maxX = Math.max(maxX, gridToScreen(b.grid_x + 1, b.grid_y).x);
+        minY = Math.min(minY, gridToScreen(b.grid_x, b.grid_y).y - WALL_TOP);
+        maxY = Math.max(maxY, gridToScreen(b.grid_x + 1, b.grid_y + 1).y);
+        continue;
+      }
       const lvSprite = b.building_type === 'town_hall' ? townHallSprite : null;
       const sprite = lvSprite ?? buildingSprites[b.building_type];
       const img = sprite?.image;
@@ -193,17 +222,30 @@ export function VillageCanvas({
       const [fL, fT, fR, fB] = lvSprite?.contentBox ?? SPRITE_CONTENT_BOX[b.building_type] ?? FULL_CONTENT_BOX;
       const [cgx, cgy] = footprintCenter(b.building_type, b.grid_x, b.grid_y);
       const c = gridToScreen(cgx, cgy);
-      minX = Math.min(minX, c.x - (ax - fL) * dispW);
-      maxX = Math.max(maxX, c.x + (fR - ax) * dispW);
-      minY = Math.min(minY, c.y - (ay - fT) * dispH);
-      maxY = Math.max(maxY, c.y + (fB - ay) * dispH);
+      const x0 = c.x - (ax - fL) * dispW;
+      const x1 = c.x + (fR - ax) * dispW;
+      const y0 = c.y - (ay - fT) * dispH;
+      const y1 = c.y + (fB - ay) * dispH;
+      const [fw, fh] = footprintTiles(b.building_type);
+      boxes.push({ id: b.id, depth: b.grid_x + fw + b.grid_y + fh, x0, x1, y0, y1 });
+      minX = Math.min(minX, x0);
+      maxX = Math.max(maxX, x1);
+      minY = Math.min(minY, y0);
+      maxY = Math.max(maxY, y1);
     }
+    spriteBoxes.current = boxes;
     // Kein Sprite geladen (leeres Dorf / Sprites noch am Dekodieren) → volles Grid.
     if (!Number.isFinite(minX)) { minX = gridMinX; maxX = gridMaxX; minY = gridMinY; maxY = gridMaxY; }
     return { minX, maxX, minY, maxY };
   }, [gridWidth, gridHeight, buildings, buildingSprites, townHallSprite, placing]);
+  // Zoom-Grenzen wachsen mit dem Dorf: so weit raus, dass alles ins Bild passt.
+  const overviewZoom = Math.min(VILLAGE_ZOOM_MAX, fitZoom(worldBounds, { width, height }, OVERVIEW_MARGIN));
+  const minZoom = Math.min(ZOOM_MIN, overviewZoom);
   const camera = useWorldCamera({
     base,
+    minZoom,
+    maxZoom: VILLAGE_ZOOM_MAX,
+    smooth: !reduceEffects,
     onTap: handleTap,
     viewport: { width, height },
     world: worldBounds,
@@ -217,6 +259,13 @@ export function VillageCanvas({
     renderOnMove: false,
   });
   camApi.current = camera;
+  const showOverview = () =>
+    camera.lookAt({ x: (worldBounds.minX + worldBounds.maxX) / 2, y: (worldBounds.minY + worldBounds.maxY) / 2 }, overviewZoom);
+  const showHome = () => {
+    const th = buildings.find((b) => b.building_type === 'town_hall');
+    const [gx, gy] = th ? footprintCenter(th.building_type, th.grid_x, th.grid_y) : [gridWidth / 2, gridHeight / 2];
+    camera.lookAt(gridToScreen(gx, gy), Math.max(ZOOM_DEFAULT, overviewZoom));
+  };
 
   // --- UI-Thread-Animation (Uhr, dorfweite Werte, Kamera, Hintergrund, Motes) ---
   const clockUI = useAnimClock(!reduceEffects);
@@ -342,6 +391,7 @@ export function VillageCanvas({
   const nowMs = animating ? Date.now() : 0;
 
   return (
+    <View style={{ width, height }}>
     <View
       {...camera.panHandlers}
       ref={camera.containerRef as React.Ref<React.ComponentRef<typeof View>>}
@@ -423,6 +473,16 @@ export function VillageCanvas({
       </Canvas>
       {/* Aufsteigende Zahlen als Overlay in Bildschirm-Koordinaten. */}
       <FloatingTextLayer items={floating.snapshot()} shadow={effects.floating_text.shadow} />
+    </View>
+      {/* Außerhalb der Pan-View: Tipps auf die Knöpfe lösen kein Ziehen aus. */}
+      <ZoomControls
+        camera={camera}
+        minZoom={minZoom}
+        maxZoom={VILLAGE_ZOOM_MAX}
+        overviewZoom={overviewZoom}
+        onOverview={showOverview}
+        onHome={showHome}
+      />
     </View>
   );
 }
