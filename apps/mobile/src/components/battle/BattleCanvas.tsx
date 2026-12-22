@@ -1,6 +1,6 @@
 import React, { useEffect, useMemo, useRef } from 'react';
 import { View } from 'react-native';
-import { Canvas, Circle, Group, Image as SkiaImage, Path, Rect, vec } from '@shopify/react-native-skia';
+import { Canvas, Circle, Fill, Group, Image as SkiaImage, Path, Rect, vec } from '@shopify/react-native-skia';
 import type { BattleBuilding, BattleStateUpdate, EffectsConfig, DeployZoneBuilding, WallConnection } from '@village-wars/shared';
 import { gridToScreen, screenToGrid, lerpColor, unitDisplayWidth, wallPredicate, wallConnectionAt, footprintCenter, isDeployBlocked, deployBlockedTiles, buildingDisplayWidth, buildingDisplayScale } from '@village-wars/shared';
 import { BuildingSprite } from '../../rendering/buildingSprite';
@@ -42,6 +42,11 @@ interface Props {
 }
 
 const COLLAPSE_MS = 500;
+/** Rechenschritt der Effekte (Spec: 60 je Sekunde); gezeichnet wird seltener, aber gleich schnell. */
+const EFFECT_STEP_MS = 1000 / 60;
+/** Bilder/s mit laufenden Effekten bzw. wenn sich nur Bildfolgen bewegen (die haben 10 Bilder/s). */
+const FPS_EFFECTS = 30;
+const FPS_CLIPS = 20;
 const SPAWN_MS = 300;
 // Die Anzeigegröße der Einheiten-Sprites kommt aus dem GEMEINSAMEN WELTMASSSTAB
 // (`unitDisplayWidth`, packages/shared → worldScale.ts) — dieselbe Rechnung wie
@@ -443,30 +448,36 @@ export function BattleCanvas({
     prevU.current = nu;
   }, [update, buildingPos, particles, floating, shake]);
 
-  // --- Render-Loop (60 FPS, solange Effekte aktiv) ---
+  // --- Render-Loop (nur solange sich etwas bewegt) ---
   // Bildfolgen brauchen den Loop ebenfalls: ohne ihn steht die Uhr und die
   // Einheit friert auf einem Frame ein. Nur zählen, was WIRKLICH eine Folge hat
   // (Standbild-Zustände halten den Loop weiterhin nicht am Leben).
   const anyClipPlaying = (update?.units ?? []).some((u) =>
     hasAnimatedClip(unitSprites, u.unit_type, u.state, u.facing),
   );
-  const animating =
+  const effectsActive =
     particles.isActive() ||
     floating.isActive() ||
     shake.isActive() ||
     flash.current.size > 0 ||
     collapse.current.size > 0 ||
-    unitSpawn.current.size > 0 ||
-    anyClipPlaying;
+    unitSpawn.current.size > 0;
+  const animating = effectsActive || anyClipPlaying;
+  const stepRest = useRef(0);
   useAnimationFrame(
-    (now) => {
+    (now, dt) => {
       clockRef.current = now;
-      particles.step();
-      floating.step();
-      shake.step();
+      const due = stepRest.current + dt / EFFECT_STEP_MS;
+      const steps = Math.min(12, Math.floor(due)); // nach einem Hänger nicht alles auf einmal nachholen
+      stepRest.current = due - Math.floor(due);
+      for (let i = 0; i < steps; i++) {
+        particles.step();
+        floating.step();
+        shake.step();
+      }
       shakeOffset.current = shake.offset();
       for (const [id, v] of flash.current) {
-        const nv = v - 0.12; // Spec 3.3
+        const nv = v - 0.12 * steps; // Spec 3.3
         if (nv <= 0) flash.current.delete(id);
         else flash.current.set(id, nv);
       }
@@ -475,7 +486,7 @@ export function BattleCanvas({
       force();
     },
     animating,
-    60,
+    effectsActive ? FPS_EFFECTS : FPS_CLIPS,
   );
 
   // Gemeinsame TIEFEN-Sortierung (Painter's Algorithm) über Gebäude UND
@@ -672,7 +683,9 @@ export function BattleCanvas({
       ref={camera.containerRef as React.Ref<React.ComponentRef<typeof View>>}
       style={{ width, height }}
     >
-      <Canvas style={{ width, height }}>
+      {/* opaque + deckende Fläche: direkter Anzeigeweg wie im Dorf (siehe VillageCanvas). */}
+      <Canvas style={{ width, height }} opaque>
+        <Fill color="#0d1117" />
         {/* Kamera-Group: Pan (translate) → Zoom (scale) + Screen-Shake. Rendert beim
             Ziehen ALLEIN neu (Abo auf die Kamera) — die Welt darin bleibt unberührt. */}
         <CameraGroup camera={camera} offset={shakeOffset}>

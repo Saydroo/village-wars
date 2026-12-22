@@ -35,26 +35,38 @@ export interface VillageAnim {
 export const VillageAnimContext = createContext<VillageAnim | null>(null);
 
 /**
- * Mindestabstand zweier Uhr-Schritte: rund 30 Bilder/s für Fahnen, Rauch, Lichter.
- * Ohne Bremse rechnet ein 120-Hz-Handy alle Effekte 120-mal pro Sekunde (Akku,
- * Wärme). Kamera-Ziehen und -Zoomen hängen nicht an dieser Uhr → volle Bildrate.
+ * Mindestabstand zweier Uhr-Schritte: 20 Bilder/s auf 60-Hz-, 24 auf 120-Hz-Geräten
+ * (immer ein ganzes Vielfaches des Bildtakts → gleichmäßig). Jeder Schritt gibt die
+ * ganze Karte neu aus; das ist der größte Posten im Dauerverbrauch, egal wie viel
+ * sich bewegt. Kamera-Ziehen und -Zoomen hängen nicht an dieser Uhr → volle Bildrate.
  */
-const CLOCK_STEP_MS = 30;
+const CLOCK_STEP_MS = 40;
 
-/** Uhr auf dem UI-Thread; läuft nur, solange `active` true ist (sonst 0). */
-export function useAnimClock(active: boolean): SharedValue<number> {
+/**
+ * Uhr auf dem UI-Thread; läuft nur, solange `active` true ist (sonst 0 = Ruhebild).
+ * `paused` hält sie an und lässt sie später ohne Sprung weiterlaufen — solange die
+ * Karte verdeckt ist, wird dann gar nichts gezeichnet.
+ */
+export function useAnimClock(active: boolean, paused = false): SharedValue<number> {
   const clock = useSharedValue(0);
+  const pending = useSharedValue(0);
   const cb = useFrameCallback((info) => {
     'worklet';
-    const now = info.timeSinceFirstFrame + 1;
-    const d = now - clock.value;
-    if (clock.value === 0 || d >= CLOCK_STEP_MS || d < 0) clock.value = now;
+    if (clock.value === 0) {
+      clock.value = 1;
+      return;
+    }
+    const p = pending.value + (info.timeSincePreviousFrame ?? 0);
+    if (p >= CLOCK_STEP_MS) {
+      clock.value += p;
+      pending.value = 0;
+    } else pending.value = p;
   }, false);
   useEffect(() => {
-    cb.setActive(active);
+    cb.setActive(active && !paused);
     if (!active) clock.value = 0;
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [active]);
+  }, [active, paused]);
   return clock;
 }
 

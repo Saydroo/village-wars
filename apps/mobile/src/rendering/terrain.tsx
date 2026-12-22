@@ -1,9 +1,9 @@
 import React, { useContext, useMemo } from 'react';
-import { Group, Path, Circle, LinearGradient, Shader, vec } from '@shopify/react-native-skia';
+import { Group, Path, Circle, ImageShader, LinearGradient, Shader, vec, FilterMode, MipmapMode } from '@shopify/react-native-skia';
 import { useDerivedValue } from 'react-native-reanimated';
 import { VillageAnimContext } from './villageAnim';
 import { gridToScreen } from '@village-wars/shared';
-import { groundEffect } from './shaders';
+import { groundEffect, noiseImage } from './shaders';
 
 /**
  * Hübscher isometrischer Untergrund (Phase-6-Politur, CoC-Anmutung):
@@ -22,6 +22,9 @@ interface Props {
   /** Boden-Tönung eines aktiven Dorf-Theme-Skins (z. B. Frostlande). Rein kosmetisch. */
   tint?: string;
 }
+
+/** Herausgezoomt liegt die Rausch-Kachel dichter als die Bildpunkte → Mipmaps gegen Flimmern beim Ziehen. */
+const NOISE_SAMPLING = { filter: FilterMode.Linear, mipmap: MipmapMode.Linear };
 
 const PALETTE = {
   grass: { top: '#5a9f49', bottom: '#3f7d35', tile: '#0c2a0c', outer: '#2f5a27', edge: '#1f3d1a' },
@@ -232,7 +235,9 @@ export function Terrain({ gridWidth, gridHeight, variant, clock = 0, tint }: Pro
       {/* Hauptfläche: prozeduraler Boden-Shader (Fallback: Vertikal-Verlauf). */}
       <Path path={field}>
         {groundEffect ? (
-          <Shader source={groundEffect} uniforms={anim ? uniUI : { u_time: clock / 1000, u_grass: grass }} />
+          <Shader source={groundEffect} uniforms={anim ? uniUI : { u_time: clock / 1000, u_grass: grass }}>
+            <ImageShader image={noiseImage} tx="repeat" ty="repeat" sampling={NOISE_SAMPLING} />
+          </Shader>
         ) : (
           <LinearGradient start={vec(top.x, top.y)} end={vec(bottom.x, bottom.y)} colors={[pal.top, pal.bottom]} />
         )}

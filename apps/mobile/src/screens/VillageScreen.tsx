@@ -113,6 +113,7 @@ export function VillageScreen(): React.ReactElement {
   const selected = buildings.find((b) => b.id === selectedBuildingId) ?? null;
   const maxLevelFor = (type: string) => getBuildingMaxLevel(config, type) ?? 10;
   const placing = Boolean(placementType || moveBuildingId || inventoryPlaceId);
+  const portalOpen = dungeonStatus?.open === true && !placing;
 
   const onTapTile = (gx: number, gy: number) => {
     if (moveBuildingId) void commitMoveAt(gx, gy);
@@ -177,6 +178,8 @@ export function VillageScreen(): React.ReactElement {
             buildings={buildings}
             selectedId={selectedBuildingId}
             placing={placing}
+            portal={portalOpen}
+            paused={menuOpen || armyOpen}
             effects={config.effects}
             reduceEffects={reduceEffects}
             activeSkins={activeSkins}
@@ -188,7 +191,7 @@ export function VillageScreen(): React.ReactElement {
         ) : null}
         {/* Dungeon-Portal: erscheint nur während der offenen Dungeon-Phase (Wochenende),
             verschwindet automatisch beim Schließen. Tippen öffnet den Dungeon. */}
-        {dungeonStatus?.open === true && !placing ? (
+        {portalOpen ? (
           <DungeonPortal onPress={() => setScreen('dungeon')} />
         ) : null}
       </View>

@@ -1,5 +1,5 @@
 import { Skia } from '@shopify/react-native-skia';
-import type { SkRuntimeEffect } from '@shopify/react-native-skia';
+import type { SkImage, SkRuntimeEffect } from '@shopify/react-native-skia';
 
 /**
  * GPU-Shader (SkSL, Phase-6-Politur „grenzenlos"). Echte prozedurale Texturen +
@@ -12,6 +12,49 @@ import type { SkRuntimeEffect } from '@shopify/react-native-skia';
  * Kompilierung ist null-sicher: schlägt `Make` fehl (alte GPU/Treiber), liefert
  * der Helfer `null` und die Aufrufer fallen auf die bisherigen Verläufe zurück.
  */
+
+/**
+ * RAUSCH-KACHEL: Boden und Hintergrund brauchen je Bildpunkt mehrfaches fBm-Rauschen.
+ * Das hängt nicht von der Zeit ab, also wird es EINMAL beim Start in ein nahtlos
+ * wiederholbares Bild gerechnet; die Shader lesen es nur noch (1 Zugriff statt ~40
+ * Hash-Rechnungen je Bildpunkt und Bild). Kanäle: r = grobes fBm, g = feines fBm
+ * (Halme), b = Einzelrauschen (Sprenkel).
+ */
+const NOISE_TILE = 512; // Weltpixel je Kachel
+const NOISE_RES = 2; // Bildpunkte je Weltpixel
+const NOISE_CELLS = 28; // grobe Rauschzellen je Kachel (ganzzahlig → nahtlos)
+const NOISE_SRC = `
+float hash21(float2 p){
+  p = fract(p * float2(123.34, 456.21));
+  p += dot(p, p + 45.32);
+  return fract(p.x * p.y);
+}
+float vnoise(float2 p, float per){
+  float2 i = floor(p);
+  float2 f = fract(p);
+  float a = hash21(mod(i, per));
+  float b = hash21(mod(i + float2(1.0, 0.0), per));
+  float c = hash21(mod(i + float2(0.0, 1.0), per));
+  float d = hash21(mod(i + float2(1.0, 1.0), per));
+  float2 u = f * f * (3.0 - 2.0 * f);
+  return mix(mix(a, b, u.x), mix(c, d, u.x), u.y);
+}
+float fbm(float2 p, float per){
+  float v = 0.0;
+  float a = 0.5;
+  for (int i = 0; i < 5; i++){
+    v += a * vnoise(p, per);
+    p = p * 2.0 + float2(7.0, 3.0);
+    per *= 2.0;
+    a *= 0.5;
+  }
+  return v;
+}
+half4 main(float2 fc){
+  float2 t = fc / ${(NOISE_TILE * NOISE_RES).toFixed(1)};
+  return half4(fbm(t * ${NOISE_CELLS.toFixed(1)}, ${NOISE_CELLS.toFixed(1)}), fbm(t * 120.0, 120.0), vnoise(t * 460.0, 460.0), 1.0);
+}
+`;
 
 const NOISE_LIB = `
 float hash21(float2 p){
@@ -42,9 +85,9 @@ float fbm(float2 p){
 `;
 
 const BACKDROP_SRC = `
+uniform shader noise;
 uniform float2 u_res;
 uniform float u_time;
-${NOISE_LIB}
 half4 main(float2 fc){
   float2 uv = fc / u_res;
   // Grund-Verlauf (tiefes Türkis oben → fast schwarz unten)
@@ -52,16 +95,13 @@ half4 main(float2 fc){
   float3 bot = float3(0.02, 0.05, 0.05);
   float3 col = mix(top, bot, clamp(uv.y, 0.0, 1.0));
   // driftende Nebelbänder
-  float n = fbm(uv * float2(3.0, 2.2) + float2(u_time * 0.025, u_time * 0.01));
+  float n = noise.eval((uv * float2(3.0, 2.2) + float2(u_time * 0.025, u_time * 0.01)) * ${((NOISE_TILE * NOISE_RES) / NOISE_CELLS).toFixed(4)}).r;
   float bands = smoothstep(0.42, 0.78, n);
   col += float3(0.04, 0.16, 0.11) * bands;
   // weicher wandernder Lichtblob
   float2 lc = float2(0.5 + 0.20 * sin(u_time * 0.05), 0.40 + 0.10 * cos(u_time * 0.04));
   float d = distance(uv, lc);
   col += float3(0.10, 0.14, 0.09) * smoothstep(0.55, 0.0, d);
-  // ferne Funken/Sterne
-  float s = fbm(uv * 22.0 + 3.0);
-  col += float3(0.6, 0.8, 0.7) * smoothstep(0.93, 0.99, s) * (0.4 + 0.6 * sin(u_time + uv.x * 30.0));
   // Vignette
   float vig = smoothstep(1.15, 0.25, distance(uv, float2(0.5, 0.45)));
   col *= mix(0.5, 1.0, vig);
@@ -70,15 +110,14 @@ half4 main(float2 fc){
 `;
 
 const GROUND_SRC = `
+uniform shader noise;
 uniform float u_time;
 uniform float u_grass;   // 1 = Gras, 0 = Schlachtfeld
-${NOISE_LIB}
 half4 main(float2 p){
   // p = Welt-Koordinaten (stabil beim Pannen)
-  float2 uv = p * 0.055;
-  float wind = sin(u_time * 0.6 + p.x * 0.02) * 0.06;
-  float n = fbm(uv + float2(0.0, wind));
-  float blades = fbm(uv * 4.3 + float2(wind, 0.0));
+  float wind = sin(u_time * 0.6 + p.x * 0.02) * 1.1;
+  half3 t = noise.eval((p + float2(0.0, wind)) * ${NOISE_RES.toFixed(1)}).rgb;
+  float n = t.r;
   float3 grassA = float3(0.33, 0.58, 0.24);
   float3 grassB = float3(0.15, 0.35, 0.13);
   float3 dirtA  = float3(0.46, 0.28, 0.21);
@@ -87,11 +126,10 @@ half4 main(float2 p){
   float3 lo = mix(dirtB, grassB, u_grass);
   float3 col = mix(lo, hi, clamp(n * 1.15, 0.0, 1.0));
   // hellere Halmspitzen
-  col = mix(col, col * 1.18, smoothstep(0.55, 0.82, blades));
+  col = mix(col, col * 1.18, smoothstep(0.55, 0.82, float(t.g)));
   // feine dunkle Sprenkel (Erdklümpchen)
-  float spec = vnoise(p * 0.9);
   col *= 0.9 + 0.2 * n;
-  col = mix(col, col * 0.82, smoothstep(0.85, 0.95, spec));
+  col = mix(col, col * 0.82, smoothstep(0.85, 0.95, float(t.b)));
   return half4(col, 1.0);
 }
 `;
@@ -222,8 +260,29 @@ function compile(src: string): SkRuntimeEffect | null {
   }
 }
 
-export const backdropEffect: SkRuntimeEffect | null = compile(BACKDROP_SRC);
-export const groundEffect: SkRuntimeEffect | null = compile(GROUND_SRC);
+/** Rausch-Kachel (siehe NOISE_SRC); null → Aufrufer zeigen die Verläufe. */
+function bakeNoise(): SkImage | null {
+  try {
+    const px = NOISE_TILE * NOISE_RES;
+    const effect = compile(NOISE_SRC);
+    const surface = Skia.Surface.MakeOffscreen(px, px);
+    if (!effect || !surface) return null;
+    const paint = Skia.Paint();
+    paint.setShader(effect.makeShader([]));
+    surface.getCanvas().drawPaint(paint);
+    surface.flush();
+    // Kein GPU-Bild behalten: es gehört zum Kontext dieses Threads, gezeichnet wird auf dem UI-Thread.
+    const image = surface.makeImageSnapshot().makeNonTextureImage();
+    surface.dispose();
+    return image;
+  } catch {
+    return null;
+  }
+}
+
+export const noiseImage: SkImage | null = bakeNoise();
+export const backdropEffect: SkRuntimeEffect | null = noiseImage && compile(BACKDROP_SRC);
+export const groundEffect: SkRuntimeEffect | null = noiseImage && compile(GROUND_SRC);
 export const materialEffect: SkRuntimeEffect | null = compile(MATERIAL_SRC);
 
 export const clothEffect: SkRuntimeEffect | null = compile(CLOTH_SRC);

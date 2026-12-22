@@ -1,6 +1,6 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { View } from 'react-native';
-import { Canvas, Group, Rect, Circle, RadialGradient, Fill, Shader, vec } from '@shopify/react-native-skia';
+import { Canvas, Group, Rect, Circle, RadialGradient, Fill, ImageShader, Shader, vec } from '@shopify/react-native-skia';
 import type { Building, EffectsConfig } from '@village-wars/shared';
 import { gridToScreen, screenToGrid, buildingDisplayWidth, buildingDisplayScale, wallPredicate, wallConnectionAt, footprintCenter, footprintContains, footprintTiles, fitZoom, VILLAGE_ZOOM_MAX, ZOOM_DEFAULT, ZOOM_MIN } from '@village-wars/shared';
 import { BuildingSprite } from '../../rendering/buildingSprite';
@@ -12,7 +12,8 @@ import { ZoomControls } from './ZoomControls';
 import { useDerivedValue } from 'react-native-reanimated';
 import { VillageAnimContext, useAnimClock, useGlobalAnim, sel, type AnimValues, type VillageAnim } from '../../rendering/villageAnim';
 import { Terrain } from '../../rendering/terrain';
-import { backdropEffect } from '../../rendering/shaders';
+import { backdropEffect, noiseImage } from '../../rendering/shaders';
+import { PortalArt, PORTAL_TOP, PORTAL_W } from './DungeonPortal';
 import type { ActiveSkins } from '../../rendering/skins';
 import {
   EASING,
@@ -33,6 +34,10 @@ interface Props {
   selectedId: string | null;
   /** Im Platzier-/Verschieben-/Inventar-Modus: jeder Tap zählt als Feld-Tap. */
   placing?: boolean;
+  /** Dungeon-Portal über dem Dorf zeichnen (Tippfläche: <DungeonPortal>). */
+  portal?: boolean;
+  /** Karte ist verdeckt (Menü, Armee): Umgebungs-Animation anhalten. */
+  paused?: boolean;
   /** Effekt-Parameter (game-config.json `effects`). */
   effects: EffectsConfig;
   reduceEffects: boolean;
@@ -73,6 +78,8 @@ export function VillageCanvas({
   buildings,
   selectedId,
   placing = false,
+  portal = false,
+  paused = false,
   effects,
   reduceEffects,
   activeSkins,
@@ -268,7 +275,7 @@ export function VillageCanvas({
   };
 
   // --- UI-Thread-Animation (Uhr, dorfweite Werte, Kamera, Hintergrund, Motes) ---
-  const clockUI = useAnimClock(!reduceEffects);
+  const clockUI = useAnimClock(!reduceEffects, paused);
   const globalAnim = useGlobalAnim(clockUI, effects.idle);
   const animCtx = useMemo<VillageAnim>(() => ({ clock: clockUI, g: globalAnim }), [clockUI, globalAnim]);
   const camSV = camera.transformSV;
@@ -397,12 +404,16 @@ export function VillageCanvas({
       ref={camera.containerRef as React.Ref<React.ComponentRef<typeof View>>}
       style={{ width, height }}
     >
-      <Canvas style={{ width, height }}>
+      {/* opaque: Android zeigt die Karte direkt an (SurfaceView) statt sie bei jedem Bild ein
+          zweites Mal mit der Oberfläche zu verrechnen. Der Hintergrund deckt jeden Bildpunkt. */}
+      <Canvas style={{ width, height }} opaque>
        <VillageAnimContext.Provider value={reduceEffects ? null : animCtx}>
         {/* Animierter atmosphärischer Hintergrund (Shader, Bildschirmraum) — Fallback: Vignette. */}
         {backdropEffect && !reduceEffects ? (
           <Fill>
-            <Shader source={backdropEffect} uniforms={backdropUniforms} />
+            <Shader source={backdropEffect} uniforms={backdropUniforms}>
+              <ImageShader image={noiseImage} tx="repeat" ty="repeat" />
+            </Shader>
           </Fill>
         ) : (
           <Rect x={0} y={0} width={width} height={height}>
@@ -469,6 +480,7 @@ export function VillageCanvas({
           motes.current.map((m, i) => (
             <Circle key={`m${i}`} cx={sel<number>(moteV, `m${i}x`)} cy={sel<number>(moteV, `m${i}y`)} r={m.r} color="#ffe9a8" opacity={sel<number>(moteV, `m${i}a`)} />
           ))}
+        {portal && <PortalArt x={(width - PORTAL_W) / 2} y={PORTAL_TOP} clock={clockUI} />}
        </VillageAnimContext.Provider>
       </Canvas>
       {/* Aufsteigende Zahlen als Overlay in Bildschirm-Koordinaten. */}
