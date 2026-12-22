@@ -159,6 +159,61 @@ half4 main(float2 p){
 }
 `;
 
+/**
+ * STOFF IM WIND: verschiebt die Abtastung eines Bilds (Fahne, Banner, Busch) und
+ * legt harte Faltenschatten darüber (Cel-Look, passend zu den Blender-Bildern).
+ * u_mode 0 = Fahne (links am Mast fest), 1 = Banner (oben fest), 2 = Busch (unten fest).
+ */
+const CLOTH_SRC = `
+uniform shader img;
+uniform float4 u_box;
+uniform float u_t;
+uniform float u_amp;
+uniform float u_mode;
+half4 main(float2 xy){
+  float2 p = (xy - u_box.xy) / u_box.zw;
+  float2 d = float2(0.0);
+  float s = 0.0;
+  if (u_mode < 0.5) {
+    float k = clamp(p.x, 0.0, 1.0);
+    k = k * (1.7 - 0.7 * k);
+    float a = p.x * 7.5 - u_t * 5.6 + p.y * 0.9;
+    d.y = u_amp * k * (sin(a) + 0.25 * sin(a * 1.9 + 1.0));
+    d.x = u_amp * 0.4 * k * cos(a);
+    s = cos(a) * smoothstep(0.02, 0.25, k);
+  } else if (u_mode < 1.5) {
+    float k = clamp(p.y, 0.0, 1.0);
+    float a = p.y * 3.4 - u_t * 2.3;
+    d.x = u_amp * k * sin(a);
+    d.y = u_amp * 0.35 * k * cos(a * 0.8 + p.x * 3.0);
+    s = sin(p.x * 7.5 + p.y * 2.4 - u_t * 2.3) * (0.3 + 0.7 * k);
+  } else {
+    float k = clamp(1.0 - p.y, 0.0, 1.0);
+    d.x = u_amp * k * (sin(u_t * 1.7 + p.y * 2.0) + 0.35 * sin(u_t * 4.9 + p.x * 6.0));
+    d.y = u_amp * 0.3 * k * sin(u_t * 3.1 + p.x * 5.0);
+  }
+  half4 c = img.eval(xy - d);
+  s *= min(1.0, u_amp);
+  float hi = smoothstep(0.45, 0.6, s) * 0.17;
+  float lo = smoothstep(0.35, 0.5, -s) * 0.24;
+  c.rgb = mix(c.rgb, half3(c.a), half(hi)) * half(1.0 - lo);
+  return c;
+}
+`;
+
+/** GLANZ: ein schräges Lichtband wandert über die Maske der Gold-/Stahl-/Kristallteile. */
+const SHINE_SRC = `
+uniform shader img;
+uniform float u_c;
+uniform float u_w;
+half4 main(float2 xy){
+  float d = xy.x + xy.y * 0.55 - u_c;
+  float b = smoothstep(u_w, u_w * 0.55, abs(d)) * 0.8 + smoothstep(u_w * 0.3, u_w * 0.12, abs(d + u_w * 1.7)) * 0.5;
+  half a = img.eval(xy).a * half(b);
+  return half4(1.0, 0.985, 0.9, 1.0) * a;
+}
+`;
+
 function compile(src: string): SkRuntimeEffect | null {
   try {
     return Skia.RuntimeEffect.Make(src) ?? null;
@@ -170,6 +225,9 @@ function compile(src: string): SkRuntimeEffect | null {
 export const backdropEffect: SkRuntimeEffect | null = compile(BACKDROP_SRC);
 export const groundEffect: SkRuntimeEffect | null = compile(GROUND_SRC);
 export const materialEffect: SkRuntimeEffect | null = compile(MATERIAL_SRC);
+
+export const clothEffect: SkRuntimeEffect | null = compile(CLOTH_SRC);
+export const shineEffect: SkRuntimeEffect | null = compile(SHINE_SRC);
 
 /** Material-IDs für den MATERIAL-Shader. */
 export const MAT = { stone: 0, wood: 1, plaster: 2, metal: 3 } as const;

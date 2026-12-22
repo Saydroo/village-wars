@@ -26,6 +26,13 @@ v02 (Nutzer 2026-12-22: "viel detaillierter", Wolken/Blitze animiert):
   fuer town_hall_export.py (Zuschnitt + App-Bilder). Blitze, Kaminrauch und
   Lampenschein zeichnet die App selbst (apps/mobile/src/rendering/buildingEffects.tsx)
   an den Punkten aus dieser JSON.
+v03 (Nutzer 2026-12-22: "alles, was moeglich ist, animieren", "auffallen, nicht uebertrieben"):
+- Stoff (Fahnen, Banner) und Buesche sind eigene Ebenen mit cloth=...; die App verformt sie im Wind.
+- Lichtebenen licht_* (alle leuchtenden Scheiben) und glanz (Gold/Stahl-Maske) entstehen automatisch.
+- Register fuer die App: CLOCKS (Zeiger mit echter Uhrzeit), TWINKLES (Glanzsterne), ORBITS (kreisende
+  Lichter/Voegel, hinter dem Turm verdeckt), PARTS (Funken, Federn, Regen ...), ARCS (Funken am Blitzstab).
+- Ebenen mit z='front_cut' werden mit den davor liegenden Teilen als Maske gerendert (exakte Verdeckung).
+- Farbverlauf unten kuehl/dunkler -> oben warm/heller, waermere Goldschatten, neue Sonne, Fluegel, Kristalle.
 - Master in 2560 px rendern (App bekommt 1280 px Leinwand, zugeschnitten):
   bisher wurde das 512er-Bild auf dem Geraet ca. 2,4-fach hochskaliert.
 """
@@ -69,10 +76,18 @@ OPEN = []             # Oeffnungen (Fenster, Tueren ...): (face, plane, u0, u1, 
 FOOT = []             # belegte Grundflaechen (x0, x1, y0, y1) -> dort kein Pflaster
 GLOWS = []            # Leuchtpunkte (Laternen, Kristalle): dict(at=Weltpunkt, r, color) -> Flackern in der App
 SMOKE = []            # Rauchquellen (Kaminoberkante) als Weltpunkte
+CLOCKS = []           # Uhren: dict(c, u, v) Mitte, 3-Uhr- und 12-Uhr-Vektor (Weltkoordinaten)
+TWINKLES = []         # Glanzsterne: dict(at, r, color)
+ORBITS = []           # Kreisbahnen: dict(c, u, v, n, period, r, color, kind='dot'|'star'|'bird'|'ball')
+PARTS = []            # Teilchen: dict(at, w, h, n, period, kind, color), Flaeche um at (Kacheln)
+ARCS = []             # Funkenbogen an einer Kugel: dict(at, r, color)
+CUR_H = [4.0]         # Hoehe der aktuellen Stufe (Farbverlauf)
+LIT = ("glass", "glass_m")          # leuchtende Scheiben -> Lichtebenen
+SHINY = ("gold", "gold_l", "steel", "crystal")  # -> Glanzmaske
 
 
 def reset_registers():
-    for reg in (FX, WALLS, RINGS, OPEN, FOOT, GLOWS, SMOKE):
+    for reg in (FX, WALLS, RINGS, OPEN, FOOT, GLOWS, SMOKE, CLOCKS, TWINKLES, ORBITS, PARTS, ARCS):
         reg.clear()
     POINTS.clear(); LIGHTNING.clear()
     CUR_LAYER[0] = None
@@ -110,6 +125,10 @@ def must(cond, msg):
         raise SystemExit("ABBRUCH: " + msg)
 
 
+def twinkle(p, r=0.16, color="#FFFFFF"):
+    TWINKLES.append(dict(at=Vector(p) + CAMD * 0.1, r=r, color=color))
+
+
 def lin(h):
     h = h.lstrip("#")
     c = [int(h[i:i + 2], 16) / 255 for i in (0, 2, 4)]
@@ -128,7 +147,11 @@ BASE_PAL = {
     "wood_d":  ("#6A4127", (0.64, 0.54, 0.66), 0, False),
     "roof":    ("#3068BC", (0.50, 0.55, 0.82), 0, False),
     "roof_l":  ("#4A86D6", (0.50, 0.55, 0.82), 0, False),
-    "gold":    ("#E2B24C", (0.70, 0.50, 0.44), 1.0, False),
+    "gold":    ("#F0BE4E", (0.84, 0.64, 0.52), 1.0, False),
+    "gold_l":  ("#FFDF8A", (0.86, 0.70, 0.56), 1.0, False),
+    "wing":    ("#FFFFFF", None, 0, True),
+    "wing_s":  ("#D5E6FF", None, 0, True),
+    "schatten": ("#8C867F", (0.8, 0.8, 0.95), 0, False),
     "steel":   ("#B4BAC4", (0.60, 0.64, 0.84), 0.9, False),
     "iron":    ("#5E6472", (0.66, 0.66, 0.84), 0.6, False),
     "glass":   ("#FFD36E", None, 0, True),
@@ -141,8 +164,9 @@ BASE_PAL = {
     "flower":  ("#F27A8A", (0.70, 0.55, 0.80), 0, False),
     "white":   ("#FBF8F2", (0.72, 0.72, 0.92), 0, False),
     "clockf":  ("#FFF6DE", (0.78, 0.74, 0.90), 0, False),
-    "sun":     ("#FFB347", (0.80, 0.62, 0.70), 0, False),
-    "moon":    ("#FFF0B8", (0.80, 0.74, 0.86), 0, False),
+    "sun":     ("#FFA63A", None, 0, True),
+    "sun_l":   ("#FFD978", None, 0, True),
+    "moon":    ("#FFF0B8", (0.92, 0.84, 0.86), 0, False),
     "dome":    ("#4B3FA8", (0.56, 0.52, 0.86), 0, False),
     "planet":  ("#5DA8FF", (0.52, 0.60, 0.90), 0, False),
 }
@@ -294,6 +318,16 @@ def mat(key):
         Lk.new(col, sc_.inputs[0]); Lk.new(_pattern_factor(nt, PATTERNS[pat]), sc_.inputs["Scale"])
         col = sc_.outputs[0]
         m["pattern"] = pat
+    # Farbverlauf ueber die Gebaeudehoehe: unten kuehl und etwas dunkler, oben warm und heller
+    geo = N.new("ShaderNodeNewGeometry"); sx = N.new("ShaderNodeSeparateXYZ"); Lk.new(geo.outputs["Position"], sx.inputs[0])
+    mr = N.new("ShaderNodeMapRange"); mr.interpolation_type = 'SMOOTHSTEP'
+    mr.inputs["From Min"].default_value = 0.1; mr.inputs["From Max"].default_value = CUR_H[0] * 0.8
+    Lk.new(sx.outputs["Z"], mr.inputs["Value"])
+    gm = N.new("ShaderNodeMix"); gm.data_type = 'RGBA'; Lk.new(mr.outputs["Result"], gm.inputs["Factor"])
+    gm.inputs["A"].default_value = (0.80, 0.84, 0.96, 1); gm.inputs["B"].default_value = (1.12, 1.08, 1.02, 1)
+    mu = N.new("ShaderNodeMix"); mu.data_type = 'RGBA'; mu.blend_type = 'MULTIPLY'; mu.inputs["Factor"].default_value = 1.0
+    Lk.new(col, mu.inputs["A"]); Lk.new(gm.outputs["Result"], mu.inputs["B"])
+    col = mu.outputs["Result"]
     Lk.new(col, em.inputs["Color"])
     _MATS[key] = m
     return m
@@ -362,6 +396,7 @@ def mk(name, bm, m, olw=None, smooth=True, sharp=35.0, shadow=True, fx=False, uv
         me.set_sharp_from_angle(angle=math.radians(sharp))
     ob = bpy.data.objects.new(name, me)
     bpy.context.scene.collection.objects.link(ob)
+    ob["mkey"] = m.partition(":")[0] if isinstance(m, str) else ""
     if olw is not None:
         ob["olw"] = olw
     if fx:
@@ -764,6 +799,8 @@ def cone_roof(name, c, r, h, m, rows=3, lip=0.045, n=24, a0=0.0, band=None, tip=
                 rod(f"{name}{i}_grat{int(ang)}", Vector(c) + d * r0 + Vector((0, 0, h * t0 + 0.01)),
                     Vector(c) + d * max(r1, 0.0) + Vector((0, 0, h * t1)), 0.036, cap, olw=OLW_S, shadow=False)
     if tip:
+        if tip in SHINY:
+            twinkle((c[0], c[1], c[2] + h * 1.08), 0.13)
         lathe(name + "_spitze", (c[0], c[1], c[2] + h * 0.86), [(r * 0.17, 0.0), (0.0, h * 0.26)], tip, n=n,
               a0=a0, olw=OLW_S)
 
@@ -794,26 +831,30 @@ def flag(name, base, pole_h, m="flag", L=0.55, H=0.32, pole="wood_d", knob="gold
     x, y, z = base
     cyl(name + "_mast", (x, y, z), 0.032, pole_h, pole, n=10, olw=OLW_S)
     sphere(name + "_knauf", (x, y, z + pole_h + 0.03), 0.055, knob, seg=12, olw=OLW_S)
-    bm = bmesh.new(); top, bot = [], []
-    nseg = 8
-    for i in range(nseg + 1):
-        t = i / nseg
-        hh = H * (1 - 0.65 * t)
-        zc = z + pole_h - 0.05 - H / 2 + 0.05 * math.sin(t * 5.5) * t
-        o = Vector((x, y, 0)) + R_SCR * (t * L) + TO_CAM * (0.07 * math.sin(t * 6.0) * t)
-        top.append(bm.verts.new((o.x, o.y, zc + hh / 2)))
-        bot.append(bm.verts.new((o.x, o.y, zc - hh / 2)))
-    for i in range(nseg):
-        bm.faces.new((bot[i], bot[i + 1], top[i + 1], top[i]))
-    bmesh.ops.solidify(bm, geom=bm.faces[:], thickness=0.03)
-    mk(name + "_tuch", bm, m, olw=OLW_S)
+    twinkle((x, y, z + pole_h + 0.05), 0.15)
+    zc = z + pole_h - 0.05 - H / 2
+    with fx_layer(name + "_tuch", "front_cut", cloth="flag", amp=2.6 * L / 0.6):
+        P0 = Vector((x, y, zc)) + R_SCR * 0.03
+        cut = L * 0.80                              # Schwalbenschwanz mit goldenem Saum
+        cam_prism(name + "_tuch", P0, [(0, -H / 2), (L, -H * 0.40), (cut, 0), (L, H * 0.40), (0, H / 2)], 0.03, m,
+                  olw=OLW_S)
+        cam_prism(name + "_saum", P0 + TO_CAM * 0.03, [(L * 0.86, -H * 0.36), (L * 0.97, -H * 0.36), (cut + 0.02, 0),
+                  (L * 0.97, H * 0.36), (L * 0.86, H * 0.36), (cut - 0.07, 0)], 0.02, "gold", olw=None)
+        cam_prism(name + "_stern", P0 + TO_CAM * 0.03 + R_SCR * (L * 0.33), star_pts(H * 0.27, H * 0.11, 4, 90), 0.02,
+                  "gold_l", olw=None)
 
 
 def clock(face, plane, u, z, r, name="uhr"):
     fprism(name + "_ring", face, plane, circle(u, z, r, 28), 0.06, "gold", olw=OLW_S)
     fprism(name + "_blatt", face, plane, circle(u, z, r * 0.78, 28), 0.08, "clockf", olw=None, shadow=False)
-    box(name + "_zgr1", fp(face, plane, u, z + r * 0.28, 0.09), fs(face, 0.045, r * 0.56, 0.03), "dark", shadow=False)
-    beam(face, plane, (u, z), (u + r * 0.42, z - r * 0.18), 0.045, "dark", d=0.10, name=name + "_zgr2")
+    for k in range(0, 12, 3):
+        t = math.radians(30 * k)
+        sphere(f"{name}_std{k}", fp(face, plane, u + r * 0.64 * math.sin(t), z + r * 0.64 * math.cos(t), 0.085),
+               r * 0.07, "dark", seg=8, olw=None, shadow=False)
+    sg = -1 if face == 'x' else 1                   # Bild-rechts auf der Wand: x-Seite laeuft +Y, y-Seite -X
+    c = Vector(fp(face, plane, u, z, 0.10))
+    CLOCKS.append(dict(c=c, u=Vector(fp(face, plane, u - sg * r * 0.6, z, 0.10)) - c,
+                       v=Vector(fp(face, plane, u, z + r * 0.6, 0.10)) - c))
 
 
 def crystal(name, c, r, h1, h2, m="crystal", tilt=(0, 0, 0), **kw):
@@ -993,23 +1034,90 @@ def _alpha(path):
     return px.reshape(h, w, 4)[::-1, :, 3]
 
 
-def render(L, path, layer=None):
-    """Rendert nur das Grundbild (layer=None) bzw. nur eine Effekt-Ebene."""
+def _holdout(cull):
+    """Maske; bei den umgedrehten Umrisslinien-Huellen mit Rueckseiten-Culling, also genau die sichtbaren Pixel."""
+    key = f"_HOLD{int(cull)}"
+    if key not in _MATS:
+        m = bpy.data.materials.new(key); m.use_nodes = True
+        N = m.node_tree.nodes; N.clear()
+        o = N.new("ShaderNodeOutputMaterial"); h = N.new("ShaderNodeHoldout")
+        m.node_tree.links.new(h.outputs[0], o.inputs["Surface"])
+        m.use_backface_culling = cull
+        _MATS[key] = m
+    return _MATS[key]
+
+
+def select_layer(ob, fxd):
+    """'show', 'mask' oder None (ausblenden) fuer ein Objekt in dieser Ebene."""
+    lay = ob.get("layer")
+    if fxd is None:
+        return "show" if lay is None else None
+    sel_ = fxd.get("select")
+    if sel_:                                       # automatische Licht-/Glanzebene
+        if lay != sel_["layer"]:
+            return None
+        return "show" if ob.name in sel_["names"] else "mask"
+    if lay == fxd["name"]:
+        return "show"
+    return "mask" if fxd["z"] == "front_cut" and lay is None else None
+
+
+def add_auto_layers():
+    """Lichtebenen je Gruppe (zwei fuers Gebaeude, je eine fuer schwebende Teile) und die Glanzmaske."""
+    obs = [o for o in bpy.context.scene.objects if o.type == 'MESH' and not o.name.startswith("OL_")]
+    new = []
+    groups = {}
+    for o in obs:
+        if o.get("mkey") in LIT:
+            groups.setdefault(o.get("layer"), []).append(o.name)
+    for lay, names in groups.items():
+        mo = {}
+        if lay is not None:
+            src = next(f for f in FX if f["name"] == lay)
+            if src["z"] == "back":
+                continue
+            mo = dict(src["motion"])
+        parts = [names[0::2], names[1::2]] if lay is None and len(names) > 3 else [names]
+        for i, nm in enumerate(parts):
+            new.append(dict(name=f"licht_{lay or 'abc'[i]}", z="front", motion=dict(mo, kind="light", tone=i),
+                            select=dict(layer=lay, names=set(nm))))
+    shiny = [o.name for o in obs if o.get("mkey") in SHINY and o.get("layer") is None]
+    if len(shiny) > 5:
+        new.append(dict(name="glanz", z="front", motion=dict(kind="shine"), select=dict(layer=None, names=set(shiny))))
+    cloth = [f for f in FX if "cloth" in f["motion"] or "ring" in f["motion"]]
+    FX[:] = cloth + [n for n in new if n["select"]["layer"] is None] + [f for f in FX if f not in cloth] \
+        + [n for n in new if n["select"]["layer"] is not None]
+
+
+def render(L, path, fxd=None):
+    """Rendert nur das Grundbild (fxd=None) bzw. nur eine Effekt-Ebene."""
     sc = bpy.context.scene
+    layer = fxd["name"] if fxd else None
+    swapped = []
     for ob in sc.objects:
-        if ob.type == 'MESH':
-            ob.hide_render = ob.get("layer") != layer
+        if ob.type != 'MESH':
+            continue
+        st = select_layer(ob, fxd)
+        ob.hide_render = st is None
+        if st == "mask":
+            swapped.append((ob, ob.data.materials[0]))
+            ob.data.materials[0] = _holdout(ob.name.startswith("OL_"))
     sc.render.filepath = path
     bpy.ops.render.render(write_still=True)
+    for ob, m_ in swapped:
+        ob.data.materials[0] = m_
     import numpy as np
     a = _alpha(path)
     ys, xs = np.where(a > 0.08)
+    if len(xs) == 0 and fxd and fxd["z"] == "front_cut":
+        return False                               # ganz verdeckt -> Ebene entfaellt
     must(len(xs) > 0, f"L{L} {layer or 'Grundbild'}: leer")
     top, bot, lft, rgt = ys.min() / RES, ys.max() / RES, xs.min() / RES, xs.max() / RES
     if layer is None:
         print(f"BBOX L{L}: x {lft:.3f}..{rgt:.3f}  y {top:.3f}..{bot:.3f}  "
               f"Hoehe bei Zoom 1: {(0.7768 + 64 / 484 - top) * 484:.0f} px ueber Vorderkante bis Spitze")
     must(top > 0.01 and lft > 0.01 and rgt < 0.99 and bot < 0.99, f"L{L} {layer or ''} beruehrt den Bildrand")
+    return True
 
 
 def proj(p):
@@ -1118,25 +1226,22 @@ def sq_tower(name, c, s, z0, h, wall, roof="roof", roof_h=1.0, over=0.14, rows=3
 def wing(name, pivot, side, span=1.5, rise=1.2, n=6, m="white", edge="gold", z_off=0.0):
     """Gefaecherter Fluegel zur Kamera gedreht; side -1 = Bild links, +1 = rechts."""
     P0 = Vector(pivot)
-    for k in range(n):
-        t = k / (n - 1)
-        a = math.radians(8 + 72 * t)
-        L = span * (1.0 - 0.42 * t)
-        w = 0.17 + 0.05 * (1 - t)
-        pts = []
-        for i in range(11):
-            q = i / 10
-            pts.append((q * L, w * math.sin(math.pi * q) ** 0.7 * (1 - 0.35 * q)))
-        for i in range(10, -1, -1):
-            q = i / 10
-            pts.append((q * L, -w * 0.5 * math.sin(math.pi * q) ** 0.7))
-        rp = [(side * (u * math.cos(a) - v * math.sin(a)), u * math.sin(a) + v * math.cos(a)) for u, v in pts]
-        if side < 0:
-            rp = rp[::-1]
-        cam_prism(f"{name}{k}", P0 - TO_CAM * (0.03 * k + z_off), rp, 0.04, m, olw=OLW_S, fx=True, shadow=False)
-    cam_prism(name + "_schulter", P0 + TO_CAM * 0.05, circle(0, 0, 0.13, 20), 0.05, edge, olw=OLW_S, fx=True,
+    for row, (cnt, scale, mk_, dep) in enumerate(((n, 1.0, m, 0.0), (n - 2, 0.58, "wing_s", 0.18))):
+        for k in range(cnt):
+            t = k / (cnt - 1)
+            a = math.radians(4 + 78 * t)
+            L = span * scale * (1.0 - 0.40 * t)
+            w = (0.20 + 0.06 * (1 - t)) * (1.0 if row == 0 else 0.8)
+            pts = [(i / 10 * L, w * math.sin(math.pi * i / 10) ** 0.7 * (1 - 0.35 * i / 10)) for i in range(11)]
+            pts += [(i / 10 * L, -w * 0.5 * math.sin(math.pi * i / 10) ** 0.7) for i in range(10, -1, -1)]
+            rp = [(side * (u * math.cos(a) - v * math.sin(a)), u * math.sin(a) + v * math.cos(a)) for u, v in pts]
+            if side < 0:
+                rp = rp[::-1]
+            cam_prism(f"{name}{row}{k}", P0 - TO_CAM * (0.03 * k + z_off - dep), rp, 0.02, mk_, olw=OLW_S, fx=True,
+                      shadow=False)
+    cam_prism(name + "_schulter", P0 + TO_CAM * 0.25, circle(0, 0, 0.13, 20), 0.05, edge, olw=OLW_S, fx=True,
               shadow=False)
-    cam_prism(name + "_stein", P0 + TO_CAM * 0.09, circle(0, 0, 0.065, 16), 0.04, "crystal", olw=None, fx=True,
+    cam_prism(name + "_stein", P0 + TO_CAM * 0.31, circle(0, 0, 0.065, 16), 0.04, "crystal", olw=None, fx=True,
               shadow=False)
 
 
@@ -1153,8 +1258,12 @@ def sun_disc(name, c, R, m_disc="gold", m_ray="sun", spin=None):
     with fx_layer(name + "_strahlen", "back", spin=spin, pivot=Vector(c)) if spin else _nolayer():
         cam_prism(name + "_strahlen", Vector(c) - TO_CAM * 0.05, star_pts(R * 1.55, R * 1.05, k=12, rot=90),
                   0.04, m_ray, olw=OLW_S, fx=True, shadow=False)
+    if spin:
+        with fx_layer(name + "_strahlen2", "back", spin=-spin * 0.7, pivot=Vector(c)):
+            cam_prism(name + "_strahlen2", Vector(c) - TO_CAM * 0.02, star_pts(R * 1.34, R * 1.0, k=12, rot=75), 0.03,
+                      "sun_l", olw=OLW_S, fx=True, shadow=False)
     cam_prism(name + "_scheibe", c, circle(0, 0, R, 32), 0.06, m_disc, olw=OLW_S, fx=True, shadow=False)
-    cam_prism(name + "_kern", Vector(c) + TO_CAM * 0.04, circle(0, 0, R * 0.7, 32), 0.05, m_ray, olw=None,
+    cam_prism(name + "_kern", Vector(c) + TO_CAM * 0.04, circle(0, 0, R * 0.78, 32), 0.05, "sun_l", olw=None,
               fx=True, shadow=False)
 
 
@@ -1182,7 +1291,18 @@ def onion(name, c, r, h, m="gold", tip=True):
     prof = [(r * 0.72, 0.0), (r * 0.95, h * 0.15), (r, h * 0.3), (r * 0.86, h * 0.5), (r * 0.52, h * 0.68),
             (r * 0.2, h * 0.84), (r * 0.08, h * 0.93), (0.0, h)]
     lathe(name, c, prof, m, n=28, olw=OLW)
+    if r > 0.5:                                    # grosse Kuppel: helle Rippen und Edelsteinband
+        for k in range(10):
+            a = 2 * math.pi * k / 10
+            q = [Vector((c[0] + (pr + 0.012) * math.cos(a), c[1] + (pr + 0.012) * math.sin(a), c[2] + pz)) for pr, pz in prof[:-1]]
+            for i in range(len(q) - 1):
+                rod(f"{name}_rippe{k}{i}", q[i], q[i + 1], 0.026, "gold_l", n=6, olw=None, shadow=False)
+        for k in range(10):
+            a = 2 * math.pi * (k + 0.5) / 10
+            sphere(f"{name}_stein{k}", (c[0] + r * 0.985 * math.cos(a), c[1] + r * 0.985 * math.sin(a), c[2] + h * 0.26), 0.065,
+                   "crystal" if k % 2 else "roof_l", seg=10, olw=OLW_S, shadow=False)
     if tip:
+        twinkle((c[0], c[1], c[2] + h * 1.2), 0.2 if r > 0.5 else 0.13)
         cyl(name + "_dorn", (c[0], c[1], c[2] + h * 0.96), 0.025, h * 0.3, "gold", n=8, olw=OLW_S)
 
 
@@ -1190,17 +1310,25 @@ def banner_wall(face, plane, u, z_top, w=0.34, h=0.7, m="flag", trim="gold", nam
     """Haengendes Wappenbanner an der Wand (Spitze unten)."""
     pts = [(u - w / 2, z_top), (u + w / 2, z_top), (u + w / 2, z_top - h), (u, z_top - h - 0.16),
            (u - w / 2, z_top - h)]
-    fprism(name, face, plane, pts, 0.04, m, off=0.02, olw=OLW_S)
-    box(name + "_stange", fp(face, plane, u, z_top + 0.02, 0.06), fs(face, w + 0.12, 0.05, 0.05), trim, olw=OLW_S)
-    fprism(name + "_wappen", face, plane,
-           [(u + px, z_top - h * 0.45 + pz) for px, pz in star_pts(0.1, 0.045, 4, 90)], 0.02, trim, off=0.06,
-           olw=None)
+    OPEN.append((face, plane, u - w / 2 - 0.08, u + w / 2 + 0.08, z_top - h - 0.2, z_top + 0.08))
+    with fx_layer(name, "front_cut", cloth="banner", amp=1.7):
+        fprism(name, face, plane, pts, 0.04, m, off=0.03, olw=OLW_S)
+        k = 0.05                                   # goldener Saum unten
+        fprism(name + "_saum", face, plane, [(u - w / 2, z_top - h), (u, z_top - h - 0.16), (u + w / 2, z_top - h),
+               (u + w / 2, z_top - h + k), (u, z_top - h - 0.16 + k), (u - w / 2, z_top - h + k)], 0.015, trim, off=0.07,
+               olw=None)
+        fprism(name + "_wappen", face, plane,
+               [(u + px, z_top - h * 0.45 + pz) for px, pz in star_pts(0.12, 0.05, 4, 90)], 0.02, trim, off=0.07,
+               olw=None)
+    box(name + "_stange", fp(face, plane, u, z_top + 0.02, 0.08), fs(face, w + 0.12, 0.05, 0.05), trim, olw=OLW_S)
 
 
 def garden(P, spots):
     """Buesche an freien Stellen des Platzes: (x, y, Groesse, Bluetenfarbe oder None)."""
     for i, (x, y, s_, fl) in enumerate(spots):
-        bush(f"busch{i}", (x, y, P), s_, seed=100 + i, flowers=fl)
+        cyl(f"busch{i}_schatten", (x + 0.03, y - 0.03, P + 0.026), 0.2 * s_ * 1.2, 0.006, "schatten", n=16, olw=None, shadow=False)
+        with fx_layer(f"busch{i}", "front_cut", cloth="bush", amp=1.3):
+            bush(f"busch{i}", (x, y, P), s_ * 1.3, seed=100 + i, flowers=fl)
 
 
 def level_1():
@@ -1241,11 +1369,15 @@ def level_1():
     for face, plane, u in (('x', tc[0] + tb / 2, tc[1]), ('y', tc[1] + tb / 2, tc[0])):
         fprism("turm_off" + face, face, plane, [(u - 0.13, tz0 + 0.17), (u + 0.13, tz0 + 0.17)]
                + arc(u, tz0 + 0.42, 0.13, 0, 180), 0.02, "dark", olw=None)
-    lathe("glocke", (tc[0] + tb / 2 - 0.14, tc[1] + tb / 2 - 0.14, tz0 + 0.2),
-          [(0.11, 0), (0.07, 0.08), (0.05, 0.18), (0.0, 0.2)], "gold", n=14, olw=OLW_S, shadow=False)
+    # Glocke haengt vor der Tueroeffnung des Tuermchens und laeutet ab und zu
+    for face, q in (('x', (tc[0] + tb / 2 + 0.03, tc[1], tz0 + 0.24)), ('y', (tc[0], tc[1] + tb / 2 + 0.03, tz0 + 0.24))):
+        with fx_layer("glocke_" + face, "front_cut", swing=13.0, period=1.1, ring=9.0, pivot=(q[0], q[1], q[2] + 0.24)):
+            lathe("glocke_" + face, q, [(0.10, 0), (0.075, 0.06), (0.055, 0.15), (0.0, 0.19)], "gold", n=14, olw=OLW_S,
+                  shadow=False)
+            sphere("kloeppel_" + face, (q[0], q[1], q[2] - 0.015), 0.03, "gold_l", seg=8, olw=None, shadow=False)
     cone_roof("turmdach", (tc[0], tc[1], tz0 + 0.6), 0.52, 0.66, "roof", rows=2, n=4, a0=math.pi / 4)
     fz = tz0 + 0.6 + 0.62
-    flag("fahne", (tc[0], tc[1], fz), HMAX[1] - fz - 0.09, L=0.5, H=0.28)
+    flag("fahne", (tc[0], tc[1], fz), HMAX[1] - fz - 0.09, L=0.74, H=0.36)
     barrel("fass", (1.25, 1.25, P))
     box("kiste", (1.35, 0.76, P + 0.16), (0.32, 0.32, 0.32), "wood", bev=0.03, rz=12)
     lantern("laterne", (1.3, -1.25, P))
@@ -1297,7 +1429,7 @@ def level_2():
     cone_roof("uhrturm_dach", (tc[0], tc[1], tt - 0.04), (ts / 2 + 0.13) * math.sqrt(2), 0.78, "roof", rows=2, n=4,
               a0=math.pi / 4, tip="gold")
     fz = tt - 0.04 + 0.78 * 0.98
-    flag("fahne", (tc[0], tc[1], fz), HMAX[2] - fz - 0.09, L=0.5, H=0.28, pole="iron")
+    flag("fahne", (tc[0], tc[1], fz), HMAX[2] - fz - 0.09, L=0.74, H=0.36, pole="iron")
     lantern("lat1", (1.32, -0.6, P))
     barrel("fass", (-0.2, 1.47, P))
     barrel("fass2", (0.2, 1.5, P), r=0.15, h=0.32)
@@ -1320,8 +1452,6 @@ def level_3():
     for u in (x0 + 0.5, x1 - 0.5):
         window('y', y1, u, P + 0.78, 0.3, 0.52, frame="iron", arch=True, cross=False, name=f"hy{u:.1f}",
                vous="stone_d", key="steel")
-    banner_wall('x', x1, cy - 0.62, zt - 0.2, name="ban1")
-    banner_wall('x', x1, cy + 0.62, zt - 0.2, name="ban2")
     hip_roof("dach", (cx, cy, zt - 0.04), x1 - x0, y1 - y0, 0.72, "roof", ridge=0.5, over=0.16, rows=2)
     tc = (-0.3, -0.3); ts = 0.86
     tt = sq_tower("turm", tc, ts, zt - 0.3, 1.62, "stone", roof=None, trim="steel")
@@ -1337,6 +1467,13 @@ def level_3():
     for nm, (tx, ty) in (("rt1", (x1, y0)), ("rt2", (x0, y1))):
         rd_tower(nm, (tx, ty), 0.33, P, 1.85, "stone", roof="roof", roof_h=0.78, over=0.1, rows=2, band="steel",
                  tip="steel", win="glass")
+    # Schmiede-Esse: Rauch und Funken
+    ec = (0.55, 0.62)
+    box("esse", (ec[0], ec[1], zt + 0.42), (0.3, 0.3, 0.84), wallmat("stone_d"), bev=0.03)
+    box("esse_top", (ec[0], ec[1], zt + 0.86), (0.38, 0.38, 0.08), "steel", olw=OLW_S)
+    SMOKE.append(Vector((ec[0], ec[1], zt + 0.93)))
+    PARTS.append(dict(at=Vector((ec[0], ec[1], zt + 1.45)), w=0.35, h=1.0, n=6, period=1.7, kind="ember", color="#FF9A3C"))
+    banner_wall('y', y1, 0.0, zt - 0.2, w=0.32, h=0.66, name="ban3")
     garden(P, [(1.42, 0.78, 0.75, "flower"), (1.42, -0.62, 0.7, None), (0.35, 1.45, 0.75, "white")])
 
 
@@ -1369,12 +1506,18 @@ def level_4():
         with fx_layer(f"schwebe{i}", "front", move=(0, -5), period=2.8 + 0.6 * i, phase=0.31 * i):
             crystal(f"schwebe{i}", (p.x, p.y, dz), 0.13 * sc_, 0.22 * sc_, 0.36 * sc_,
                     tilt=(0, 18 * (1 - 2 * (i % 2)), 0), fx=True, shadow=False)
+    rc = Vector((kc[0], kc[1], kt + 0.58)); rm = Euler((math.radians(14), math.radians(-10), 0)).to_matrix()
+    ORBITS.append(dict(c=rc, u=rm @ Vector((1.0, 0, 0)), v=rm @ Vector((0, 1.0, 0)), n=5, period=7.0, r=0.13,
+                       color="#FFFFFF", kind="star"))
+    PARTS.append(dict(at=Vector((kc[0], kc[1], kt + 0.3)), w=2.6, h=2.6, n=9, period=4.6, kind="mote", color="#A5F3FF"))
+    twinkle((kc[0], kc[1], HMAX[4] - 0.15), 0.22, "#D9FBFF")
+    banner_wall('y', y1, cx, zt - 0.1, w=0.32, h=0.62, name="ban1")
     rd_tower("eckturm", (x1, y0), 0.3, P, 1.75, "stone", roof="roof", roof_h=0.72, rows=2, tip="glass_m",
              win="glass_m")
     rd_tower("eckturm2", (x0, y1), 0.3, P, 1.75, "stone", roof="roof", roof_h=0.72, rows=2, tip="glass_m",
              win="glass_m")
-    flag("fahne1", (1.45, -1.45, P), 1.0, L=0.42, H=0.26, pole="iron")
-    flag("fahne2", (-1.45, 1.45, P), 1.0, L=0.42, H=0.26, pole="iron")
+    flag("fahne1", (1.52, -1.0, P), 1.05, L=0.58, H=0.32, pole="iron")
+    flag("fahne2", (-1.45, 1.45, P), 1.0, L=0.58, H=0.32, pole="iron")
     garden(P, [(1.28, 0.78, 0.7, "flower"), (0.3, 1.28, 0.7, None)])
 
 
@@ -1395,8 +1538,7 @@ def level_5():
     for nm, (tx, ty) in (("et1", (x1, y0)), ("et2", (x0, y1)), ("et4", (x0, y0))):
         rd_tower(nm, (tx, ty), 0.34, P, 1.9, "stone", roof="roof", roof_h=0.9, rows=2, band="gold", tip="gold",
                  win="glass" if nm != "et4" else None)
-    banner_wall('x', x1, -0.15, zt - 0.12, w=0.3, h=0.6, name="ban1")
-    banner_wall('y', y1, -0.15, zt - 0.12, w=0.3, h=0.6, name="ban2")
+    banner_wall('y', y1, 0.0, zt - 0.12, w=0.3, h=0.6, name="ban2")
     kc = (-0.15, -0.15); ks = 0.96
     kt = sq_tower("bergfried", kc, ks, zt - 0.4, 2.45, "stone", roof=None, trim="gold")
     for face, plane, u in (('x', kc[0] + ks / 2, kc[1]), ('y', kc[1] + ks / 2, kc[0])):
@@ -1426,8 +1568,14 @@ def level_5():
     cyl("kreuz_v", (kc[0], kc[1], top + 0.18), 0.03, 0.32, "gold", n=8, olw=OLW_S)
     cam_prism("stern", (kc[0], kc[1], top + 0.56), star_pts(0.2, 0.08, 4, 90), 0.06, "gold", olw=OLW_S,
               shadow=False)
-    flag("fahne1", (1.45, -1.45, P), 0.95, L=0.4, H=0.24, pole="gold")
-    flag("fahne2", (-1.45, 1.45, P), 0.95, L=0.4, H=0.24, pole="gold")
+    for k in range(8):
+        a = 2 * math.pi * k / 8 + math.pi / 8
+        if math.cos(a - math.pi / 4) > 0.3:
+            twinkle((kc[0] + 0.74 * math.cos(a), kc[1] + 0.74 * math.sin(a), cz + 0.18), 0.14)
+    twinkle((kc[0], kc[1], top + 0.56), 0.24, "#FFF3C4")
+    PARTS.append(dict(at=Vector((kc[0], kc[1], cz + 0.5)), w=2.4, h=1.9, n=7, period=4.2, kind="star", color="#FFE08A"))
+    flag("fahne1", (1.52, -1.0, P), 1.05, L=0.56, H=0.31, pole="gold")
+    flag("fahne2", (-1.45, 1.45, P), 0.95, L=0.56, H=0.31, pole="gold")
     garden(P, [(1.3, 0.95, 0.7, "flower"), (0.95, 1.3, 0.7, "white")])
 
 
@@ -1470,6 +1618,11 @@ def level_6():
             island(nm, (p.x, p.y, iz), r=0.36)
             rd_tower(nm + "_turm", (p.x, p.y), 0.16, iz + 0.04, 0.42, "marble", roof="roof", roof_h=0.42, rows=1,
                      tip="gold")
+    # Weisse Voegel kreisen um den Turm
+    ORBITS.append(dict(c=Vector((kc[0], kc[1], kt + 1.05)), u=Vector((1.55, 0, 0)), v=Vector((0, 1.55, 0.25)), n=3, period=11.0,
+                       r=0.2, color="#FFFFFF", kind="bird"))
+    PARTS.append(dict(at=Vector((kc[0], kc[1], kt + 0.4)), w=0.7, h=0.9, n=5, period=2.4, kind="mote", color="#C8FAFF"))
+    banner_wall('y', y1, 0.0, zt - 0.12, w=0.34, h=0.62, name="ban1")
     garden(P, [(1.3, 0.95, 0.7, "white"), (0.95, 1.3, 0.7, "flower")])
 
 
@@ -1520,6 +1673,10 @@ def level_7():
     LIGHTNING.update(every=3.4, color="#C9F6FF", bolts=[
         dict(a="w0", b="stab", layer="gewitter0"), dict(a="w1", b="stab", layer="gewitter1"),
         dict(a="w0", b="turm-1", layer="gewitter0"), dict(a="w1", b="turm1", layer="gewitter1")])
+    ARCS.append(dict(at=POINTS["stab"], r=0.34, color="#C9F6FF"))
+    PARTS.append(dict(at=Vector((kc[0], kc[1], cz - 0.95)) - TO_CAM * 0.2, w=2.9, h=1.9, n=16, period=0.9, kind="rain",
+                      color="#BFD9FF"))
+    banner_wall('y', y1, cx, zt - 0.12, w=0.32, h=0.62, m="roof", trim="steel", name="ban1")
     for k, y in enumerate((-0.78, 0.72)):
         lantern(f"laterne{k}", (1.32, y, P), glass="glass_m")
 
@@ -1528,7 +1685,6 @@ def level_8():
     """Sonne: Sandstein-Palast, goldene Zwiebelkuppeln, Sonnenscheibe."""
     PAL["stone"] = ("#F3E3C4", (0.70, 0.62, 0.84), 0, False)
     PAL["pave"] = ("#E2CFA8", (0.66, 0.60, 0.84), 0, False)
-    PAL["sun"] = ("#FFB347", (0.80, 0.62, 0.70), 0, False)
     P = plinth(s=3.44, h=0.22, tiers=2, trim="gold", side="stone_d", curb="stone")
     x0, x1, y0, y1 = -1.1, 1.1, -1.1, 1.1
     zt = hall("palast", x0, x1, y0, y1, P, 1.22, "stone", base="stone_d", trim="gold")
@@ -1543,6 +1699,11 @@ def level_8():
     kc = (-0.12, -0.12)
     dt = rd_tower("trommel", kc, 0.66, zt - 0.3, 2.0, "roof", roof=None, band="gold", win="glass", n=24)
     cyl("trommel_kranz", (kc[0], kc[1], dt), 0.72, 0.1, "gold", n=24, olw=OLW_S)
+    for k in range(10):                            # goldene Lisenen gliedern die blaue Trommel
+        a = 2 * math.pi * (k + 0.5) / 10 + math.pi / 4
+        rod(f"lisene{k}", (kc[0] + 0.665 * math.cos(a), kc[1] + 0.665 * math.sin(a), zt),
+            (kc[0] + 0.665 * math.cos(a), kc[1] + 0.665 * math.sin(a), dt), 0.032, "gold", n=8, olw=OLW_S, shadow=False)
+    PARTS.append(dict(at=Vector((kc[0], kc[1], dt + 1.1)), w=3.0, h=2.4, n=8, period=4.4, kind="star", color="#FFE38C"))
     sun_disc("sonne", Vector((kc[0], kc[1], dt + 1.25)) - TO_CAM * 0.85, 0.98, spin=7.0)
     onion("kuppel", (kc[0], kc[1], dt + 0.08), 0.84, 2.05, m="gold", tip=True)
     for side in (-1, 1):
@@ -1550,7 +1711,9 @@ def level_8():
         t2 = rd_tower(f"minarett{side}", (tx, ty), 0.24, P, 2.0, "stone", roof=None, band="gold", win="glass")
         cyl(f"minarett{side}_kranz", (tx, ty, t2), 0.3, 0.08, "gold", n=16, olw=OLW_S)
         onion(f"minarett{side}_kuppel", (tx, ty, t2 + 0.06), 0.3, 0.68, m="roof", tip=True)
-    flag("fahne", (1.45, -1.45, P), 1.0, L=0.42, H=0.26, pole="gold")
+    banner_wall('y', y1, 0.0, zt - 0.1, w=0.34, h=0.62, name="ban1")
+    flag("fahne2", (-1.45, 1.45, P), 1.0, L=0.58, H=0.32, pole="gold")
+    flag("fahne", (1.52, -1.0, P), 1.05, L=0.58, H=0.32, pole="gold")
     garden(P, [(1.3, 0.95, 0.7, "flower"), (0.95, 1.3, 0.7, "flower")])
 
 
@@ -1561,7 +1724,6 @@ def level_9():
     PAL["pave"] = ("#D3CBE6", (0.66, 0.62, 0.90), 0, False)
     PAL["dome"] = ("#4B3FA8", (0.56, 0.52, 0.86), 0, False)
     PAL["roof"] = ("#2F5BC0", (0.50, 0.55, 0.84), 0, False)
-    PAL["moon"] = ("#FFF0B8", (0.80, 0.74, 0.86), 0, False)
     PAL["planet"] = ("#5DA8FF", (0.52, 0.60, 0.90), 0, False)
     P = plinth(s=3.44, h=0.22, tiers=2, trim="gold", side="stone_d", curb="stone")
     x0, x1, y0, y1 = -1.1, 1.1, -1.1, 1.1
@@ -1579,11 +1741,14 @@ def level_9():
     prof = [(0.8, 0.0)] + [(0.8 * math.cos(math.radians(a)), 0.98 * math.sin(math.radians(a)))
                            for a in range(10, 91, 10)]
     lathe("kuppel", (kc[0], kc[1], dt), prof, "dome", n=28, olw=OLW)
-    for k in range(7):
-        a = math.radians(-30 + 22 * k); el = math.radians(28 + 18 * (k % 3))
-        p = Vector((kc[0] + 0.82 * math.cos(el) * math.cos(a + math.pi / 4),
-                    kc[1] + 0.82 * math.cos(el) * math.sin(a + math.pi / 4), dt + 0.88 * math.sin(el)))
-        cam_prism(f"kuppelstern{k}", p, star_pts(0.09, 0.035, 4, 90), 0.03, "gold", olw=None, shadow=False)
+    for k, (az, el, q) in enumerate(((-52, 22, 0.11), (-24, 40, 0.09), (-14, 10, 0.12), (10, 27, 0.14), (32, 46, 0.09),
+                                     (40, 14, 0.11), (66, 28, 0.09), (-44, 50, 0.07))):
+        a, e = math.radians(45 + az), math.radians(el)
+        p = Vector((kc[0] + 0.8 * math.cos(e) * math.cos(a), kc[1] + 0.8 * math.cos(e) * math.sin(a),
+                    dt + 0.98 * math.sin(e))) + CAMD * 0.13
+        cam_prism(f"kuppelstern{k}", p, star_pts(q, q * 0.36, 4, 90), 0.02, "gold_l", olw=None, shadow=False)
+        if k % 3 == 0:
+            TWINKLES.append(dict(at=p, r=0.13, color="#FFF6D0"))
     cyl("laterne", (kc[0], kc[1], dt + 0.9), 0.14, 0.24, "gold", n=12, olw=OLW_S)
     pz = dt + 1.78
     # Armillarsphaere: Planet mit Ringen schwebt auf und ab, der Stab reicht bis in den Planeten
@@ -1603,6 +1768,15 @@ def level_9():
         cam_prism(f"sternturm{side}_stern", (tx, ty, t2 + 1.06), star_pts(0.17, 0.06, 4, 90), 0.05, "gold",
                   olw=OLW_S, shadow=False)
         GLOWS.append(dict(at=Vector((tx, ty, t2 + 1.06)) + TO_CAM * 0.05, r=0.26, color="#FFF0B8"))
+    pc = Vector((kc[0], kc[1], pz))
+    ORBITS.append(dict(c=pc, u=R_SCR * 0.78, v=TO_CAM * 0.70 + Vector((0, 0, 0.22)), n=1, period=6.5, r=0.12,
+                       color="#FFE9A6", kind="ball"))
+    ORBITS.append(dict(c=pc, u=R_SCR * 1.0, v=TO_CAM * -0.9 + Vector((0, 0, 0.3)), n=3, period=9.0, r=0.1,
+                       color="#BFE3FF", kind="star"))
+    for du, dz_, rr in ((-1.5, 0.2, 0.17), (-1.1, 0.85, 0.12), (-1.75, -0.45, 0.12), (1.75, -0.35, 0.16), (0.72, 0.62, 0.11)):
+        TWINKLES.append(dict(at=pc + R_SCR * du + Vector((0, 0, dz_)), r=rr, color="#FFF6D0"))
+    PARTS.append(dict(at=pc + Vector((0, 0, -0.2)), w=3.6, h=1.4, n=1, period=7.5, kind="meteor", color="#EAF6FF"))
+    banner_wall('y', y1, 0.0, zt - 0.12, w=0.34, h=0.62, m="dome", name="ban1")
     garden(P, [(1.3, 0.95, 0.7, "white"), (0.95, 1.3, 0.7, None)])
 
 
@@ -1626,25 +1800,38 @@ def level_10():
     kc = (-0.15, -0.15)
     for side in (-1, 1):
         p = Vector((kc[0], kc[1], zt + 1.75)) + R_SCR * (side * 0.55) - TO_CAM * 0.55
-        with fx_layer(f"fluegel{side}", "back", swing=-4.0 * side, period=3.6, phase=0.0, pivot=p):
-            wing(f"fluegel{side}", p, side, span=1.75, n=7, m="white", edge="gold")
+        with fx_layer(f"fluegel{side}", "back", swing=-7.0 * side, period=3.2, phase=0.0, pivot=p):
+            wing(f"fluegel{side}", p, side, span=1.95, n=8, m="wing", edge="gold")
     kt = rd_tower("bergfried", kc, 0.64, zt - 0.4, 1.95, "marble", roof=None, band="gold", win="glass_m", n=24)
     cyl("bf_ring", (kc[0], kc[1], kt - 0.95), 0.68, 0.08, "gold", n=24, olw=OLW_S)
     cone_roof("bf_dach", (kc[0], kc[1], kt - 0.04), 0.8, 1.05, "roof", rows=3, n=24)
     ct = kt - 0.04 + 1.0
     for k in range(6):
         a = 2 * math.pi * k / 6
-        crystal(f"krone{k}", (kc[0] + 0.24 * math.cos(a), kc[1] + 0.24 * math.sin(a), ct + 0.12), 0.08, 0.08, 0.36,
+        crystal(f"krone{k}", (kc[0] + 0.24 * math.cos(a), kc[1] + 0.24 * math.sin(a), ct + 0.12), 0.11, 0.1, 0.52,
                 tilt=(18 * math.sin(a), -18 * math.cos(a), 0), shadow=False)
-    crystal("hauptkristall", (kc[0], kc[1], ct + 0.3), 0.17, 0.2, HMAX[10] - (ct + 0.3) - 0.02, shadow=False)
+    crystal("hauptkristall", (kc[0], kc[1], ct + 0.3), 0.27, 0.24, HMAX[10] - (ct + 0.3) - 0.85, shadow=False)
     for part in ("back", "front"):
         with fx_layer(f"schein_{part}", part, move=(0, -3), period=4.0, phase=0.0):
             torus(f"heiligenschein_{part}", (kc[0], kc[1], ct + 0.95), 0.62, 0.05, "gold", rot=(18, -12, 0),
                   olw=OLW_S, shadow=False, fx=True, part=part)
-    GLOWS.append(dict(at=Vector((kc[0], kc[1], ct + 0.75)) + TO_CAM * 0.3, r=0.45, color="#BFF4FF"))
-    flag("fahne1", (1.45, -0.95, P), 0.95, L=0.4, H=0.24, pole="gold")
-    flag("fahne2", (-0.95, 1.45, P), 0.95, L=0.4, H=0.24, pole="gold")
+    GLOWS.append(dict(at=Vector((kc[0], kc[1], ct + 0.75)) + TO_CAM * 0.3, r=0.55, color="#BFF4FF"))
+    hm = Euler((math.radians(18), math.radians(-12), 0)).to_matrix()
+    ORBITS.append(dict(c=Vector((kc[0], kc[1], ct + 0.95)), u=hm @ Vector((0.62, 0, 0)), v=hm @ Vector((0, 0.62, 0)), n=4,
+                       period=5.5, r=0.12, color="#FFF6D0", kind="star"))
+    PARTS.append(dict(at=Vector((kc[0], kc[1], zt + 1.0)), w=3.8, h=3.0, n=5, period=7.0, kind="feather", color="#FFFFFF"))
+    PARTS.append(dict(at=Vector((kc[0], kc[1], ct + 0.6)), w=1.6, h=2.0, n=6, period=3.6, kind="star", color="#E8FCFF"))
+    twinkle((kc[0], kc[1], HMAX[10] - 0.95), 0.26, "#E8FCFF")
+    banner_wall('y', y1, 0.0, zt - 0.12, w=0.34, h=0.62, name="ban1")
+    flag("fahne1", (1.45, -0.95, P), 0.95, L=0.56, H=0.31, pole="gold")
+    flag("fahne2", (-0.95, 1.45, P), 0.95, L=0.56, H=0.31, pole="gold")
     garden(P, [(1.3, 0.62, 0.7, "white"), (0.62, 1.3, 0.7, "white")])
+
+
+def projv(c, v):
+    """Weltvektor v am Punkt c -> Bildvektor (0..1 der Leinwand) und Tiefe zur Kamera."""
+    a, b = proj(c), proj(Vector(c) + Vector(v))
+    return [round(b[0] - a[0], 5), round(b[1] - a[1], 5)]
 
 
 LEVEL_FN = {1: level_1, 2: level_2, 3: level_3, 4: level_4, 5: level_5, 6: level_6, 7: level_7, 8: level_8,
@@ -1660,22 +1847,34 @@ for L in LEVELS:
         bpy.context.scene.eevee.taa_render_samples = 32   # 2-fach verkleinert -> weiter glatt
     PAL.clear(); PAL.update(BASE_PAL)
     reset_registers()
+    CUR_H[0] = HMAX[L]
     LEVEL_FN[L]()
     check_budget(L)
+    add_auto_layers()
     add_outlines()
     stem = os.path.join(OUT, f"menschen_town-hall_l{L:02d}_{TAG}")
     render(L, stem + ".png")
     meta = dict(level=L, res=RES, frame_display_width=484, anchor=[0.5, 0.7768], layers=[],
                 glows=[dict(at=proj(g["at"]), r=g["r"], color=g["color"]) for g in GLOWS],
                 smoke=[proj(p_) for p_ in SMOKE], points={k: proj(v) for k, v in POINTS.items()},
-                lightning=None)
+                lightning=None,
+                clocks=[dict(c=proj(k["c"]), u=projv(k["c"], k["u"]), v=projv(k["c"], k["v"])) for k in CLOCKS],
+                twinkles=[dict(at=proj(t["at"]), r=t["r"], color=t["color"]) for t in TWINKLES],
+                orbits=[dict(c=proj(o["c"]), u=projv(o["c"], o["u"]), v=projv(o["c"], o["v"]),
+                             du=round(Vector(o["u"]).dot(CAMD), 3), dv=round(Vector(o["v"]).dot(CAMD), 3),
+                             n=o["n"], period=o["period"], r=o["r"], color=o["color"], kind=o["kind"]) for o in ORBITS],
+                parts=[dict(at=proj(q["at"]), w=q["w"], h=q["h"], n=q["n"], period=q["period"], kind=q["kind"],
+                            color=q["color"]) for q in PARTS],
+                arcs=[dict(at=proj(q["at"]), r=q["r"], color=q["color"]) for q in ARCS])
     for fxd in FX:
         lp = f"{stem}_fx_{fxd['name']}.png"
-        render(L, lp, layer=fxd["name"])
+        if not render(L, lp, fxd):
+            os.remove(lp)
+            continue
         mo = dict(fxd["motion"])
         if "pivot" in mo:
             mo["pivot"] = proj(mo["pivot"])
-        meta["layers"].append(dict(name=fxd["name"], file=os.path.basename(lp), z=fxd["z"], **mo))
+        meta["layers"].append(dict(name=fxd["name"], file=os.path.basename(lp), z="back" if fxd["z"] == "back" else "front", **mo))
     if LIGHTNING:
         meta["lightning"] = dict(LIGHTNING)
     with open(stem + ".json", "w", encoding="utf-8") as fh:

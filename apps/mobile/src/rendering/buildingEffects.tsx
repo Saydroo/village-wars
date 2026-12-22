@@ -1,31 +1,42 @@
 import React, { useContext, useMemo } from 'react';
-import { Group, Path, Circle, RadialGradient, BlurMask, ColorMatrix, Image as SkiaImage, vec, type SkImage, type SkPoint, type Transforms3d } from '@shopify/react-native-skia';
+import {
+  Group, Path, Circle, Line, Rect, RadialGradient, LinearGradient, BlurMask, ColorMatrix, Shader, ImageShader,
+  Image as SkiaImage, vec, rect, type SkImage, type SkPoint, type Transforms3d,
+} from '@shopify/react-native-skia';
 import { useDerivedValue, type SharedValue } from 'react-native-reanimated';
 import { VillageAnimContext, sel, type AnimValues } from './villageAnim';
+import { clothEffect, shineEffect } from './shaders';
+import {
+  ARC_N, MAX_BOLTS, MAX_BRANCHES, PUFFS, computeFx, windAt,
+  type EffectBolt, type EffectClock, type EffectFrame, type EffectOrbit, type EffectParts, type EffectSpot, type FxSpec, type Vec2,
+} from './buildingFxMath';
+
+export type { EffectBolt, EffectClock, EffectFrame, EffectOrbit, EffectParts, EffectSpot, Vec2 } from './buildingFxMath';
 
 /**
- * Bewegte Effekte der Anime-Gebäude (zuerst das Rathaus, Stufe 4–10).
+ * Bewegte Effekte der Anime-Gebäude (zuerst das Rathaus, Stufe 1–10).
  *
- * Die Effekte kommen aus Blender (design/blender/_scripts/town_hall_anime.py):
- * alles, was sich bewegt (Wolken, Schwebe-Inseln, Sonnenstrahlen, Flügel …), ist
- * dort als eigenes Bild gerendert und NICHT im Grundbild enthalten. Hier werden
- * diese Ebenen hinter (z = back) bzw. vor (z = front) das Grundbild gelegt und
- * bewegt. Blitze, Kaminrauch und Lampenschein entstehen hier prozedural an den
- * Punkten, die Blender mitliefert.
+ * Alles Bewegte (Fahnen, Banner, Büsche, Wolken, Schwebe-Inseln, Flügel …) ist in
+ * Blender als eigenes Bild gerendert und NICHT im Grundbild enthalten
+ * (design/blender/_scripts/town_hall_anime.py). Hier werden diese Ebenen hinter
+ * (z = back) bzw. vor (z = front) das Grundbild gelegt und bewegt:
+ *  - Stoff (cloth): ein Shader verformt das Bild im Wind und zeichnet Falten.
+ *  - Licht (kind light): hellere Fensterscheiben, die flackern, plus Lichtschein.
+ *  - Glanz (kind shine): ein Lichtband läuft über Gold, Stahl und Kristall.
+ * Uhrzeiger, Glanzsterne, Kreisbahnen, Teilchen, Funken, Blitze und Rauch
+ * entstehen hier an den Punkten, die Blender mitliefert.
  *
  * UI-THREAD: Alle bewegten Werte rechnet EIN abgeleiteter Reanimated-Wert je
  * Gebäude (Worklet `computeFx`) aus der Dorf-Uhr; die Zeichenknoten hängen über
  * `select()` daran. React rendert das Gebäude dafür nicht neu.
  *
  * Ohne laufende Uhr (Kampf, „Effekte reduzieren") → Ruhebild: alle Ebenen an
- * ihrer Ruheposition, kein Blitz, kein Rauch, Lampen ohne Flackern. Die Ebenen
- * werden immer gezeichnet, weil das Grundbild sie nicht enthält.
+ * ihrer Ruheposition, Uhr auf 10:10, sonst nichts. Die Ebenen werden immer
+ * gezeichnet, weil das Grundbild sie nicht enthält.
  *
  * Koordinaten: Punkte und Boxen in 0..1 des Grundbilds; Bewegungen und Radien in
  * Weltpixeln bei Zoom 1; Zeiten in Sekunden; Winkel in Grad.
  */
-
-export type Vec2 = [number, number];
 
 export interface EffectLayer {
   image: SkImage;
@@ -41,251 +52,31 @@ export interface EffectLayer {
   spin?: number;
   /** Pendeln (Amplitude in Grad) um `pivot`, Sinus über `period`. */
   swing?: number;
+  /** Glocke: pendelt nur alle `ring` Sekunden und schwingt aus. */
+  ring?: number;
   pivot?: Vec2;
+  /** Stoff-/Blattwerk, das der Shader im Wind verformt; `amp` in Weltpixeln. */
+  cloth?: 'flag' | 'banner' | 'bush';
+  amp?: number;
+  /** Zusatzebene über dem Grundbild: Fensterlicht bzw. Glanzmaske. */
+  kind?: 'light' | 'shine';
+  /** Lichtebene: Fenstermitten [x, y, Radius in Weltpixeln] für den Lichtschein. */
+  windows?: [number, number, number][];
+  warm?: boolean;
 }
 
-export interface EffectGlow {
-  at: Vec2;
-  /** Radius in Weltpixeln. */
-  r: number;
-  color: string;
-}
-
-export interface EffectBolt {
-  /** Start an der Wolke (bewegt sich mit Ebene `layer`). */
-  a: Vec2;
-  b: Vec2;
-  layer: number;
-}
+export type EffectGlow = EffectSpot;
 
 export interface BuildingEffects {
   layers: EffectLayer[];
   glows: EffectGlow[];
   smoke: Vec2[];
   lightning?: { every: number; color: string; bolts: EffectBolt[] };
-}
-
-/** Lage des Grundbilds in Weltpixeln. */
-export interface EffectFrame {
-  ix: number;
-  iy: number;
-  w: number;
-  h: number;
-}
-
-/** Reine Zahlen für das Worklet (keine Bilder — die bleiben auf dem JS-Thread). */
-interface LayerSpec {
-  move: Vec2;
-  period: number;
-  phase: number;
-  spin: number;
-  swing: number;
-  /** Ohne Drehpunkt dreht sich die Ebene nicht (wie zuvor). */
-  pivot: boolean;
-}
-interface FxSpec {
-  f: EffectFrame;
-  layers: LayerSpec[];
-  glowCount: number;
-  smoke: Vec2[];
-  every: number;
-  bolts: EffectBolt[];
-}
-
-/** Höchstens so viele Blitze gleichzeitig (ein langer + ein zweiter). */
-const MAX_BOLTS = 2;
-/** Höchstens so viele Verästelungen je Blitz. */
-const MAX_BRANCHES = 2;
-const NO_PATH = 'M 0 0';
-
-/** Deterministischer Zufall 0..1 aus einer ganzen Zahl (gleiches Bild auf jedem Gerät). */
-function hash(n: number): number {
-  'worklet';
-  let x = (Math.floor(Math.abs(n)) % 2147483647) | 0;
-  x = Math.imul(x ^ (x >>> 16), 0x7feb352d);
-  x = Math.imul(x ^ (x >>> 15), 0x846ca68b);
-  x ^= x >>> 16;
-  return (x >>> 0) / 4294967296;
-}
-
-function layerMotion(l: LayerSpec, t: number | null): { dx: number; dy: number; deg: number } {
-  'worklet';
-  if (t === null) return { dx: 0, dy: 0, deg: 0 };
-  const s = Math.sin(2 * Math.PI * (t / l.period + l.phase));
-  return {
-    dx: l.move[0] * s,
-    dy: l.move[1] * s,
-    deg: l.pivot ? (l.spin ? (l.spin * t) % 360 : 0) + (l.swing ? l.swing * s : 0) : 0,
-  };
-}
-
-// ---------------------------------------------------------------------------
-// Blitz (Stufe 7): feste Zeitfenster, je Fenster ein Einschlag zu einem
-// zufälligen Zeitpunkt. Kein Zustand → jedes Bild ergibt sich allein aus t.
-// ---------------------------------------------------------------------------
-
-const STRIKE_LEN = 0.6; // s
-
-interface Strike {
-  slot: number;
-  /** Helligkeit 0..1 (Flackern: Blitz, Pause, Nachschlag, Ausglühen). */
-  I: number;
-  bolts: number[];
-}
-
-/**
- * Einschlag zur Zeit t. Jeder Einschlag zeigt einen der LANGEN Blitze (Wolke →
- * Turm), manchmal zusätzlich einen zweiten (z.B. den kurzen Bogen zur Blitzstange).
- */
-function strikeAt(every: number, bolts: EffectBolt[], t: number): Strike | null {
-  'worklet';
-  const nBolts = bolts.length;
-  const ev = Math.max(1.2, every);
-  const slot = Math.floor(t / ev);
-  const dt = t - slot * ev - (0.2 + hash(slot * 3 + 1) * (ev - STRIKE_LEN - 0.4));
-  if (dt < 0 || dt > STRIKE_LEN || nBolts === 0) return null;
-  let I: number;
-  if (dt < 0.05) I = 1;
-  else if (dt < 0.1) I = 0.15;
-  else if (dt < 0.17) I = 0.9;
-  else if (dt < 0.22) I = 0.1;
-  else I = (1 - (dt - 0.22) / (STRIKE_LEN - 0.22)) ** 2;
-  let maxLen = 0;
-  const lens: number[] = [];
-  for (let i = 0; i < nBolts; i++) {
-    const b = bolts[i]!;
-    const l = Math.hypot(b.b[0] - b.a[0], b.b[1] - b.a[1]);
-    lens.push(l);
-    if (l > maxLen) maxLen = l;
-  }
-  const long: number[] = [];
-  for (let i = 0; i < nBolts; i++) if (lens[i]! >= 0.6 * maxLen) long.push(i);
-  const first = long[Math.floor(hash(slot * 3 + 2) * long.length)]!;
-  const picked = [first];
-  if (nBolts > 1 && hash(slot * 3 + 3) > 0.45) picked.push((first + 1 + Math.floor(hash(slot * 5 + 7) * (nBolts - 1))) % nBolts);
-  return { slot, I, bolts: picked };
-}
-
-function pathOf(pts: Vec2[]): string {
-  'worklet';
-  let s = '';
-  for (let i = 0; i < pts.length; i++) {
-    const p = pts[i]!;
-    s += `${i === 0 ? 'M' : ' L'} ${p[0].toFixed(1)} ${p[1].toFixed(1)}`;
-  }
-  return s;
-}
-
-/**
- * Gezackter Blitzkanal von a nach b mit 1–2 Verästelungen. Der Kanal wölbt sich
- * leicht von `away` weg (Gebäudemitte), damit er nicht quer über Dächer läuft.
- */
-function boltGeometry(a: Vec2, b: Vec2, seed: number, away: Vec2): { main: string; branches: string[] } {
-  'worklet';
-  const dx = b[0] - a[0];
-  const dy = b[1] - a[1];
-  const len = Math.hypot(dx, dy) || 1;
-  const side = (-dy / len) * ((a[0] + b[0]) / 2 - away[0]) + (dx / len) * ((a[1] + b[1]) / 2 - away[1]) >= 0 ? 1 : -1;
-  const nx = (-dy / len) * side;
-  const ny = (dx / len) * side;
-  const bow = len * 0.14;
-  const segs = Math.max(5, Math.round(len / 9));
-  const amp = Math.min(14, len * 0.16);
-  const pts: Vec2[] = [a];
-  for (let i = 1; i < segs; i++) {
-    const f = i / segs + ((hash(seed * 211 + i) - 0.5) * 0.4) / segs;
-    const off = (hash(seed * 101 + i) - 0.5) * 2 * amp * Math.sin(Math.PI * f) ** 0.6 + bow * Math.sin(Math.PI * f);
-    pts.push([a[0] + dx * f + nx * off, a[1] + dy * f + ny * off]);
-  }
-  pts.push(b);
-  const branches: string[] = [];
-  const nb = len > 40 ? 1 + Math.floor(hash(seed * 7 + 3) * 2) : 0;
-  const dir = Math.atan2(dy, dx);
-  for (let k = 0; k < nb; k++) {
-    const p0 = pts[1 + Math.floor(hash(seed * 13 + k) * (segs - 2))]!;
-    const ang = dir + side * (0.45 + hash(seed * 19 + k) * 0.4); // Äste nach außen, nie übers Dach
-    const bl = len * (0.18 + hash(seed * 23 + k) * 0.15);
-    const bp: Vec2[] = [p0];
-    for (let j = 1; j <= 3; j++) {
-      const f = j / 3;
-      const jit = (hash(seed * 29 + k * 5 + j) - 0.5) * bl * 0.3;
-      bp.push([p0[0] + Math.cos(ang) * bl * f - Math.sin(ang) * jit, p0[1] + Math.sin(ang) * bl * f + Math.cos(ang) * jit]);
-    }
-    branches.push(pathOf(bp));
-  }
-  return { main: pathOf(pts), branches };
-}
-
-/**
- * Alle bewegten Werte eines Gebäudes zur Zeit t (s; null = Ruhebild) als
- * flaches Objekt — die Zeichenknoten lesen daraus per `select(v, key)`.
- */
-function computeFx(sp: FxSpec, t: number | null): AnimValues {
-  'worklet';
-  const f = sp.f;
-  const o: AnimValues = {};
-  const st = t !== null && sp.bolts.length > 0 ? strikeAt(sp.every, sp.bolts, t) : null;
-  const I = st ? st.I : 0;
-  o.tint = 0.22 * I;
-  // Ebenen: Versatz + Drehung (Drehpunkt = Ruhe-Drehpunkt als `origin`; weil
-  // Verschiebungen vertauschen, entspricht das der Drehung um den mitbewegten Punkt).
-  for (let i = 0; i < sp.layers.length; i++) {
-    const m = layerMotion(sp.layers[i]!, t);
-    o[`L${i}`] = [{ translateX: m.dx }, { translateY: m.dy }, { rotate: (m.deg * Math.PI) / 180 }];
-    let lit = 0;
-    if (st) for (let k = 0; k < st.bolts.length; k++) if (sp.bolts[st.bolts[k]!]!.layer === i) lit = st.I;
-    o[`L${i}lit`] = lit * 0.7;
-  }
-  // Lampenschein: leichtes Flackern.
-  for (let i = 0; i < sp.glowCount; i++) {
-    const fl = t === null ? 1 : 0.82 + 0.1 * Math.sin(t * 9.1 + i * 2.3) + 0.08 * Math.sin(t * 23.7 + i * 5.1);
-    o[`G${i}`] = 0.75 * fl;
-  }
-  // Kaminrauch: 5 Wölkchen je Punkt.
-  for (let j = 0; j < sp.smoke.length; j++) {
-    const p = sp.smoke[j]!;
-    const px = f.ix + p[0] * f.w;
-    const py = f.iy + p[1] * f.h;
-    for (let k = 0; k < 5; k++) {
-      const id = `S${j}_${k}`;
-      if (t === null) {
-        o[`${id}a`] = 0; o[`${id}x`] = px; o[`${id}y`] = py; o[`${id}r`] = 1;
-        continue;
-      }
-      const ph = (((t / 2.8 + k / 5 + j * 0.37) % 1) + 1) % 1;
-      o[`${id}a`] = Math.min(1, ph * 5) * (1 - ph) * 0.75;
-      o[`${id}x`] = px + ph * 7 + Math.sin(t * 1.3 + k * 1.9) * 2.5 * ph;
-      o[`${id}y`] = py - ph * 34;
-      o[`${id}r`] = 2.2 + ph * 6.5;
-    }
-  }
-  // Blitze: feste Plätze (MAX_BOLTS × MAX_BRANCHES); unbenutzte sind unsichtbar.
-  for (let s = 0; s < MAX_BOLTS; s++) {
-    const id = `B${s}`;
-    const bi = st && s < st.bolts.length ? st.bolts[s]! : -1;
-    if (bi < 0 || t === null) {
-      o[`${id}I`] = 0; o[`${id}c`] = { x: 0, y: 0 }; o[`${id}cx`] = 0; o[`${id}cy`] = 0; o[`${id}main`] = NO_PATH;
-      for (let k = 0; k < MAX_BRANCHES; k++) { o[`${id}br${k}`] = NO_PATH; o[`${id}br${k}I`] = 0; }
-      continue;
-    }
-    const bolt = sp.bolts[bi]!;
-    const lay = sp.layers[bolt.layer];
-    const m = lay ? layerMotion(lay, t) : { dx: 0, dy: 0, deg: 0 };
-    const a: Vec2 = [f.ix + bolt.a[0] * f.w + m.dx, f.iy + bolt.a[1] * f.h + m.dy];
-    const b: Vec2 = [f.ix + bolt.b[0] * f.w, f.iy + bolt.b[1] * f.h];
-    const g = boltGeometry(a, b, st!.slot * 31 + bi * 7, [f.ix + 0.5 * f.w, f.iy + 0.5 * f.h]);
-    o[`${id}I`] = I;
-    o[`${id}c`] = { x: b[0], y: b[1] };
-    o[`${id}cx`] = b[0];
-    o[`${id}cy`] = b[1];
-    o[`${id}main`] = g.main;
-    for (let k = 0; k < MAX_BRANCHES; k++) {
-      const has = k < g.branches.length;
-      o[`${id}br${k}`] = has ? g.branches[k]! : NO_PATH;
-      o[`${id}br${k}I`] = has ? I : 0;
-    }
-  }
-  return o;
+  clocks: EffectClock[];
+  twinkles: EffectSpot[];
+  orbits: EffectOrbit[];
+  parts: EffectParts[];
+  arcs: EffectSpot[];
 }
 
 /** Färbt ein Bild Richtung Weiß-Cyan auf (Wolke/Gebäude im Blitzlicht). */
@@ -294,22 +85,106 @@ const WHITE = [0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 1, 0];
 
 type V = SharedValue<AnimValues>;
 
+interface Box { x: number; y: number; w: number; h: number }
+
+function boxOf(l: EffectLayer, f: EffectFrame): Box {
+  return {
+    x: f.ix + l.box[0] * f.w,
+    y: f.iy + l.box[1] * f.h,
+    w: (l.box[2] - l.box[0]) * f.w,
+    h: (l.box[3] - l.box[1]) * f.h,
+  };
+}
+
+// ---------------------------------------------------------------------------
+// Stoff und Glanz: je Ebene ein Shader, dessen Werte auf dem UI-Thread laufen.
+// ---------------------------------------------------------------------------
+
+const CLOTH_MODE = { flag: 0, banner: 1, bush: 2 } as const;
+
+/** Fahne, Banner oder Busch im Wind. Die Zeichenfläche ist um den Ausschlag größer als das Bild. */
+const ClothLayer = React.memo(function ClothLayer({ image, b, cloth, amp, seed, clock }: {
+  image: SkImage; b: Box; cloth: 'flag' | 'banner' | 'bush'; amp: number; seed: number; clock: SharedValue<number>;
+}) {
+  const { x, y, w, h } = b;
+  const mode = CLOTH_MODE[cloth];
+  const uniforms = useDerivedValue(() => {
+    const t = clock.value / 1000;
+    return { u_box: [x, y, w, h], u_t: t + seed * 1.37, u_amp: t > 0 ? amp * windAt(t, x) : 0, u_mode: mode };
+  });
+  const m = amp * 2;
+  return (
+    <Rect x={x - m} y={y - m} width={w + 2 * m} height={h + 2 * m}>
+      <Shader source={clothEffect!} uniforms={uniforms}>
+        <ImageShader image={image} fit="fill" rect={rect(x, y, w, h)} tx="decal" ty="decal" />
+      </Shader>
+    </Rect>
+  );
+});
+
+/** Lichtband, das alle paar Sekunden über Gold, Stahl und Kristall läuft. */
+const ShineLayer = React.memo(function ShineLayer({ image, b, seed, clock }: {
+  image: SkImage; b: Box; seed: number; clock: SharedValue<number>;
+}) {
+  const { x, y, w, h } = b;
+  const uniforms = useDerivedValue(() => {
+    const t = clock.value / 1000 + seed * 1.9;
+    const band = w * 0.085;
+    const p = Math.min(1, (t % 6.4) / 1.7); // 1,7 s Durchlauf, dann Pause (Band steht außerhalb)
+    const from = x + y * 0.55 - band * 3;
+    const to = x + w + (y + h) * 0.55 + band * 3;
+    return { u_c: from + (to - from) * p, u_w: band };
+  });
+  return (
+    <Rect x={x} y={y} width={w} height={h}>
+      <Shader source={shineEffect!} uniforms={uniforms}>
+        <ImageShader image={image} fit="fill" rect={rect(x, y, w, h)} tx="decal" ty="decal" />
+      </Shader>
+    </Rect>
+  );
+});
+
 /** Zeichenknoten der Ebenen EINER Tiefe (Struktur fest, Werte animiert). */
-function renderLayers(fx: BuildingEffects, f: EffectFrame, v: V, z: 'back' | 'front', litable: Set<number>): React.ReactElement[] {
+function renderLayers(fx: BuildingEffects, f: EffectFrame, v: V, z: 'back' | 'front', litable: Set<number>, clock?: SharedValue<number>): React.ReactElement[] {
   const out: React.ReactElement[] = [];
   fx.layers.forEach((l, i) => {
     if (l.z !== z) return;
-    const x = f.ix + l.box[0] * f.w;
-    const y = f.iy + l.box[1] * f.h;
-    const w = (l.box[2] - l.box[0]) * f.w;
-    const h = (l.box[3] - l.box[1]) * f.h;
+    const b = boxOf(l, f);
+    if (l.kind === 'shine') {
+      if (clock && shineEffect) out.push(<ShineLayer key={`L${i}`} image={l.image} b={b} seed={i} clock={clock} />);
+      return;
+    }
+    if (l.cloth && clock && clothEffect) {
+      out.push(<ClothLayer key={`L${i}`} image={l.image} b={b} cloth={l.cloth} amp={l.amp ?? 2} seed={i} clock={clock} />);
+      return;
+    }
     const pv = l.pivot ? vec(f.ix + l.pivot[0] * f.w, f.iy + l.pivot[1] * f.h) : undefined;
+    const img = <SkiaImage image={l.image} x={b.x} y={b.y} width={b.w} height={b.h} fit="fill" />;
+    if (l.kind === 'light') {
+      const color = l.warm ? '#ffb84d' : '#6fe6ff';
+      out.push(
+        <Group key={`L${i}`} transform={sel<Transforms3d>(v, `L${i}`)} origin={pv}>
+          <Group opacity={sel<number>(v, `L${i}a`)}>{img}</Group>
+          <Group opacity={sel<number>(v, `L${i}g`)} blendMode="screen">
+            {(l.windows ?? []).map(([wx, wy, r], k) => {
+              const c = vec(f.ix + wx * f.w, f.iy + wy * f.h);
+              return (
+                <Circle key={k} c={c} r={r}>
+                  <RadialGradient c={c} r={r} colors={[`${color}aa`, `${color}40`, `${color}00`]} positions={[0, 0.45, 1]} />
+                </Circle>
+              );
+            })}
+          </Group>
+        </Group>,
+      );
+      return;
+    }
     out.push(
       <Group key={`L${i}`} transform={sel<Transforms3d>(v, `L${i}`)} origin={pv}>
-        <SkiaImage image={l.image} x={x} y={y} width={w} height={h} fit="fill" />
+        {img}
         {litable.has(i) && (
           <Group opacity={sel<number>(v, `L${i}lit`)}>
-            <SkiaImage image={l.image} x={x} y={y} width={w} height={h} fit="fill">
+            <SkiaImage image={l.image} x={b.x} y={b.y} width={b.w} height={b.h} fit="fill">
               <ColorMatrix matrix={LIGHTNING_TINT} />
             </SkiaImage>
           </Group>
@@ -333,19 +208,172 @@ function renderGlows(glows: EffectGlow[], f: EffectFrame, v: V): React.ReactElem
   });
 }
 
+/** Zeichentrick-Rauch: erst alle Umrisse, dann alle Füllungen → eine zusammenhängende Wolke. */
 function renderSmoke(points: Vec2[], v: V): React.ReactElement[] {
   const out: React.ReactElement[] = [];
   points.forEach((_, j) => {
-    for (let k = 0; k < 5; k++) {
-      const id = `S${j}_${k}`;
-      const cx = sel<number>(v, `${id}x`);
-      const cy = sel<number>(v, `${id}y`);
-      const r = sel<number>(v, `${id}r`);
+    for (let pass = 0; pass < 3; pass++) {
+      for (let k = 0; k < PUFFS; k++) {
+        const id = `S${j}_${k}`;
+        const key = ['ro', 'r', 'rh'][pass]!;
+        const color = ['#9a9388', '#e3ddd2', '#fbf9f4'][pass]!;
+        const q = pass === 2 ? 'h' : '';
+        out.push(<Circle key={`${id}${key}`} cx={sel<number>(v, `${id}${q}x`)} cy={sel<number>(v, `${id}${q}y`)} r={sel<number>(v, `${id}${key}`)} color={color} />);
+      }
+    }
+  });
+  return out;
+}
+
+/** Vierzackiger Glanzstern um den Nullpunkt. */
+function starPath(r: number): string {
+  const q = r * 0.16;
+  return `M 0 ${-r} Q ${q * 0.6} ${-q * 0.6} ${r} 0 Q ${q * 0.6} ${q * 0.6} 0 ${r} Q ${-q * 0.6} ${q * 0.6} ${-r} 0 Q ${-q * 0.6} ${-q * 0.6} 0 ${-r} Z`;
+}
+
+function renderTwinkles(spots: EffectSpot[], f: EffectFrame, v: V): React.ReactElement[] {
+  return spots.map((s, i) => {
+    const c = vec(f.ix + s.at[0] * f.w, f.iy + s.at[1] * f.h);
+    return (
+      <Group key={`T${i}`} opacity={sel<number>(v, `T${i}a`)} transform={[{ translateX: c.x }, { translateY: c.y }]}>
+        <Circle cx={0} cy={0} r={s.r * 1.1}>
+          <RadialGradient c={vec(0, 0)} r={s.r * 1.1} colors={[`${s.color}99`, `${s.color}00`]} />
+        </Circle>
+        <Group transform={sel<Transforms3d>(v, `T${i}`)}>
+          <Path path={starPath(s.r * 1.35)} color="#ffffff" />
+        </Group>
+      </Group>
+    );
+  });
+}
+
+const FEATHER = 'M 0 -7 Q 3.4 -3 1.6 3 L 0.4 6.5 L -0.4 6.5 L -1.6 3 Q -3.4 -3 0 -7 Z';
+
+function orbitShape(q: EffectOrbit): React.ReactElement {
+  const r = q.r;
+  switch (q.kind) {
+    case 'bird': {
+      const p = `M ${-r} 0 Q ${-r * 0.5} ${-r * 0.75} 0 0 Q ${r * 0.5} ${-r * 0.75} ${r} 0 Q ${r * 0.45} ${-r * 0.2} ${r * 0.12} ${r * 0.3} L ${-r * 0.12} ${r * 0.3} Q ${-r * 0.45} ${-r * 0.2} ${-r} 0 Z`;
+      return (
+        <>
+          <Path path={p} style="stroke" strokeWidth={1.8} strokeJoin="round" color="#5b6b8c" />
+          <Path path={p} color={q.color} />
+        </>
+      );
+    }
+    case 'ball':
+      return (
+        <>
+          <Circle cx={0} cy={0} r={r + 0.9} color="#8a6420" />
+          <Circle cx={0} cy={0} r={r} color={q.color} />
+          <Circle cx={-r * 0.3} cy={-r * 0.35} r={r * 0.32} color="#ffffff" />
+        </>
+      );
+    default:
+      return (
+        <>
+          <Circle cx={0} cy={0} r={r * 1.5}>
+            <RadialGradient c={vec(0, 0)} r={r * 1.5} colors={[`${q.color}aa`, `${q.color}00`]} />
+          </Circle>
+          {q.kind === 'star' ? <Path path={starPath(r)} color="#ffffff" /> : <Circle cx={0} cy={0} r={r * 0.5} color="#ffffff" />}
+        </>
+      );
+  }
+}
+
+/** Kreisende Lichter, Sterne, Vögel: `side` b = Anteil hinter dem Gebäude, f = davor. */
+function renderOrbits(orbits: EffectOrbit[], v: V, side: 'b' | 'f'): React.ReactElement[] {
+  const out: React.ReactElement[] = [];
+  orbits.forEach((q, i) => {
+    for (let k = 0; k < q.n; k++) {
+      const id = `O${i}_${k}`;
       out.push(
-        <Group key={id} opacity={sel<number>(v, `${id}a`)}>
-          <Circle cx={cx} cy={cy} r={r} color="#f4f1ea" />
-          <Circle cx={cx} cy={cy} r={r} style="stroke" strokeWidth={0.9} color="#7d776d" opacity={0.55} />
+        <Group key={id + side} opacity={sel<number>(v, id + side)} transform={sel<Transforms3d>(v, id)}>
+          {orbitShape(q)}
         </Group>,
+      );
+    }
+  });
+  return out;
+}
+
+function partShape(q: EffectParts): React.ReactElement {
+  switch (q.kind) {
+    case 'ember':
+      return (
+        <>
+          <Circle cx={0} cy={0} r={3.4} color={`${q.color}55`} />
+          <Circle cx={0} cy={0} r={1.5} color="#ffe2a0" />
+        </>
+      );
+    case 'mote':
+      return (
+        <Circle cx={0} cy={0} r={4.2}>
+          <RadialGradient c={vec(0, 0)} r={4.2} colors={['#ffffff', `${q.color}bb`, `${q.color}00`]} positions={[0, 0.3, 1]} />
+        </Circle>
+      );
+    case 'star':
+      return <Path path={starPath(6)} color={q.color} />;
+    case 'rain':
+      return <Line p1={vec(1.5, -5)} p2={vec(-0.5, 5)} strokeWidth={1.3} strokeCap="round" color={q.color} />;
+    case 'feather':
+      return (
+        <>
+          <Path path={FEATHER} style="stroke" strokeWidth={1.4} strokeJoin="round" color="#8fa6cc" />
+          <Path path={FEATHER} color={q.color} />
+        </>
+      );
+    case 'meteor':
+      return (
+        <>
+          <Line p1={vec(0, 0)} p2={vec(34, -15)} strokeWidth={2.4} strokeCap="round">
+            <LinearGradient start={vec(0, 0)} end={vec(34, -15)} colors={['#ffffff', `${q.color}99`, `${q.color}00`]} />
+          </Line>
+          <Path path={starPath(5.5)} color="#ffffff" />
+        </>
+      );
+  }
+}
+
+/** Regen und Sternschnuppen liegen hinter den vorderen Ebenen, der Rest ganz vorn. */
+function renderParts(parts: EffectParts[], v: V, kinds: EffectParts['kind'][]): React.ReactElement[] {
+  const out: React.ReactElement[] = [];
+  parts.forEach((q, i) => {
+    if (!kinds.includes(q.kind)) return;
+    for (let k = 0; k < q.n; k++) {
+      const id = `P${i}_${k}`;
+      out.push(
+        <Group key={id} opacity={sel<number>(v, `${id}a`)} transform={sel<Transforms3d>(v, id)}>
+          {partShape(q)}
+        </Group>,
+      );
+    }
+  });
+  return out;
+}
+
+function renderClocks(clocks: EffectClock[], f: EffectFrame, v: V, seconds: boolean): React.ReactElement[] {
+  return clocks.map((k, i) => {
+    const c = vec(f.ix + k.c[0] * f.w, f.iy + k.c[1] * f.h);
+    return (
+      <Group key={`K${i}`}>
+        <Line p1={c} p2={sel<SkPoint>(v, `K${i}_0`)} strokeWidth={2.1} strokeCap="round" color="#3b2b24" />
+        <Line p1={c} p2={sel<SkPoint>(v, `K${i}_1`)} strokeWidth={1.4} strokeCap="round" color="#3b2b24" />
+        {seconds && <Line p1={c} p2={sel<SkPoint>(v, `K${i}_2`)} strokeWidth={0.8} strokeCap="round" color="#c8322b" />}
+        <Circle c={c} r={1.4} color="#3b2b24" />
+      </Group>
+    );
+  });
+}
+
+function renderArcs(arcs: EffectSpot[], v: V): React.ReactElement[] {
+  const out: React.ReactElement[] = [];
+  arcs.forEach((q, i) => {
+    for (let k = 0; k < ARC_N; k++) {
+      const path = sel<string>(v, `A${i}_${k}`);
+      out.push(
+        <Path key={`A${i}_${k}g`} path={path} style="stroke" strokeWidth={3} strokeJoin="round" strokeCap="round" color={q.color} opacity={0.4} />,
+        <Path key={`A${i}_${k}`} path={path} style="stroke" strokeWidth={1.1} strokeJoin="round" strokeCap="round" color="#ffffff" />,
       );
     }
   });
@@ -416,12 +444,20 @@ export function BuildingFxImage({ fx, frame, image, flash, still }: FxImageProps
         phase: l.phase ?? 0,
         spin: l.spin ?? 0,
         swing: l.swing ?? 0,
+        ring: l.ring ?? 0,
         pivot: !!l.pivot,
+        light: l.kind !== 'light' ? 0 : l.warm ? 1 : 2,
       })),
       glowCount: fx.glows.length,
       smoke: fx.smoke,
       every: fx.lightning?.every ?? 0,
       bolts: fx.lightning?.bolts.map((b) => ({ a: b.a, b: b.b, layer: b.layer })) ?? [],
+      twinkleCount: fx.twinkles.length,
+      orbits: fx.orbits,
+      parts: fx.parts,
+      arcs: fx.arcs,
+      clocks: fx.clocks,
+      tz: new Date().getTimezoneOffset(),
     }),
     [fx, ix, iy, w, h],
   );
@@ -432,7 +468,9 @@ export function BuildingFxImage({ fx, frame, image, flash, still }: FxImageProps
   const litable = useMemo(() => new Set((fx.lightning?.bolts ?? []).map((b) => b.layer)), [fx]);
   return (
     <Group>
-      {renderLayers(fx, frame, v, 'back', litable)}
+      {clock && renderParts(fx.parts, v, ['meteor'])}
+      {clock && renderOrbits(fx.orbits, v, 'b')}
+      {renderLayers(fx, frame, v, 'back', litable, clock)}
       <SkiaImage image={image} x={ix} y={iy} width={w} height={h} fit="contain" />
       {/* Blitzlicht: das Gebäude leuchtet beim Einschlag kurz bläulich auf */}
       {fx.lightning && (
@@ -450,9 +488,15 @@ export function BuildingFxImage({ fx, frame, image, flash, still }: FxImageProps
           </SkiaImage>
         </Group>
       )}
-      {renderLayers(fx, frame, v, 'front', litable)}
+      {renderClocks(fx.clocks, frame, v, clock !== undefined)}
+      {clock && renderParts(fx.parts, v, ['rain'])}
+      {renderLayers(fx, frame, v, 'front', litable, clock)}
       {renderGlows(fx.glows, frame, v)}
       {clock && renderSmoke(fx.smoke, v)}
+      {clock && renderOrbits(fx.orbits, v, 'f')}
+      {clock && renderArcs(fx.arcs, v)}
+      {clock && renderParts(fx.parts, v, ['ember', 'mote', 'star', 'feather'])}
+      {clock && renderTwinkles(fx.twinkles, frame, v)}
       {clock && fx.lightning && renderLightning(fx.lightning.color, v)}
     </Group>
   );

@@ -34,12 +34,21 @@ export interface VillageAnim {
 /** Im Dorf gesetzt; im Kampf null → alle Gebäude zeigen das Ruhebild. */
 export const VillageAnimContext = createContext<VillageAnim | null>(null);
 
+/**
+ * Mindestabstand zweier Uhr-Schritte: rund 30 Bilder/s für Fahnen, Rauch, Lichter.
+ * Ohne Bremse rechnet ein 120-Hz-Handy alle Effekte 120-mal pro Sekunde (Akku,
+ * Wärme). Kamera-Ziehen und -Zoomen hängen nicht an dieser Uhr → volle Bildrate.
+ */
+const CLOCK_STEP_MS = 30;
+
 /** Uhr auf dem UI-Thread; läuft nur, solange `active` true ist (sonst 0). */
 export function useAnimClock(active: boolean): SharedValue<number> {
   const clock = useSharedValue(0);
   const cb = useFrameCallback((info) => {
     'worklet';
-    clock.value = info.timeSinceFirstFrame + 1;
+    const now = info.timeSinceFirstFrame + 1;
+    const d = now - clock.value;
+    if (clock.value === 0 || d >= CLOCK_STEP_MS || d < 0) clock.value = now;
   }, false);
   useEffect(() => {
     cb.setActive(active);

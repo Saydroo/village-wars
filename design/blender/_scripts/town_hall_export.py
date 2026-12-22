@@ -11,6 +11,10 @@ Je Stufe liest es <render_dir>/menschen_town-hall_lNN_<tag>.png (+ _fx_<ebene>.p
   und den Uebersichtsbogen menschen_town-hall_stufen_<tag>.png,
 - ersetzt im Manifest building_levels.town_hall (Anker, Anzeigebreite, content_box, effects).
 
+v03: Lichtebenen (kind=light) werden aufgehellt und in halber Aufloesung gespeichert, dazu je Fenster ein
+Punkt fuer den Lichtschein (windows); die Glanzmaske (kind=shine) ist weiss mit Alpha. Uhren, Glanzsterne,
+Kreisbahnen, Teilchen und Funkenboegen gehen als reine Zahlen ins Manifest.
+
 Koordinaten im Manifest: Punkte und Boxen in 0..1 des zugeschnittenen Grundbilds; Bewegungen,
 Radien in Weltpixeln bei Zoom 1 (wie display_width); Zeiten in Sekunden, Drehung in Grad.
 """
@@ -20,7 +24,7 @@ import os
 import re
 import sys
 
-from PIL import Image, ImageDraw, ImageFont
+from PIL import Image, ImageDraw, ImageFilter, ImageFont
 
 ROOT = os.path.abspath(os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..", ".."))
 APP_DIR = os.path.join(ROOT, "apps", "mobile", "src", "assets", "factions", "humans", "buildings")
@@ -68,6 +72,9 @@ def rot_bbox(bb, piv, deg):
 
 def motion_bbox(bb, ly):
     """Flaeche, die eine Ebene waehrend ihrer Bewegung ueberstreicht (Bildpixel 1280)."""
+    if ly.get("cloth"):
+        a = ly.get("amp", 2.0) * 1.5 * K
+        bb = (bb[0] - a, bb[1] - a, bb[2] + a, bb[3] + a)
     mv = ly.get("move")
     if mv:
         bb = (bb[0] - abs(mv[0]) * K, bb[1] - abs(mv[1]) * K, bb[2] + abs(mv[0]) * K, bb[3] + abs(mv[1]) * K)
@@ -86,6 +93,46 @@ def r4(v):
     return round(v, 4)
 
 
+def lighten(im, k):
+    """Farben Richtung Weiss, Alpha bleibt."""
+    r, g, b, a = im.split()
+    f = [c.point(lambda v: int(v + (255 - v) * k)) for c in (r, g, b)]
+    return Image.merge("RGBA", (*f, a))
+
+
+def half(im):
+    w, h = max(1, round(im.width / 2)), max(1, round(im.height / 2))
+    return im.convert("RGBa").resize((w, h), Image.LANCZOS).convert("RGBA")
+
+
+def windows_of(im):
+    """Mitten der leuchtenden Scheiben: Sprossen schliessen, dann zusammenhaengende Flecken suchen."""
+    f = 4
+    m = im.getchannel("A").resize((OUT_RES // f, OUT_RES // f), Image.BOX).filter(ImageFilter.MaxFilter(5))
+    px = m.load()
+    seen, out = set(), []
+    bb = m.point(lambda a: 255 if a > 40 else 0).getbbox()
+    if not bb:
+        return out
+    for y in range(bb[1], bb[3]):
+        for x in range(bb[0], bb[2]):
+            if px[x, y] <= 40 or (x, y) in seen:
+                continue
+            todo, pts = [(x, y)], []
+            seen.add((x, y))
+            while todo:
+                cx, cy = todo.pop()
+                pts.append((cx, cy))
+                for q in ((cx + 1, cy), (cx - 1, cy), (cx, cy + 1), (cx, cy - 1)):
+                    if 0 <= q[0] < m.width and 0 <= q[1] < m.height and q not in seen and px[q] > 40:
+                        seen.add(q)
+                        todo.append(q)
+            if len(pts) >= 12:
+                xs, ys = [q[0] for q in pts], [q[1] for q in pts]
+                out.append((sum(xs) / len(xs) * f, sum(ys) / len(ys) * f, max(max(xs) - min(xs), max(ys) - min(ys)) * f / 2))
+    return out
+
+
 def export_level(src, tag, L):
     stem = os.path.join(src, f"menschen_town-hall_l{L:02d}_{tag}")
     meta = json.load(open(stem + ".json", encoding="utf-8"))
@@ -94,6 +141,8 @@ def export_level(src, tag, L):
     for ly in meta["layers"]:
         im = load_small(os.path.join(src, ly["file"]))
         bb = alpha_bbox(im)
+        if not bb and ly.get("kind"):
+            continue
         assert bb, f"L{L} Ebene {ly['name']} leer"
         layers.append((ly, im, bb))
     bb_base = alpha_bbox(base)
@@ -121,17 +170,31 @@ def export_level(src, tag, L):
     files = [name]
     fx_layers = []
     for ly, im, bb in layers:
-        lx0, ly0 = max(0, bb[0] - PAD), max(0, bb[1] - PAD)
-        lx1, ly1 = min(OUT_RES, bb[2] + PAD), min(OUT_RES, bb[3] + PAD)
+        kind = ly.get("kind")
+        pad = PAD * 3 if kind else PAD
+        lx0, ly0 = max(0, bb[0] - pad), max(0, bb[1] - pad)
+        lx1, ly1 = min(OUT_RES, bb[2] + pad), min(OUT_RES, bb[3] + pad)
+        out = im
+        if kind == "light":
+            out = lighten(im, 0.62)
+        elif kind == "shine":
+            out = Image.merge("RGBA", (*[Image.new("L", im.size, 255)] * 3, im.getchannel("A")))
         fname = f"town_hall_l{L:02d}_fx_{ly['name']}_{tag}.png"
-        im.crop((lx0, ly0, lx1, ly1)).save(os.path.join(APP_DIR, fname), optimize=True)
+        out = out.crop((lx0, ly0, lx1, ly1))
+        if kind:
+            out = half(out)
+        out.save(os.path.join(APP_DIR, fname), optimize=True)
         files.append(fname)
         e = {"file": fname, "box": [nx(lx0), ny(ly0), nx(lx1), ny(ly1)], "z": ly["z"]}
-        for k in ("move", "period", "phase", "spin", "swing"):
+        for k in ("move", "period", "phase", "spin", "swing", "ring", "cloth", "amp", "kind"):
             if ly.get(k) is not None:
                 e[k] = list(ly[k]) if isinstance(ly[k], (list, tuple)) else ly[k]
         if ly.get("pivot") is not None:
             e["pivot"] = npt(ly["pivot"])
+        if kind == "light":
+            e["windows"] = [[nx(x), ny(y), round(r / K * 2.6, 1)] for x, y, r in windows_of(im)]
+            r_, g_, b_ = im.crop(bb).convert("RGB").resize((1, 1), Image.BOX).getpixel((0, 0))
+            e["warm"] = r_ > b_
         fx_layers.append(e)
     effects = {}
     if fx_layers:
@@ -143,11 +206,26 @@ def export_level(src, tag, L):
         effects["smoke"] = [npt(p) for p in meta["smoke"]]
     lt = meta.get("lightning")
     if lt:
-        names = [ly["name"] for ly in meta["layers"]]
+        names = [ly["name"] for ly, _, _ in layers]
         effects["lightning"] = {
             "every": lt["every"], "color": lt["color"],
             "bolts": [{"a": npt(meta["points"][b["a"]]), "b": npt(meta["points"][b["b"]]),
                        "layer": names.index(b["layer"])} for b in lt["bolts"]]}
+    vec = lambda v: [round(v[0] * FRAME_DW, 2), round(v[1] * FRAME_DW, 2)]
+    tl = lambda v: round(v * WPX_PER_TILE, 1)
+    if meta.get("clocks"):
+        effects["clocks"] = [{"c": npt(k["c"]), "u": vec(k["u"]), "v": vec(k["v"])} for k in meta["clocks"]]
+    if meta.get("twinkles"):
+        effects["twinkles"] = [{"at": npt(t["at"]), "r": tl(t["r"]), "color": t["color"]} for t in meta["twinkles"]]
+    if meta.get("orbits"):
+        effects["orbits"] = [{"c": npt(o["c"]), "u": vec(o["u"]), "v": vec(o["v"]), "du": o["du"], "dv": o["dv"], "n": o["n"],
+                              "period": o["period"], "r": tl(o["r"]), "color": o["color"], "kind": o["kind"]}
+                             for o in meta["orbits"]]
+    if meta.get("parts"):
+        effects["parts"] = [{"at": npt(q["at"]), "w": tl(q["w"]), "h": tl(q["h"]), "n": q["n"], "period": q["period"],
+                             "kind": q["kind"], "color": q["color"]} for q in meta["parts"]]
+    if meta.get("arcs"):
+        effects["arcs"] = [{"at": npt(q["at"]), "r": tl(q["r"]), "color": q["color"]} for q in meta["arcs"]]
     entry = {"file": name, "theme": THEMES[L], "anchor": [r4((OUT_RES / 2 - X0) / cw), r4((GROUND_Y * OUT_RES - Y0) / ch)],
              "display_width": round(FRAME_DW * cw / OUT_RES, 2),
              "content_box": [nx(content[0]), ny(content[1]), nx(content[2]), ny(content[3])]}
@@ -160,8 +238,14 @@ def export_level(src, tag, L):
             rest.alpha_composite(im)
     rest.alpha_composite(base)
     for ly, im, bb in layers:
-        if ly["z"] != "back":
+        if ly["z"] != "back" and not ly.get("kind"):
             rest.alpha_composite(im)
+    d = ImageDraw.Draw(rest)                       # Uhrzeiger zeichnet sonst die App (hier 10:10)
+    for k in meta.get("clocks", []):
+        for turn, ln, wd in ((10.17 / 12, 0.62, 9), (10 / 60, 0.95, 6)):
+            t = 2 * math.pi * turn
+            p = [(k["c"][i] + (k["u"][i] * math.sin(t) + k["v"][i] * math.cos(t)) * ln) * OUT_RES for i in (0, 1)]
+            d.line([k["c"][0] * OUT_RES, k["c"][1] * OUT_RES, *p], fill=(59, 43, 36, 255), width=wd)
     rest = rest.crop((X0, Y0, X1, Y1))
     rest.save(os.path.join(DESIGN_DIR, f"menschen_town-hall_l{L:02d}_{tag}.png"), optimize=True)
     return entry, files, rest
@@ -193,10 +277,10 @@ def write_manifest(entries):
         lines.append(f'{ind}  "{L}": {{ {head},')
         fx = e["effects"]
         fxl = []
-        for k in ("layers", "glows", "smoke", "lightning"):
+        for k in ("layers", "glows", "smoke", "lightning", "clocks", "twinkles", "orbits", "parts", "arcs"):
             if k not in fx:
                 continue
-            if k == "layers" or k == "glows":
+            if k in ("layers", "orbits", "parts"):
                 items = ",\n".join(f"{ind}        {dump(x)}" for x in fx[k])
                 fxl.append(f'{ind}      "{k}": [\n{items}\n{ind}      ]')
             else:
