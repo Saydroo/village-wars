@@ -27,6 +27,7 @@ import math
 import os
 import re
 import sys
+from concurrent.futures import ProcessPoolExecutor
 
 from PIL import Image, ImageDraw, ImageFilter, ImageFont
 
@@ -332,8 +333,8 @@ def write_sources(levels):
 
 
 def sheet(rests, tag):
-    """Uebersichtsbogen: Rathaus in einer Reihe, Gebaeude mit 8 Stufen in zwei Reihen (gemeinsamer Massstab)."""
-    n = len(rests) if TYP == "town_hall" else 4
+    """Uebersichtsbogen: Rathaus in einer Reihe, andere Gebaeude in zwei Reihen (gemeinsamer Massstab)."""
+    n = len(rests) if TYP == "town_hall" else 5
     k = None if TYP == "town_hall" else 640 / max(r.height for r in rests)
     tiles = [r.resize((max(1, round(r.width * (k or 640 / r.height))), round(r.height * k) if k else 640), Image.LANCZOS) for r in rests]
     rows = [tiles[i:i + n] for i in range(0, len(tiles), n)]
@@ -377,12 +378,13 @@ def compare_size(entries):
 
 def main():
     src, tag = ARGS[0], ARGS[1]
-    alle = list(range(1, 11 if TYP == "town_hall" else 9))
+    alle = list(range(1, 11))
     levels = [int(x) for x in ARGS[2].split(",")] if len(ARGS) > 2 else alle
     os.makedirs(DESIGN_DIR, exist_ok=True)
     entries, all_files, rests = {}, [], []
-    for L in levels:
-        e, files, rest = export_level(src, tag, L)
+    with ProcessPoolExecutor(max_workers=4) as pool:      # Stufen sind voneinander unabhaengig
+        fertig = list(pool.map(export_level, [src] * len(levels), [tag] * len(levels), levels))
+    for L, (e, files, rest) in zip(levels, fertig):
         entries[L] = e
         all_files += files
         rests.append(rest)

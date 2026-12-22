@@ -180,15 +180,18 @@ test('needsHigherTownHall: Gebäude nie über der Rathausstufe, Rathaus selbst f
   assert.equal(needsHigherTownHall('town_hall', 2, 1), false);
 });
 
-test('getBuildingMaxLevel', () => {
-  assert.equal(getBuildingMaxLevel(cfg, 'town_hall'), cfg.town_hall_levels.max_level);
-  assert.equal(getBuildingMaxLevel(cfg, 'clan_castle'), cfg.clan.clan_castle.levels.length);
-  assert.equal(
-    getBuildingMaxLevel(cfg, 'lumber_camp'),
-    (cfg.buildings_common.lumber_camp as { max_level: number }).max_level,
-  );
-  // Steinbruch erbt die Maximalstufe des Holzfällerlagers.
-  assert.equal(getBuildingMaxLevel(cfg, 'quarry'), getBuildingMaxLevel(cfg, 'lumber_camp'));
+test('getBuildingMaxLevel: jede Struktur hat so viele Stufen wie das Rathaus', () => {
+  const max = cfg.town_hall_levels.max_level;
+  for (const [type, def] of Object.entries(cfg.buildings_common)) {
+    if (typeof def !== 'object') continue; // description
+    assert.equal(getBuildingMaxLevel(cfg, type), max, type);
+    // Die Config nennt dieselbe Zahl (die Clan-Burg verweist auf ihre eigene Tabelle).
+    const own = (def as { max_level?: number }).max_level;
+    if (type !== 'clan_castle') assert.equal(own, max, `${type}: max_level in der Config`);
+  }
+  for (const f of Object.values(cfg.factions_exclusive_content)) {
+    for (const b of f?.exclusive_buildings ?? []) assert.equal(getBuildingMaxLevel(cfg, b.id), max, b.id);
+  }
   assert.equal(getBuildingMaxLevel(cfg, 'unbekannt'), null);
 });
 

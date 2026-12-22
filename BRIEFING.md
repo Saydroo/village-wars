@@ -502,7 +502,7 @@ CREATE INDEX idx_leaderboard_clan_season ON leaderboard_clan(season_number, seas
 - Basis-Produktion: 150 Stein/Stunde | Wachstum: +18%/Level
 
 #### Goldmine
-- Freigeschaltet: TH 3 | Max: Level 8
+- Freigeschaltet: TH 3 | Max: Level 10
 - Basis-Produktion: 25 Gold/Stunde | Wachstum: +20%/Level
 
 | Level | Holz | Stein | Bauzeit (Min) | Produktion/h |
@@ -519,26 +519,26 @@ CREATE INDEX idx_leaderboard_clan_season ON leaderboard_clan(season_number, seas
 #### Lager (Holz / Stein / Gold)
 - Holzlager: TH 1, Max 10, Startkapazität 2.000, +35%/Level
 - Steinlager: TH 1, Max 10, Startkapazität 1.500, +35%/Level
-- Goldtresor: TH 3, Max 8, Startkapazität 500, +35%/Level
+- Goldtresor: TH 3, Max 10, Startkapazität 500, +35%/Level
 
 #### Mauer
 - TH 2 | Max: Level 10 | Basis-HP: 300 | +30%/Level
 - Kosten: 50 Stein/Segment (Level 1), steigend
 
 #### Kaserne
-- TH 1 | Max: Level 6
+- TH 1 | Max: Level 10
 - Schaltet Einheiten-Rekrutierung frei
 
 #### Wachturm (Verteidigung)
-- TH 2 | Max: Level 8
+- TH 2 | Max: Level 10
 - Basis: 12 DPS, 400 HP, 6 Tiles Reichweite
 
 #### Kanone (Verteidigung)
-- TH 4 | Max: Level 8
+- TH 4 | Max: Level 10
 - Basis: 22 DPS, 500 HP, 7 Tiles Reichweite
 
 #### Clan-Burg
-- TH 5 | Max: Level 5
+- TH 5 | Max: Level 10 (Werte ab Level 6 noch offen)
 
 | Level | Housing Space | Holz | Stein | Gold | Bauzeit (Min) |
 |---|---|---|---|---|---|
@@ -802,6 +802,7 @@ Lv.1: "Wachposten"      Lv.5: "Kanonenturm"
 Lv.2: "Holzturm"        Lv.6: "Arcanaturm"
 Lv.3: "Steinturm"       Lv.7: "Kristallturm"
 Lv.4: "Wächterturm"     Lv.8: "Legendärer Turm"
+Lv.9: "Sternenturm"     Lv.10: "Göttlicher Turm"
 ```
 
 ### Mauer — Tier-Namen
@@ -1621,7 +1622,7 @@ Diese Effekte werden NACH der funktionalen Implementierung (Master-Briefing Phas
     "gold_mine": {
       "display_name": "Goldmine",
       "unlock_town_hall_level": 3,
-      "max_level": 8,
+      "max_level": 10,
       "base_production_per_hour": 25,
       "production_growth_per_level_percent": 20,
       "levels": [
@@ -1637,7 +1638,7 @@ Diese Effekte werden NACH der funktionalen Implementierung (Master-Briefing Phas
     },
     "storage_wood": { "display_name": "Holzlager", "unlock_town_hall_level": 1, "max_level": 10, "base_capacity": 2000, "capacity_growth_per_level_percent": 35 },
     "storage_stone": { "display_name": "Steinlager", "unlock_town_hall_level": 1, "max_level": 10, "base_capacity": 1500, "capacity_growth_per_level_percent": 35 },
-    "storage_gold": { "display_name": "Goldtresor", "unlock_town_hall_level": 3, "max_level": 8, "base_capacity": 500, "capacity_growth_per_level_percent": 35 },
+    "storage_gold": { "display_name": "Goldtresor", "unlock_town_hall_level": 3, "max_level": 10, "base_capacity": 500, "capacity_growth_per_level_percent": 35 },
     "wall": {
       "display_name": "Mauer",
       "unlock_town_hall_level": 2,
@@ -1649,7 +1650,7 @@ Diese Effekte werden NACH der funktionalen Implementierung (Master-Briefing Phas
     "barracks": {
       "display_name": "Kaserne",
       "unlock_town_hall_level": 1,
-      "max_level": 6,
+      "max_level": 10,
       "function": "Rekrutiert Basis-Einheiten. Fraktionsspezifische Einheiten benötigen teils zusätzliche Spezialgebäude (siehe factions_exclusive_content)."
     },
     "clan_castle": {
@@ -1660,7 +1661,7 @@ Diese Effekte werden NACH der funktionalen Implementierung (Master-Briefing Phas
     "watchtower": {
       "display_name": "Wachturm",
       "unlock_town_hall_level": 2,
-      "max_level": 8,
+      "max_level": 10,
       "type": "defense",
       "base_damage_per_second": 12,
       "base_hp": 400,
@@ -1669,7 +1670,7 @@ Diese Effekte werden NACH der funktionalen Implementierung (Master-Briefing Phas
     "cannon": {
       "display_name": "Kanone",
       "unlock_town_hall_level": 4,
-      "max_level": 8,
+      "max_level": 10,
       "type": "defense",
       "base_damage_per_second": 22,
       "base_hp": 500,

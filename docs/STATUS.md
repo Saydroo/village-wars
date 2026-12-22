@@ -79,7 +79,7 @@ Gradle 9.4.1, NDK 27.1, compileSdk 37. Voller Neubau ~6 min. Das Config-Plugin
   Grid 44×44, Zoom im Kampf 0,5–1,5×, im Dorf bis 2× und heraus bis zur Gesamtübersicht (Knöpfe + / − / Übersicht);
   gemeinsamer Weltmaßstab in `packages/shared/src/game/worldScale.ts`.
 - **Gebäude im Anime-Look mit eigenem Bild je Stufe:** Rathaus 1–10 (v03, `town_hall_anime.py`), Goldtresor und
-  Wachturm 1–8 (v01, `gebaeude_anime.py`, nutzt das Rathaus-Skript als Baukasten).
+  Wachturm 1–10 (v01, `gebaeude_anime.py`, nutzt das Rathaus-Skript als Baukasten).
   - Export: `town_hall_export.py <ordner> <tag> --typ=<typ>` schreibt App-Bilder, Manifest `building_levels` und die
     require()-Liste `buildingLevelSources.ts`; mit `--entwurf` nur Design-Bilder und Größenvergleich vor der Abnahme.
   - App: `useBuildingLevelSprites` lädt nur die vorkommenden Stufen; ein neuer Typ braucht keinen App-Code. Solange ein
@@ -107,11 +107,13 @@ Gradle 9.4.1, NDK 27.1, compileSdk 37. Voller Neubau ~6 min. Das Config-Plugin
 - **Grafik:** Ziel (Ufuk, 2026-12-22): Grafik und Technik insgesamt mehrere Stufen aufwerten.
   Konkret: die 11 übrigen Gebäude auf den Anime-Look umstellen (entschieden), weitere Menschen-Einheiten,
   Paletten der anderen Fraktionen festlegen.
-- **Stufen:** Kein Gebäude geht über die Rathausstufe hinaus (`needsHigherTownHall`, Server und App). Forschung und
+- **Stufen:** Jede Struktur hat so viele Stufen wie das Rathaus (10, Entscheidung 2026-12-22; `getBuildingMaxLevel`),
+  jede mit eigener Grafik. Kein Gebäude geht über die Rathausstufe hinaus (`needsHigherTownHall`, Server und App). Forschung und
   Helden sind nicht gekoppelt. Lager lassen sich ausbauen (Kosten 2026-12-22 freigegeben); Rathaus Stufe 10 braucht je 3.
 - **Bauen:** `placeBuilding` prüft nur die Ursprungskachel, nicht den Footprint — nötig, sobald Spieler frei bauen.
-- **Config-Lücken (keine Werte erfinden, mit Ufuk klären):** Upgrade-Kosten fehlen für Mauer, Wachturm,
-  Kanone, Kaserne, Labor und Exklusivgebäude.
+- **Config-Lücken (keine Werte erfinden, mit Ufuk klären):** Upgrade-Kosten fehlen für Mauer, Wachturm, Kanone,
+  Kaserne, Labor, Heldenhalle und Exklusivgebäude (ab Stufe 2), Goldmine (9–10) und Clanburg (6–10, dort auch die
+  Stellplätze). Diese Stufen lassen sich bis dahin nicht ausbauen.
 - **Nicht simuliert:** textuelle Einheiten-Spezialfähigkeiten (Regen, Dodge, Rage, Slow, Auren …),
   Fishfolk-Wasserbonus (kein Wasser-Tile), Clan-Krieg-Bot-Fallback.
 - **Vor einem Release:** echte IAP-Prüfung (`services/iap/verify.ts`, `IAP_ALLOW_SANDBOX=false`),

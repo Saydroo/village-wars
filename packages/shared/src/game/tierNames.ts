@@ -25,6 +25,8 @@ export const TIER_NAMES: Record<string, string[]> = {
     'Arcanaturm',
     'Kristallturm',
     'Legendärer Turm',
+    'Sternenturm',
+    'Göttlicher Turm',
   ],
   wall: [
     'Holzzaun',

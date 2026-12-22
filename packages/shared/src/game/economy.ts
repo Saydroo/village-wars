@@ -230,16 +230,18 @@ export function getPlacementCost(
   };
 }
 
-/** Maximalstufe eines Gebäudes, oder null wenn unbekannt. */
+/**
+ * Maximalstufe eines Gebäudes, oder null wenn unbekannt. Jede Struktur hat genau so
+ * viele Stufen wie das Rathaus (ART_STYLE.md 2.8), auch die Exklusivgebäude der Fraktionen.
+ */
 export function getBuildingMaxLevel(
   config: GameConfig,
   buildingType: string,
 ): number | null {
-  if (buildingType === 'town_hall') return config.town_hall_levels.max_level;
-  if (buildingType === 'clan_castle') return config.clan.clan_castle.levels.length;
-  const src = buildingType === 'quarry' ? 'lumber_camp' : buildingType;
-  const def = commonBuilding(config, src);
-  return def && typeof def.max_level === 'number' ? def.max_level : null;
+  const known =
+    commonBuilding(config, buildingType) !== null ||
+    Object.values(config.factions_exclusive_content).some((f) => f?.exclusive_buildings?.some((b) => b.id === buildingType));
+  return known ? config.town_hall_levels.max_level : null;
 }
 
 /**

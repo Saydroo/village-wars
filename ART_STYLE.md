@@ -60,6 +60,9 @@ Referenz: Milizionär v09 und Bogenschütze v12.
 - Prüfung vor jeder Abnahme: `python tools/size_check.py`.
 
 ### 2.8 Stufen-Themen: Alles richtet sich nach dem Rathaus
+- **Gleich viele Stufen:** Jede Struktur hat genau so viele Stufen wie das Rathaus (aktuell 10),
+  jede mit eigener Grafik. Ein Entwurf ist erst vollständig, wenn alle Stufen da sind.
+
 Jede Struktur und jede Einheit der Stufe N übernimmt das Thema der Rathausstufe N:
 den Farbton und mindestens ein Motiv, das zu ihrer Funktion passt (Stufe 7 z. B.
 Blitzspulen an der Kanone, Mauer aus dunklem Schiefer, Funken am Bogen).

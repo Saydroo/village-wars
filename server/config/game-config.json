@@ -734,7 +734,7 @@
     "gold_mine": {
       "display_name": "Goldmine",
       "unlock_town_hall_level": 3,
-      "max_level": 8,
+      "max_level": 10,
       "base_production_per_hour": 25,
       "production_growth_per_level_percent": 20,
       "levels": [
@@ -789,7 +789,7 @@
     "storage_gold": {
       "display_name": "Goldtresor",
       "unlock_town_hall_level": 3,
-      "max_level": 8,
+      "max_level": 10,
       "base_capacity": 500,
       "capacity_growth_per_level_percent": 35,
       "levels": [
@@ -800,7 +800,9 @@
         { "level": 5, "wood_cost": 4000, "stone_cost": 3000, "build_time_minutes": 180 },
         { "level": 6, "wood_cost": 7000, "stone_cost": 5000, "build_time_minutes": 360 },
         { "level": 7, "wood_cost": 13000, "stone_cost": 9500, "build_time_minutes": 720 },
-        { "level": 8, "wood_cost": 22000, "stone_cost": 17000, "build_time_minutes": 1080 }
+        { "level": 8, "wood_cost": 22000, "stone_cost": 17000, "build_time_minutes": 1080 },
+        { "level": 9, "wood_cost": 36000, "stone_cost": 28000, "build_time_minutes": 1800 },
+        { "level": 10, "wood_cost": 56000, "stone_cost": 44000, "build_time_minutes": 2520 }
       ]
     },
     "wall": {
@@ -814,7 +816,7 @@
     "barracks": {
       "display_name": "Kaserne",
       "unlock_town_hall_level": 1,
-      "max_level": 6,
+      "max_level": 10,
       "function": "Rekrutiert Basis-Einheiten. Fraktionsspezifische Einheiten benötigen teils zusätzliche Spezialgebäude (siehe factions_exclusive_content).",
       "wood_cost": 400,
       "stone_cost": 0,
@@ -823,7 +825,7 @@
     "research_lab": {
       "display_name": "Forschungslabor",
       "unlock_town_hall_level": 3,
-      "max_level": 5,
+      "max_level": 10,
       "function": "Ermöglicht Truppen-Level-Forschung (Roadmap P3). Je höheres Level, desto stärkere Truppen erforschbar.",
       "base_hp": 600,
       "wood_cost": 1500,
@@ -833,7 +835,7 @@
     "hero_hall": {
       "display_name": "Heldenhalle",
       "unlock_town_hall_level": 5,
-      "max_level": 1,
+      "max_level": 10,
       "function": "Beherbergt den Helden der Fraktion (Roadmap P6). Nur ein Held je Dorf; Held regeneriert sich nach Einsatz.",
       "base_hp": 800,
       "wood_cost": 2500,
@@ -848,7 +850,7 @@
     "watchtower": {
       "display_name": "Wachturm",
       "unlock_town_hall_level": 2,
-      "max_level": 8,
+      "max_level": 10,
       "type": "defense",
       "base_damage_per_second": 12,
       "base_hp": 400,
@@ -860,7 +862,7 @@
     "cannon": {
       "display_name": "Kanone",
       "unlock_town_hall_level": 4,
-      "max_level": 8,
+      "max_level": 10,
       "type": "defense",
       "base_damage_per_second": 22,
       "base_hp": 500,

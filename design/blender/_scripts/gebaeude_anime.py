@@ -1,4 +1,4 @@
-"""Menschen-Gebaeude im Anime-Look (Goldtresor, Wachturm), je 8 Stufen (Blender 5.2, EEVEE).
+"""Menschen-Gebaeude im Anime-Look (Goldtresor, Wachturm), je 10 Stufen wie das Rathaus (Blender 5.2, EEVEE).
 
   blender -b --factory-startup --python gebaeude_anime.py -- <typ> <stufen> <out_dir> [res] [tag] [nur_ebene]
   z. B.  ... -- storage_gold 1,2,3 C:/tmp/geb 2560 v01
@@ -14,7 +14,7 @@ import math, os, random, sys
 
 sys.path.append(os.path.dirname(os.path.abspath(__file__)))
 import bpy
-from mathutils import Matrix, Vector
+from mathutils import Euler, Matrix, Vector
 import town_hall_anime as T
 from town_hall_anime import *
 
@@ -623,6 +623,148 @@ def gold_8():
     garden(P, [(-0.4, 1.08, 0.5, "flower")])
 
 
+def kosmos_pal():
+    PAL["stone"] = ("#ECE7F6", (0.68, 0.64, 0.92), 0, False)
+    PAL["stone_d"] = ("#9C93B8", (0.66, 0.62, 0.90), 0, False)
+    PAL["pave"] = ("#D3CBE6", (0.66, 0.62, 0.90), 0, False)
+    PAL["roof"] = ("#2F5BC0", (0.50, 0.55, 0.84), 0, False)
+
+
+def dome_stars(name, c, r, h, spots):
+    """Goldsterne auf einer Kuppel (Winkel ab Kamerarichtung, Hoehenwinkel, Groesse); jeder dritte funkelt."""
+    for k, (az, el, q) in enumerate(spots):
+        a, e = math.radians(45 + az), math.radians(el)
+        p = Vector((c[0] + r * math.cos(e) * math.cos(a), c[1] + r * math.cos(e) * math.sin(a), c[2] + h * math.sin(e))) + CAMD * 0.11
+        cam_prism(f"{name}{k}", p, star_pts(q, q * 0.36, 4, 90), 0.02, "gold_l", olw=None, shadow=False)
+        if k % 3 == 0:
+            TWINKLES.append(dict(at=p, r=0.12, color="#FFF6D0"))
+
+
+def crystal_crown(name, c, k=1.0, main=0.72):
+    """Kristallkrone (sechs Zacken, grosser Mittelkristall); gibt die Spitze zurueck."""
+    for i in range(6):
+        a = 2 * math.pi * i / 6
+        crystal(f"{name}{i}", (c[0] + 0.24 * k * math.cos(a), c[1] + 0.24 * k * math.sin(a), c[2] + 0.12 * k), 0.11 * k, 0.1 * k, 0.5 * k,
+                tilt=(18 * math.sin(a), -18 * math.cos(a), 0), shadow=False)
+    crystal(name + "_mitte", (c[0], c[1], c[2] + 0.28 * k), 0.24 * k, 0.22 * k, main * k, shadow=False)
+    top = c[2] + (0.28 + main) * k
+    twinkle((c[0], c[1], top - 0.1 * k), 0.22, "#E8FCFF")
+    GLOWS.append(dict(at=Vector((c[0], c[1], c[2] + 0.6 * k)) + TO_CAM * 0.25, r=0.45 * k, color="#BFF4FF"))
+    return top
+
+
+def halo(c, R, r=0.045):
+    """Schwebender Heiligenschein (vorn und hinten um das Bauteil) mit wandernden Sternen."""
+    for part in ("back", "front"):
+        with fx_layer(f"schein_{part}", part, move=(0, -3), period=4.0, phase=0.0):
+            torus(f"heiligenschein_{part}", c, R, r, "gold", rot=(18, -12, 0), olw=OLW_S, shadow=False, fx=True, part=part)
+    hm = Euler((math.radians(18), math.radians(-12), 0)).to_matrix()
+    ORBITS.append(dict(c=Vector(c), u=hm @ Vector((R, 0, 0)), v=hm @ Vector((0, R, 0)), n=3, period=5.5, r=0.11, color="#FFF6D0", kind="star"))
+
+
+def wings(c, off, span, n=7):
+    for side in (-1, 1):
+        p = Vector(c) + R_SCR * (side * off) - TO_CAM * 0.5
+        with fx_layer(f"fluegel{side}", "back", swing=-7.0 * side, period=3.2, phase=0.0, pivot=p):
+            wing(f"fluegel{side}", p, side, span=span, n=n, m="wing", edge="gold")
+
+
+def gold_9():
+    """Kosmos: Flieder-Tresor mit Sternenkuppel, darueber schwebt ein Goldplanet mit Ringen, dahinter die Mondsichel."""
+    kosmos_pal()
+    P = plinth(s=2.74, h=0.16, tiers=2, trim="gold", side="stone_d", curb="stone", shrink=0.24)
+    x0, x1, y0, y1 = -0.95, 0.78, -0.95, 0.78
+    cx = cy = (x0 + x1) / 2
+    zt = body(x0, x1, y0, y1, P, 1.12, "stone", trim="gold", corner="gold")
+    vault("tuer", 'x', x1, cy, P + 0.58, 0.42, ring="gold", leaf="dome", hub="gold_l", bolt="glass_m", frame="stone_d")
+    for u in (cx - 0.46, cx + 0.46):
+        window('y', y1, u, P + 0.6, 0.25, 0.48, frame="gold", glass="glass_m", arch=True, cross=False, name=f"fy{u:.1f}", vous="stone_d", key="gold")
+    banner_wall('y', y1, cx, zt - 0.12, w=0.28, h=0.5, m="dome", name="ban1")
+    cyl("trommel", (cx, cy, zt - 0.02), 0.68, 0.3, "stone", n=32)
+    for k in range(14):                            # leuchtende Bullaugen rund um die Trommel
+        a = 2 * math.pi * (k + 0.5) / 14
+        disc(f"auge{k}", (cx + 0.67 * math.cos(a), cy + 0.67 * math.sin(a), zt + 0.13), (math.cos(a), math.sin(a), 0), 0.055, 0.03, "glass_m", shadow=False)
+    cyl("kranz", (cx, cy, zt + 0.26), 0.74, 0.08, "gold", n=32, olw=OLW_S)
+    kb = (cx, cy, zt + 0.33)
+    dome("kuppel", kb, 0.68, 0.72, "dome")
+    dome_stars("kuppelstern", kb, 0.68, 0.72, ((-50, 20, 0.11), (-22, 38, 0.09), (-14, 9, 0.11), (10, 26, 0.13), (34, 44, 0.08), (42, 13, 0.11), (66, 28, 0.08)))
+    cyl("dorn", (cx, cy, kb[2] + 0.68), 0.12, 0.12, "gold", n=14, olw=OLW_S)
+    cyl("stab", (cx, cy, kb[2] + 0.78), 0.03, 0.5, "gold", n=8, olw=OLW_S)
+    pc = Vector((cx, cy, kb[2] + 1.42))
+    with fx_layer("planet", "front", move=(0, -3), period=4.6, phase=0.0):
+        sphere("planet", pc, 0.34, "gold", seg=24, olw=OLW, fx=True)
+        for k, (dz, m) in enumerate(((0.12, "gold_l"), (-0.1, "gold_l"))):
+            rr = math.sqrt(0.34 ** 2 - dz ** 2)
+            torus(f"planetband{k}", pc + Vector((0, 0, dz)), rr - 0.012, 0.028, m, olw=None, fx=True, shadow=False)
+        torus("ring1", pc, 0.56, 0.04, "dome", rot=(20, -14, 0), olw=OLW_S, fx=True, shadow=False)
+        torus("ring2", pc, 0.66, 0.028, "gold", rot=(20, -14, 0), olw=OLW_S, fx=True, shadow=False)
+    twinkle(pc + CAMD * 0.36 + Vector((0, 0, 0.12)) - R_SCR * 0.1, 0.2, "#FFF6D0")
+    with fx_layer("mond", "back", move=(0, -4), period=6.0, phase=0.5):
+        crescent("mond", pc - TO_CAM * 0.7 + R_SCR * 0.86 + Vector((0, 0, 0.02)), 0.44)
+    for i, q in enumerate(((x1 + 0.02, y0 - 0.02), (x0 - 0.02, y1 + 0.02))):
+        t2 = rd_tower(f"sternturm{i}", q, 0.2, P, 1.5, "stone", roof="dome", roof_h=0.66, over=0.08, rows=2, band="gold", tip=None, n=18)
+        sp = Vector((*q, t2 + 0.74))
+        cam_prism(f"turmstern{i}", sp, star_pts(0.15, 0.055, 4, 90), 0.05, "gold", olw=OLW_S, shadow=False)
+        GLOWS.append(dict(at=sp + TO_CAM * 0.05, r=0.24, color="#FFF0B8"))
+    ORBITS.append(dict(c=pc, u=R_SCR * 0.86, v=TO_CAM * 0.7 + Vector((0, 0, 0.2)), n=1, period=6.5, r=0.1, color="#BFE3FF", kind="ball"))
+    ORBITS.append(dict(c=pc, u=R_SCR * 1.0, v=TO_CAM * -0.85 + Vector((0, 0, 0.28)), n=3, period=9.0, r=0.09, color="#FFE9A6", kind="star"))
+    for du, dz_, rr in ((-1.05, 0.12, 0.15), (-0.8, 0.5, 0.11), (-1.2, -0.45, 0.11), (1.25, -0.5, 0.13)):
+        TWINKLES.append(dict(at=pc + R_SCR * du + Vector((0, 0, dz_)), r=rr, color="#FFF6D0"))
+    PARTS.append(dict(at=pc + Vector((0, 0, -0.2)), w=2.6, h=1.1, n=1, period=7.5, kind="meteor", color="#EAF6FF"))
+    heap("schatz", (0.94, 0.94, P), 0.28, 0.34, seed=9, n=18, gems=4, bars=2, tw=2)
+    bar_stack("barren", (0.36, 1.06, P + 0.02), rz=90, s=0.84)
+    chest("truhe", (1.04, -0.62, P), rz=10, s=0.66, wood="dome", metal="gold")
+    ground_coins("muenze", ((1.14, 0.5), (0.02, 1.1)), P + 0.03)
+    garden(P, [(-0.42, 1.08, 0.5, "white")])
+
+
+def gold_10():
+    """Goettlich: Marmorschrein, der Goldberg liegt offen im Saeulentempel, darueber Kristallkrone und Heiligenschein, Fluegel."""
+    PAL["crystal"] = ("#BFF4FF", (0.50, 0.72, 0.96), 1.0, False)
+    P = plinth(s=2.74, h=0.17, tiers=2, trim="gold", side="stone_d", curb="marble", shrink=0.24)
+    x0, x1, y0, y1 = -0.95, 0.78, -0.95, 0.78
+    cx = cy = (x0 + x1) / 2
+    zt = body(x0, x1, y0, y1, P, 1.08, "marble", trim="gold", corner="gold")
+    vault("tuer", 'x', x1, cy, P + 0.57, 0.42, ring="gold", leaf="roof", hub="crystal", bolt="crystal", frame="stone")
+    for u in (cx - 0.46, cx + 0.46):
+        window('y', y1, u, P + 0.6, 0.25, 0.48, frame="gold", glass="glass_m", arch=True, cross=False, name=f"fy{u:.1f}", vous="stone", key="gold")
+    banner_wall('y', y1, cx, zt - 0.12, w=0.28, h=0.5, name="ban1")
+    for k, (r, h) in enumerate(((0.78, 0.09), (0.7, 0.09))):
+        cyl(f"stufenring{k}", (cx, cy, zt - 0.01 + 0.08 * k), r, h, "marble" if k == 0 else "gold", n=32, olw=OLW_S)
+    zb = zt + 0.15
+    heap("tempelschatz", (cx, cy, zb), 0.54, 0.5, seed=12, n=26, gems=4, bars=3, tw=3)
+    for k in range(8):                             # Saeulen, zur Kamera bleibt die Mitte frei
+        a = math.radians(45) + 2 * math.pi * (k + 0.5) / 8
+        q = (cx + 0.6 * math.cos(a), cy + 0.6 * math.sin(a))
+        cyl(f"saeule{k}", (*q, zb), 0.052, 0.82, "white", n=12, olw=OLW_S)
+        cyl(f"basis{k}", (*q, zb - 0.01), 0.085, 0.07, "gold", n=12, olw=OLW_S)
+        cyl(f"kapitell{k}", (*q, zb + 0.76), 0.085, 0.08, "gold", n=12, olw=OLW_S)
+    zk = zb + 0.83
+    cyl("architrav", (cx, cy, zk), 0.72, 0.1, "marble", n=32, olw=OLW_S)
+    cyl("architrav_g", (cx, cy, zk + 0.09), 0.76, 0.06, "gold", n=32, olw=OLW_S)
+    dome("kuppel", (cx, cy, zk + 0.14), 0.68, 0.46, "roof", ribs=5, rib="gold", rr=0.028)
+    kc = (cx, cy, zk + 0.54)
+    cyl("kronreif", (cx, cy, kc[2]), 0.3, 0.1, "gold", n=20, olw=OLW_S)
+    top = crystal_crown("krone", (cx, cy, kc[2] + 0.04), k=0.95, main=0.66)
+    halo((cx, cy, kc[2] + 0.66), 0.54)
+    wings((cx, cy, zb + 0.5), 0.56, 1.3)
+    for i, q in enumerate(((x1 + 0.06, y0 - 0.06), (x0 - 0.06, y1 + 0.06))):
+        cyl(f"pfeiler{i}_fuss", (*q, P), 0.2, 0.14, "gold", n=16, olw=OLW_S)
+        cyl(f"pfeiler{i}", (*q, P + 0.1), 0.14, 1.2, "marble", n=16)
+        cyl(f"pfeiler{i}_kopf", (*q, P + 1.28), 0.19, 0.09, "gold", n=16, olw=OLW_S)
+        crystal(f"pfeiler{i}_kristall", (*q, P + 1.56), 0.13, 0.17, 0.42, shadow=False)
+        GLOWS.append(dict(at=Vector((*q, P + 1.66)) + TO_CAM * 0.1, r=0.26, color="#BFF4FF"))
+        twinkle((*q, P + 1.86), 0.14, "#E8FCFF")
+    GLOWS.append(dict(at=Vector((cx, cy, zb + 0.4)) + TO_CAM * 0.4, r=0.6, color="#FFE7A0"))
+    PARTS.append(dict(at=Vector((cx, cy, zt + 0.9)), w=2.6, h=2.2, n=4, period=7.0, kind="feather", color="#FFFFFF"))
+    PARTS.append(dict(at=Vector((cx, cy, kc[2] + 0.4)), w=1.3, h=1.5, n=5, period=3.6, kind="star", color="#E8FCFF"))
+    heap("schatz", (0.96, 0.94, P), 0.26, 0.3, seed=10, n=16, gems=4, bars=2, tw=2)
+    bar_stack("barren", (0.36, 1.06, P + 0.02), rz=90, s=0.84)
+    chest("truhe", (1.04, -0.62, P), rz=10, s=0.66, wood="roof", metal="gold")
+    ground_coins("muenze", ((1.14, 0.5), (0.02, 1.1)), P + 0.03)
+    garden(P, [(-0.42, 1.08, 0.5, "white")])
+
+
 # ---------------------------------------------------------------- Wachturm
 def ladder(name, face, plane, u, z0, z1, w=0.26, m="wood"):
     for sg in (-1, 1):
@@ -930,14 +1072,106 @@ def turm_8():
     garden(P, [(0.64, 0.64, 0.45, "flower"), (-0.42, 0.7, 0.42, "flower")])
 
 
+def turm_9():
+    """Kosmos: Sternwarte; aus der geteilten Sternenkuppel ragt das grosse Teleskop, darueber Ringplanet und Mondsichel."""
+    kosmos_pal()
+    P = plinth(s=1.8, h=0.14, tiers=2, trim="gold", side="stone_d", curb="stone", shrink=0.22, steps=('x', 0.0, 0.56))
+    r = 0.47; h = 2.42
+    FOOT.append((-r, r, -r, r))
+    cyl("fuss", (0, 0, P), r + 0.1, 0.22, wallmat("stone_d", TOWER_PAT), n=28)
+    lathe("turm", (0, 0, P), [(r, 0), (r - 0.05, h)], wallmat("stone", TOWER_PAT), n=28)
+    for z in (0.94, 1.98):
+        cyl(f"goldband{z}", (0, 0, P + z), r + 0.01, 0.08, "gold", n=28, olw=OLW_S)
+    door('x', r - 0.02, 0.0, P + 0.16, 0.36, 0.58, wood="dome", frame="gold", band="gold", studs="gold")
+    window('y', r - 0.02, 0.0, P + 0.52, 0.17, 0.32, frame="gold", glass="glass_m", arch=True, cross=False, name="fy0")
+    for face in ('x', 'y'):
+        window(face, r - 0.05, 0.0, P + 1.5, 0.2, 0.46, frame="gold", glass="glass_m", arch=True, cross=False, name="f" + face)
+    zp = P + h
+    lathe("krag", (0, 0, zp - 0.24), [(r - 0.05, 0), (0.56, 0.14), (0.68, 0.24), (0.68, 0.34)], "stone_d", n=28)
+    cyl("balkon", (0, 0, zp + 0.1), 0.72, 0.07, "gold", n=28, olw=OLW_S)
+    crenels_round("bruestung", (0, 0), 0.7, zp + 0.16, "stone", n=12, mer=0.16, h=0.15, d=0.1)
+    cyl("trommel", (0, 0, zp + 0.14), 0.52, 0.34, "stone", n=28)
+    cyl("kranz", (0, 0, zp + 0.46), 0.57, 0.07, "gold", n=28, olw=OLW_S)
+    kb = (0, 0, zp + 0.52)
+    dome("kuppel", kb, 0.53, 0.6, "dome")
+    dome_stars("kuppelstern", kb, 0.53, 0.6, ((26, 22, 0.1), (58, 34, 0.08), (44, 8, 0.08), (12, 56, 0.07), (-62, 12, 0.08)))
+    # Teleskop: ragt nach links oben aus der Kuppel, Linse leuchtet
+    d = (-R_SCR * 0.66 + TO_CAM * 0.28 + Vector((0, 0, 0.70))).normalized()
+    a = Vector((0, 0, zp + 0.70)) + TO_CAM * 0.2
+    rod("tele_schlitz", a + d * 0.2, a + d * 0.42, 0.2, "gold", n=20, olw=OLW_S)
+    rod("tele_rohr", a + d * 0.3, a + d * 0.86, 0.14, "roof", n=20)
+    rod("tele_band", a + d * 0.60, a + d * 0.66, 0.16, "gold", n=20, olw=OLW_S, shadow=False)
+    rod("tele_kopf", a + d * 0.84, a + d * 1.04, 0.185, "gold", n=20)
+    rod("tele_linse", a + d * 1.03, a + d * 1.06, 0.135, "glass_m", n=20, olw=OLW_S, shadow=False)
+    GLOWS.append(dict(at=a + d * 1.08, r=0.42, color="#8DEBFF"))
+    twinkle(a + d * 1.12, 0.18, "#E8FCFF")
+    cyl("dorn", (0, 0, kb[2] + 0.56), 0.09, 0.1, "gold", n=14, olw=OLW_S)
+    cyl("stab", (0, 0, kb[2] + 0.64), 0.028, 0.4, "gold", n=8, olw=OLW_S)
+    pc = Vector((0, 0, kb[2] + 1.18))
+    with fx_layer("planet", "front", move=(0, -3), period=4.6, phase=0.0):
+        sphere("planet", pc, 0.23, "planet", seg=20, olw=OLW, fx=True)
+        torus("ring1", pc, 0.4, 0.032, "gold", rot=(20, -14, 0), olw=OLW_S, fx=True, shadow=False)
+    with fx_layer("mond", "back", move=(0, -4), period=6.0, phase=0.5):
+        crescent("mond", pc - TO_CAM * 0.6 + R_SCR * 0.6 + Vector((0, 0, 0.0)), 0.34)
+    ORBITS.append(dict(c=pc, u=R_SCR * 0.6, v=TO_CAM * 0.5 + Vector((0, 0, 0.16)), n=1, period=6.5, r=0.09, color="#FFE9A6", kind="ball"))
+    ORBITS.append(dict(c=pc, u=R_SCR * 0.74, v=TO_CAM * -0.62 + Vector((0, 0, 0.22)), n=3, period=9.0, r=0.08, color="#BFE3FF", kind="star"))
+    for du, dz_, rr in ((-0.72, 0.18, 0.13), (-0.5, 0.46, 0.1), (0.86, -0.62, 0.12)):
+        TWINKLES.append(dict(at=pc + R_SCR * du + Vector((0, 0, dz_)), r=rr, color="#FFF6D0"))
+    PARTS.append(dict(at=pc + Vector((0, 0, -0.2)), w=1.8, h=1.0, n=1, period=7.0, kind="meteor", color="#EAF6FF"))
+    flag("fahne", (0.7, -0.7, P), 1.0, L=0.42, H=0.26, pole="gold")
+    garden(P, [(0.64, 0.64, 0.45, "white"), (-0.42, 0.7, 0.42, None)])
+
+
+def turm_10():
+    """Goettlich: Marmorturm mit Fluegeln, im Goldpavillon schwebt der Lichtkristall, oben Kristallkrone und Heiligenschein."""
+    PAL["crystal"] = ("#BFF4FF", (0.50, 0.72, 0.96), 1.0, False)
+    P = plinth(s=1.8, h=0.15, tiers=2, trim="gold", side="stone_d", curb="marble", shrink=0.22, steps=('x', 0.0, 0.56))
+    r = 0.47; h = 2.36
+    FOOT.append((-r, r, -r, r))
+    cyl("fuss", (0, 0, P), r + 0.1, 0.2, "gold", n=28, olw=OLW_S)
+    lathe("turm", (0, 0, P), [(r, 0), (r - 0.05, h)], wallmat("marble", TOWER_PAT), n=28)
+    for k in range(8):                             # goldene Lisenen betonen die Hoehe
+        a = 2 * math.pi * (k + 0.5) / 8
+        rod(f"lisene{k}", (r * math.cos(a), r * math.sin(a), P + 0.2), ((r - 0.05) * math.cos(a), (r - 0.05) * math.sin(a), P + h - 0.1), 0.034, "gold",
+            n=8, olw=OLW_S, shadow=False)
+    cyl("goldband", (0, 0, P + 1.02), r + 0.03, 0.09, "gold", n=28, olw=OLW_S)
+    door('x', r - 0.02, 0.0, P + 0.16, 0.36, 0.6, wood="roof", frame="gold", band="gold", studs="gold")
+    window('x', r - 0.05, 0.0, P + 1.54, 0.2, 0.44, frame="gold", glass="glass_m", arch=True, cross=False, name="fx")
+    window('y', r - 0.03, 0.0, P + 0.56, 0.18, 0.36, frame="gold", glass="glass_m", arch=True, cross=False, name="fy")
+    banner_wall('y', r - 0.06, 0.0, P + 1.98, w=0.3, h=0.56, name="ban1")
+    zp = P + h
+    lathe("krag", (0, 0, zp - 0.24), [(r - 0.05, 0), (0.56, 0.14), (0.68, 0.24), (0.68, 0.34)], "marble", n=28)
+    cyl("balkon", (0, 0, zp + 0.1), 0.72, 0.07, "gold", n=28, olw=OLW_S)
+    crenels_round("bruestung", (0, 0), 0.7, zp + 0.16, "marble", n=12, mer=0.16, h=0.15, d=0.1)
+    for k in range(4):
+        a = math.pi * k / 2
+        cyl(f"saeule{k}", (0.46 * math.cos(a), 0.46 * math.sin(a), zp + 0.16), 0.05, 1.12, "gold", n=12, olw=OLW_S)
+    with fx_layer("kristall", "front_cut", move=(0, -3), period=3.6, phase=0.0):
+        crystal("lichtkristall", (0, 0, zp + 0.5), 0.24, 0.3, 0.44, fx=True, shadow=False)
+    GLOWS.append(dict(at=Vector((0, 0, zp + 0.62)) + TO_CAM * 0.2, r=0.7, color="#BFF4FF"))
+    twinkle(Vector((0, 0, zp + 0.8)) + TO_CAM * 0.3, 0.2, "#E8FCFF")
+    cyl("dachkranz", (0, 0, zp + 1.26), 0.54, 0.1, "gold", n=28, olw=OLW_S)
+    cone_roof("dach", (0, 0, zp + 1.33), 0.58, 0.68, "roof", rows=3, n=24)
+    kz = zp + 1.88
+    crystal_crown("krone", (0, 0, kz), k=0.8, main=0.7)
+    halo((0, 0, kz + 0.58), 0.44, r=0.04)
+    wings((0, 0, zp + 0.72), 0.42, 1.12)
+    PARTS.append(dict(at=Vector((0, 0, zp + 0.5)), w=2.0, h=2.4, n=4, period=7.0, kind="feather", color="#FFFFFF"))
+    PARTS.append(dict(at=Vector((0, 0, kz + 0.3)), w=1.1, h=1.4, n=5, period=3.6, kind="star", color="#E8FCFF"))
+    flag("fahne", (0.7, -0.7, P), 1.0, L=0.42, H=0.26, pole="gold")
+    garden(P, [(0.64, 0.64, 0.45, "white"), (-0.42, 0.7, 0.42, "white")])
+
+
 BUILD = {
     # Hoehenbudget (Kacheln, Rathaus zum Vergleich 4,0 .. 6,94) und halber Grundriss
     "storage_gold": dict(slug="storage-gold", half=1.5, h=lambda L: 2.5 + 0.27 * (L - 1),
-                         fn={1: gold_1, 2: gold_2, 3: gold_3, 4: gold_4, 5: gold_5, 6: gold_6, 7: gold_7, 8: gold_8}),
+                         fn={1: gold_1, 2: gold_2, 3: gold_3, 4: gold_4, 5: gold_5, 6: gold_6, 7: gold_7, 8: gold_8,
+                             9: gold_9, 10: gold_10}),
     "watchtower": dict(slug="watchtower", half=1.0, h=lambda L: 4.05 + 0.28 * (L - 1),
-                       fn={1: turm_1, 2: turm_2, 3: turm_3, 4: turm_4, 5: turm_5, 6: turm_6, 7: turm_7, 8: turm_8}),
+                       fn={1: turm_1, 2: turm_2, 3: turm_3, 4: turm_4, 5: turm_5, 6: turm_6, 7: turm_7, 8: turm_8,
+                           9: turm_9, 10: turm_10}),
 }
 B = BUILD[TYP]
 T.HALF = B["half"]
-T.HMAX = {L: round(B["h"](L), 2) for L in range(1, 9)}
+T.HMAX = {L: round(B["h"](L), 2) for L in range(1, 11)}
 T.run(B["slug"], B["fn"], [int(x) for x in ARGV[1].split(",")])
