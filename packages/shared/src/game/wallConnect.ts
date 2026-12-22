@@ -7,9 +7,8 @@
  * Modul liefert NUR die Klassifikation (Maske + Typ + kanonische Drehung).
  *
  * Das RENDERING ist bewusst NICHT hier: die App (Skia) und der Harness (CanvasKit)
- * zeichnen jeweils selbst, gesteuert allein durch dieses Ergebnis. In Phase 2
- * zeichnen beide den prozeduralen Vektor-Fallback (nur zum Prüfen der Logik), in
- * Phase 3 dieselbe Klassifikation → Blender-Sprite-Stücke (Basis + Drehung).
+ * zeichnen jeweils selbst, gesteuert allein durch dieses Ergebnis. Die App zeichnet
+ * je Stufe acht Blender-Bilder (`wallPiece`), der Harness einfache Steinblöcke.
  */
 
 /** Bit-Flags der 4 orthogonalen Nachbarn (Grid). */
@@ -38,8 +37,7 @@ export interface WallConnection {
    * Kanonische Drehung 0..3 in Vierteldrehungen IM UHRZEIGERSINN (Screen: N=oben-
    * rechts → E=unten-rechts → S=unten-links → W=oben-links, also CW = N→E→S→W).
    * Basis-Ausrichtung je Typ: end→N, straight→N–S, corner→N+E, t→ohne W (N+E+S).
-   * Für Phase 2 (prozedural über n/e/s/w) unnötig, aber für die spätere
-   * Sprite-Auswahl (Phase 3, Basisstück + Drehung/Spiegeln) vorbereitet.
+   * Die App braucht sie nicht: ihre Bilder sind je Richtung gerendert (`wallPiece`).
    */
   rotation: number;
 }
@@ -103,6 +101,31 @@ export function wallConnectionAt(
   y: number,
 ): WallConnection {
   return classifyWall(wallMask(isWall, x, y));
+}
+
+/** Bildteile der Mauer; je Teil und Stufe ein Bild (Manifest `building_levels`, mauer_anime.py). */
+export type WallPiece =
+  | 'wall_run_n' | 'wall_run_w'
+  | 'wall_lamp_n' | 'wall_lamp_w'
+  | 'wall_tower' | 'wall_tower_n' | 'wall_tower_w' | 'wall_tower_nw';
+
+/** Jeder wievielte Pfosten einer geraden Mauer Licht/Schmuck trägt. */
+const LAMP_EVERY = 4;
+
+/**
+ * Welches Bildteil auf die Kachel (x,y) gehört. Jede Kachel zeichnet ihren Pfosten und
+ * nur die Wandstücke zu den HINTEREN Nachbarn (N und W); die vorderen (E und S) schließen
+ * mit ihrem eigenen Stück an. Ecken, Enden, Abzweige und Einzelstücke sind Türme.
+ */
+export function wallPiece(c: WallConnection, x: number, y: number): WallPiece {
+  if (c.type === 'straight') {
+    const lamp = (x + y) % LAMP_EVERY === 0;
+    if (c.n) return lamp ? 'wall_lamp_n' : 'wall_run_n';
+    return lamp ? 'wall_lamp_w' : 'wall_run_w';
+  }
+  if (c.n && c.w) return 'wall_tower_nw';
+  if (c.n) return 'wall_tower_n';
+  return c.w ? 'wall_tower_w' : 'wall_tower';
 }
 
 /** Baut ein `isWall`-Prädikat aus einer Liste von Mauer-Koordinaten (1×1). */

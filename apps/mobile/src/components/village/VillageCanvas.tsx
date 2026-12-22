@@ -2,7 +2,7 @@ import React, { useEffect, useMemo, useRef } from 'react';
 import { View } from 'react-native';
 import { Canvas, Group, Rect, Circle, RadialGradient, Fill, ImageShader, Picture, Shader, vec, type Transforms3d } from '@shopify/react-native-skia';
 import type { Building, EffectsConfig } from '@village-wars/shared';
-import { gridToScreen, screenToGrid, buildingDisplayWidth, buildingDisplayScale, wallPredicate, wallConnectionAt, footprintCenter, footprintContains, footprintTiles, fitZoom, VILLAGE_ZOOM_MAX, ZOOM_DEFAULT, ZOOM_MIN } from '@village-wars/shared';
+import { gridToScreen, screenToGrid, buildingDisplayWidth, buildingDisplayScale, wallPredicate, wallConnectionAt, wallPiece, footprintCenter, footprintContains, footprintTiles, fitZoom, VILLAGE_ZOOM_MAX, ZOOM_DEFAULT, ZOOM_MIN } from '@village-wars/shared';
 import { BuildingSprite } from '../../rendering/buildingSprite';
 import { WallSprite } from '../../rendering/wallSprite';
 import { SPRITE_CONTENT_BOX, FULL_CONTENT_BOX } from '../../rendering/spriteContentBox';
@@ -67,8 +67,6 @@ function diamondPath(gx: number, gy: number): string {
   return `M ${t.x} ${t.y} L ${r.x} ${r.y} L ${b.x} ${b.y} L ${l.x} ${l.y} Z`;
 }
 
-/** Luft über einer Mauerkachel (Mauerhöhe) für die Kamera-Grenzen. */
-const WALL_TOP = 24;
 /** Zusätzliche Trefferfläche um ein Gebäudebild (Bildschirm-Punkte). */
 const TAP_SLACK = 4;
 /** Rand um das Dorf in der Übersicht. */
@@ -102,7 +100,18 @@ export function VillageCanvas({
   const buildingSprites = useHumanBuildingSprites();
   // Eigenes Bild je Level (Manifest building_levels); geladen werden nur die Levels,
   // die im Dorf stehen. Ohne Eintrag: Einzelbild. Lädt noch (undefined): Platz bleibt leer.
-  const levelSprite = useBuildingLevelSprites(buildings);
+  // Mauern: welches Bildteil auf die Kachel gehört, folgt aus den Nachbarn (shared/wallConnect).
+  const looks = useMemo(() => {
+    const isWall = wallPredicate(buildings.filter((b) => b.building_type === 'wall'));
+    return buildings.map((b) => ({
+      building_type: b.building_type === 'wall'
+        ? wallPiece(wallConnectionAt(isWall, b.grid_x, b.grid_y), b.grid_x, b.grid_y)
+        : b.building_type,
+      level: b.level,
+    }));
+  }, [buildings]);
+  const lookById = useMemo(() => new Map(buildings.map((b, i) => [b.id, looks[i]!.building_type])), [buildings, looks]);
+  const levelSprite = useBuildingLevelSprites(looks);
 
   // Kurze Ereignisse („LEVEL UP!", Funken, Pop-In) laufen auf dem UI-Thread: Ein Ereignis
   // baut die Karte nicht neu auf (früher 30× je Sekunde über React, 5 s Stillstand bei 64 Mauern).
@@ -196,19 +205,7 @@ export function VillageCanvas({
     // BUILDING_DISPLAY_SCALE bleiben unberührt.
     const boxes: typeof spriteBoxes.current = [];
     for (const b of buildings) {
-      // Mauern rendern seit der 1×1-Umstellung prozedural (kein großes Master-
-      // Sprite) → ihre alte wall.png-Content-Box würde die Scroll-Grenze
-      // aufblähen; die Kachel-Ecke unten deckt sie über die anderen Gebäude ab.
-      // Ihre Kachel (plus Mauerhöhe) zählt aber mit, damit die Übersicht den
-      // ganzen Mauerring zeigt.
-      if (b.building_type === 'wall') {
-        minX = Math.min(minX, gridToScreen(b.grid_x, b.grid_y + 1).x);
-        maxX = Math.max(maxX, gridToScreen(b.grid_x + 1, b.grid_y).x);
-        minY = Math.min(minY, gridToScreen(b.grid_x, b.grid_y).y - WALL_TOP);
-        maxY = Math.max(maxY, gridToScreen(b.grid_x + 1, b.grid_y + 1).y);
-        continue;
-      }
-      const lvSprite = levelSprite(b.building_type, b.level);
+      const lvSprite = levelSprite(lookById.get(b.id)!, b.level);
       if (lvSprite === undefined) continue; // lädt noch → Kachel-Ecke genügt
       const sprite = lvSprite ?? buildingSprites[b.building_type];
       const img = sprite?.image;
@@ -233,7 +230,9 @@ export function VillageCanvas({
       const y0 = c.y - (ay - fT) * dispH;
       const y1 = c.y + (fB - ay) * dispH;
       const [fw, fh] = footprintTiles(b.building_type);
-      boxes.push({ id: b.id, depth: b.grid_x + fw + b.grid_y + fh, x0, x1, y0, y1 });
+      // Tipp aufs Bild: ein Gebäude geht vor, auch wenn eine Mauer davor steht.
+      const depth = b.grid_x + fw + b.grid_y + fh - (b.building_type === 'wall' ? 1000 : 0);
+      boxes.push({ id: b.id, depth, x0, x1, y0, y1 });
       minX = Math.min(minX, x0);
       maxX = Math.max(maxX, x1);
       minY = Math.min(minY, y0);
@@ -243,7 +242,7 @@ export function VillageCanvas({
     // Kein Sprite geladen (leeres Dorf / Sprites noch am Dekodieren) → volles Grid.
     if (!Number.isFinite(minX)) { minX = gridMinX; maxX = gridMaxX; minY = gridMinY; maxY = gridMaxY; }
     return { minX, maxX, minY, maxY };
-  }, [gridWidth, gridHeight, buildings, buildingSprites, levelSprite, placing]);
+  }, [gridWidth, gridHeight, buildings, buildingSprites, levelSprite, lookById, placing]);
   // Zoom-Grenzen wachsen mit dem Dorf: so weit raus, dass alles ins Bild passt.
   const overviewZoom = Math.min(VILLAGE_ZOOM_MAX, fitZoom(worldBounds, { width, height }, OVERVIEW_MARGIN));
   const minZoom = Math.min(ZOOM_MIN, overviewZoom);
@@ -357,13 +356,6 @@ export function VillageCanvas({
     return [...buildings].sort((a, b) => depth(a) - depth(b));
   }, [buildings]);
 
-  // Auto-Connect: Prädikat über alle 1×1-Mauern (welche Kachel ist Mauer) für die
-  // Nachbar-Abfrage. Rein clientseitig aus dem buildings-Array — kein Server nötig.
-  const isWallTile = useMemo(
-    () => wallPredicate(buildings.filter((b) => b.building_type === 'wall')),
-    [buildings],
-  );
-
   return (
     <View style={{ width, height }}>
     <View
@@ -402,20 +394,19 @@ export function VillageCanvas({
             // Vorderecke versetzt zu überlappen. Gemeinsamer Helfer mit dem Hit-Test.
             const [cgx, cgy] = footprintCenter(b.building_type, b.grid_x, b.grid_y);
             const c = gridToScreen(cgx, cgy);
-            // Mauern: connection-aware Auto-Connect (Phase 2, prozeduraler Vektor).
-            // Der Verbindungstyp kommt aus der Nachbarschaft (shared/wallConnect).
+            const lvSprite = levelSprite(lookById.get(b.id)!, b.level);
             if (b.building_type === 'wall') {
               return (
                 <WallSprite
                   key={b.id}
                   cx={c.x}
                   cy={c.y}
-                  connection={wallConnectionAt(isWallTile, b.grid_x, b.grid_y)}
+                  sprite={lvSprite ?? null}
                   selected={b.id === selectedId}
+                  still={reduceEffects}
                 />
               );
             }
-            const lvSprite = levelSprite(b.building_type, b.level);
             if (lvSprite === undefined) return null;
             return (
               <Group key={b.id} transform={sel<Transforms3d>(popV, b.id)} origin={vec(c.x, c.y)}>

@@ -1,91 +1,48 @@
 import React from 'react';
-import { Group, Path } from '@shopify/react-native-skia';
-import type { WallConnection } from '@village-wars/shared';
+import { Circle, Group, Image as SkiaImage, vec } from '@shopify/react-native-skia';
+import { BuildingFxImage } from './buildingEffects';
+import type { LevelBuildingSprite } from './humanBuildingAssets';
 
 /**
- * MAUER-RENDERER — PHASE 2 (prozeduraler Vektor-Fallback, NICHT der Endstand).
+ * MAUER-RENDERER: eine 1×1-Mauer aus dem Blender-Bild ihrer Stufe.
  *
- * Zeichnet eine 1×1-Mauer connection-aware: zentraler Steinblock + je ein
- * Arm-Block zur Kachel-Kante Richtung jeder VERBUNDENEN Seite. Welche Seiten
- * verbunden sind, kommt ALLEIN aus der Shared-Logik (`WallConnection` aus
- * wallConnect.ts) — hier ist reine Optik. So ergeben sich gerade/Ecke/T/
- * Kreuzung/Ende/isoliert von selbst.
- *
- * Phase 3 ersetzt NUR diese Zeichnung durch die Blender-Sprite-Stücke
- * (Basisstück + Drehung nach `connection.type`/`.rotation`); die Nachbar-/
- * Verbindungslogik bleibt unangetastet.
+ * Welches der acht Teile (gerade, Laterne, Turm …) auf die Kachel gehört, entscheidet
+ * allein `wallPiece` (shared/wallConnect.ts); hier ist reine Optik. Gerade Stücke sind
+ * EIN Bild ohne Bewegung, nur Laternen und Türme haben Effekte — ein Ring aus 64 Mauern
+ * bleibt so billig.
  */
-
 export interface WallSpriteProps {
   /** Screen-Fußpunkt = gridToScreen(Footprint-Zentrum), wie bei BuildingSprite. */
   cx: number;
   cy: number;
-  connection: WallConnection;
+  /** Bild des Mauerteils; null = lädt noch (Platz bleibt leer). */
+  sprite: LevelBuildingSprite | null;
   selected?: boolean;
+  /** Keine Bewegung („Effekte reduzieren"). */
+  still?: boolean;
 }
 
-type P = [number, number];
-
-// Kanten-Mitten-Versatz (Screen) vom Kachel-Zentrum, halbe Kachel je Richtung.
-// N=oben-rechts, E=unten-rechts, S=unten-links, W=oben-links (Iso-Diagonalen).
-const EDGE: Record<'n' | 'e' | 's' | 'w', P> = {
-  n: [16, -8],
-  e: [16, 8],
-  s: [-16, 8],
-  w: [-16, -8],
-};
-
-const STONE = '#96917d';
-const STONE_TOP = '#a8a389';
-const STONE_LEFT = '#726e5e';
-const STONE_RIGHT = '#565343';
-
-function poly(points: P[]): string {
-  return points.map((p, i) => `${i === 0 ? 'M' : 'L'} ${p[0]} ${p[1]}`).join(' ') + ' Z';
-}
-
-/** Ein niedriger Iso-Steinblock (Top + linke/rechte Wand) um (x,y). */
-function IsoBlock({ x, y, hw, hh, h, top, left, right }: {
-  x: number; y: number; hw: number; hh: number; h: number;
-  top: string; left: string; right: string;
-}): React.ReactElement {
-  const topFace: P[] = [[x, y - hh - h], [x + hw, y - h], [x, y + hh - h], [x - hw, y - h]];
-  const leftFace: P[] = [[x - hw, y - h], [x, y + hh - h], [x, y + hh], [x - hw, y]];
-  const rightFace: P[] = [[x, y + hh - h], [x + hw, y - h], [x + hw, y], [x, y + hh]];
+function WallSpriteImpl({ cx, cy, sprite, selected = false, still = false }: WallSpriteProps): React.ReactElement | null {
+  if (!sprite) return null;
+  const { image, anchor, displayWidth: w, effects } = sprite;
+  const h = w * (image.height() / (image.width() || 1));
+  const ix = cx - anchor[0] * w;
+  const iy = cy - anchor[1] * h;
   return (
     <Group>
-      <Path path={poly(leftFace)} color={left} />
-      <Path path={poly(rightFace)} color={right} />
-      <Path path={poly(topFace)} color={top} />
+      {selected && (
+        <Group transform={[{ scaleY: 0.5 }]} origin={vec(cx, cy)}>
+          <Circle cx={cx} cy={cy} r={sprite.ringRadius} color="#ffffff" style="stroke" strokeWidth={3} opacity={0.9} />
+        </Group>
+      )}
+      {effects ? (
+        <BuildingFxImage fx={effects} frame={{ ix, iy, w, h }} image={image} still={still} />
+      ) : (
+        <SkiaImage image={image} x={ix} y={iy} width={w} height={h} fit="contain" />
+      )}
     </Group>
   );
 }
 
-function WallSpriteImpl({ cx, cy, connection }: WallSpriteProps): React.ReactElement {
-  const arms: Array<'n' | 'e' | 's' | 'w'> = [];
-  if (connection.n) arms.push('n');
-  if (connection.e) arms.push('e');
-  if (connection.s) arms.push('s');
-  if (connection.w) arms.push('w');
-  return (
-    <Group>
-      {arms.map((dir) => {
-        const [dx, dy] = EDGE[dir];
-        return (
-          <IsoBlock key={dir} x={cx + dx} y={cy + dy} hw={17} hh={8.5} h={16}
-            top={STONE_TOP} left={STONE_LEFT} right={STONE_RIGHT} />
-        );
-      })}
-      {/* Zentraler Block zuletzt (etwas höher/größer → Ecke/Kreuzung sauber). */}
-      <IsoBlock x={cx} y={cy} hw={18} hh={9} h={20}
-        top={STONE_TOP} left={STONE} right={STONE_RIGHT} />
-    </Group>
-  );
-}
-
-/**
- * React.memo: unveränderte Mauern werden bei einem Render des Dorfs übersprungen.
- * Voraussetzung ist eine referenzstabile `connection`-Prop. Der Kampf zeichnet jede
- * Verbindungsart nur EINMAL auf und platziert danach die Aufzeichnung (battleScene).
- */
+/** React.memo: `sprite` ist referenzstabil, unveränderte Mauern werden beim Dorf-Render übersprungen. */
 export const WallSprite = React.memo(WallSpriteImpl);

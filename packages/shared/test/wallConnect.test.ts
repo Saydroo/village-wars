@@ -5,6 +5,7 @@ import {
   wallMask,
   wallConnectionAt,
   wallPredicate,
+  wallPiece,
   WALL_N,
   WALL_E,
   WALL_S,
@@ -89,4 +90,35 @@ test('geschlossenes Rechteck: alle Segmente sind gerade oder Ecke, nichts isolie
   }
   assert.equal(corners, 4); // genau 4 Ecken
   assert.equal(straights, walls.length - 4);
+});
+
+test('wallPiece: nur die hinteren Nachbarn (N, W) bestimmen die Wandstücke', () => {
+  const at = (mask: number, x = 1, y = 0) => wallPiece(classifyWall(mask), x, y);
+  assert.equal(at(WALL_N | WALL_S), 'wall_run_n');
+  assert.equal(at(WALL_E | WALL_W), 'wall_run_w');
+  // Jeder vierte gerade Pfosten trägt Licht.
+  assert.equal(at(WALL_N | WALL_S, 3, 1), 'wall_lamp_n');
+  assert.equal(at(WALL_E | WALL_W, 0, 8), 'wall_lamp_w');
+  // Ecken, Enden, Abzweige, Kreuzung und Einzelstück sind Türme.
+  assert.equal(at(0), 'wall_tower');
+  assert.equal(at(WALL_E | WALL_S), 'wall_tower');
+  assert.equal(at(WALL_N, 4, 0), 'wall_tower_n');
+  assert.equal(at(WALL_W | WALL_S), 'wall_tower_w');
+  assert.equal(at(WALL_N | WALL_E | WALL_S), 'wall_tower_n');
+  assert.equal(at(WALL_N | WALL_E | WALL_S | WALL_W), 'wall_tower_nw');
+});
+
+test('wallPiece: im geschlossenen Ring wird jede Verbindung genau einmal gezeichnet', () => {
+  const walls: { grid_x: number; grid_y: number }[] = [];
+  for (let i = 0; i < 6; i++) walls.push({ grid_x: i, grid_y: 0 }, { grid_x: i, grid_y: 5 });
+  for (let i = 1; i < 5; i++) walls.push({ grid_x: 0, grid_y: i }, { grid_x: 5, grid_y: i });
+  const isWall = wallPredicate(walls);
+  let segments = 0;
+  for (const { grid_x: x, grid_y: y } of walls) {
+    const sides = wallPiece(wallConnectionAt(isWall, x, y), x, y).replace(/^wall_(run|lamp|tower)_?/, '');
+    assert.equal(sides.includes('n'), isWall(x, y - 1));
+    assert.equal(sides.includes('w'), isWall(x - 1, y));
+    segments += sides.length;
+  }
+  assert.equal(segments, walls.length); // Ring: so viele Verbindungen wie Kacheln
 });

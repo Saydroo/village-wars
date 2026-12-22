@@ -51,7 +51,7 @@ def main():
     bad = 0
     for t, L, (w, h) in sorted(rows, key=lambda r: -r[2][1]):
         W, H = hall[L]
-        err = [n for n, x in (("Breite", w >= W), ("Hoehe", h >= H), ("Grundflaeche", foot[t] >= foot["town_hall"])) if x]
+        err = [n for n, x in (("Breite", w >= W), ("Hoehe", h >= H), ("Grundflaeche", foot["wall" if t.startswith("wall_") else t] >= foot["town_hall"])) if x]
         bad += bool(err)
         print(f"[{'ZU GROSS' if err else 'OK'}] {t} Stufe {L}: {w:.0f} x {h:.0f} px, Rathaus {W:.0f} x {H:.0f} px"
               + (f"  -> {', '.join(err)}" if err else ""))

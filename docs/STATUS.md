@@ -6,7 +6,7 @@
 > `git show a92f466:docs/STATUS.md`.
 
 **Stand 2026-12-22:** Alle 6 Briefing-Phasen und das Programm „CoC-Level" (P1–P9) fertig.
-Grafik im Anime-Look: Milizionär, Bogenschütze, Rathaus, Goldtresor und Wachturm fertig; als Nächstes die übrigen Gebäude.
+Grafik im Anime-Look: Milizionär, Bogenschütze, Rathaus, Goldtresor, Wachturm, Kanone und Mauer fertig; als Nächstes die übrigen Gebäude.
 Tests: Shared 263, Server 189 (`npm test`, `npm run test:server`, `npm run test:types`). DB-Migration 021.
 
 ---
@@ -82,7 +82,9 @@ Gradle 9.4.1, NDK 27.1, compileSdk 37. Voller Neubau ~6 min. Das Config-Plugin
   Grid 44×44, Zoom im Kampf 0,5–1,5×, im Dorf bis 2× und heraus bis zur Gesamtübersicht (Knöpfe + / − / Übersicht);
   gemeinsamer Weltmaßstab in `packages/shared/src/game/worldScale.ts`.
 - **Gebäude im Anime-Look mit eigenem Bild je Stufe:** Rathaus 1–10 (v03, `town_hall_anime.py`), Goldtresor und
-  Wachturm 1–10 (v01, `gebaeude_anime.py`, nutzt das Rathaus-Skript als Baukasten).
+  Wachturm 1–10 (v01, `gebaeude_anime.py`, nutzt das Rathaus-Skript als Baukasten), Kanone 1–10 (v01, `kanone_anime.py`).
+- **Mauer 1–10 (v01, `mauer_anime.py`):** acht Bildteile je Stufe (gerade, Laterne, Turm; je Richtung), Auswahl über
+  `wallPiece()` in shared. Export je Teil mit `--typ=wall_…`, Übersichtsbogen mit `mauer_bogen.py`.
   - Export: `town_hall_export.py <ordner> <tag> --typ=<typ>` schreibt App-Bilder, Manifest `building_levels` und die
     require()-Liste `buildingLevelSources.ts`; mit `--entwurf` nur Design-Bilder und Größenvergleich vor der Abnahme.
   - App: `useBuildingLevelSprites` lädt nur die vorkommenden Stufen; ein neuer Typ braucht keinen App-Code. Solange ein

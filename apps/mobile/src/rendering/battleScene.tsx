@@ -2,7 +2,7 @@ import { useEffect, useMemo, useRef } from 'react';
 import { FilterMode, MipmapMode, Skia, createPicture, drawAsPicture, type SkCanvas, type SkImage, type SkPicture } from '@shopify/react-native-skia';
 import { useDerivedValue, useSharedValue, type SharedValue } from 'react-native-reanimated';
 import type { BattleBuilding, BattleStateUpdate, EffectsConfig } from '@village-wars/shared';
-import { buildingDisplayScale, buildingDisplayWidth, footprintCenter, gridToScreen, lerpColor, unitDisplayWidth, wallConnectionAt, wallPredicate } from '@village-wars/shared';
+import { buildingDisplayScale, buildingDisplayWidth, footprintCenter, gridToScreen, lerpColor, unitDisplayWidth, wallConnectionAt, wallPiece, wallPredicate } from '@village-wars/shared';
 import { BuildingSprite } from './buildingSprite';
 import { WallSprite } from './wallSprite';
 import { useBuildingLevelSprites, useHumanBuildingSprites } from './humanBuildingAssets';
@@ -13,7 +13,7 @@ import { collapseAt, flashAt, rgba, spawnAt, type BattleFx, type Marks, type Rgb
  * KAMPF-SZENE: Gebäude, Mauern, Einheiten und HP-Balken in EINEM Bild, das der
  * UI-Thread zeichnet.
  *
- * Jede unterschiedliche Optik (Typ + Stufe bzw. Mauer-Verbindung) wird einmal über
+ * Jede unterschiedliche Optik (Typ bzw. Mauerteil + Stufe) wird einmal über
  * die normalen React-Bausteine aufgezeichnet und danach nur noch platziert. Pro
  * Server-Meldung wandern bloß HP, Zustand und Einheiten-Positionen hinüber; React
  * baut dafür nichts neu. Wichtig: NICHT je Gebäude/Einheit einen eigenen
@@ -165,28 +165,33 @@ export function useBattleScene({ buildings, update, fx, effects, unitSprites, ma
   // --- Gebäude: jede Optik einmal aufzeichnen, dann platzieren ---
   const buildingSprites = useHumanBuildingSprites();
   // Eigenes Bild je Level (Manifest building_levels), geladen werden nur die vorkommenden Levels.
-  const levelSprite = useBuildingLevelSprites(buildings);
+  // Mauern verbinden sich über denselben Weg wie im Dorf (shared/wallConnect).
+  const looksOf = useMemo(() => {
+    const isWall = wallPredicate(buildings.filter((b) => b.building_type === 'wall').map((b) => ({ grid_x: b.gx, grid_y: b.gy })));
+    return buildings.map((b) => ({
+      building_type: b.building_type === 'wall' ? wallPiece(wallConnectionAt(isWall, b.gx, b.gy), b.gx, b.gy) : b.building_type,
+      level: b.level,
+    }));
+  }, [buildings]);
+  const levelSprite = useBuildingLevelSprites(looksOf);
   const maxLevelRef = useRef(maxLevelFor);
   maxLevelRef.current = maxLevelFor;
   useEffect(() => {
     let alive = true;
-    // Mauern verbinden sich über denselben Auto-Connect-Pfad wie im Dorf (shared/wallConnect).
-    const isWall = wallPredicate(buildings.filter((b) => b.building_type === 'wall').map((b) => ({ grid_x: b.gx, grid_y: b.gy })));
     const looks = new Map<string, Promise<SkPicture>>();
     // Gebäude, deren Stufenbild noch lädt, kommen beim nächsten Durchlauf dazu (levelSprite wechselt dann).
-    const jobs = buildings.filter((b) => levelSprite(b.building_type, b.level) !== undefined).map(async (b): Promise<SceneBuilding> => {
+    const jobs = buildings.map((b, i) => ({ b, type: looksOf[i]!.building_type })).filter(({ b, type }) => levelSprite(type, b.level) !== undefined).map(async ({ b, type }): Promise<SceneBuilding> => {
       const wall = b.building_type === 'wall';
-      const connection = wall ? wallConnectionAt(isWall, b.gx, b.gy) : null;
-      const level = levelSprite(b.building_type, b.level);
+      const level = levelSprite(type, b.level);
       const base = buildingSprites[b.building_type];
       const image = level?.image ?? base?.image ?? null;
       const anchor = level?.anchor ?? base?.anchor;
-      const key = connection ? `wall|${connection.mask}` : `${b.building_type}|${b.level}`;
+      const key = `${type}|${b.level}`;
       let look = looks.get(key);
       if (!look) {
         look = drawAsPicture(
-          connection ? (
-            <WallSprite cx={0} cy={0} connection={connection} />
+          wall ? (
+            <WallSprite cx={0} cy={0} sprite={level ?? null} still />
           ) : (
             <BuildingSprite
               type={b.building_type}
@@ -227,7 +232,7 @@ export function useBattleScene({ buildings, update, fx, effects, unitSprites, ma
     return () => {
       alive = false;
     };
-  }, [buildings, buildingSprites, levelSprite, faction, placed]);
+  }, [buildings, buildingSprites, levelSprite, looksOf, faction, placed]);
 
   // --- Bildfolgen der Einheiten: einmal übergeben, sobald die Bilder da sind ---
   useEffect(() => {

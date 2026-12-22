@@ -1,6 +1,7 @@
 """Gebaeude-Stufen aus den 2560er-Renders von town_hall_anime.py / gebaeude_anime.py fuer die App aufbereiten.
 
   python design/blender/_scripts/town_hall_export.py <render_dir> <tag> [stufen] [--typ=storage_gold] [--entwurf]
+  Mauer: einmal je Teil, --typ=wall_run_n | wall_run_w | wall_lamp_n | wall_lamp_w | wall_tower[_n|_w|_nw]
 
 Ohne --typ das Rathaus. --entwurf schreibt nur Design-Master und Uebersichtsbogen (nichts in der App) und
 vergleicht die Groesse mit dem Rathaus derselben Stufe (ART_STYLE 2.7).
@@ -38,14 +39,15 @@ ARGS = [a for a in sys.argv[1:] if not a.startswith("--")]
 TYP = next((a[6:] for a in OPT if a.startswith("--typ=")), "town_hall")
 ENTWURF = "--entwurf" in OPT
 SLUG = TYP.replace("_", "-")
-DESIGN_DIR = os.path.join(ROOT, "design", "blender", "buildings", TYP + "_anime")
+DESIGN_DIR = os.path.join(ROOT, "design", "blender", "buildings", ("wall" if TYP.startswith("wall_") else TYP) + "_anime")
 MANIFEST = os.path.join(ROOT, "apps", "mobile", "src", "assets", "factions", "humans", "manifest.json")
 SOURCES = os.path.join(ROOT, "apps", "mobile", "src", "rendering", "buildingLevelSources.ts")
 
-OUT_RES = 1280            # App-Leinwand (volle Kamera-Flaeche)
-FRAME_DW = 484            # Weltpixel, in denen die volle Leinwand bei Zoom 1 erscheint
-GROUND_Y = 0.7768         # Bodenmitte im Bild (x = 0,5)
-ORTHO = 10.7              # Kacheln Bildbreite (wie town_hall_anime.py)
+MAUER = TYP.startswith("wall_")   # Mauerteile (mauer_anime.py) liegen auf einer kleineren Leinwand
+ORTHO = 3.4 if MAUER else 10.7    # Kacheln Bildbreite (wie im Render-Skript)
+OUT_RES = 408 if MAUER else 1280  # App-Leinwand (volle Kamera-Flaeche), gleiche Pixeldichte
+FRAME_DW = 484 * ORTHO / 10.7     # Weltpixel, in denen die volle Leinwand bei Zoom 1 erscheint
+GROUND_Y = 0.7802 if MAUER else 0.7768    # Bodenmitte im Bild (x = 0,5)
 PAD = 6                   # px Rand um jeden Zuschnitt (sprite_qa: nichts am Rand)
 K = OUT_RES / FRAME_DW    # Bildpixel je Weltpixel
 WPX_PER_TILE = FRAME_DW / ORTHO
@@ -390,7 +392,8 @@ def main():
         rests.append(rest)
         print(f"L{L}: {e['file']}  Anzeige {e['display_width']} px  Ebenen {len(e.get('effects', {}).get('layers', []))}")
     if levels == alle:
-        sheet(rests, tag)
+        if not MAUER:                                # die Mauer bekommt ihren Bogen als Ring (mauer_bogen.py)
+            sheet(rests, tag)
         if not ENTWURF:
             write_manifest(entries)
     if ENTWURF:

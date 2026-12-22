@@ -1171,7 +1171,15 @@ BUILD = {
                        fn={1: turm_1, 2: turm_2, 3: turm_3, 4: turm_4, 5: turm_5, 6: turm_6, 7: turm_7, 8: turm_8,
                            9: turm_9, 10: turm_10}),
 }
-B = BUILD[TYP]
-T.HALF = B["half"]
-T.HMAX = {L: round(B["h"](L), 2) for L in range(1, 11)}
-T.run(B["slug"], B["fn"], [int(x) for x in ARGV[1].split(",")])
+
+
+def bauen(build):
+    """Rendert die auf der Kommandozeile gewaehlten Stufen des Gebaeudes TYP aus der Tabelle build."""
+    b = build[TYP]
+    T.HALF = b["half"]
+    T.HMAX = {L: round(b["h"](L), 2) for L in range(1, 11)}
+    T.run(b["slug"], b["fn"], [int(x) for x in ARGV[1].split(",")])
+
+
+if __name__ == "__main__":
+    bauen(BUILD)
