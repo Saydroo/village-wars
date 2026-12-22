@@ -14,6 +14,7 @@ import {
   type IdleConfig,
 } from '@village-wars/shared';
 import { materialEffect, MAT } from './shaders';
+import { renderBuildingEffects, lightningIntensity, LIGHTNING_TINT, type BuildingEffects } from './buildingEffects';
 
 /** Hex → [r,g,b] in 0..1 für Shader-Uniforms. */
 function rgb01(hex: string): [number, number, number] {
@@ -74,6 +75,10 @@ export interface BuildingSpriteProps {
    * komplett (der alte town_hall-Faktor 1,22 wirkt dann NICHT zusätzlich).
    */
   imageDisplayWidth?: number;
+  /** Bewegte Ebenen, Blitz, Rauch, Lampenschein eines Level-Sprites (buildingEffects.tsx). */
+  imageEffects?: BuildingEffects | null;
+  /** Auswahlring-Radius in Weltpixeln (Level-Sprites: folgt dem Grundriss, nicht dem Bildzuschnitt). */
+  imageRingRadius?: number;
 }
 
 type P = [number, number];
@@ -417,7 +422,7 @@ function door(g: BoxGeom, color: string): React.ReactElement {
 function BuildingSpriteImpl({
   type, level, maxLevel, cx, cy, selected, isUpgrading,
   clock = 0, idle, reduceEffects = false, extraScale = 1, flash = 0, skin, faction, image,
-  imageAnchor, imageDisplayWidth,
+  imageAnchor, imageDisplayWidth, imageEffects, imageRingRadius,
 }: BuildingSpriteProps): React.ReactElement {
   const t = tierProgress(level, maxLevel);
   const isHuman = faction === 'humans';
@@ -476,9 +481,14 @@ function BuildingSpriteImpl({
     const ix = cx - ax * dispW;
     const iy = cy - ay * dispH;
     const baseY = cy;
-    const topY = iy + dispH * 0.12;
-    // Auswahl-Ring am Sockel folgt der Sprite-Größe.
-    const ringR = dispW * 0.26;
+    // Level-Sprites sind eng auf ihren Inhalt zugeschnitten → Oberkante = Bildkante.
+    const topY = imageDisplayWidth !== undefined ? iy + 6 : iy + dispH * 0.12;
+    // Auswahl-Ring am Sockel folgt der Sprite-Größe (bzw. dem Grundriss bei Level-Sprites).
+    const ringR = imageRingRadius ?? dispW * 0.26;
+    // Effekte: Uhr in Sekunden; null = Ruhebild (Kampf ohne Uhr, „Effekte reduzieren").
+    const fxT = clock > 0 && !reduceEffects ? clock / 1000 : null;
+    const fxFrame = { ix, iy, w: dispW, h: dispH };
+    const boltI = imageEffects ? lightningIntensity(imageEffects, fxT) : 0;
     return (
       <Group transform={[{ scale }]} origin={vec(cx, baseY)}>
         {/* KEIN Boden-Schatten mehr: die sockellosen Gebäude sitzen direkt auf
@@ -490,8 +500,18 @@ function BuildingSpriteImpl({
             <Circle cx={cx} cy={baseY - 6} r={ringR} color="#ffffff" style="stroke" strokeWidth={3} opacity={0.9} />
           </Group>
         )}
+        {/* Hintere Effekt-Ebenen (z.B. Wolken hinter dem Turm) */}
+        {imageEffects && renderBuildingEffects(imageEffects, fxFrame, fxT, 'back')}
         {/* Das Gebäude-Sprite */}
         <SkiaImage image={image} x={ix} y={iy} width={dispW} height={dispH} fit="contain" />
+        {/* Blitzlicht: das Gebäude leuchtet beim Einschlag kurz bläulich auf */}
+        {boltI > 0 && (
+          <Group opacity={0.22 * boltI}>
+            <SkiaImage image={image} x={ix} y={iy} width={dispW} height={dispH} fit="contain">
+              <ColorMatrix matrix={LIGHTNING_TINT} />
+            </SkiaImage>
+          </Group>
+        )}
         {/* Hit-Flash: dasselbe Sprite weiß eingefärbt darüber */}
         {flash > 0 && (
           <Group opacity={Math.min(1, flash)}>
@@ -500,6 +520,8 @@ function BuildingSpriteImpl({
             </SkiaImage>
           </Group>
         )}
+        {/* Vordere Effekt-Ebenen, Lampenschein, Rauch, Blitze */}
+        {imageEffects && renderBuildingEffects(imageEffects, fxFrame, fxT, 'front')}
         {/* Upgrade-Indikator */}
         {isUpgrading && (
           <>

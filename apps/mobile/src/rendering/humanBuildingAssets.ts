@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState } from 'react';
 import { Skia, loadData, useImage, type SkImage } from '@shopify/react-native-skia';
 import type { ContentBox } from './spriteContentBox';
+import type { BuildingEffects, EffectLayer, Vec2 } from './buildingEffects';
 
 /**
  * Lädt die MENSCHEN-Gebäude-Sprites (Blender-Renders, 512er-Master mit
@@ -22,9 +23,20 @@ const manifest = require('../assets/factions/humans/manifest.json') as {
   buildings?: Record<string, { file: string; anchor?: number[] }>;
   building_levels?: Record<
     string,
-    Record<string, { file: string; anchor?: number[]; display_width?: number; content_box?: number[] }>
+    Record<string, { file: string; anchor?: number[]; display_width?: number; content_box?: number[]; effects?: ManifestEffects }>
   >;
 };
+
+/** Effekt-Daten eines Levels, wie town_hall_export.py sie ins Manifest schreibt. */
+interface ManifestEffects {
+  layers?: {
+    file: string; box?: number[]; z?: string; move?: number[]; period?: number; phase?: number;
+    spin?: number; swing?: number; pivot?: number[];
+  }[];
+  glows?: { at?: number[]; r?: number; color?: string }[];
+  smoke?: number[][];
+  lightning?: { every?: number; color?: string; bolts?: { a?: number[]; b?: number[]; layer?: number }[] };
+}
 
 export interface BuildingSprite {
   image: SkImage | null;
@@ -87,16 +99,35 @@ export function useHumanBuildingSprites(): Record<string, BuildingSprite> {
 // Quelle der Rathaus-Bilder: design/blender/_scripts/town_hall_anime.py.
 
 const LEVEL_SOURCES: Record<string, number> = {
-  'town_hall_l01_v01.png': require('../assets/factions/humans/buildings/town_hall_l01_v01.png'),
-  'town_hall_l02_v01.png': require('../assets/factions/humans/buildings/town_hall_l02_v01.png'),
-  'town_hall_l03_v01.png': require('../assets/factions/humans/buildings/town_hall_l03_v01.png'),
-  'town_hall_l04_v01.png': require('../assets/factions/humans/buildings/town_hall_l04_v01.png'),
-  'town_hall_l05_v01.png': require('../assets/factions/humans/buildings/town_hall_l05_v01.png'),
-  'town_hall_l06_v01.png': require('../assets/factions/humans/buildings/town_hall_l06_v01.png'),
-  'town_hall_l07_v01.png': require('../assets/factions/humans/buildings/town_hall_l07_v01.png'),
-  'town_hall_l08_v01.png': require('../assets/factions/humans/buildings/town_hall_l08_v01.png'),
-  'town_hall_l09_v01.png': require('../assets/factions/humans/buildings/town_hall_l09_v01.png'),
-  'town_hall_l10_v01.png': require('../assets/factions/humans/buildings/town_hall_l10_v01.png'),
+  'town_hall_l01_v02.png': require('../assets/factions/humans/buildings/town_hall_l01_v02.png'),
+  'town_hall_l02_v02.png': require('../assets/factions/humans/buildings/town_hall_l02_v02.png'),
+  'town_hall_l03_v02.png': require('../assets/factions/humans/buildings/town_hall_l03_v02.png'),
+  'town_hall_l04_fx_schwebe0_v02.png': require('../assets/factions/humans/buildings/town_hall_l04_fx_schwebe0_v02.png'),
+  'town_hall_l04_fx_schwebe1_v02.png': require('../assets/factions/humans/buildings/town_hall_l04_fx_schwebe1_v02.png'),
+  'town_hall_l04_fx_schwebe2_v02.png': require('../assets/factions/humans/buildings/town_hall_l04_fx_schwebe2_v02.png'),
+  'town_hall_l04_fx_spitzkristall_v02.png': require('../assets/factions/humans/buildings/town_hall_l04_fx_spitzkristall_v02.png'),
+  'town_hall_l04_v02.png': require('../assets/factions/humans/buildings/town_hall_l04_v02.png'),
+  'town_hall_l05_v02.png': require('../assets/factions/humans/buildings/town_hall_l05_v02.png'),
+  'town_hall_l06_fx_insel_l_v02.png': require('../assets/factions/humans/buildings/town_hall_l06_fx_insel_l_v02.png'),
+  'town_hall_l06_fx_insel_r_v02.png': require('../assets/factions/humans/buildings/town_hall_l06_fx_insel_r_v02.png'),
+  'town_hall_l06_fx_schwebeturm_v02.png': require('../assets/factions/humans/buildings/town_hall_l06_fx_schwebeturm_v02.png'),
+  'town_hall_l06_fx_wolke0_v02.png': require('../assets/factions/humans/buildings/town_hall_l06_fx_wolke0_v02.png'),
+  'town_hall_l06_fx_wolke1_v02.png': require('../assets/factions/humans/buildings/town_hall_l06_fx_wolke1_v02.png'),
+  'town_hall_l06_fx_wolke_h_v02.png': require('../assets/factions/humans/buildings/town_hall_l06_fx_wolke_h_v02.png'),
+  'town_hall_l06_v02.png': require('../assets/factions/humans/buildings/town_hall_l06_v02.png'),
+  'town_hall_l07_fx_gewitter0_v02.png': require('../assets/factions/humans/buildings/town_hall_l07_fx_gewitter0_v02.png'),
+  'town_hall_l07_fx_gewitter1_v02.png': require('../assets/factions/humans/buildings/town_hall_l07_fx_gewitter1_v02.png'),
+  'town_hall_l07_v02.png': require('../assets/factions/humans/buildings/town_hall_l07_v02.png'),
+  'town_hall_l08_fx_sonne_strahlen_v02.png': require('../assets/factions/humans/buildings/town_hall_l08_fx_sonne_strahlen_v02.png'),
+  'town_hall_l08_v02.png': require('../assets/factions/humans/buildings/town_hall_l08_v02.png'),
+  'town_hall_l09_fx_mond_v02.png': require('../assets/factions/humans/buildings/town_hall_l09_fx_mond_v02.png'),
+  'town_hall_l09_fx_planet_v02.png': require('../assets/factions/humans/buildings/town_hall_l09_fx_planet_v02.png'),
+  'town_hall_l09_v02.png': require('../assets/factions/humans/buildings/town_hall_l09_v02.png'),
+  'town_hall_l10_fx_fluegel-1_v02.png': require('../assets/factions/humans/buildings/town_hall_l10_fx_fluegel-1_v02.png'),
+  'town_hall_l10_fx_fluegel1_v02.png': require('../assets/factions/humans/buildings/town_hall_l10_fx_fluegel1_v02.png'),
+  'town_hall_l10_fx_schein_back_v02.png': require('../assets/factions/humans/buildings/town_hall_l10_fx_schein_back_v02.png'),
+  'town_hall_l10_fx_schein_front_v02.png': require('../assets/factions/humans/buildings/town_hall_l10_fx_schein_front_v02.png'),
+  'town_hall_l10_v02.png': require('../assets/factions/humans/buildings/town_hall_l10_v02.png'),
 };
 
 interface LevelEntry {
@@ -104,7 +135,23 @@ interface LevelEntry {
   anchor: [number, number];
   displayWidth: number;
   contentBox: ContentBox;
+  effects: EffectsEntry | null;
 }
+
+/** Effekte ohne Bilder (die Ebenen-Bilder werden erst beim Laden ergänzt). */
+interface EffectsEntry {
+  layers: (Omit<EffectLayer, 'image'> & { file: string })[];
+  glows: BuildingEffects['glows'];
+  smoke: Vec2[];
+  lightning?: BuildingEffects['lightning'];
+}
+
+/**
+ * Alle Level-Master stammen aus derselben Blender-Kamera (Leinwand 484 Weltpixel
+ * breit, Grundriss ±2 Felder). Der Auswahlring folgt dem Grundriss, nicht dem
+ * Zuschnitt des Bildes — sonst schrumpft er mit jedem engeren Zuschnitt.
+ */
+const LEVEL_RING_RADIUS = 484 * 0.26;
 
 /** Ein geladenes Level-Sprite: Bild + seine eigene Platzierung. */
 export interface LevelBuildingSprite {
@@ -113,8 +160,63 @@ export interface LevelBuildingSprite {
   anchor: [number, number];
   /** Anzeigebreite in Weltpixeln bei Zoom 1 — ersetzt buildingDisplayWidth × Typ-Faktor. */
   displayWidth: number;
-  /** Opake Bildfläche [l, t, r, b] in 0..1 (Kamera-Klemmung, Culling). */
+  /** Opake Bildfläche [l, t, r, b] in 0..1 (Kamera-Klemmung, Culling), inkl. bewegter Ebenen. */
   contentBox: ContentBox;
+  /** Radius des Auswahlrings in Weltpixeln. */
+  ringRadius: number;
+  /** Bewegte Ebenen, Blitz, Rauch, Lampenschein (null = keine). */
+  effects: BuildingEffects | null;
+}
+
+const isVec2 = (v: unknown): v is Vec2 =>
+  Array.isArray(v) && v.length === 2 && typeof v[0] === 'number' && typeof v[1] === 'number';
+
+/**
+ * Effekt-Block prüfen. null = keine Effekte; undefined = kaputt (dann fällt der
+ * ganze Level-Eintrag weg, statt ein Gebäude ohne seine Ebenen zu zeigen).
+ */
+function parseEffects(fx: ManifestEffects | undefined): EffectsEntry | null | undefined {
+  if (!fx) return null;
+  const layers: EffectsEntry['layers'] = [];
+  for (const l of fx.layers ?? []) {
+    const box = l.box;
+    if (LEVEL_SOURCES[l.file] === undefined || !Array.isArray(box) || box.length !== 4) return undefined;
+    if (l.pivot !== undefined && !isVec2(l.pivot)) return undefined;
+    if (l.move !== undefined && !isVec2(l.move)) return undefined;
+    layers.push({
+      file: l.file,
+      box: [box[0]!, box[1]!, box[2]!, box[3]!],
+      z: l.z === 'back' ? 'back' : 'front',
+      move: l.move as Vec2 | undefined,
+      period: l.period,
+      phase: l.phase,
+      spin: l.spin,
+      swing: l.swing,
+      pivot: l.pivot as Vec2 | undefined,
+    });
+  }
+  const glows: BuildingEffects['glows'] = [];
+  for (const g of fx.glows ?? []) {
+    if (!isVec2(g.at) || typeof g.r !== 'number' || typeof g.color !== 'string') return undefined;
+    glows.push({ at: g.at, r: g.r, color: g.color });
+  }
+  const smoke: Vec2[] = [];
+  for (const p of fx.smoke ?? []) {
+    if (!isVec2(p)) return undefined;
+    smoke.push(p);
+  }
+  let lightning: BuildingEffects['lightning'];
+  if (fx.lightning) {
+    const lt = fx.lightning;
+    if (typeof lt.every !== 'number' || typeof lt.color !== 'string') return undefined;
+    const bolts: NonNullable<BuildingEffects['lightning']>['bolts'] = [];
+    for (const b of lt.bolts ?? []) {
+      if (!isVec2(b.a) || !isVec2(b.b) || typeof b.layer !== 'number' || !layers[b.layer]) return undefined;
+      bolts.push({ a: b.a, b: b.b, layer: b.layer });
+    }
+    lightning = { every: lt.every, color: lt.color, bolts };
+  }
+  return { layers, glows, smoke, lightning };
 }
 
 /** Manifest einmal lesen; Einträge ohne passende require()-Zeile fallen weg (→ Fallback). */
@@ -131,11 +233,14 @@ const LEVEL_TABLE: Map<string, Map<number, LevelEntry>> = (() => {
         !Array.isArray(cb) || cb.length !== 4 ||
         typeof e.display_width !== 'number'
       ) continue;
+      const effects = parseEffects(e.effects);
+      if (effects === undefined) continue;
       byLevel.set(Number(lv), {
         file: e.file,
         anchor: [a[0]!, a[1]!],
         displayWidth: e.display_width,
         contentBox: [cb[0]!, cb[1]!, cb[2]!, cb[3]!],
+        effects,
       });
     }
     if (byLevel.size > 0) out.set(type, byLevel);
@@ -145,37 +250,70 @@ const LEVEL_TABLE: Map<string, Map<number, LevelEntry>> = (() => {
 
 /** Bereits dekodierte Level-Bilder (pro Datei einmal, nur die tatsächlich gebrauchten). */
 const levelImageCache = new Map<string, SkImage>();
+/** Fertige Sprites je Level-Eintrag → dasselbe Objekt bei jedem Wiedersehen (React.memo). */
+const levelSpriteCache = new Map<LevelEntry, LevelBuildingSprite>();
 const imgFactory = Skia.Image.MakeImageFromEncoded.bind(Skia.Image);
 
-function toSprite(entry: LevelEntry, image: SkImage): LevelBuildingSprite {
-  return { image, anchor: entry.anchor, displayWidth: entry.displayWidth, contentBox: entry.contentBox };
+function filesOf(entry: LevelEntry): string[] {
+  return [entry.file, ...(entry.effects?.layers.map((l) => l.file) ?? [])];
+}
+
+/** Sprite bauen, sobald ALLE Bilder des Levels dekodiert sind (sonst null). */
+function spriteFromCache(entry: LevelEntry): LevelBuildingSprite | null {
+  const done = levelSpriteCache.get(entry);
+  if (done) return done;
+  const image = levelImageCache.get(entry.file);
+  if (!image) return null;
+  let effects: BuildingEffects | null = null;
+  if (entry.effects) {
+    const layers: EffectLayer[] = [];
+    for (const { file, ...rest } of entry.effects.layers) {
+      const img = levelImageCache.get(file);
+      if (!img) return null;
+      layers.push({ ...rest, image: img });
+    }
+    effects = { layers, glows: entry.effects.glows, smoke: entry.effects.smoke, lightning: entry.effects.lightning };
+  }
+  const sprite: LevelBuildingSprite = {
+    image,
+    anchor: entry.anchor,
+    displayWidth: entry.displayWidth,
+    contentBox: entry.contentBox,
+    ringRadius: LEVEL_RING_RADIUS,
+    effects,
+  };
+  levelSpriteCache.set(entry, sprite);
+  return sprite;
 }
 
 /**
- * Sprite eines Gebäudes für GENAU ein Level. Lädt nur dieses eine Bild.
- * Liefert null, solange es dafür keinen Manifest-Eintrag gibt (→ der Aufrufer
- * nimmt das alte Einzelbild als Fallback). Beim Levelwechsel bleibt das alte
- * Bild MIT seiner alten Platzierung stehen, bis das neue dekodiert ist — so
- * springt beim Upgrade nichts, auch wenn sich Größe oder Anker unterscheiden.
+ * Sprite eines Gebäudes für GENAU ein Level. Lädt nur die Bilder dieses Levels
+ * (Grundbild + seine Effekt-Ebenen). Liefert null, solange es dafür keinen
+ * Manifest-Eintrag gibt (→ der Aufrufer nimmt das alte Einzelbild als Fallback).
+ * Beim Levelwechsel bleibt das alte Bild MIT seiner alten Platzierung stehen, bis
+ * ALLE neuen Bilder dekodiert sind — so springt beim Upgrade nichts, und es
+ * erscheint nie ein Grundbild ohne seine Wolken/Ebenen.
  */
 export function useBuildingLevelSprite(type: string, level: number | undefined): LevelBuildingSprite | null {
   const entry = level === undefined ? undefined : LEVEL_TABLE.get(type)?.get(level);
-  const [loaded, setLoaded] = useState<LevelBuildingSprite | null>(() => {
-    const hit = entry ? levelImageCache.get(entry.file) : undefined;
-    return entry && hit ? toSprite(entry, hit) : null;
-  });
+  const [loaded, setLoaded] = useState<LevelBuildingSprite | null>(() => (entry ? spriteFromCache(entry) : null));
   useEffect(() => {
     if (!entry) return;
-    const hit = levelImageCache.get(entry.file);
+    const hit = spriteFromCache(entry);
     if (hit) {
-      setLoaded((cur) => (cur?.image === hit ? cur : toSprite(entry, hit)));
+      setLoaded(hit);
       return;
     }
     let alive = true;
-    loadData<SkImage>(LEVEL_SOURCES[entry.file], imgFactory).then((img) => {
-      if (!img) return;
-      levelImageCache.set(entry.file, img);
-      if (alive) setLoaded(toSprite(entry, img));
+    Promise.all(
+      filesOf(entry).map(async (file) => {
+        if (levelImageCache.has(file)) return;
+        const img = await loadData<SkImage>(LEVEL_SOURCES[file], imgFactory);
+        if (img) levelImageCache.set(file, img);
+      }),
+    ).then(() => {
+      const sprite = spriteFromCache(entry);
+      if (alive && sprite) setLoaded(sprite);
     });
     return () => {
       alive = false;

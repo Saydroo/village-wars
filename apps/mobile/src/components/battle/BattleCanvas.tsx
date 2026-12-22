@@ -126,6 +126,8 @@ const BattleBuildingNode = React.memo(function BattleBuildingNode({
   image,
   imageAnchor,
   imageDisplayWidth,
+  imageEffects,
+  imageRingRadius,
   alive,
   ratio,
 }: {
@@ -140,6 +142,8 @@ const BattleBuildingNode = React.memo(function BattleBuildingNode({
   image: React.ComponentProps<typeof BuildingSprite>['image'];
   imageAnchor: React.ComponentProps<typeof BuildingSprite>['imageAnchor'];
   imageDisplayWidth?: number;
+  imageEffects?: React.ComponentProps<typeof BuildingSprite>['imageEffects'];
+  imageRingRadius?: number;
   alive: boolean;
   ratio: number;
 }): React.ReactElement {
@@ -160,6 +164,8 @@ const BattleBuildingNode = React.memo(function BattleBuildingNode({
         image={image}
         imageAnchor={imageAnchor}
         imageDisplayWidth={imageDisplayWidth}
+        imageEffects={imageEffects}
+        imageRingRadius={imageRingRadius}
       />
       {alive && ratio < 1 ? (
         <Group>
@@ -583,6 +589,8 @@ export function BattleCanvas({
         image={lvSprite?.image ?? buildingSprites[b.building_type]?.image ?? null}
         imageAnchor={lvSprite?.anchor ?? buildingSprites[b.building_type]?.anchor}
         imageDisplayWidth={lvSprite?.displayWidth}
+        imageEffects={lvSprite?.effects}
+        imageRingRadius={lvSprite?.ringRadius}
         alive={alive}
         ratio={ratio}
       />

@@ -15,6 +15,19 @@ Metall, Umrisslinien als Inverted Hull im dunklen Ton der eigenen Farbe.
 
 Hoehenbudget HMAX je Stufe (Nutzer 2026-12-22: ab Stufe 5 waren die Rathaeuser
 der Vorlage viel zu gross, man sah die Karte nicht mehr) -> per Assert geprueft.
+
+v02 (Nutzer 2026-12-22: "viel detaillierter", Wolken/Blitze animiert):
+- Details: Dachziegel als einzelne Zungen, Gratkappen, Mauerwerk aus Quadern,
+  Pflaster, Buesche/Blumen, Holzstapel, Fensterkaesten, Fensterboegen mit
+  Schlussstein, Stuerze, Tuerbretter mit Beschlaegen, Wandlampen.
+- Effekt-Ebenen: was in `with fx_layer(...)` entsteht, wird separat gerendert
+  (eigenes Bild, die App bewegt es). Das Grundbild enthaelt diese Teile nicht.
+  Je Stufe entsteht zusaetzlich <name>.json mit Ebenen, Bewegung und Blitzpunkten
+  fuer town_hall_export.py (Zuschnitt + App-Bilder). Blitze, Kaminrauch und
+  Lampenschein zeichnet die App selbst (apps/mobile/src/rendering/buildingEffects.tsx)
+  an den Punkten aus dieser JSON.
+- Master in 2560 px rendern (App bekommt 1280 px Leinwand, zugeschnitten):
+  bisher wurde das 512er-Bild auf dem Geraet ca. 2,4-fach hochskaliert.
 """
 import bpy, bmesh, math, sys, os, random
 from mathutils import Vector, Matrix, Euler
@@ -38,8 +51,58 @@ HMAX = {L: round(4.0 + (L - 1) * 0.42, 2) for L in range(1, 11)}
 HALF = 2.0            # Grundriss +-2 Kacheln
 R_SCR = Vector((-1, 1, 0)).normalized()   # Bild-rechts als Weltrichtung
 TO_CAM = Vector((1, 1, 0)).normalized()   # waagrecht zur Kamera
+CAMD = Vector((math.cos(math.radians(EL)) / math.sqrt(2), math.cos(math.radians(EL)) / math.sqrt(2),
+               math.sin(math.radians(EL))))   # Blickrichtung zur Kamera (mit Hoehe)
 OLW = 0.034           # Konturbreite grosse Teile (Kacheln) ~1,5 px bei Zoom 1
 OLW_S = 0.020         # kleine Teile
+TILE_W = 0.2          # Breite einer Dachziegel-Zunge (Kacheln)
+TILE_ROW = 0.27       # Ziel-Laenge einer Ziegelreihe entlang der Dachschraege
+
+# ---------------------------------------------------------------- Register je Stufe
+CUR_LAYER = [None]    # aktuelle Effekt-Ebene (neue Objekte bekommen ob["layer"])
+FX = []               # Effekt-Ebenen: dict(name, z, motion)
+POINTS = {}           # benannte Weltpunkte (Blitz-Start/-Ziel) -> im JSON als Bildkoordinaten
+LIGHTNING = {}        # Blitz-Beschreibung der Stufe (Weltpunkte), leer = keine Blitze
+WALLS = []            # Mauerwerk auf Flaechen: (face, plane, u0, u1, z0, z1, seed, style, key)
+RINGS = []            # Mauerwerk auf Rundtuermen: (c, r, z0, z1, seed, style, key)
+OPEN = []             # Oeffnungen (Fenster, Tueren ...): (face, plane, u0, u1, z0, z1)
+FOOT = []             # belegte Grundflaechen (x0, x1, y0, y1) -> dort kein Pflaster
+GLOWS = []            # Leuchtpunkte (Laternen, Kristalle): dict(at=Weltpunkt, r, color) -> Flackern in der App
+SMOKE = []            # Rauchquellen (Kaminoberkante) als Weltpunkte
+
+
+def reset_registers():
+    for reg in (FX, WALLS, RINGS, OPEN, FOOT, GLOWS, SMOKE):
+        reg.clear()
+    POINTS.clear(); LIGHTNING.clear()
+    CUR_LAYER[0] = None
+
+
+class fx_layer:
+    """Alles im with-Block wird eine eigene Effekt-Ebene (eigenes Bild, die App bewegt es).
+    z: 'front' = vor dem Gebaeude, 'back' = hinter dem Gebaeude (das Grundbild verdeckt sie),
+       'front_cut' = vor dem Gebaeude, aber von davor liegenden Teilen ausgeschnitten.
+    motion: fuer die App, Amplituden in Weltpixeln bei Zoom 1, Zeiten in Sekunden;
+       pivot als Weltpunkt (wird ins Bild projiziert)."""
+
+    def __init__(self, name, z="front", **motion):
+        self.name = name
+        FX.append(dict(name=name, z=z, motion=motion))
+
+    def __enter__(self):
+        CUR_LAYER[0] = self.name
+        return self
+
+    def __exit__(self, *a):
+        CUR_LAYER[0] = None
+
+
+class _nolayer:
+    def __enter__(self):
+        return self
+
+    def __exit__(self, *a):
+        pass
 
 
 def must(cond, msg):
@@ -86,11 +149,105 @@ BASE_PAL = {
 PAL = dict(BASE_PAL)
 _MATS = {}
 
+# Oberflaechen-Muster (Material "farbe:muster"), in Kacheln. Linien sind weicher als
+# die Umrisslinie (Faktor statt 22 %), damit die Silhouette fuehrend bleibt.
+PATTERNS = {
+    "ziegel":   dict(kind="tile",  w=0.19, h=0.15, lw=0.020, var=0.035),
+    "mauer":    dict(kind="block", w=0.40, h=0.19, lw=0.020, var=0.06),
+    "mauer_k":  dict(kind="block", w=0.30, h=0.16, lw=0.018, var=0.06),
+    "quader":   dict(kind="block", w=0.60, h=0.30, lw=0.015, var=0.035),
+    "pflaster": dict(kind="block", w=0.17, h=0.13, lw=0.024, var=0.10),
+    "planken":  dict(kind="plank", w=0.105, lw=0.018, var=0.07),
+}
+WALL_PAT = {"stone": "mauer", "stone_d": "mauer", "marble": "quader"}
+TOWER_PAT = {"stone": "mauer_k", "stone_d": "mauer_k", "marble": "quader"}
+
+
+def wallmat(key, table=None):
+    """Wandmaterial mit passendem Mauerwerk (falls es fuer die Farbe eines gibt)."""
+    p = (table or WALL_PAT).get(key)
+    return f"{key}:{p}" if p else key
+
+
+def _pattern_factor(nt, spec):
+    """Helligkeitsfaktor des Musters (1 = Flaeche, < 1 = Fuge/Linie), aus der UV in Kacheln."""
+    N, Lk = nt.nodes, nt.links
+
+    def M(op, a, b=None):
+        n = N.new("ShaderNodeMath"); n.operation = op
+        for i, x in enumerate((a, b)):
+            if x is None:
+                continue
+            if isinstance(x, (int, float)):
+                n.inputs[i].default_value = float(x)
+            else:
+                Lk.new(x, n.inputs[i])
+        return n.outputs[0]
+
+    def noise(a, b, var):
+        cm = N.new("ShaderNodeCombineXYZ"); Lk.new(a, cm.inputs[0])
+        if isinstance(b, (int, float)):
+            cm.inputs[1].default_value = float(b)
+        else:
+            Lk.new(b, cm.inputs[1])
+        wn = N.new("ShaderNodeTexWhiteNoise"); wn.noise_dimensions = '3D'
+        Lk.new(cm.outputs[0], wn.inputs["Vector"])
+        return M('ADD', 1.0 - var, M('MULTIPLY', wn.outputs["Value"], 2 * var))
+
+    def mixf(sel, a, b):            # sel ? b : a  (sel 0/1)
+        return M('ADD', a, M('MULTIPLY', sel, M('SUBTRACT', b, a)))
+
+    uvn = N.new("ShaderNodeUVMap")
+    sep = N.new("ShaderNodeSeparateXYZ"); Lk.new(uvn.outputs["UV"], sep.inputs[0])
+    lw = spec["lw"]
+    u = M('DIVIDE', sep.outputs[0], spec["w"])
+    if spec["kind"] == "plank":
+        pid = M('FLOOR', u); ul = M('FRACT', u)
+        line = M('LESS_THAN', ul, lw / spec["w"])
+        return mixf(line, noise(pid, 0.0, spec["var"]), 0.64)
+    v = M('DIVIDE', sep.outputs[1], spec["h"])
+    r = M('FLOOR', v); vl = M('FRACT', v)
+    lu, lv = lw / spec["w"], lw / spec["h"]
+    if spec["kind"] == "block":
+        uu = M('ADD', u, M('FRACT', M('MULTIPLY', r, 0.618)))
+        bid = M('FLOOR', uu); ul = M('FRACT', uu)
+        mortar = M('MAXIMUM', M('LESS_THAN', ul, lu), M('LESS_THAN', vl, lv))
+        hil = M('GREATER_THAN', vl, 0.87)                       # Lichtkante oben am Stein
+        body = M('MULTIPLY', noise(bid, r, spec["var"]), M('ADD', 1.0, M('MULTIPLY', hil, 0.06)))
+        return mixf(mortar, body, 0.68)
+    # Dachziegel (Zungen mit runder Unterkante, Reihen versetzt)
+    C = 0.42
+    par = M('MODULO', r, 2.0)
+
+    def vb_of(parity):
+        ul_ = M('FRACT', M('ADD', u, M('MULTIPLY', parity, 0.5)))
+        x = M('SUBTRACT', M('MULTIPLY', ul_, 2.0), 1.0)
+        rt = M('SQRT', M('MAXIMUM', M('SUBTRACT', 1.0, M('MULTIPLY', x, x)), 0.0))
+        return ul_, M('MULTIPLY', M('SUBTRACT', 1.0, rt), C)
+    ul, vb = vb_of(par)
+    below = M('LESS_THAN', vl, vb)                       # gehoert zur Reihe darunter
+    par_o = M('ABSOLUTE', M('SUBTRACT', par, below))
+    ul_o = M('FRACT', M('ADD', u, M('MULTIPLY', par_o, 0.5)))
+    r_o = M('SUBTRACT', r, below)
+    d = M('SUBTRACT', vl, vb)
+    curve = M('MULTIPLY', M('GREATER_THAN', d, -1e-4), M('LESS_THAN', d, lv))
+    edge = M('MAXIMUM', M('LESS_THAN', ul_o, lu * 0.5), M('GREATER_THAN', ul_o, 1.0 - lu * 0.5))
+    line = M('MAXIMUM', curve, M('MULTIPLY', M('SUBTRACT', 1.0, below), edge))
+    hil = M('MULTIPLY', M('GREATER_THAN', d, lv), M('LESS_THAN', d, lv + 0.17))
+    _, vb_up = vb_of(M('SUBTRACT', 1.0, par))
+    sh_lo = M('MULTIPLY', below, M('GREATER_THAN', d, -0.15))
+    sh_hi = M('MULTIPLY', M('SUBTRACT', 1.0, below), M('GREATER_THAN', vl, M('ADD', vb_up, 0.85)))
+    shade = M('MAXIMUM', sh_lo, sh_hi)
+    tone = noise(M('FLOOR', M('ADD', u, M('MULTIPLY', par_o, 0.5))), r_o, spec["var"])
+    body = M('MULTIPLY', tone, M('SUBTRACT', M('ADD', 1.0, M('MULTIPLY', hil, 0.09)), M('MULTIPLY', shade, 0.10)))
+    return mixf(line, body, 0.60)
+
 
 def mat(key):
     if key in _MATS:
         return _MATS[key]
-    hexcol, tint, hi, glow = PAL[key]
+    ckey, _, pat = key.partition(":")
+    hexcol, tint, hi, glow = PAL[ckey]
     base = lin(hexcol)
     m = bpy.data.materials.new(key); m.use_nodes = True
     nt = m.node_tree; N = nt.nodes; Lk = nt.links; N.clear()
@@ -132,16 +289,72 @@ def mat(key):
         Lk.new(hf.outputs[0], mix3.inputs["Factor"]); Lk.new(col, mix3.inputs["A"])
         mix3.inputs["B"].default_value = (*hc, 1)
         col = mix3.outputs["Result"]
+    if pat:
+        sc_ = N.new("ShaderNodeVectorMath"); sc_.operation = 'SCALE'
+        Lk.new(col, sc_.inputs[0]); Lk.new(_pattern_factor(nt, PATTERNS[pat]), sc_.inputs["Scale"])
+        col = sc_.outputs[0]
+        m["pattern"] = pat
     Lk.new(col, em.inputs["Color"])
     _MATS[key] = m
     return m
 
 
 # ---------------------------------------------------------------- Bauteile
-def mk(name, bm, m, olw=None, smooth=True, sharp=35.0, shadow=True, fx=False):
+def _uv_apply(bm, mode):
+    """UV in Kacheln fuer die Oberflaechen-Muster.
+    ('planar', z0)                  senkrechte Flaechen: u entlang der Wand, v = Hoehe ueber z0
+    ('cyl', cx, cy, R, z0)          Rundturm: u = Bogenlaenge, v = Hoehe ueber z0
+    ('slope', z0, z1, RH, cyl)      Dachflaechen: v entlang der Schraege ab Traufe z0, je Flaeche
+                                    auf ganze Ziegelreihen gestreckt; cyl = (cx, cy, R) oder None
+    Waagrechte Flaechen bekommen immer (x, y)."""
+    lay = bm.loops.layers.uv.new("UVMap")
+    bm.normal_update()
+    Z = Vector((0, 0, 1))
+    kind = mode[0]
+
+    def angles(f, cx, cy):
+        ok = [l for l in f.loops if math.hypot(l.vert.co.x - cx, l.vert.co.y - cy) > 1e-4]
+        a = {l: math.atan2(l.vert.co.y - cy, l.vert.co.x - cx) for l in ok}
+        if a and max(a.values()) - min(a.values()) > math.pi:
+            a = {l: (x + 2 * math.pi if x < 0 else x) for l, x in a.items()}
+        mean = sum(a.values()) / max(1, len(a))
+        return [a.get(l, mean) for l in f.loops]
+
+    for f in bm.faces:
+        n = f.normal
+        flat_lim = 0.985 if kind == "slope" else 0.7
+        if abs(n.z) > flat_lim:
+            for l in f.loops:
+                l[lay].uv = (l.vert.co.x, l.vert.co.y)
+            continue
+        if kind == "planar":
+            t = Z.cross(n).normalized()
+            for l in f.loops:
+                p = l.vert.co; l[lay].uv = (p.dot(t), p.z - mode[1])
+        elif kind == "cyl":
+            _, cx, cy, R, z0 = mode
+            for l, a in zip(f.loops, angles(f, cx, cy)):
+                l[lay].uv = (a * R, l.vert.co.z - z0)
+        else:
+            _, z0, z1, RH, cyl_ = mode
+            e = Z.cross(n).normalized(); s = n.cross(e).normalized()
+            if s.z < 0:
+                s = -s
+            Lf = (z1 - z0) / max(s.z, 1e-3)
+            kv = max(1, round(Lf / RH)) * RH / max(Lf, 1e-4)
+            us = angles(f, cyl_[0], cyl_[1]) if cyl_ else None
+            for i, l in enumerate(f.loops):
+                p = l.vert.co
+                u = us[i] * cyl_[2] if cyl_ else p.dot(e)
+                l[lay].uv = (u, (p.z - z0) / max(s.z, 1e-3) * kv)
+
+
+def mk(name, bm, m, olw=None, smooth=True, sharp=35.0, shadow=True, fx=False, uv=None):
     bmesh.ops.remove_doubles(bm, verts=bm.verts, dist=1e-5)
     bmesh.ops.dissolve_degenerate(bm, dist=1e-5, edges=bm.edges[:])
     bmesh.ops.recalc_face_normals(bm, faces=bm.faces[:])
+    if isinstance(m, str) and ":" in m:
+        _uv_apply(bm, uv or ("planar", 0.0))
     me = bpy.data.meshes.new(name); bm.to_mesh(me); bm.free()
     me.materials.append(mat(m) if isinstance(m, str) else m)
     if smooth:
@@ -154,6 +367,10 @@ def mk(name, bm, m, olw=None, smooth=True, sharp=35.0, shadow=True, fx=False):
     if fx:
         ob["fx"] = 1
     ob.visible_shadow = shadow
+    if CUR_LAYER[0]:                 # Effekt-Ebene: eigenes Bild, darf aus dem Grundriss ragen,
+        ob["layer"] = CUR_LAYER[0]   # wirft keinen Schatten (er wuerde sich nicht mitbewegen)
+        ob["fx"] = 1
+        ob.visible_shadow = False
     return ob
 
 
@@ -174,6 +391,8 @@ def box(name, c, s, m, bev=0.0, rz=0.0, rot=None, **kw):
         bmesh.ops.bevel(bm, geom=bm.verts[:] + bm.edges[:], offset=min(bev, min(s) * 0.3),
                         segments=1, affect='EDGES', profile=0.5)
     _xf(bm, c, rot, rz)
+    if isinstance(m, str) and ":" in m and "uv" not in kw:
+        kw["uv"] = ("planar", c[2] - s[2] / 2)
     return mk(name, bm, m, **kw)
 
 
@@ -202,6 +421,21 @@ def lathe(name, c, prof, m, n=24, rot=None, rz=0.0, a0=0.0, **kw):
     if len(rings[-1]) > 1:
         bm.faces.new(rings[-1])
     _xf(bm, c, rot, rz)
+    if isinstance(m, str) and ":" in m and "uv" not in kw:
+        kw["uv"] = ("cyl", c[0], c[1], max(p_[0] for p_ in prof), c[2])
+    return mk(name, bm, m, **kw)
+
+
+def rod(name, a, b, r, m, n=8, **kw):
+    """Stab von a nach b (z. B. Gratziegel)."""
+    a, b = Vector(a), Vector(b)
+    d = b - a
+    bm = bmesh.new()
+    bmesh.ops.create_cone(bm, cap_ends=True, segments=n, radius1=r, radius2=r, depth=d.length)
+    bmesh.ops.translate(bm, vec=Vector((0, 0, d.length / 2)), verts=bm.verts)
+    rq = Vector((0, 0, 1)).rotation_difference(d.normalized()).to_matrix()
+    bmesh.ops.rotate(bm, cent=Vector(), matrix=rq, verts=bm.verts)
+    bmesh.ops.translate(bm, vec=a, verts=bm.verts)
     return mk(name, bm, m, **kw)
 
 
@@ -219,7 +453,8 @@ def sphere(name, c, r, m, sx=1.0, sy=1.0, sz=1.0, seg=20, **kw):
     return mk(name, bm, m, **kw)
 
 
-def torus(name, c, R, r, m, n=48, k=10, rot=(0, 0, 0), **kw):
+def torus(name, c, R, r, m, n=48, k=10, rot=(0, 0, 0), part=None, **kw):
+    """Ring; part = 'front'/'back' baut nur die zur Kamera bzw. von ihr weg liegende Haelfte."""
     bm = bmesh.new(); g = []
     for i in range(n):
         a = 2 * math.pi * i / n; ring = []
@@ -228,9 +463,24 @@ def torus(name, c, R, r, m, n=48, k=10, rot=(0, 0, 0), **kw):
             ring.append(bm.verts.new(((R + r * math.cos(b)) * math.cos(a),
                                       (R + r * math.cos(b)) * math.sin(a), r * math.sin(b))))
         g.append(ring)
+    use = [True] * n
+    if part:
+        rm = Euler([math.radians(x) for x in rot]).to_matrix()
+        for i in range(n):
+            a = 2 * math.pi * (i + 0.5) / n
+            front = (rm @ Vector((math.cos(a), math.sin(a), 0))).dot(CAMD) > 0
+            use[i] = front if part == "front" else not front
     for i in range(n):
+        if not use[i]:
+            continue
         for j in range(k):
             bm.faces.new((g[i][j], g[(i + 1) % n][j], g[(i + 1) % n][(j + 1) % k], g[i][(j + 1) % k]))
+        if part and not use[(i - 1) % n]:
+            bm.faces.new(list(reversed(g[i])))
+        if part and not use[(i + 1) % n]:
+            bm.faces.new(g[(i + 1) % n])
+    for v in [v for v in bm.verts if not v.link_faces]:
+        bm.verts.remove(v)
     _xf(bm, c, rot)
     return mk(name, bm, m, **kw)
 
@@ -278,10 +528,42 @@ def circle(cu, cz, r, n=24):
     return [(cu + r * math.cos(2 * math.pi * i / n), cz + r * math.sin(2 * math.pi * i / n)) for i in range(n)]
 
 
+def arch_ring(name, face, plane, u, zc, r0, r1, m, n=7, key=None, d=0.075):
+    """Bogensteine um eine Rundbogen-Oeffnung; das mittlere Stueck ist der Schlussstein."""
+    gap = 1.6
+    for k in range(n):
+        a0, a1 = 180.0 * k / n + gap, 180.0 * (k + 1) / n - gap
+        ro = r1 + (0.045 if k == n // 2 else 0.0)
+        pts = arc(u, zc, ro, a0, a1, 4) + arc(u, zc, r0, a1, a0, 4)
+        fprism(f"{name}{k}", face, plane, pts, d + (0.015 if k == n // 2 else 0.0),
+               (key or m) if k == n // 2 else m, olw=OLW_S, shadow=False)
+
+
+def flowerbox(name, face, plane, u, z, w, seed=0, cols=("flower", "white")):
+    box(name, fp(face, plane, u, z, 0.09), fs(face, w, 0.1, 0.14), "wood_d", bev=0.015, olw=OLW_S)
+    rnd = random.Random(seed)
+    k = max(3, int(w / 0.09))
+    for i in range(k):
+        uu = u - w / 2 + w * (i + 0.5) / k
+        sphere(f"{name}_b{i}", fp(face, plane, uu, z + 0.08, 0.13), 0.05, "leaf", seg=8, olw=None, shadow=False)
+        if i % 2 == 0:
+            sphere(f"{name}_f{i}", fp(face, plane, uu + rnd.uniform(-0.02, 0.02), z + 0.12, 0.16), 0.032,
+                   cols[(i // 2) % len(cols)], seg=8, olw=None, shadow=False)
+
+
 def window(face, plane, u, z, w, h, frame="wood_d", glass="glass", arch=False, cross=True,
-           sill=None, shutters=None, name="win"):
-    """Fenster auf einer Wand: Rahmen, leuchtendes Glas, Sprossenkreuz, optional Bogen."""
+           sill=None, shutters=None, name="win", vous=None, key=None, lintel=None, box_=False):
+    """Fenster auf einer Wand: Rahmen, leuchtendes Glas, Sprossenkreuz, optional Bogen.
+    vous = Bogensteine (Rundbogen) mit Schlussstein key, lintel = Sturz (Rechteck), box_ = Blumenkasten."""
+    OPEN.append((face, plane, u - w / 2 - 0.1, u + w / 2 + 0.1, z - h / 2 - 0.1, z + h / 2 + 0.15))
     f = max(0.06, w * 0.16)
+    if arch and vous:
+        arch_ring(name + "_bogen", face, plane, u, z + h / 2 - w / 2, w / 2 + f, w / 2 + f + 0.075, vous, key=key)
+    if not arch and lintel:
+        box(name + "_sturz", fp(face, plane, u, z + h / 2 + f + 0.045, 0.04), fs(face, w + 2 * f + 0.1, 0.09, 0.08),
+            lintel, bev=0.012, olw=OLW_S)
+    if not arch and not sill and box_:
+        flowerbox(name + "_kasten", face, plane, u, z - h / 2 - f - 0.05, w + 2 * f, seed=len(OPEN))
     if arch:
         r = w / 2
         fprism(name + "_rahmen", face, plane, [(u - w / 2 - f, z - h / 2 - f), (u + w / 2 + f, z - h / 2 - f)]
@@ -297,25 +579,55 @@ def window(face, plane, u, z, w, h, frame="wood_d", glass="glass", arch=False, c
             fs(face, 0.045, h - (w / 2 if arch else 0) + (w / 2 if arch else 0), 0.10), frame, olw=None, shadow=False)
         box(name + "_sh", fp(face, plane, u, z - (0.0 if not arch else w * 0.15), 0.05),
             fs(face, w, 0.045, 0.10), frame, olw=None, shadow=False)
+    if arch and not cross and w >= 0.22:
+        box(name + "_sprosse", fp(face, plane, u, z - w * 0.15, 0.05), fs(face, 0.04, h - w / 2, 0.10), frame,
+            olw=None, shadow=False)
+        box(name + "_kaempfer", fp(face, plane, u, z + h / 2 - w / 2, 0.05), fs(face, w, 0.04, 0.10), frame,
+            olw=None, shadow=False)
     if sill:
         box(name + "_bank", fp(face, plane, u, z - h / 2 - f - 0.03, 0.06), fs(face, w + 2 * f + 0.08, 0.07, 0.14),
             sill, olw=OLW_S)
+        if box_:
+            flowerbox(name + "_kasten", face, plane, u, z - h / 2 - f - 0.1, w + 2 * f, seed=len(OPEN))
     if shutters:
         for s in (-1, 1):
             box(name + "_laden", fp(face, plane, u + s * (w / 2 + f + 0.11), z, 0.04),
                 fs(face, 0.2, h + 0.06, 0.05), shutters, olw=OLW_S)
 
 
-def door(face, plane, u, z0, w, h, wood="wood_d", frame="stone_d", band="iron", name="tuer"):
+def wall_lamp(name, face, plane, u, z, glass="glass", metal="iron"):
+    """Wandlaterne: Halter, leuchtender Kasten, Dach. Leuchtpunkt fuer das Flackern in der App."""
+    box(name + "_halter", fp(face, plane, u, z + 0.1, 0.07), fs(face, 0.04, 0.04, 0.14), metal, olw=OLW_S)
+    box(name + "_glas", fp(face, plane, u, z, 0.15), fs(face, 0.11, 0.15, 0.11), glass, olw=OLW_S, shadow=False)
+    box(name + "_boden", fp(face, plane, u, z - 0.085, 0.15), fs(face, 0.14, 0.03, 0.14), metal, olw=None)
+    c = Vector(fp(face, plane, u, z + 0.1, 0.15))
+    lathe(name + "_dach", c, [(0.1, 0.0), (0.0, 0.08)], metal, n=4, a0=math.pi / 4, smooth=False, olw=OLW_S)
+    GLOWS.append(dict(at=Vector(fp(face, plane, u, z, 0.2)), r=0.2, color=PAL[glass][0]))
+
+
+def door(face, plane, u, z0, w, h, wood="wood_d", frame="stone_d", band="iron", name="tuer", vous=None,
+         key=None, lamps=None, studs=None, lamp_sides=(-1, 1)):
+    """Rundbogentuer mit Plankenblatt; vous = Bogensteine, lamps = Wandlaternen (Glasfarbe), studs = Nieten."""
+    OPEN.append((face, plane, u - w / 2 - 0.5, u + w / 2 + 0.5, z0 - 0.1, z0 + h + 0.3))
     r = w / 2
     zc = z0 + h - r
     fprism(name + "_rahmen", face, plane, [(u - r - 0.1, z0), (u + r + 0.1, z0)] + arc(u, zc, r + 0.1, 0, 180),
            0.07, frame, olw=OLW)
-    fprism(name + "_blatt", face, plane, [(u - r, z0), (u + r, z0)] + arc(u, zc, r, 0, 180), 0.09, wood, olw=OLW_S)
+    if vous:
+        arch_ring(name + "_bogen", face, plane, u, zc, r + 0.1, r + 0.21, vous, n=9, key=key, d=0.085)
+    fprism(name + "_blatt", face, plane, [(u - r, z0), (u + r, z0)] + arc(u, zc, r, 0, 180), 0.09, f"{wood}:planken",
+           olw=OLW_S)
     for k in (0.3, 0.7):
         box(name + "_band", fp(face, plane, u, z0 + h * k * 0.8, 0.10), fs(face, w * 0.92, 0.05, 0.04), band,
             shadow=False)
+        if studs:
+            for j in range(4):
+                sphere(f"{name}_niet{k}{j}", fp(face, plane, u - w * 0.36 + w * 0.24 * j, z0 + h * k * 0.8, 0.125),
+                       0.022, studs, seg=8, olw=None, shadow=False)
     sphere(name + "_knauf", fp(face, plane, u + r * 0.45, z0 + h * 0.45, 0.12), 0.04, "gold", seg=10, shadow=False)
+    if lamps:
+        for sgn in lamp_sides:
+            wall_lamp(f"{name}_lampe{sgn}", face, plane, u + sgn * (r + 0.36), z0 + h * 0.72, glass=lamps)
 
 
 def beam(face, plane, a, b, w, m, d=0.05, name="balken"):
@@ -350,11 +662,13 @@ def _band(name, c, s0, s1, z0, h, lip, band, i):
     mk(name + "_kante", bm, band, olw=OLW_S, shadow=False)
 
 
-def hip_roof(name, c, lx, ly, h, m, ridge=0.45, over=0.22, rows=3, lip=0.05, band="roof_l", cap=None, **kw):
-    """Walmdach in Schindelreihen. c = (x, y, z Traufe). ridge = Firstanteil der laengeren Seite."""
+def hip_roof(name, c, lx, ly, h, m, ridge=0.45, over=0.22, rows=3, lip=0.05, band=None, cap="roof_l", **kw):
+    """Walmdach in Reihen mit Ziegelmuster. c = (x, y, z Traufe). ridge = Firstanteil der laengeren Seite.
+    cap = Material der Gratziegel (sichtbare Grate) und des Firsts."""
     bx, by = lx + 2 * over, ly + 2 * over
     long_x = bx >= by
     fl = (bx if long_x else by) * ridge
+    RH = PATTERNS["ziegel"]["h"]
 
     def size(t):
         if long_x:
@@ -364,10 +678,15 @@ def hip_roof(name, c, lx, ly, h, m, ridge=0.45, over=0.22, rows=3, lip=0.05, ban
         t0, t1 = i / rows, (i + 1) / rows
         s0, s1 = size(t0), size(t1)
         e = 2 * lip * (i > 0)
+        z0, z1 = c[2] + h * t0, c[2] + h * t1
         bm = bmesh.new()
-        rect_frustum(bm, c[:2], (s0[0] + e, s0[1] + e), s1, c[2] + h * t0, c[2] + h * t1)
-        mk(f"{name}{i}", bm, m, **kw)
-        _band(f"{name}{i}", c, s0, s1, c[2] + h * t0, h / rows, lip, band, i)
+        rect_frustum(bm, c[:2], (s0[0] + e, s0[1] + e), s1, z0, z1)
+        mk(f"{name}{i}", bm, f"{m}:ziegel", uv=("slope", z0, z1, RH, None), **kw)
+        _band(f"{name}{i}", c, s0, s1, z0, h / rows, lip, band, i)
+        if cap:
+            for sx, sy in ((1, 1), (1, -1), (-1, 1)):
+                rod(f"{name}{i}_grat{sx}{sy}", (c[0] + sx * (s0[0] + e) / 2, c[1] + sy * (s0[1] + e) / 2, z0 + 0.01),
+                    (c[0] + sx * s1[0] / 2, c[1] + sy * s1[1] / 2, z1), 0.038, cap, olw=OLW_S, shadow=False)
     if cap:
         L = fl if fl > 0.05 else 0.0
         if L > 0:
@@ -375,11 +694,13 @@ def hip_roof(name, c, lx, ly, h, m, ridge=0.45, over=0.22, rows=3, lip=0.05, ban
                 cap, bev=0.02, olw=OLW_S)
 
 
-def gable_roof(name, c, lx, ly, h, m, axis='y', over=0.22, rows=3, lip=0.05, band="roof_l", cap=None,
-               gable=None, **kw):
-    """Satteldach (First entlang axis) in Reihen. c = (x, y, z Traufe).
-    gable = Material der sichtbaren Giebelwand am +axis-Ende; Rueckgabe: Ebene dieses Giebels."""
+def gable_roof(name, c, lx, ly, h, m, axis='y', over=0.22, rows=3, lip=0.05, band=None, cap=None,
+               gable=None, verge=None, **kw):
+    """Satteldach (First entlang axis) in Reihen mit Ziegelmuster. c = (x, y, z Traufe).
+    gable = Material der sichtbaren Giebelwand am +axis-Ende; verge = Ortgangbretter dort.
+    Rueckgabe: Ebene dieses Giebels."""
     bx, by = lx + 2 * over, ly + 2 * over
+    RH = PATTERNS["ziegel"]["h"]
     for i in range(rows):
         t0, t1 = i / rows, (i + 1) / rows
         e = 2 * lip * (i > 0)
@@ -389,9 +710,10 @@ def gable_roof(name, c, lx, ly, h, m, axis='y', over=0.22, rows=3, lip=0.05, ban
         else:
             s0, s1 = (bx, by * (1 - t0)), (bx, by * (1 - t1))
             sb0 = (bx, s0[1] + e)
+        z0, z1 = c[2] + h * t0, c[2] + h * t1
         bm = bmesh.new()
-        rect_frustum(bm, c[:2], sb0, s1, c[2] + h * t0, c[2] + h * t1)
-        mk(f"{name}{i}", bm, m, **kw)
+        rect_frustum(bm, c[:2], sb0, s1, z0, z1)
+        mk(f"{name}{i}", bm, f"{m}:ziegel", uv=("slope", z0, z1, RH, None), **kw)
         if band:
             t = min(1.0, 0.07 / max(h / rows, 1e-3))
             if axis == 'y':
@@ -399,33 +721,48 @@ def gable_roof(name, c, lx, ly, h, m, axis='y', over=0.22, rows=3, lip=0.05, ban
             else:
                 b0, b1 = (bx + 0.02, s0[1] + e + 0.03), (bx + 0.02, s0[1] + (s1[1] - s0[1]) * t + e * 0.6 + 0.02)
             bm = bmesh.new()
-            rect_frustum(bm, c[:2], b0, b1, c[2] + h * t0, c[2] + h * t0 + 0.07)
+            rect_frustum(bm, c[:2], b0, b1, z0, z0 + 0.07)
             mk(f"{name}{i}_kante", bm, band, olw=OLW_S, shadow=False)
     if cap:
         box(name + "_first", (c[0], c[1], c[2] + h), (0.1, by + 0.06, 0.1) if axis == 'y' else (bx + 0.06, 0.1, 0.1),
             cap, bev=0.02, olw=OLW_S)
     face = 'y' if axis == 'y' else 'x'
     plane = (c[1] + by / 2 if axis == 'y' else c[0] + bx / 2) + 0.012
+    u, half = (c[0], lx / 2) if axis == 'y' else (c[1], ly / 2)
     if gable:
-        u, half = (c[0], lx / 2) if axis == 'y' else (c[1], ly / 2)
         fprism(name + "_giebel", face, plane, [(u - half, c[2]), (u + half, c[2]), (u, c[2] + h - 0.17)], 0.02,
                gable, olw=None)
+    if verge:
+        hb = (bx if axis == 'y' else by) / 2
+        for sgn in (-1, 1):
+            rod(f"{name}_ortgang{sgn}", fp(face, plane + 0.03, u + sgn * hb, c[2] - 0.02),
+                fp(face, plane + 0.03, u, c[2] + h + 0.02), 0.045, verge, n=6, olw=OLW_S, shadow=False)
     return plane
 
 
-def cone_roof(name, c, r, h, m, rows=3, lip=0.045, n=24, a0=0.0, band="roof_l", tip=None, **kw):
-    """Kegeldach in Reihen, c = Mitte unten (Traufe); tip = Material der Spitze."""
+def cone_roof(name, c, r, h, m, rows=3, lip=0.045, n=24, a0=0.0, band=None, tip=None, cap="roof_l", **kw):
+    """Kegeldach (n > 6) bzw. Pyramide (n = 4) in Reihen mit Ziegelmuster, c = Mitte unten (Traufe);
+    tip = Material der Spitze, cap = Gratziegel der Pyramide."""
+    RH = PATTERNS["ziegel"]["h"]
     for i in range(rows):
         t0, t1 = i / rows, (i + 1) / rows
         r0 = r * (1 - t0) + (lip if i > 0 else 0.0)
         r1 = r * (1 - t1)
         prof = [(r0, h * t0), (r1, h * t1)] if r1 > 1e-4 else [(r0, h * t0), (0.0, h)]
-        lathe(f"{name}{i}", c, prof, m, n=n, a0=a0, **kw)
-        if band and i < rows:
+        z0, z1 = c[2] + h * t0, c[2] + h * t1
+        cyl_ = (c[0], c[1], (r0 + r1) / 2) if n > 6 else None
+        lathe(f"{name}{i}", c, prof, f"{m}:ziegel", n=n, a0=a0, uv=("slope", z0, z1, RH, cyl_), **kw)
+        if band:
             rb = r0 + 0.025
             dt = min(1.0, 0.07 / max(h, 1e-3))
             lathe(f"{name}{i}_kante", c, [(rb, h * t0), (rb - r * dt, h * t0 + 0.07)], band, n=n, a0=a0,
                   olw=OLW_S, shadow=False)
+        if n == 4 and cap:
+            for ang in (45.0, -45.0, 135.0):
+                a_ = math.radians(ang) - math.pi / 4 + a0
+                d = Vector((math.cos(a_), math.sin(a_), 0))
+                rod(f"{name}{i}_grat{int(ang)}", Vector(c) + d * r0 + Vector((0, 0, h * t0 + 0.01)),
+                    Vector(c) + d * max(r1, 0.0) + Vector((0, 0, h * t1)), 0.036, cap, olw=OLW_S, shadow=False)
     if tip:
         lathe(name + "_spitze", (c[0], c[1], c[2] + h * 0.86), [(r * 0.17, 0.0), (0.0, h * 0.26)], tip, n=n,
               a0=a0, olw=OLW_S)
@@ -484,15 +821,63 @@ def crystal(name, c, r, h1, h2, m="crystal", tilt=(0, 0, 0), **kw):
                  rot=tilt, olw=OLW_S, **kw)
 
 
-def cloud(name, c, s, m="cloud", seed=1, puffs=5):
+def cloud(name, c, s, m="cloud", seed=1, puffs=7, flat=0.16):
+    """Anime-Kumuluswolke: dichte Reihe grosser Bausche, darauf zwei, drei hohe Kuppen,
+    dahinter ein Fuellbausch; flach abgeschnittene Unterseite. Gibt den Weltpunkt der
+    Unterseite (Mitte) zurueck."""
     rnd = random.Random(seed)
-    pts = [(0, 0, 0, 1.0)]
-    for k in range(puffs - 1):
+    pts = []
+    for k in range(puffs):
         a = (k / (puffs - 1) - 0.5) * 2.0
-        pts.append((a * 0.9, rnd.uniform(-0.25, 0.25), rnd.uniform(-0.15, 0.2), rnd.uniform(0.55, 0.8)))
+        pts.append((a * 0.95, rnd.uniform(-0.1, 0.1), rnd.uniform(-0.02, 0.04),
+                    (0.29 + 0.11 * (1 - abs(a))) * rnd.uniform(0.92, 1.08)))
+    for du, dz, r in ((-0.38, 0.26, 0.34), (0.12, 0.36, 0.42), (0.52, 0.22, 0.3)):
+        pts.append((du + rnd.uniform(-0.06, 0.06), rnd.uniform(-0.06, 0.06), dz, r * rnd.uniform(0.92, 1.08)))
+    pts.append((rnd.uniform(-0.15, 0.15), -0.3, 0.12, 0.44))
     for i, (du, dv, dz, rr) in enumerate(pts):
         p = Vector(c) + R_SCR * (du * s) + TO_CAM * (dv * s) + Vector((0, 0, dz * s))
-        sphere(f"{name}{i}", p, 0.42 * s * rr, m, sz=0.78, seg=18, olw=OLW_S, fx=True)
+        sphere(f"{name}{i}", p, rr * s, m, sz=0.86, seg=22, olw=OLW_S, fx=True, shadow=False)
+    zb = c[2] - flat * s
+    if flat:
+        for i in range(len(pts)):
+            _cut_below(bpy.data.objects[f"{name}{i}"], zb)
+    return Vector((c[0], c[1], zb))
+
+
+def _cut_below(ob, z):
+    """Schneidet ein Netz waagrecht bei z ab (alles darunter weg) und schliesst die Schnittflaeche."""
+    bm = bmesh.new(); bm.from_mesh(ob.data)
+    geom = bm.verts[:] + bm.edges[:] + bm.faces[:]
+    res = bmesh.ops.bisect_plane(bm, geom=geom, dist=1e-5, plane_co=(0, 0, z), plane_no=(0, 0, 1), clear_inner=True)
+    edges = [e for e in res["geom_cut"] if isinstance(e, bmesh.types.BMEdge)]
+    if edges:
+        bmesh.ops.holes_fill(bm, edges=edges, sides=0)
+    bm.to_mesh(ob.data); bm.free()
+
+
+def bush(name, c, s=1.0, seed=0, flowers=None):
+    """Busch aus Kugeln (Cel-Schatten), optional mit Blueten zur Kamera hin."""
+    FOOT.append((c[0] - 0.2 * s, c[0] + 0.2 * s, c[1] - 0.2 * s, c[1] + 0.2 * s))
+    rnd = random.Random(seed)
+    pts = [(0, 0, 0.0, 1.0)] + [(rnd.uniform(-0.7, 0.7), rnd.uniform(-0.7, 0.7), rnd.uniform(-0.15, 0.2),
+                                 rnd.uniform(0.62, 0.82)) for _ in range(3)]
+    for i, (dx, dy, dz, rr) in enumerate(pts):
+        sphere(f"{name}{i}", (c[0] + dx * 0.15 * s, c[1] + dy * 0.15 * s, c[2] + 0.12 * s + dz * 0.1 * s),
+               0.16 * s * rr, "leaf", sz=0.85, seg=14, olw=OLW_S)
+    if flowers:
+        for k in range(5):
+            a = math.radians(45 + rnd.uniform(-75, 75))
+            sphere(f"{name}_bl{k}", (c[0] + math.cos(a) * 0.13 * s, c[1] + math.sin(a) * 0.13 * s,
+                                     c[2] + (0.2 + rnd.uniform(-0.04, 0.05)) * s),
+                   0.034 * s, flowers, seg=8, olw=None, shadow=False)
+
+
+def woodpile(name, c, rz=0.0):
+    """Holzstapel aus liegenden Stammstuecken."""
+    for i, (du, dz) in enumerate(((-0.11, 0.0), (0.0, 0.0), (0.11, 0.0), (-0.055, 0.095), (0.055, 0.095), (0.0, 0.19))):
+        d = Vector((math.cos(math.radians(rz)), math.sin(math.radians(rz)), 0))
+        q = Vector(c) + Vector((-d.y, d.x, 0)) * du + Vector((0, 0, 0.055 + dz))
+        rod(f"{name}{i}", q - d * 0.2, q + d * 0.2, 0.052, "wood", n=10, olw=OLW_S)
 
 
 def barrel(name, c, r=0.17, h=0.36):
@@ -504,6 +889,7 @@ def barrel(name, c, r=0.17, h=0.36):
 def lantern(name, c, h=0.75, glass="glass"):
     cyl(name + "_pfahl", c, 0.035, h, "iron", n=8, olw=OLW_S)
     box(name + "_kopf", (c[0], c[1], c[2] + h + 0.08), (0.14, 0.14, 0.16), glass, olw=OLW_S, shadow=False)
+    GLOWS.append(dict(at=Vector((c[0], c[1], c[2] + h + 0.08)), r=0.22, color=PAL[glass][0]))
     lathe(name + "_dach", (c[0], c[1], c[2] + h + 0.16), [(0.12, 0), (0.0, 0.1)], "iron", n=4, a0=math.pi / 4,
           smooth=False, olw=OLW_S)
 
@@ -576,6 +962,9 @@ def add_outlines():
         me.polygons.foreach_set("use_smooth", [False] * len(me.polygons))
         o2 = bpy.data.objects.new("OL_" + ob.name, me); o2.matrix_world = ob.matrix_world
         o2.visible_shadow = False
+        for k in ("layer", "fx"):
+            if k in ob:
+                o2[k] = ob[k]
         bpy.context.scene.collection.objects.link(o2)
 
 
@@ -595,18 +984,40 @@ def check_budget(L):
     must(rmax <= HALF, f"L{L} ragt aus dem Grundriss: {rmax:.2f}")
 
 
-def render(L, path):
+def _alpha(path):
+    import numpy as np
+    img = bpy.data.images.load(path)
+    w, h = img.size
+    px = np.empty(w * h * 4, dtype=np.float32); img.pixels.foreach_get(px)
+    bpy.data.images.remove(img)
+    return px.reshape(h, w, 4)[::-1, :, 3]
+
+
+def render(L, path, layer=None):
+    """Rendert nur das Grundbild (layer=None) bzw. nur eine Effekt-Ebene."""
     sc = bpy.context.scene
+    for ob in sc.objects:
+        if ob.type == 'MESH':
+            ob.hide_render = ob.get("layer") != layer
     sc.render.filepath = path
     bpy.ops.render.render(write_still=True)
-    img = bpy.data.images.load(path)
     import numpy as np
-    a = np.array(img.pixels[:], dtype=np.float32).reshape(RES, RES, 4)[::-1, :, 3]
+    a = _alpha(path)
     ys, xs = np.where(a > 0.08)
+    must(len(xs) > 0, f"L{L} {layer or 'Grundbild'}: leer")
     top, bot, lft, rgt = ys.min() / RES, ys.max() / RES, xs.min() / RES, xs.max() / RES
-    print(f"BBOX L{L}: x {lft:.3f}..{rgt:.3f}  y {top:.3f}..{bot:.3f}  "
-          f"Hoehe bei Zoom 1: {(0.7768 + 64 / 484 - top) * 484:.0f} px ueber Vorderkante bis Spitze")
-    must(top > 0.01 and lft > 0.01 and rgt < 0.99 and bot < 0.99, f"L{L} beruehrt den Bildrand")
+    if layer is None:
+        print(f"BBOX L{L}: x {lft:.3f}..{rgt:.3f}  y {top:.3f}..{bot:.3f}  "
+              f"Hoehe bei Zoom 1: {(0.7768 + 64 / 484 - top) * 484:.0f} px ueber Vorderkante bis Spitze")
+    must(top > 0.01 and lft > 0.01 and rgt < 0.99 and bot < 0.99, f"L{L} {layer or ''} beruehrt den Bildrand")
+
+
+def proj(p):
+    """Weltpunkt -> Bildkoordinaten (0..1, y nach unten) der vollen Leinwand."""
+    from bpy_extras.object_utils import world_to_camera_view
+    sc = bpy.context.scene
+    q = world_to_camera_view(sc, sc.camera, Vector(p))
+    return [round(q.x, 5), round(1.0 - q.y, 5)]
 
 
 # ---------------------------------------------------------------- Stufen
@@ -616,10 +1027,10 @@ def plinth(s=3.4, h=0.22, top="pave", side="stone_d", curb="stone", trim=None, s
     z = 0.0
     for t in range(tiers):
         ss = s - t * shrink
-        box(f"sockel{t}", (0, 0, z + h / 2), (ss, ss, h), side, bev=0.04)
+        box(f"sockel{t}", (0, 0, z + h / 2), (ss, ss, h), wallmat(side), bev=0.04)
         box(f"sockel{t}_rand", (0, 0, z + h - 0.02), (ss - 0.06, ss - 0.06, 0.05), curb)
         if t == tiers - 1:
-            box(f"sockel{t}_platz", (0, 0, z + h + 0.0), (ss - 0.36, ss - 0.36, 0.05), top, olw=OLW_S)
+            box(f"sockel{t}_platz", (0, 0, z + h + 0.0), (ss - 0.36, ss - 0.36, 0.05), f"{top}:pflaster", olw=OLW_S)
         if trim:
             box(f"sockel{t}_borte", (0, 0, z + h * 0.5), (ss + 0.03, ss + 0.03, 0.07), trim, olw=OLW_S)
         z += h
@@ -645,9 +1056,10 @@ def plinth(s=3.4, h=0.22, top="pave", side="stone_d", curb="stone", trim=None, s
 def hall(name, x0, x1, y0, y1, z0, h, wall, base="stone_d", base_h=0.22, trim=None, bev=0.03):
     """Hauptbau; gibt die Wandoberkante zurueck."""
     cx, cy = (x0 + x1) / 2, (y0 + y1) / 2
+    FOOT.append((x0 - 0.05, x1 + 0.05, y0 - 0.05, y1 + 0.05))
     if base:
-        box(name + "_fuss", (cx, cy, z0 + base_h / 2), (x1 - x0 + 0.1, y1 - y0 + 0.1, base_h), base, bev=0.04)
-    box(name, (cx, cy, z0 + h / 2), (x1 - x0, y1 - y0, h), wall, bev=bev)
+        box(name + "_fuss", (cx, cy, z0 + base_h / 2), (x1 - x0 + 0.1, y1 - y0 + 0.1, base_h), wallmat(base), bev=0.04)
+    box(name, (cx, cy, z0 + h / 2), (x1 - x0, y1 - y0, h), wallmat(wall), bev=bev)
     if trim:
         box(name + "_sims", (cx, cy, z0 + h - 0.05), (x1 - x0 + 0.1, y1 - y0 + 0.1, 0.1), trim, bev=0.02, olw=OLW_S)
     return z0 + h
@@ -665,9 +1077,10 @@ def quoins(x, y, z0, z1, m="stone", w=0.16, name="eck"):
 
 
 def rd_tower(name, c, r, z0, h, wall, roof="roof", roof_h=0.9, over=0.1, rows=3, crenel=None, band=None,
-             win=None, tip="gold", roof_m=None, n=20):
+             win=None, tip="gold", roof_m=None, n=20, vous=None):
     """Runder Turm; gibt die Oberkante (Traufe) zurueck."""
-    cyl(name, (c[0], c[1], z0), r, h, wall, n=n)
+    FOOT.append((c[0] - r, c[0] + r, c[1] - r, c[1] + r))
+    cyl(name, (c[0], c[1], z0), r, h, wallmat(wall, TOWER_PAT), n=max(n, 24))
     if band:
         cyl(name + "_band", (c[0], c[1], z0 + h - 0.12), r + 0.04, 0.1, band, n=n, olw=OLW_S)
     if win:
@@ -677,7 +1090,7 @@ def rd_tower(name, c, r, z0, h, wall, roof="roof", roof_h=0.9, over=0.1, rows=3,
             u = c[1] if face == 'x' else c[0]
             plane = (c[0] if face == 'x' else c[1]) + r - 0.03
             window(face, plane, u, z0 + h * 0.62, r * 0.42, r * 0.7, frame="stone_d", glass=win, arch=True,
-                   cross=False, name=f"{name}_f{int(a)}")
+                   cross=False, name=f"{name}_f{int(a)}", vous=vous)
     top = z0 + h
     if crenel:
         crenels_round(name + "_zinne", c, r + 0.04, top, crenel, n=max(6, int(r * 14)))
@@ -689,7 +1102,8 @@ def rd_tower(name, c, r, z0, h, wall, roof="roof", roof_h=0.9, over=0.1, rows=3,
 
 def sq_tower(name, c, s, z0, h, wall, roof="roof", roof_h=1.0, over=0.14, rows=3, crenel=None, trim=None,
              tip="gold", pyramid=True):
-    box(name, (c[0], c[1], z0 + h / 2), (s, s, h), wall, bev=0.03)
+    FOOT.append((c[0] - s / 2, c[0] + s / 2, c[1] - s / 2, c[1] + s / 2))
+    box(name, (c[0], c[1], z0 + h / 2), (s, s, h), wallmat(wall, TOWER_PAT), bev=0.03)
     if trim:
         box(name + "_sims", (c[0], c[1], z0 + h - 0.05), (s + 0.1, s + 0.1, 0.1), trim, bev=0.02, olw=OLW_S)
     top = z0 + h
@@ -735,9 +1149,10 @@ def star_pts(r_out, r_in, k=4, rot=90.0):
     return pts
 
 
-def sun_disc(name, c, R, m_disc="gold", m_ray="sun"):
-    cam_prism(name + "_strahlen", Vector(c) - TO_CAM * 0.05, star_pts(R * 1.55, R * 1.05, k=12, rot=90),
-              0.04, m_ray, olw=OLW_S, fx=True, shadow=False)
+def sun_disc(name, c, R, m_disc="gold", m_ray="sun", spin=None):
+    with fx_layer(name + "_strahlen", "back", spin=spin, pivot=Vector(c)) if spin else _nolayer():
+        cam_prism(name + "_strahlen", Vector(c) - TO_CAM * 0.05, star_pts(R * 1.55, R * 1.05, k=12, rot=90),
+                  0.04, m_ray, olw=OLW_S, fx=True, shadow=False)
     cam_prism(name + "_scheibe", c, circle(0, 0, R, 32), 0.06, m_disc, olw=OLW_S, fx=True, shadow=False)
     cam_prism(name + "_kern", Vector(c) + TO_CAM * 0.04, circle(0, 0, R * 0.7, 32), 0.05, m_ray, olw=None,
               fx=True, shadow=False)
@@ -755,14 +1170,6 @@ def crescent(name, c, R, m="moon"):
     inner = [(cx_ + ri * math.cos(t), ri * math.sin(t)) for t in
              [b0 + (b1 - b0) * i / 24 for i in range(1, 24)]]
     cam_prism(name, c, outer + inner, 0.12, m, olw=OLW, fx=True)
-
-
-def bolt(name, c, s=1.0, flip=1, m="glass_m"):
-    pts = [(0.00, 0.0), (0.22, 0.42), (0.08, 0.44), (0.30, 0.95), (0.02, 0.50), (0.16, 0.48), (-0.06, 0.0)]
-    pts = [(flip * u * s, -v * s) for u, v in pts]
-    if flip < 0:
-        pts = pts[::-1]
-    cam_prism(name, c, pts, 0.05, m, olw=OLW_S, fx=True, shadow=False)
 
 
 def island(name, c, r=0.42, depth=0.55):
@@ -790,26 +1197,10 @@ def banner_wall(face, plane, u, z_top, w=0.34, h=0.7, m="flag", trim="gold", nam
            olw=None)
 
 
-def bricks(face, plane, u0, u1, z0, z1, seed=1, n=10, m="brick", avoid=()):
-    """Einzelne Mauersteine als Akzent (Anime-Burg), nicht flaechig."""
-    rnd = random.Random(seed)
-    if "brick" not in PAL:
-        hx = PAL["stone"][0].lstrip("#")
-        c = [max(0, int(int(hx[i:i + 2], 16) * 0.86)) for i in (0, 2, 4)]
-        PAL["brick"] = ("#%02X%02X%02X" % tuple(c), PAL["stone"][1], 0, False)
-    placed = []
-    tries = 0
-    while len(placed) < n and tries < n * 30:
-        tries += 1
-        w, h = rnd.choice((0.26, 0.3, 0.2)), 0.12
-        u = rnd.uniform(u0 + w / 2, u1 - w / 2); z = rnd.uniform(z0 + h / 2, z1 - h / 2)
-        if any(abs(u - pu) < (w + pw) / 2 + 0.05 and abs(z - pz) < 0.2 for pu, pz, pw in placed):
-            continue
-        if any(a[0] - 0.05 < u < a[1] + 0.05 and a[2] - 0.05 < z < a[3] + 0.05 for a in avoid):
-            continue
-        placed.append((u, z, w))
-        box(f"stein{face}{seed}_{len(placed)}", fp(face, plane, u, z, 0.0), fs(face, w, h, 0.05), m, bev=0.012,
-            olw=None, shadow=False)
+def garden(P, spots):
+    """Buesche an freien Stellen des Platzes: (x, y, Groesse, Bluetenfarbe oder None)."""
+    for i, (x, y, s_, fl) in enumerate(spots):
+        bush(f"busch{i}", (x, y, P), s_, seed=100 + i, flowers=fl)
 
 
 def level_1():
@@ -818,7 +1209,8 @@ def level_1():
     x0, x1, y0, y1 = -1.05, 1.0, -1.3, 1.22
     cx, cy = (x0 + x1) / 2, (y0 + y1) / 2
     zf = P + 0.24
-    box("fuss", (cx, cy, P + 0.12), (x1 - x0 + 0.1, y1 - y0 + 0.1, 0.24), "stone_d", bev=0.04)
+    FOOT.append((x0, x1, y0, y1))
+    box("fuss", (cx, cy, P + 0.12), (x1 - x0 + 0.1, y1 - y0 + 0.1, 0.24), wallmat("stone_d"), bev=0.04)
     zt = zf + 1.32
     box("haus", (cx, cy, (zf + zt) / 2), (x1 - x0, y1 - y0, zt - zf), "plaster", bev=0.03)
     for (px, py) in ((x1, y1), (x1, y0), (x0, y1)):
@@ -828,11 +1220,9 @@ def level_1():
     box("mitte_y", fp('y', y1, cx, zf + 0.62, 0.02), fs('y', x1 - x0, 0.10, 0.06), "wood_d", olw=OLW_S)
     beam('y', y1 + 0.02, (x0 + 0.1, zf + 0.66), (cx - 0.32, zt - 0.1), 0.09, "wood_d")
     beam('y', y1 + 0.02, (x1 - 0.1, zf + 0.66), (cx + 0.32, zt - 0.1), 0.09, "wood_d")
-    door('x', x1, cy, zf - 0.02, 0.58, 0.92, wood="wood", frame="wood_d")
+    door('x', x1, cy, zf - 0.02, 0.58, 0.92, wood="wood", frame="wood_d", studs="iron")
     for u in (y0 + 0.44, y1 - 0.44):
-        window('x', x1, u, zf + 0.68, 0.36, 0.42, sill="wood", shutters="roof_l", name=f"fx{u:.1f}")
-        sphere(f"blume{u:.1f}", fp('x', x1, u, zf + 0.34, 0.15), 0.12, "leaf", sx=0.7, sy=1.6, sz=0.6, seg=12,
-               olw=OLW_S)
+        window('x', x1, u, zf + 0.68, 0.36, 0.42, sill="wood", shutters="roof_l", name=f"fx{u:.1f}", box_=True)
     window('y', y1, cx, zf + 0.32, 0.34, 0.30, name="fy")
     rh = 1.02
     gp = gable_roof("dach", (cx, cy, zt - 0.04), x1 - x0, y1 - y0, rh, "roof", axis='y', over=0.2, rows=3,
@@ -842,6 +1232,7 @@ def level_1():
     window('y', gp + 0.03, cx, zt + 0.3, 0.22, 0.22, name="giebelfenster")
     box("kamin", (cx - 0.45, cy - 0.6, zt + 0.5), (0.3, 0.3, 0.9), "stone_d", bev=0.03)
     box("kamin_top", (cx - 0.45, cy - 0.6, zt + 0.97), (0.38, 0.38, 0.08), "stone")
+    SMOKE.append(Vector((cx - 0.45, cy - 0.6, zt + 1.04)))
     tz0 = zt + rh - 0.3
     tb = 0.52
     tc = (cx, cy + 0.15)
@@ -858,6 +1249,8 @@ def level_1():
     barrel("fass", (1.25, 1.25, P))
     box("kiste", (1.35, 0.76, P + 0.16), (0.32, 0.32, 0.32), "wood", bev=0.03, rz=12)
     lantern("laterne", (1.3, -1.25, P))
+    woodpile("holz", (1.32, -0.8, P), rz=90)
+    garden(P, [(0.42, 1.37, 0.85, "flower"), (-1.28, 1.36, 0.8, None)])
 
 
 def level_2():
@@ -876,14 +1269,13 @@ def level_2():
         box("og_pf", fp('x', X1, u, (z1 + zt) / 2, 0.01), fs('x', 0.11, zt - z1, 0.05), "wood_d", olw=OLW_S)
     for u in (x0 + 0.05, cx, X1 - 0.06):
         box("og_pfy", fp('y', Y1, u, (z1 + zt) / 2, 0.01), fs('y', 0.11, zt - z1, 0.05), "wood_d", olw=OLW_S)
-    door('x', x1, cy - 0.05, P + 0.2, 0.6, 0.72, wood="wood", frame="stone_d")
-    bricks('x', x1, cy + 0.35, y1 - 0.1, P + 0.28, z1 - 0.1, seed=21, n=3, avoid=[(y1 - 0.6, y1 - 0.1, P + 0.3, P + 0.8)])
-    bricks('y', y1, x0 + 0.1, x1 - 0.1, P + 0.28, z1 - 0.1, seed=22, n=5, avoid=[(cx - 0.6, cx - 0.1, P + 0.3, P + 0.8)])
-    window('x', x1, y1 - 0.36, P + 0.55, 0.3, 0.32, frame="stone_d", sill="stone_d", name="eg1")
-    window('x', X1, cy - 0.05, z1 + 0.44, 0.34, 0.34, sill="wood", shutters="roof_l", name="og1")
+    door('x', x1, cy - 0.05, P + 0.2, 0.6, 0.72, wood="wood", frame="stone_d", vous="stone", key="stone_d",
+         studs="iron", lamps="glass", lamp_sides=(-1,))
+    window('x', x1, y1 - 0.36, P + 0.55, 0.3, 0.32, frame="stone_d", sill="stone_d", name="eg1", lintel="stone_d")
+    window('x', X1, cy - 0.05, z1 + 0.44, 0.34, 0.34, sill="wood", shutters="roof_l", name="og1", box_=True)
     window('x', X1, Y1 - 0.36, z1 + 0.44, 0.3, 0.34, sill="wood", name="og2")
-    window('y', y1, cx - 0.35, P + 0.55, 0.3, 0.32, frame="stone_d", name="egy")
-    window('y', Y1, cx + 0.05, z1 + 0.44, 0.34, 0.34, sill="wood", shutters="roof_l", name="ogy")
+    window('y', y1, cx - 0.35, P + 0.55, 0.3, 0.32, frame="stone_d", name="egy", lintel="stone_d")
+    window('y', Y1, cx + 0.05, z1 + 0.44, 0.34, 0.34, sill="wood", shutters="roof_l", name="ogy", box_=True)
     rh = 0.98
     gp = gable_roof("dach", (cx + 0.04, cy + 0.04, zt - 0.04), x1 - x0 + 0.08, y1 - y0 + 0.08, rh, "roof", axis='x',
                     over=0.2, rows=3, cap="wood_d", gable="plaster")
@@ -891,14 +1283,15 @@ def level_2():
     beam('x', gp + 0.02, (Y1 - 0.08, zt - 0.02), (cy + 0.04, zt + rh - 0.3), 0.08, "wood_d", name="giebel_b2")
     window('x', gp + 0.03, cy + 0.04, zt + 0.3, 0.26, 0.24, arch=True, name="giebelfenster")
     box("kamin", (x0 + 0.4, cy + 0.5, zt + 0.5), (0.28, 0.28, 0.9), "stone_d", bev=0.03)
+    box("kamin_top", (x0 + 0.4, cy + 0.5, zt + 0.96), (0.36, 0.36, 0.07), "stone")
+    SMOKE.append(Vector((x0 + 0.4, cy + 0.5, zt + 1.02)))
     # Uhrturm an der linken Bildecke (+X/-Y), frei sichtbar
     tc = (0.62, -1.2); ts = 0.74
     tt = sq_tower("uhrturm", tc, ts, P, 2.95, "stone", roof=None, trim="stone_d")
     quoins(tc[0] + ts / 2, tc[1] + ts / 2, P, tt - 0.12, "stone_d", name="t_eck")
     clock('x', tc[0] + ts / 2, tc[1], tt - 0.38, 0.27, name="uhr")
-    bricks('x', tc[0] + ts / 2, tc[1] - ts / 2 + 0.05, tc[1] + ts / 2 - 0.25, P + 0.3, tt - 0.8, seed=23, n=5,
-           avoid=[(tc[1] - 0.15, tc[1] + 0.15, P + 0.95, P + 1.45)])
-    window('x', tc[0] + ts / 2, tc[1], P + 1.2, 0.2, 0.36, frame="stone_d", arch=True, cross=False, name="tfx")
+    window('x', tc[0] + ts / 2, tc[1], P + 1.2, 0.2, 0.36, frame="stone_d", arch=True, cross=False, name="tfx",
+           vous="stone_d")
     fprism("t_schall", 'y', tc[1] + ts / 2, [(tc[0] - 0.12, tt - 0.6), (tc[0] + 0.12, tt - 0.6)]
            + arc(tc[0], tt - 0.36, 0.12, 0, 180), 0.02, "dark", olw=None)
     cone_roof("uhrturm_dach", (tc[0], tc[1], tt - 0.04), (ts / 2 + 0.13) * math.sqrt(2), 0.78, "roof", rows=2, n=4,
@@ -909,6 +1302,7 @@ def level_2():
     barrel("fass", (-0.2, 1.47, P))
     barrel("fass2", (0.2, 1.5, P), r=0.15, h=0.32)
     box("kiste", (-0.62, 1.5, P + 0.15), (0.3, 0.3, 0.3), "wood", bev=0.03, rz=-10)
+    garden(P, [(1.38, 0.98, 0.8, "flower"), (-1.32, 1.42, 0.75, None)])
 
 
 def level_3():
@@ -918,11 +1312,14 @@ def level_3():
     x0, x1, y0, y1 = -1.1, 1.0, -1.15, 1.1
     cx, cy = (x0 + x1) / 2, (y0 + y1) / 2
     zt = hall("halle", x0, x1, y0, y1, P, 1.4, "stone", base="stone_d", trim="steel")
-    door('x', x1, cy, P + 0.2, 0.64, 0.86, wood="wood_d", frame="steel", band="steel")
+    door('x', x1, cy, P + 0.2, 0.64, 0.86, wood="wood_d", frame="steel", band="steel", vous="stone_d", key="steel",
+         studs="steel")
     for u in (y0 + 0.4, y1 - 0.4):
-        window('x', x1, u, P + 0.78, 0.3, 0.52, frame="iron", arch=True, cross=False, name=f"hx{u:.1f}")
+        window('x', x1, u, P + 0.78, 0.3, 0.52, frame="iron", arch=True, cross=False, name=f"hx{u:.1f}",
+               vous="stone_d", key="steel")
     for u in (x0 + 0.5, x1 - 0.5):
-        window('y', y1, u, P + 0.78, 0.3, 0.52, frame="iron", arch=True, cross=False, name=f"hy{u:.1f}")
+        window('y', y1, u, P + 0.78, 0.3, 0.52, frame="iron", arch=True, cross=False, name=f"hy{u:.1f}",
+               vous="stone_d", key="steel")
     banner_wall('x', x1, cy - 0.62, zt - 0.2, name="ban1")
     banner_wall('x', x1, cy + 0.62, zt - 0.2, name="ban2")
     hip_roof("dach", (cx, cy, zt - 0.04), x1 - x0, y1 - y0, 0.72, "roof", ridge=0.5, over=0.16, rows=2)
@@ -940,9 +1337,7 @@ def level_3():
     for nm, (tx, ty) in (("rt1", (x1, y0)), ("rt2", (x0, y1))):
         rd_tower(nm, (tx, ty), 0.33, P, 1.85, "stone", roof="roof", roof_h=0.78, over=0.1, rows=2, band="steel",
                  tip="steel", win="glass")
-    bricks('x', x1, y0 + 0.1, y1 - 0.1, P + 0.3, zt - 0.2, seed=31, n=9,
-           avoid=[(cy - 0.45, cy + 0.45, P, P + 1.1)])
-    bricks('y', y1, x0 + 0.1, x1 - 0.1, P + 0.3, zt - 0.2, seed=32, n=7)
+    garden(P, [(1.42, 0.78, 0.75, "flower"), (1.42, -0.62, 0.7, None), (0.35, 1.45, 0.75, "white")])
 
 
 def level_4():
@@ -952,33 +1347,35 @@ def level_4():
     cx, cy = (x0 + x1) / 2, (y0 + y1) / 2
     zt = hall("halle", x0, x1, y0, y1, P, 1.18, "stone", base="stone_d", trim="stone_d")
     crenels_rect("zinne", (cx, cy), x1 - x0 + 0.08, y1 - y0 + 0.08, zt, "stone")
-    door('x', x1, cy, P + 0.2, 0.62, 0.8, wood="wood_d", frame="stone_d", band="iron")
+    door('x', x1, cy, P + 0.2, 0.62, 0.8, wood="wood_d", frame="stone_d", band="iron", vous="stone", key="crystal",
+         studs="iron")
     for u in (y0 + 0.38, y1 - 0.38):
         window('x', x1, u, P + 0.74, 0.28, 0.46, frame="stone_d", glass="glass_m", arch=True, cross=False,
-               name=f"hx{u:.1f}")
+               name=f"hx{u:.1f}", vous="stone", key="crystal")
     for u in (x0 + 0.45, x1 - 0.45):
         window('y', y1, u, P + 0.74, 0.28, 0.46, frame="stone_d", glass="glass_m", arch=True, cross=False,
-               name=f"hy{u:.1f}")
-    bricks('x', x1, y0 + 0.1, y1 - 0.1, P + 0.28, zt - 0.15, seed=41, n=8, avoid=[(cy - 0.42, cy + 0.42, P, P + 1.05)])
-    bricks('y', y1, x0 + 0.1, x1 - 0.1, P + 0.28, zt - 0.15, seed=42, n=7)
+               name=f"hy{u:.1f}", vous="stone", key="crystal")
     kc = (-0.3, -0.3)
     kt = rd_tower("bergfried", kc, 0.68, P, 2.5, "stone", roof=None, band="stone_d", win="glass_m")
     crenels_round("bf_zinne", kc, 0.74, kt, "stone", n=10)
     cone_roof("bf_dach", (kc[0], kc[1], kt + 0.12), 0.78, 1.15, "roof", rows=3, n=20)
-    crystal("spitzkristall", (kc[0], kc[1], kt + 1.25), 0.15, 0.12, HMAX[4] - (kt + 1.25) - 0.02, fx=True,
-            shadow=False)
+    with fx_layer("spitzkristall", "front", move=(0, -3), period=3.4, phase=0.0):
+        crystal("spitzkristall", (kc[0], kc[1], kt + 1.25), 0.15, 0.12, HMAX[4] - (kt + 1.25) - 0.08, fx=True,
+                shadow=False)
     torus("magiering", (kc[0], kc[1], kt + 0.58), 1.0, 0.045, "glass_m", rot=(14, -10, 0), olw=OLW_S, fx=True,
           shadow=False)
     for i, (du, dz, sc_) in enumerate(((-1.55, 3.1, 1.0), (1.5, 3.45, 0.85), (0.15, 4.15, 0.7))):
         p = Vector((kc[0], kc[1], 0)) + R_SCR * du
-        crystal(f"schwebe{i}", (p.x, p.y, dz), 0.13 * sc_, 0.22 * sc_, 0.36 * sc_, tilt=(0, 18 * (1 - 2 * (i % 2)), 0),
-                fx=True, shadow=False)
+        with fx_layer(f"schwebe{i}", "front", move=(0, -5), period=2.8 + 0.6 * i, phase=0.31 * i):
+            crystal(f"schwebe{i}", (p.x, p.y, dz), 0.13 * sc_, 0.22 * sc_, 0.36 * sc_,
+                    tilt=(0, 18 * (1 - 2 * (i % 2)), 0), fx=True, shadow=False)
     rd_tower("eckturm", (x1, y0), 0.3, P, 1.75, "stone", roof="roof", roof_h=0.72, rows=2, tip="glass_m",
              win="glass_m")
     rd_tower("eckturm2", (x0, y1), 0.3, P, 1.75, "stone", roof="roof", roof_h=0.72, rows=2, tip="glass_m",
              win="glass_m")
     flag("fahne1", (1.45, -1.45, P), 1.0, L=0.42, H=0.26, pole="iron")
     flag("fahne2", (-1.45, 1.45, P), 1.0, L=0.42, H=0.26, pole="iron")
+    garden(P, [(1.28, 0.78, 0.7, "flower"), (0.3, 1.28, 0.7, None)])
 
 
 def level_5():
@@ -987,10 +1384,13 @@ def level_5():
     P = plinth(s=3.44, h=0.22, tiers=2, trim="gold", side="stone_d")
     x0, x1, y0, y1 = -1.1, 1.1, -1.1, 1.1
     zt = hall("halle", x0, x1, y0, y1, P, 1.25, "stone", base="stone_d", trim="gold")
-    door('x', x1, 0.0, P + 0.2, 0.62, 0.86, wood="roof", frame="gold", band="gold")
+    door('x', x1, 0.0, P + 0.2, 0.62, 0.86, wood="roof", frame="gold", band="gold", vous="stone_d", key="gold",
+         studs="gold")
     for u in (-0.6, 0.6):
-        window('x', x1, u, P + 0.74, 0.26, 0.48, frame="gold", arch=True, cross=False, name=f"hx{u:.1f}")
-        window('y', y1, u, P + 0.74, 0.26, 0.48, frame="gold", arch=True, cross=False, name=f"hy{u:.1f}")
+        window('x', x1, u, P + 0.74, 0.26, 0.48, frame="gold", arch=True, cross=False, name=f"hx{u:.1f}",
+               vous="stone_d", key="gold")
+        window('y', y1, u, P + 0.74, 0.26, 0.48, frame="gold", arch=True, cross=False, name=f"hy{u:.1f}",
+               vous="stone_d", key="gold")
     hip_roof("dach", (0, 0, zt - 0.04), x1 - x0, y1 - y0, 0.62, "roof", ridge=0.3, over=0.14, rows=2)
     for nm, (tx, ty) in (("et1", (x1, y0)), ("et2", (x0, y1)), ("et4", (x0, y0))):
         rd_tower(nm, (tx, ty), 0.34, P, 1.9, "stone", roof="roof", roof_h=0.9, rows=2, band="gold", tip="gold",
@@ -1028,6 +1428,7 @@ def level_5():
               shadow=False)
     flag("fahne1", (1.45, -1.45, P), 0.95, L=0.4, H=0.24, pole="gold")
     flag("fahne2", (-1.45, 1.45, P), 0.95, L=0.4, H=0.24, pole="gold")
+    garden(P, [(1.3, 0.95, 0.7, "flower"), (0.95, 1.3, 0.7, "white")])
 
 
 def level_6():
@@ -1035,34 +1436,41 @@ def level_6():
     P = plinth(s=3.44, h=0.22, tiers=2, trim="gold", side="stone_d", top="pave", curb="marble")
     x0, x1, y0, y1 = -1.1, 1.1, -1.1, 1.1
     zt = hall("halle", x0, x1, y0, y1, P, 1.2, "marble", base="stone_d", trim="gold")
-    door('x', x1, 0.0, P + 0.2, 0.62, 0.84, wood="roof", frame="gold", band="gold")
+    door('x', x1, 0.0, P + 0.2, 0.62, 0.84, wood="roof", frame="gold", band="gold", vous="stone", key="gold",
+         studs="gold", lamps="glass_m")
     for u in (-0.62, 0.62):
         window('x', x1, u, P + 0.72, 0.26, 0.46, frame="gold", glass="glass_m", arch=True, cross=False,
-               name=f"hx{u:.1f}")
+               name=f"hx{u:.1f}", vous="stone", key="gold")
         window('y', y1, u, P + 0.72, 0.26, 0.46, frame="gold", glass="glass_m", arch=True, cross=False,
-               name=f"hy{u:.1f}")
+               name=f"hy{u:.1f}", vous="stone", key="gold")
     hip_roof("dach", (0, 0, zt - 0.04), x1 - x0, y1 - y0, 0.55, "roof", ridge=0.3, over=0.14, rows=2)
     kc = (-0.15, -0.15)
     kt = rd_tower("turm", kc, 0.6, zt - 0.4, 1.05, "marble", roof=None, band="gold", win="glass_m")
     cyl("turm_kappe", (kc[0], kc[1], kt), 0.66, 0.08, "gold", n=20, olw=OLW_S)
     cyl("lichtsaeule", (kc[0], kc[1], kt + 0.08), 0.2, 0.62, "glass_m", n=16, olw=OLW_S, shadow=False)
     fz = kt + 0.62
-    lathe("schwebe_fuss", (kc[0], kc[1], fz - 0.3), [(0.0, 0.0), (0.42, 0.28), (0.52, 0.34)], "gold", n=20, olw=OLW)
-    ft = rd_tower("schwebeturm", kc, 0.5, fz + 0.04, 0.82, "marble", roof=None, band="gold", win="glass_m")
-    cone_roof("schwebe_dach", (kc[0], kc[1], ft - 0.04), 0.66, HMAX[6] - ft - 0.04 - 0.28, "roof", rows=3, n=20,
-              tip="gold")
-    for i, (du, dz, s_) in enumerate(((-0.95, kt + 0.72, 0.6), (0.98, kt + 0.55, 0.56))):
+    # schwebender Turm: eigene Ebene, schwebt sanft ueber der Lichtsaeule
+    with fx_layer("schwebeturm", "front", move=(0, -3), period=4.2, phase=0.0):
+        lathe("schwebe_fuss", (kc[0], kc[1], fz - 0.3), [(0.0, 0.0), (0.42, 0.28), (0.52, 0.34)], "gold", n=20,
+              olw=OLW)
+        ft = rd_tower("schwebeturm", kc, 0.5, fz + 0.04, 0.82, "marble", roof=None, band="gold", win="glass_m")
+        cone_roof("schwebe_dach", (kc[0], kc[1], ft - 0.04), 0.66, HMAX[6] - ft - 0.04 - 0.34, "roof", rows=3,
+                  n=20, tip="gold")
+    # Wolken: zwei vor dem Turm, eine dahinter; sie ziehen langsam hin und her
+    with fx_layer("wolke_h", "back", move=(-10, 0), period=13.0, phase=0.4):
+        cloud("wolke_h", Vector((kc[0], kc[1], kt + 1.45)) + R_SCR * 0.55 - TO_CAM * 0.7, 0.5, seed=9)
+    for i, (du, dz, s_, mv, per) in enumerate(((-0.95, kt + 0.72, 0.62, 9, 10.0), (0.98, kt + 0.55, 0.58, -8, 11.5))):
         p = Vector((kc[0], kc[1], dz)) + R_SCR * du + TO_CAM * 0.35
-        cloud(f"wolke{i}", p, s_, seed=i + 3, puffs=4)
+        with fx_layer(f"wolke{i}", "front", move=(mv, 0), period=per, phase=0.25 * i):
+            cloud(f"wolke{i}", p, s_, seed=i + 3)
     for side, nm in ((-1, "insel_l"), (1, "insel_r")):
         p = Vector((kc[0], kc[1], 0)) + R_SCR * (side * 2.1) - TO_CAM * 0.2
         iz = 2.55 if side < 0 else 2.95
-        island(nm, (p.x, p.y, iz), r=0.36)
-        rd_tower(nm + "_turm", (p.x, p.y), 0.16, iz + 0.04, 0.42, "marble", roof="roof", roof_h=0.42, rows=1,
-                 tip="gold")
-        for o in bpy.context.scene.objects:
-            if o.name.startswith(nm):
-                o["fx"] = 1
+        with fx_layer(nm, "back", move=(0, -4), period=5.0 + side * 0.7, phase=0.5 if side > 0 else 0.0):
+            island(nm, (p.x, p.y, iz), r=0.36)
+            rd_tower(nm + "_turm", (p.x, p.y), 0.16, iz + 0.04, 0.42, "marble", roof="roof", roof_h=0.42, rows=1,
+                     tip="gold")
+    garden(P, [(1.3, 0.95, 0.7, "white"), (0.95, 1.3, 0.7, "flower")])
 
 
 def level_7():
@@ -1078,19 +1486,16 @@ def level_7():
     cx, cy = (x0 + x1) / 2, (y0 + y1) / 2
     zt = hall("halle", x0, x1, y0, y1, P, 1.25, "stone", base="stone_d", trim="steel")
     crenels_rect("zinne", (cx, cy), x1 - x0 + 0.08, y1 - y0 + 0.08, zt, "stone")
-    door('x', x1, cy, P + 0.2, 0.62, 0.84, wood="iron", frame="steel", band="steel")
+    door('x', x1, cy, P + 0.2, 0.62, 0.84, wood="iron", frame="steel", band="steel", vous="stone_d", key="glass_m",
+         studs="steel")
     for u in (y0 + 0.4, y1 - 0.4):
         window('x', x1, u, P + 0.76, 0.26, 0.48, frame="steel", glass="glass_m", arch=True, cross=False,
-               name=f"hx{u:.1f}")
+               name=f"hx{u:.1f}", vous="stone_d", key="glass_m")
     for u in (x0 + 0.45, x1 - 0.45):
         window('y', y1, u, P + 0.76, 0.26, 0.48, frame="steel", glass="glass_m", arch=True, cross=False,
-               name=f"hy{u:.1f}")
-    bricks('x', x1, y0 + 0.1, y1 - 0.1, P + 0.28, zt - 0.15, seed=71, n=8, avoid=[(cy - 0.42, cy + 0.42, P, P + 1.05)])
-    bricks('y', y1, x0 + 0.1, x1 - 0.1, P + 0.28, zt - 0.15, seed=72, n=7)
+               name=f"hy{u:.1f}", vous="stone_d", key="glass_m")
     kc = (-0.32, -0.32); ks = 0.9
     kt = sq_tower("blitzturm", kc, ks, P, 3.75, "stone", roof=None, trim="steel")
-    bricks('x', kc[0] + ks / 2, kc[1] - ks / 2 + 0.1, kc[1] + ks / 2 - 0.1, zt + 0.3, kt - 0.9, seed=73, n=6)
-    bricks('y', kc[1] + ks / 2, kc[0] - ks / 2 + 0.1, kc[0] + ks / 2 - 0.1, zt + 0.3, kt - 0.9, seed=74, n=5)
     for face, plane, u in (('x', kc[0] + ks / 2, kc[1]), ('y', kc[1] + ks / 2, kc[0])):
         window(face, plane, u, kt - 0.55, 0.24, 0.5, frame="steel", glass="glass_m", arch=True, cross=False,
                name="bt" + face)
@@ -1099,16 +1504,24 @@ def level_7():
     rod = kt - 0.04 + 1.15
     cyl("blitzstab", (kc[0], kc[1], rod), 0.035, 0.62, "steel", n=8, olw=OLW_S)
     sphere("blitzkugel", (kc[0], kc[1], rod + 0.66), 0.1, "glass_m", seg=14, olw=OLW_S, shadow=False)
+    POINTS["stab"] = Vector((kc[0], kc[1], rod + 0.66))
+    # Gewitterwolken hinter dem Blitzturm: ziehen langsam; Blitze zeichnet die App (verzweigt, flackernd)
     cz = rod + 0.45
     for i, du in enumerate((-0.75, 0.75)):
         p = Vector((kc[0], kc[1], cz + 0.12 * i)) + R_SCR * du - TO_CAM * 0.2
-        cloud(f"gewitter{i}", p, 0.7, seed=11 + i)
+        with fx_layer(f"gewitter{i}", "back", move=(6 if i == 0 else -6, 0), period=9.0 + 1.3 * i, phase=0.3 * i):
+            bot = cloud(f"gewitter{i}", p, 0.78, seed=11 + i, puffs=8)
+        POINTS[f"w{i}"] = bot + R_SCR * (0.28 if i == 0 else -0.28) + TO_CAM * 0.1
     for side in (-1, 1):
         tx, ty = (x1, y0) if side < 0 else (x0, y1)
         t2 = rd_tower(f"seitenturm{side}", (tx, ty), 0.3, P, 1.95, "stone", roof="roof", roof_h=0.72, rows=2,
                       tip="steel", win="glass_m")
-        p = Vector((kc[0], kc[1], cz - 0.2)) + R_SCR * (side * 0.95) + TO_CAM * 0.6
-        bolt(f"blitz{side}", (p.x, p.y, p.z), s=1.05, flip=side)
+        POINTS[f"turm{side}"] = Vector((tx, ty, t2 - 0.04 + 0.72 * 1.12))
+    LIGHTNING.update(every=3.4, color="#C9F6FF", bolts=[
+        dict(a="w0", b="stab", layer="gewitter0"), dict(a="w1", b="stab", layer="gewitter1"),
+        dict(a="w0", b="turm-1", layer="gewitter0"), dict(a="w1", b="turm1", layer="gewitter1")])
+    for k, y in enumerate((-0.78, 0.72)):
+        lantern(f"laterne{k}", (1.32, y, P), glass="glass_m")
 
 
 def level_8():
@@ -1120,14 +1533,17 @@ def level_8():
     x0, x1, y0, y1 = -1.1, 1.1, -1.1, 1.1
     zt = hall("palast", x0, x1, y0, y1, P, 1.22, "stone", base="stone_d", trim="gold")
     crenels_rect("brustwehr", (0, 0), x1 - x0 + 0.08, y1 - y0 + 0.08, zt, "stone", mer=0.14, gap=0.12, h=0.18)
-    door('x', x1, 0.0, P + 0.2, 0.66, 0.88, wood="roof", frame="gold", band="gold")
+    door('x', x1, 0.0, P + 0.2, 0.66, 0.88, wood="roof", frame="gold", band="gold", vous="stone_d", key="gold",
+         studs="gold")
     for u in (-0.62, 0.62):
-        window('x', x1, u, P + 0.74, 0.28, 0.5, frame="gold", arch=True, cross=False, name=f"hx{u:.1f}")
-        window('y', y1, u, P + 0.74, 0.28, 0.5, frame="gold", arch=True, cross=False, name=f"hy{u:.1f}")
+        window('x', x1, u, P + 0.74, 0.28, 0.5, frame="gold", arch=True, cross=False, name=f"hx{u:.1f}",
+               vous="stone_d", key="gold")
+        window('y', y1, u, P + 0.74, 0.28, 0.5, frame="gold", arch=True, cross=False, name=f"hy{u:.1f}",
+               vous="stone_d", key="gold")
     kc = (-0.12, -0.12)
     dt = rd_tower("trommel", kc, 0.66, zt - 0.3, 2.0, "roof", roof=None, band="gold", win="glass", n=24)
     cyl("trommel_kranz", (kc[0], kc[1], dt), 0.72, 0.1, "gold", n=24, olw=OLW_S)
-    sun_disc("sonne", Vector((kc[0], kc[1], dt + 1.25)) - TO_CAM * 0.85, 0.98)
+    sun_disc("sonne", Vector((kc[0], kc[1], dt + 1.25)) - TO_CAM * 0.85, 0.98, spin=7.0)
     onion("kuppel", (kc[0], kc[1], dt + 0.08), 0.84, 2.05, m="gold", tip=True)
     for side in (-1, 1):
         tx, ty = (x1, y0) if side < 0 else (x0, y1)
@@ -1135,6 +1551,7 @@ def level_8():
         cyl(f"minarett{side}_kranz", (tx, ty, t2), 0.3, 0.08, "gold", n=16, olw=OLW_S)
         onion(f"minarett{side}_kuppel", (tx, ty, t2 + 0.06), 0.3, 0.68, m="roof", tip=True)
     flag("fahne", (1.45, -1.45, P), 1.0, L=0.42, H=0.26, pole="gold")
+    garden(P, [(1.3, 0.95, 0.7, "flower"), (0.95, 1.3, 0.7, "flower")])
 
 
 def level_9():
@@ -1149,12 +1566,13 @@ def level_9():
     P = plinth(s=3.44, h=0.22, tiers=2, trim="gold", side="stone_d", curb="stone")
     x0, x1, y0, y1 = -1.1, 1.1, -1.1, 1.1
     zt = hall("halle", x0, x1, y0, y1, P, 1.2, "stone", base="stone_d", trim="gold")
-    door('x', x1, 0.0, P + 0.2, 0.62, 0.86, wood="dome", frame="gold", band="gold")
+    door('x', x1, 0.0, P + 0.2, 0.62, 0.86, wood="dome", frame="gold", band="gold", vous="stone_d", key="gold",
+         studs="gold", lamps="glass_m")
     for u in (-0.62, 0.62):
         window('x', x1, u, P + 0.72, 0.26, 0.48, frame="gold", glass="glass_m", arch=True, cross=False,
-               name=f"hx{u:.1f}")
+               name=f"hx{u:.1f}", vous="stone_d", key="gold")
         window('y', y1, u, P + 0.72, 0.26, 0.48, frame="gold", glass="glass_m", arch=True, cross=False,
-               name=f"hy{u:.1f}")
+               name=f"hy{u:.1f}", vous="stone_d", key="gold")
     hip_roof("dach", (0, 0, zt - 0.04), x1 - x0, y1 - y0, 0.5, "roof", ridge=0.3, over=0.14, rows=2)
     kc = (-0.15, -0.15)
     dt = rd_tower("trommel", kc, 0.72, zt - 0.3, 2.3, "stone", roof=None, band="gold", win="glass_m", n=24)
@@ -1168,19 +1586,24 @@ def level_9():
         cam_prism(f"kuppelstern{k}", p, star_pts(0.09, 0.035, 4, 90), 0.03, "gold", olw=None, shadow=False)
     cyl("laterne", (kc[0], kc[1], dt + 0.9), 0.14, 0.24, "gold", n=12, olw=OLW_S)
     pz = dt + 1.78
-    sphere("planet", (kc[0], kc[1], pz), 0.27, "planet", seg=20, olw=OLW, fx=True)
-    torus("ring1", (kc[0], kc[1], pz), 0.52, 0.03, "gold", rot=(70, 0, 45), olw=OLW_S, fx=True, shadow=False)
-    torus("ring2", (kc[0], kc[1], pz), 0.5, 0.03, "gold", rot=(70, 0, -45), olw=OLW_S, fx=True, shadow=False)
-    torus("ring3", (kc[0], kc[1], pz), 0.46, 0.025, "gold", rot=(12, 0, 0), olw=OLW_S, fx=True, shadow=False)
-    cyl("armillar_stab", (kc[0], kc[1], dt + 1.1), 0.03, 0.45, "gold", n=8, olw=OLW_S)
+    # Armillarsphaere: Planet mit Ringen schwebt auf und ab, der Stab reicht bis in den Planeten
+    with fx_layer("planet", "front", move=(0, -3), period=4.6, phase=0.0):
+        sphere("planet", (kc[0], kc[1], pz), 0.27, "planet", seg=20, olw=OLW, fx=True)
+        torus("ring1", (kc[0], kc[1], pz), 0.52, 0.03, "gold", rot=(70, 0, 45), olw=OLW_S, fx=True, shadow=False)
+        torus("ring2", (kc[0], kc[1], pz), 0.5, 0.03, "gold", rot=(70, 0, -45), olw=OLW_S, fx=True, shadow=False)
+        torus("ring3", (kc[0], kc[1], pz), 0.46, 0.025, "gold", rot=(12, 0, 0), olw=OLW_S, fx=True, shadow=False)
+    cyl("armillar_stab", (kc[0], kc[1], dt + 1.1), 0.03, 0.56, "gold", n=8, olw=OLW_S)
     mc = Vector((kc[0], kc[1], dt + 2.3)) - TO_CAM * 0.7 + R_SCR * 1.02
-    crescent("mond", mc, 0.56)
+    with fx_layer("mond", "back", move=(0, -4), period=6.0, phase=0.5):
+        crescent("mond", mc, 0.56)
     for side in (-1, 1):
         tx, ty = (x1, y0) if side < 0 else (x0, y1)
         t2 = rd_tower(f"sternturm{side}", (tx, ty), 0.28, P, 1.95, "stone", roof="dome", roof_h=0.95, rows=3,
                       band="gold", tip=None, win="glass_m")
         cam_prism(f"sternturm{side}_stern", (tx, ty, t2 + 1.06), star_pts(0.17, 0.06, 4, 90), 0.05, "gold",
                   olw=OLW_S, shadow=False)
+        GLOWS.append(dict(at=Vector((tx, ty, t2 + 1.06)) + TO_CAM * 0.05, r=0.26, color="#FFF0B8"))
+    garden(P, [(1.3, 0.95, 0.7, "white"), (0.95, 1.3, 0.7, None)])
 
 
 def level_10():
@@ -1189,12 +1612,13 @@ def level_10():
     P = plinth(s=3.44, h=0.24, tiers=2, trim="gold", side="stone_d", curb="marble", top="pave")
     x0, x1, y0, y1 = -1.05, 1.05, -1.05, 1.05
     zt = hall("halle", x0, x1, y0, y1, P, 1.2, "marble", base="stone_d", trim="gold")
-    door('x', x1, 0.0, P + 0.2, 0.64, 0.88, wood="roof", frame="gold", band="gold")
+    door('x', x1, 0.0, P + 0.2, 0.64, 0.88, wood="roof", frame="gold", band="gold", vous="stone", key="gold",
+         studs="gold")
     for u in (-0.6, 0.6):
         window('x', x1, u, P + 0.72, 0.26, 0.48, frame="gold", glass="glass_m", arch=True, cross=False,
-               name=f"hx{u:.1f}")
+               name=f"hx{u:.1f}", vous="stone", key="gold")
         window('y', y1, u, P + 0.72, 0.26, 0.48, frame="gold", glass="glass_m", arch=True, cross=False,
-               name=f"hy{u:.1f}")
+               name=f"hy{u:.1f}", vous="stone", key="gold")
     hip_roof("dach", (0, 0, zt - 0.04), x1 - x0, y1 - y0, 0.5, "roof", ridge=0.3, over=0.14, rows=2)
     for nm, (tx, ty) in (("et1", (x1, y0)), ("et2", (x0, y1)), ("et4", (x0, y0))):
         rd_tower(nm, (tx, ty), 0.32, P, 1.9, "marble", roof="roof", roof_h=0.9, rows=2, band="gold", tip="gold",
@@ -1202,7 +1626,8 @@ def level_10():
     kc = (-0.15, -0.15)
     for side in (-1, 1):
         p = Vector((kc[0], kc[1], zt + 1.75)) + R_SCR * (side * 0.55) - TO_CAM * 0.55
-        wing(f"fluegel{side}", p, side, span=1.75, n=7, m="white", edge="gold")
+        with fx_layer(f"fluegel{side}", "back", swing=-4.0 * side, period=3.6, phase=0.0, pivot=p):
+            wing(f"fluegel{side}", p, side, span=1.75, n=7, m="white", edge="gold")
     kt = rd_tower("bergfried", kc, 0.64, zt - 0.4, 1.95, "marble", roof=None, band="gold", win="glass_m", n=24)
     cyl("bf_ring", (kc[0], kc[1], kt - 0.95), 0.68, 0.08, "gold", n=24, olw=OLW_S)
     cone_roof("bf_dach", (kc[0], kc[1], kt - 0.04), 0.8, 1.05, "roof", rows=3, n=24)
@@ -1212,10 +1637,14 @@ def level_10():
         crystal(f"krone{k}", (kc[0] + 0.24 * math.cos(a), kc[1] + 0.24 * math.sin(a), ct + 0.12), 0.08, 0.08, 0.36,
                 tilt=(18 * math.sin(a), -18 * math.cos(a), 0), shadow=False)
     crystal("hauptkristall", (kc[0], kc[1], ct + 0.3), 0.17, 0.2, HMAX[10] - (ct + 0.3) - 0.02, shadow=False)
-    torus("heiligenschein", (kc[0], kc[1], ct + 0.95), 0.62, 0.05, "gold", rot=(18, -12, 0), olw=OLW_S,
-          shadow=False, fx=True)
+    for part in ("back", "front"):
+        with fx_layer(f"schein_{part}", part, move=(0, -3), period=4.0, phase=0.0):
+            torus(f"heiligenschein_{part}", (kc[0], kc[1], ct + 0.95), 0.62, 0.05, "gold", rot=(18, -12, 0),
+                  olw=OLW_S, shadow=False, fx=True, part=part)
+    GLOWS.append(dict(at=Vector((kc[0], kc[1], ct + 0.75)) + TO_CAM * 0.3, r=0.45, color="#BFF4FF"))
     flag("fahne1", (1.45, -0.95, P), 0.95, L=0.4, H=0.24, pole="gold")
     flag("fahne2", (-0.95, 1.45, P), 0.95, L=0.4, H=0.24, pole="gold")
+    garden(P, [(1.3, 0.62, 0.7, "white"), (0.62, 1.3, 0.7, "white")])
 
 
 LEVEL_FN = {1: level_1, 2: level_2, 3: level_3, 4: level_4, 5: level_5, 6: level_6, 7: level_7, 8: level_8,
@@ -1223,13 +1652,32 @@ LEVEL_FN = {1: level_1, 2: level_2, 3: level_3, 4: level_4, 5: level_5, 6: level
 
 
 # ---------------------------------------------------------------- Lauf
+import json
 os.makedirs(OUT, exist_ok=True)
 for L in LEVELS:
     setup_scene()
+    if RES >= 2000:
+        bpy.context.scene.eevee.taa_render_samples = 32   # 2-fach verkleinert -> weiter glatt
     PAL.clear(); PAL.update(BASE_PAL)
+    reset_registers()
     LEVEL_FN[L]()
     check_budget(L)
     add_outlines()
-    p = os.path.join(OUT, f"menschen_town-hall_l{L:02d}_{TAG}.png")
-    render(L, p)
-    print("DONE", p)
+    stem = os.path.join(OUT, f"menschen_town-hall_l{L:02d}_{TAG}")
+    render(L, stem + ".png")
+    meta = dict(level=L, res=RES, frame_display_width=484, anchor=[0.5, 0.7768], layers=[],
+                glows=[dict(at=proj(g["at"]), r=g["r"], color=g["color"]) for g in GLOWS],
+                smoke=[proj(p_) for p_ in SMOKE], points={k: proj(v) for k, v in POINTS.items()},
+                lightning=None)
+    for fxd in FX:
+        lp = f"{stem}_fx_{fxd['name']}.png"
+        render(L, lp, layer=fxd["name"])
+        mo = dict(fxd["motion"])
+        if "pivot" in mo:
+            mo["pivot"] = proj(mo["pivot"])
+        meta["layers"].append(dict(name=fxd["name"], file=os.path.basename(lp), z=fxd["z"], **mo))
+    if LIGHTNING:
+        meta["lightning"] = dict(LIGHTNING)
+    with open(stem + ".json", "w", encoding="utf-8") as fh:
+        json.dump(meta, fh, indent=1)
+    print("DONE", stem + ".png", "Ebenen:", [f["name"] for f in FX])

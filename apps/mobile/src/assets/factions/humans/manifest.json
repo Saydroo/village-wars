@@ -20,16 +20,98 @@
   "_building_levels_note": "Pro-Level-Sprites des Rathauses, selbst in Blender gebaut (design/blender/_scripts/town_hall_anime.py, Anime-Look wie die Einheiten), Themen nach der Vorlage town_hall_anime_manifest_v02. Level = Stufe (town_hall max_level 10 in game-config). Alle Stufen: 512er Leinwand, gleicher Massstab (Kamera ORTHO 10,7 Kacheln), anchor = Bodenmitte [0.5, 0.7768], weil der Renderer auf die GRUNDRISSMITTE ankert (footprintCenter). display_width = Anzeigebreite in Weltpixeln bei Zoom 1 (64-px-Kachel) und ersetzt buildingDisplayWidth * BUILDING_DISPLAY_SCALE (kein 1,22-Faktor). Hoehenbudget je Stufe 4,0 + (Stufe-1) * 0,42 Kacheln (Nutzerwunsch 2026-12-22: ab Stufe 5 war die Vorlage zu gross). content_box = opake Bildflaeche [l, t, r, b] in 0..1 fuer Kamera-Klemmung und Culling. Fehlt ein Level, gilt der Eintrag unter buildings (alter Render) als Fallback.",
   "building_levels": {
     "town_hall": {
-      "1":  { "file": "town_hall_l01_v01.png", "theme": "Holz", "anchor": [0.5, 0.7768], "display_width": 484, "content_box": [0.279, 0.453, 0.721, 0.887] },
-      "2":  { "file": "town_hall_l02_v01.png", "theme": "Stein", "anchor": [0.5, 0.7768], "display_width": 484, "content_box": [0.273, 0.396, 0.727, 0.891] },
-      "3":  { "file": "town_hall_l03_v01.png", "theme": "Metall", "anchor": [0.5, 0.7768], "display_width": 484, "content_box": [0.268, 0.369, 0.732, 0.895] },
-      "4":  { "file": "town_hall_l04_v01.png", "theme": "Magie", "anchor": [0.5, 0.7768], "display_width": 484, "content_box": [0.271, 0.33, 0.732, 0.893] },
-      "5":  { "file": "town_hall_l05_v01.png", "theme": "Legendär", "anchor": [0.5, 0.7768], "display_width": 484, "content_box": [0.268, 0.32, 0.732, 0.893] },
-      "6":  { "file": "town_hall_l06_v01.png", "theme": "Himmel", "anchor": [0.5, 0.7768], "display_width": 484, "content_box": [0.266, 0.279, 0.734, 0.893] },
-      "7":  { "file": "town_hall_l07_v01.png", "theme": "Sturm", "anchor": [0.5, 0.7768], "display_width": 484, "content_box": [0.271, 0.24, 0.729, 0.893] },
-      "8":  { "file": "town_hall_l08_v01.png", "theme": "Sonne", "anchor": [0.5, 0.7768], "display_width": 484, "content_box": [0.268, 0.227, 0.732, 0.893] },
-      "9":  { "file": "town_hall_l09_v01.png", "theme": "Kosmos", "anchor": [0.5, 0.7768], "display_width": 484, "content_box": [0.268, 0.199, 0.732, 0.893] },
-      "10": { "file": "town_hall_l10_v01.png", "theme": "Göttlich", "anchor": [0.5, 0.7768], "display_width": 484, "content_box": [0.268, 0.137, 0.732, 0.893] }
+      "1": { "file": "town_hall_l01_v02.png", "theme": "Holz", "anchor": [0.5, 0.74], "display_width": 216.29, "content_box": [0.0105, 0.0106, 0.9895, 0.9894],
+        "effects": {
+          "glows": [
+            {"at": [0.1229, 0.5522], "r": 10.0, "color": "#FFD36E"}
+          ],
+          "smoke": [[0.4756, 0.1426]]
+        }
+      },
+      "2": { "file": "town_hall_l02_v02.png", "theme": "Stein", "anchor": [0.5, 0.7641], "display_width": 223.09, "content_box": [0.0102, 0.0093, 0.9898, 0.9907],
+        "effects": {
+          "glows": [
+            {"at": [0.2405, 0.6485], "r": 9.0, "color": "#FFD36E"},
+            {"at": [0.2247, 0.639], "r": 10.0, "color": "#FFD36E"}
+          ],
+          "smoke": [[0.6864, 0.2677]]
+        }
+      },
+      "3": { "file": "town_hall_l03_v02.png", "theme": "Metall", "anchor": [0.5, 0.7724], "display_width": 229.14, "content_box": [0.0099, 0.0088, 0.9901, 0.9912] },
+      "4": { "file": "town_hall_l04_v02.png", "theme": "Magie", "anchor": [0.4958, 0.7906], "display_width": 227.25, "content_box": [0.01, 0.0083, 0.99, 0.9918],
+        "effects": {
+          "layers": [
+            {"file": "town_hall_l04_fx_spitzkristall_v02.png", "box": [0.4509, 0.0109, 0.5408, 0.1948], "z": "front", "move": [0, -3], "period": 3.4, "phase": 0.0},
+            {"file": "town_hall_l04_fx_schwebe0_v02.png", "box": [0.1464, 0.2629, 0.228, 0.3569], "z": "front", "move": [0, -5], "period": 2.8, "phase": 0.0},
+            {"file": "town_hall_l04_fx_schwebe1_v02.png", "box": [0.7571, 0.2084, 0.8303, 0.312], "z": "front", "move": [0, -5], "period": 3.4, "phase": 0.31},
+            {"file": "town_hall_l04_fx_schwebe2_v02.png", "box": [0.4925, 0.1281, 0.5591, 0.2016], "z": "front", "move": [0, -5], "period": 4.0, "phase": 0.62}
+          ]
+        }
+      },
+      "5": { "file": "town_hall_l05_v02.png", "theme": "Legendär", "anchor": [0.5, 0.7937], "display_width": 229.9, "content_box": [0.0099, 0.0081, 0.9901, 0.9919] },
+      "6": { "file": "town_hall_l06_v02.png", "theme": "Himmel", "anchor": [0.5, 0.8072], "display_width": 230.66, "content_box": [0.0098, 0.0076, 0.9902, 0.9925],
+        "effects": {
+          "layers": [
+            {"file": "town_hall_l06_fx_schwebeturm_v02.png", "box": [0.3525, 0.01, 0.6475, 0.4655], "z": "front", "move": [0, -3], "period": 4.2, "phase": 0.0},
+            {"file": "town_hall_l06_fx_wolke_h_v02.png", "box": [0.4738, 0.1882, 0.7443, 0.2898], "z": "back", "move": [-10, 0], "period": 13.0, "phase": 0.4},
+            {"file": "town_hall_l06_fx_wolke0_v02.png", "box": [0.1492, 0.3463, 0.4803, 0.468], "z": "front", "move": [9, 0], "period": 10.0, "phase": 0.0},
+            {"file": "town_hall_l06_fx_wolke1_v02.png", "box": [0.5377, 0.3739, 0.8459, 0.4893], "z": "front", "move": [-8, 0], "period": 11.5, "phase": 0.25},
+            {"file": "town_hall_l06_fx_insel_l_v02.png", "box": [0.0, 0.3162, 0.1754, 0.532], "z": "back", "move": [0, -4], "period": 4.3, "phase": 0.0},
+            {"file": "town_hall_l06_fx_insel_r_v02.png", "box": [0.8246, 0.2635, 1.0, 0.4806], "z": "back", "move": [0, -4], "period": 5.7, "phase": 0.5}
+          ],
+          "glows": [
+            {"at": [0.2268, 0.6788], "r": 9.0, "color": "#8DEBFF"},
+            {"at": [0.4126, 0.7499], "r": 9.0, "color": "#8DEBFF"}
+          ]
+        }
+      },
+      "7": { "file": "town_hall_l07_v02.png", "theme": "Sturm", "anchor": [0.5, 0.8241], "display_width": 225.36, "content_box": [0.0101, 0.0069, 0.9899, 0.9931],
+        "effects": {
+          "layers": [
+            {"file": "town_hall_l07_fx_gewitter0_v02.png", "box": [0.1376, 0.0114, 0.5554, 0.1442], "z": "back", "move": [6, 0], "period": 9.0, "phase": 0.0},
+            {"file": "town_hall_l07_fx_gewitter1_v02.png", "box": [0.4413, 0.0, 0.8557, 0.1316], "z": "back", "move": [-6, 0], "period": 10.3, "phase": 0.3}
+          ],
+          "glows": [
+            {"at": [0.2019, 0.6997], "r": 10.0, "color": "#8DEBFF"},
+            {"at": [0.4148, 0.7723], "r": 10.0, "color": "#8DEBFF"}
+          ],
+          "lightning": {"every": 3.4, "color": "#C9F6FF", "bolts": [{"a": [0.4057, 0.1196], "b": [0.5, 0.0867], "layer": 0}, {"a": [0.5943, 0.1053], "b": [0.5, 0.0867], "layer": 1}, {"a": [0.4057, 0.1196], "b": [0.1878, 0.4452], "layer": 0}, {"a": [0.5943, 0.1053], "b": [0.8122, 0.4452], "layer": 1}]}
+        }
+      },
+      "8": { "file": "town_hall_l08_v02.png", "theme": "Sonne", "anchor": [0.5, 0.838], "display_width": 229.9, "content_box": [0.0099, 0.0073, 0.9901, 0.9937],
+        "effects": {
+          "layers": [
+            {"file": "town_hall_l08_fx_sonne_strahlen_v02.png", "box": [0.1842, 0.0885, 0.8158, 0.4457], "z": "back", "spin": 7.0, "pivot": [0.5, 0.2705]}
+          ]
+        }
+      },
+      "9": { "file": "town_hall_l09_v02.png", "theme": "Kosmos", "anchor": [0.5, 0.8307], "display_width": 229.9, "content_box": [0.0099, 0.0071, 0.9901, 0.9934],
+        "effects": {
+          "layers": [
+            {"file": "town_hall_l09_fx_planet_v02.png", "box": [0.3799, 0.1189, 0.6201, 0.2775], "z": "front", "move": [0, -3], "period": 4.6, "phase": 0.0},
+            {"file": "town_hall_l09_fx_mond_v02.png", "box": [0.5724, 0.0121, 0.8043, 0.174], "z": "back", "move": [0, -4], "period": 6.0, "phase": 0.5}
+          ],
+          "glows": [
+            {"at": [0.2259, 0.7164], "r": 9.0, "color": "#8DEBFF"},
+            {"at": [0.4124, 0.7788], "r": 9.0, "color": "#8DEBFF"},
+            {"at": [0.1939, 0.4404], "r": 11.8, "color": "#FFF0B8"},
+            {"at": [0.8061, 0.4404], "r": 11.8, "color": "#FFF0B8"}
+          ]
+        }
+      },
+      "10": { "file": "town_hall_l10_v02.png", "theme": "Göttlich", "anchor": [0.5, 0.8432], "display_width": 229.9, "content_box": [0.0099, 0.0061, 0.9901, 0.9939],
+        "effects": {
+          "layers": [
+            {"file": "town_hall_l10_fx_fluegel-1_v02.png", "box": [0.0329, 0.301, 0.4326, 0.4622], "z": "back", "period": 3.6, "phase": 0.0, "swing": 4.0, "pivot": [0.3918, 0.4341]},
+            {"file": "town_hall_l10_fx_fluegel1_v02.png", "box": [0.5674, 0.301, 0.9671, 0.4622], "z": "back", "period": 3.6, "phase": 0.0, "swing": -4.0, "pivot": [0.6082, 0.4341]},
+            {"file": "town_hall_l10_fx_schein_back_v02.png", "box": [0.3536, 0.2582, 0.6464, 0.3082], "z": "back", "move": [0, -3], "period": 4.0, "phase": 0.0},
+            {"file": "town_hall_l10_fx_schein_front_v02.png", "box": [0.3536, 0.2653, 0.6464, 0.3153], "z": "front", "move": [0, -3], "period": 4.0, "phase": 0.0}
+          ],
+          "glows": [
+            {"at": [0.5, 0.3263], "r": 20.4, "color": "#BFF4FF"}
+          ]
+        }
+      }
     }
   },
   "units": {
