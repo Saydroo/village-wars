@@ -6,7 +6,7 @@
 > `git show a92f466:docs/STATUS.md`.
 
 **Stand 2026-12-22:** Alle 6 Briefing-Phasen und das Programm „CoC-Level" (P1–P9) fertig.
-Laufende Arbeit: Einheiten-Grafik im Anime-Look (Milizionär fertig, Bogenschütze in Abnahme).
+Grafik im Anime-Look: Milizionär und Bogenschütze fertig; als Nächstes weitere Einheiten und die Gebäude.
 Tests: Shared 246, Server 182 (`npm test`, `npm run test:server`, `npm run test:types`). DB-Migration 021.
 
 ---
@@ -29,7 +29,8 @@ Tests: Shared 246, Server 182 (`npm test`, `npm run test:server`, `npm run test:
   Migrationen: `npm run migrate --workspace @village-wars/server` (mit `DATABASE_URL=postgresql://postgres@localhost:55432/village_wars`).
 - **Dev-Stack nur über die Scheduled Tasks** (laufen im Taskplaner-Dienst, überleben Shell-Ende, starten bei Absturz neu):
   `VW_Postgres` (:55432), `VW_Backend` (:4000), `VW_Metro` (:8081, startet mit Cache-Reset `-c`),
-  `VW_BotPresence` (hält den Vollbasis-Bot `botfull` online als Verteidiger), `VW_Emulator` (AVD `vw_pixel`, `-gpu host`).
+  `VW_BotPresence` (hält den Vollbasis-Bot `botfull` online als Verteidiger), `VW_Emulator` (Skript `emulator-daemon.ps1`, AVD `vw_pixel`, `-gpu host`; startet NICHT über dev-up.ps1,
+  sondern per `Start-ScheduledTask VW_Emulator`).
   Alles auf einmal: `.\dev-up.ps1` (idempotent, setzt auch `adb reverse tcp:8081 tcp:8081` und `tcp:4000 tcp:4000`).
   Neu registrieren: `.\daemons-install.ps1`.
 - **Android:** Android Studio (JBR = Java 21) unter `C:\Program Files\Android\Android Studio`, SDK unter
@@ -73,12 +74,12 @@ Gradle 9.4.1, NDK 27.1, compileSdk 37. Voller Neubau ~6 min. Das Config-Plugin
 
 ## 5. Grafik (Stand)
 
-- **Gebäude:** 14 Menschen-Typen als Blender-Renders (weicher Look, ohne Grassockel), Footprints in
+- **Gebäude:** 14 Menschen-Typen als Blender-Renders (noch weicher Cycles-Look, ohne Grassockel), Footprints in
   `packages/shared/src/game/footprints.ts`, Bild und Anker in `apps/mobile/src/assets/factions/humans/manifest.json`.
   Grid 44×44, Zoom 0,5–1,5×, gemeinsamer Weltmaßstab in `packages/shared/src/game/worldScale.ts`.
 - **Einheiten im Anime-Look** (Regeln: ART_STYLE.md, Blender-Skripte unter `design/blender/_scripts/`):
   - Milizionär: Sheet v09, Posen v01, Bildfolgen v01 — in master.
-  - Bogenschütze: Sheet v12, Posen v10, Bildfolgen v01 — Branch `feat/archer-posen`, wartet auf Abnahme.
+  - Bogenschütze: Sheet v12, Posen v10, Bildfolgen v01 — in master.
   - Bildfolgen: Stehen 1, Laufen 10, Angriff 3 Bilder je Richtung (4 Richtungen), erzeugt mit
     `<einheit>_export_clips.py`, abgespielt über `apps/mobile/src/rendering/humanUnitAssets.ts`.
   - Übrige Einheiten haben noch keine Bilder.
@@ -86,8 +87,9 @@ Gradle 9.4.1, NDK 27.1, compileSdk 37. Voller Neubau ~6 min. Das Config-Plugin
 
 ## 6. Offene Punkte
 
-- **Grafik:** weitere Menschen-Einheiten im Anime-Look; Paletten der anderen Fraktionen festlegen;
-  ob Gebäude ebenfalls auf den Anime-Look umgestellt werden, ist offen.
+- **Grafik:** Ziel (Ufuk, 2026-12-22): Grafik und Technik insgesamt mehrere Stufen aufwerten.
+  Konkret: Gebäude auf den Anime-Look umstellen (entschieden), weitere Menschen-Einheiten,
+  Paletten der anderen Fraktionen festlegen.
 - **Bauen:** `placeBuilding` prüft nur die Ursprungskachel, nicht den Footprint — nötig, sobald Spieler frei bauen.
 - **Config-Lücken (keine Werte erfinden, mit Ufuk klären):** Upgrade-Kosten fehlen für Mauer, Wachturm,
   Kanone, Lager, Kaserne und Exklusivgebäude.
@@ -119,8 +121,11 @@ Sonst ist `game-config.json` 1:1 der Appendix. Ergänzt wurden:
 - Vor jedem Gerätetest prüfen: `adb shell service check activity` muss „found" melden. Sonst hängt Android
   (Befund 21.12.2026: nach Stunden Laufzeit hing der Systemprozess, der Emulator war nicht mehr bedienbar)
   → `VW_Emulator` stoppen, die eigenen Emulator-Prozesse beenden, Task neu starten (Boot ~10–25 s).
-- `logs/emulator.log` wird bei jedem Start überschrieben. Androids eigene Absturzberichte überleben einen
-  Neustart: `adb shell dumpsys dropbox` (Zeiten in GMT).
+- Log pro Start: `logs/emulator_<Datum>_<Uhrzeit>.log`, es bleiben nur die letzten 5. Androids eigene
+  Absturzberichte überleben einen Neustart: `adb shell dumpsys dropbox` (Zeiten in GMT).
+- Schnellstart ohne Datei-Speicher (`QuickbootFileBacked = off` in `%USERPROFILE%\.android\advancedFeatures.ini`),
+  damit Windows den Android-Speicher nicht auslagert. Sauber beenden mit `adb emu kill`.
+- Nach Energiesparmodus/Neustart des PCs laufen die Dienste nicht mehr → `.\dev-up.ps1`.
 - Screenshots in der Bash-Shell: `adb exec-out screencap -p > datei.png` (PowerShell-Umleitung zerstört Binärdaten).
 - `adb shell am force-stop` löscht das Login-Token, danach neu anmelden.
 - Bilder über ~2000 px vor dem Ansehen verkleinern (1080×2400 sprengt das Bild-Limit).

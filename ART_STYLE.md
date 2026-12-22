@@ -19,12 +19,10 @@ Referenz: Milizionär v09 und Bogenschütze v12.
 - Beine kurz und stämmig, Füße groß und einfach, Hals kaum sichtbar.
 
 ### 2.2 Farben
-- 70/20/10: 70 % Fraktionsfarbe, 20 % Sekundär (Leder, Holz, Metall),
-  10 % Akzent (Spitzen, Schnallen, Federn).
-- Die größte zusammenhängende Fläche ist die Fraktionsfarbe (Kleidung), nie die Haut.
-- Max. 6 bis 8 unterscheidbare Farbtöne pro Einheit.
-- Haut dominiert nie (kein nackter Oberkörper; Ausnahme nur als Erkennungsmerkmal,
-  dann großes farbiges Kleidungsstück als Ausgleich).
+- Die größte zusammenhängende Farbfläche ist in JEDER Ansicht und Pose die
+  Fraktionsfarbe (Kleidung), nie Haut, Leder oder Holz. Wird bei jeder Abnahme gemessen.
+- Sekundärfarben (Leder, Holz, Metall) und Akzente (Spitzen, Schnallen) sind frei,
+  solange diese Regel hält.
 
 ### 2.3 Shading und Linien
 - Cel-Shading: harte Lichtkante, max. 2 Schattenstufen + 1 Highlight.
@@ -89,4 +87,5 @@ Führende Quelle: die Fraktionsblätter in `design/referenzen/fraktionen/`.
 6. **Rendering:** Einheiten sind reine Blender-5.2-Renders mit EEVEE, Cel-Shader
    und Inverted-Hull-Umrisslinien, ohne KI-Nachbearbeitung. Referenz:
    `militia_figur.py` (Argument `anime`) und `archer_figur.py`.
-   Gebäude bleiben vorerst beim weichen Cycles-Look, bis dafür entschieden wird.
+   Gebäude werden ebenfalls auf den Anime-Look umgestellt (Entscheidung 2026-12-22);
+   bis zu ihrem Neu-Render bleiben die bisherigen Cycles-Renders im Spiel.

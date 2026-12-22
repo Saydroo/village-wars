@@ -1,5 +1,11 @@
 # PROMPT_TEMPLATES.md – Einheiten-Prompts für Village-Wars
 
+> **ARCHIV (seit 2026-12-22):** Gilt nicht mehr für Spiel-Grafiken. Einheiten entstehen
+> per Blender-Figur-Skript (ART_STYLE.md §4), Ausrüstung und Posen stehen in den
+> Checklisten `design/blender/_scripts/CHECKLISTE_<einheit>.md`. Die Farben und Designs
+> hier sind veraltet (Menschen sind blau, nicht grün). Gelesen wird die Datei nur noch
+> vom optionalen Marketing-Werkzeug `design/blender/_scripts/gen_ai_pass.py`.
+
 > Nutzung: Templates 1:1 an die Bild-Generierung übergeben.
 > Platzhalter in {GESCHWEIFTEN KLAMMERN} ersetzen.
 > Reihenfolge beachten: IMMER zuerst das Referenz-Sheet (Schritt A) generieren
