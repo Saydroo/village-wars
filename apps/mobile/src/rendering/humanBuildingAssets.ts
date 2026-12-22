@@ -84,18 +84,19 @@ export function useHumanBuildingSprites(): Record<string, BuildingSprite> {
 // nicht im Code. Hier stehen nur die statischen require()-Zeilen, weil Metro
 // String-Literale braucht. Geladen wird je Gebäude NUR das Bild des aktuellen
 // Levels (useBuildingLevelSprite), nicht alle zehn.
+// Quelle der Rathaus-Bilder: design/blender/_scripts/town_hall_anime.py.
 
 const LEVEL_SOURCES: Record<string, number> = {
-  'town_hall_anime_l01_v01.png': require('../assets/factions/humans/buildings/town_hall_anime_l01_v01.png'),
-  'town_hall_anime_l02_v01.png': require('../assets/factions/humans/buildings/town_hall_anime_l02_v01.png'),
-  'town_hall_anime_l03_v01.png': require('../assets/factions/humans/buildings/town_hall_anime_l03_v01.png'),
-  'town_hall_anime_l04_v01.png': require('../assets/factions/humans/buildings/town_hall_anime_l04_v01.png'),
-  'town_hall_anime_l05_v02.png': require('../assets/factions/humans/buildings/town_hall_anime_l05_v02.png'),
-  'town_hall_anime_l06_v01.png': require('../assets/factions/humans/buildings/town_hall_anime_l06_v01.png'),
-  'town_hall_anime_l07_v01.png': require('../assets/factions/humans/buildings/town_hall_anime_l07_v01.png'),
-  'town_hall_anime_l08_v01.png': require('../assets/factions/humans/buildings/town_hall_anime_l08_v01.png'),
-  'town_hall_anime_l09_v01.png': require('../assets/factions/humans/buildings/town_hall_anime_l09_v01.png'),
-  'town_hall_anime_l10_v01.png': require('../assets/factions/humans/buildings/town_hall_anime_l10_v01.png'),
+  'town_hall_l01_v01.png': require('../assets/factions/humans/buildings/town_hall_l01_v01.png'),
+  'town_hall_l02_v01.png': require('../assets/factions/humans/buildings/town_hall_l02_v01.png'),
+  'town_hall_l03_v01.png': require('../assets/factions/humans/buildings/town_hall_l03_v01.png'),
+  'town_hall_l04_v01.png': require('../assets/factions/humans/buildings/town_hall_l04_v01.png'),
+  'town_hall_l05_v01.png': require('../assets/factions/humans/buildings/town_hall_l05_v01.png'),
+  'town_hall_l06_v01.png': require('../assets/factions/humans/buildings/town_hall_l06_v01.png'),
+  'town_hall_l07_v01.png': require('../assets/factions/humans/buildings/town_hall_l07_v01.png'),
+  'town_hall_l08_v01.png': require('../assets/factions/humans/buildings/town_hall_l08_v01.png'),
+  'town_hall_l09_v01.png': require('../assets/factions/humans/buildings/town_hall_l09_v01.png'),
+  'town_hall_l10_v01.png': require('../assets/factions/humans/buildings/town_hall_l10_v01.png'),
 };
 
 interface LevelEntry {
@@ -155,7 +156,7 @@ function toSprite(entry: LevelEntry, image: SkImage): LevelBuildingSprite {
  * Liefert null, solange es dafür keinen Manifest-Eintrag gibt (→ der Aufrufer
  * nimmt das alte Einzelbild als Fallback). Beim Levelwechsel bleibt das alte
  * Bild MIT seiner alten Platzierung stehen, bis das neue dekodiert ist — so
- * springt beim Upgrade von Stufe 5 (512er) auf 6 (768er) nichts.
+ * springt beim Upgrade nichts, auch wenn sich Größe oder Anker unterscheiden.
  */
 export function useBuildingLevelSprite(type: string, level: number | undefined): LevelBuildingSprite | null {
   const entry = level === undefined ? undefined : LEVEL_TABLE.get(type)?.get(level);

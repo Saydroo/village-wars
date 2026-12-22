@@ -17,19 +17,19 @@
     "research_lab":  { "file": "research_lab.png",   "anchor": [0.5005, 0.8809] },
     "hero_hall":     { "file": "hero_hall.png",      "anchor": [0.4991, 0.8809] }
   },
-  "_building_levels_note": "Pro-Level-Sprites (Anime-Gebaeude, Paket town_hall_anime_manifest_v02). Level = Stufe (town_hall max_level 10 in game-config). anchor = ground_center des Pakets, weil der Renderer auf die GRUNDRISSMITTE ankert (footprintCenter); die Vorderecke waere [0.5, 0.909] (512) bzw. [0.5, 0.945] (768). display_width = Anzeigebreite in Weltpixeln bei Zoom 1 (64-px-Kachel) und ersetzt buildingDisplayWidth * BUILDING_DISPLAY_SCALE (kein 1,22-Faktor). Stufe 1-5 (512er) und 6-10 (768er) haben denselben Massstab, nicht vereinheitlichen. content_box = opake Bildflaeche [l, t, r, b] in 0..1 fuer Kamera-Klemmung und Culling. Stufe 5 = v02: nur der schwache Leuchtschein in den obersten 9 Zeilen ausgeblendet (sprite_qa-Randwarnung). Fehlt ein Level, gilt der Eintrag unter buildings (alter Render) als Fallback.",
+  "_building_levels_note": "Pro-Level-Sprites des Rathauses, selbst in Blender gebaut (design/blender/_scripts/town_hall_anime.py, Anime-Look wie die Einheiten), Themen nach der Vorlage town_hall_anime_manifest_v02. Level = Stufe (town_hall max_level 10 in game-config). Alle Stufen: 512er Leinwand, gleicher Massstab (Kamera ORTHO 10,7 Kacheln), anchor = Bodenmitte [0.5, 0.7768], weil der Renderer auf die GRUNDRISSMITTE ankert (footprintCenter). display_width = Anzeigebreite in Weltpixeln bei Zoom 1 (64-px-Kachel) und ersetzt buildingDisplayWidth * BUILDING_DISPLAY_SCALE (kein 1,22-Faktor). Hoehenbudget je Stufe 4,0 + (Stufe-1) * 0,42 Kacheln (Nutzerwunsch 2026-12-22: ab Stufe 5 war die Vorlage zu gross). content_box = opake Bildflaeche [l, t, r, b] in 0..1 fuer Kamera-Klemmung und Culling. Fehlt ein Level, gilt der Eintrag unter buildings (alter Render) als Fallback.",
   "building_levels": {
     "town_hall": {
-      "1":  { "file": "town_hall_anime_l01_v01.png", "theme": "Holz", "anchor": [0.5, 0.7768], "display_width": 484, "content_box": [0.269, 0.334, 0.742, 0.882] },
-      "2":  { "file": "town_hall_anime_l02_v01.png", "theme": "Stein", "anchor": [0.5, 0.7768], "display_width": 484, "content_box": [0.262, 0.146, 0.764, 0.883] },
-      "3":  { "file": "town_hall_anime_l03_v01.png", "theme": "Metall", "anchor": [0.5, 0.7768], "display_width": 484, "content_box": [0.263, 0.135, 0.75, 0.895] },
-      "4":  { "file": "town_hall_anime_l04_v01.png", "theme": "Magie", "anchor": [0.5, 0.7768], "display_width": 484, "content_box": [0.234, 0.128, 0.766, 0.908] },
-      "5":  { "file": "town_hall_anime_l05_v02.png", "theme": "Legendär", "anchor": [0.5, 0.7768], "display_width": 484, "content_box": [0.23, 0.018, 0.769, 0.909] },
-      "6":  { "file": "town_hall_anime_l06_v01.png", "theme": "Himmel", "anchor": [0.5, 0.8569], "display_width": 726, "content_box": [0.31, 0.229, 0.683, 0.945] },
-      "7":  { "file": "town_hall_anime_l07_v01.png", "theme": "Sturm", "anchor": [0.5, 0.8569], "display_width": 726, "content_box": [0.299, 0.223, 0.722, 0.945] },
-      "8":  { "file": "town_hall_anime_l08_v01.png", "theme": "Sonne", "anchor": [0.5, 0.8569], "display_width": 726, "content_box": [0.298, 0.215, 0.72, 0.945] },
-      "9":  { "file": "town_hall_anime_l09_v01.png", "theme": "Kosmos", "anchor": [0.5, 0.8569], "display_width": 726, "content_box": [0.312, 0.206, 0.687, 0.945] },
-      "10": { "file": "town_hall_anime_l10_v01.png", "theme": "Göttlich", "anchor": [0.5, 0.8569], "display_width": 726, "content_box": [0.243, 0.074, 0.775, 0.945] }
+      "1":  { "file": "town_hall_l01_v01.png", "theme": "Holz", "anchor": [0.5, 0.7768], "display_width": 484, "content_box": [0.279, 0.453, 0.721, 0.887] },
+      "2":  { "file": "town_hall_l02_v01.png", "theme": "Stein", "anchor": [0.5, 0.7768], "display_width": 484, "content_box": [0.273, 0.396, 0.727, 0.891] },
+      "3":  { "file": "town_hall_l03_v01.png", "theme": "Metall", "anchor": [0.5, 0.7768], "display_width": 484, "content_box": [0.268, 0.369, 0.732, 0.895] },
+      "4":  { "file": "town_hall_l04_v01.png", "theme": "Magie", "anchor": [0.5, 0.7768], "display_width": 484, "content_box": [0.271, 0.33, 0.732, 0.893] },
+      "5":  { "file": "town_hall_l05_v01.png", "theme": "Legendär", "anchor": [0.5, 0.7768], "display_width": 484, "content_box": [0.268, 0.32, 0.732, 0.893] },
+      "6":  { "file": "town_hall_l06_v01.png", "theme": "Himmel", "anchor": [0.5, 0.7768], "display_width": 484, "content_box": [0.266, 0.279, 0.734, 0.893] },
+      "7":  { "file": "town_hall_l07_v01.png", "theme": "Sturm", "anchor": [0.5, 0.7768], "display_width": 484, "content_box": [0.271, 0.24, 0.729, 0.893] },
+      "8":  { "file": "town_hall_l08_v01.png", "theme": "Sonne", "anchor": [0.5, 0.7768], "display_width": 484, "content_box": [0.268, 0.227, 0.732, 0.893] },
+      "9":  { "file": "town_hall_l09_v01.png", "theme": "Kosmos", "anchor": [0.5, 0.7768], "display_width": 484, "content_box": [0.268, 0.199, 0.732, 0.893] },
+      "10": { "file": "town_hall_l10_v01.png", "theme": "Göttlich", "anchor": [0.5, 0.7768], "display_width": 484, "content_box": [0.268, 0.137, 0.732, 0.893] }
     }
   },
   "units": {
