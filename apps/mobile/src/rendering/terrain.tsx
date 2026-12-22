@@ -1,5 +1,7 @@
-import React, { useMemo } from 'react';
+import React, { useContext, useMemo } from 'react';
 import { Group, Path, Circle, LinearGradient, Shader, vec } from '@shopify/react-native-skia';
+import { useDerivedValue } from 'react-native-reanimated';
+import { VillageAnimContext } from './villageAnim';
 import { gridToScreen } from '@village-wars/shared';
 import { groundEffect } from './shaders';
 
@@ -14,7 +16,8 @@ interface Props {
   gridWidth: number;
   gridHeight: number;
   variant: 'grass' | 'battle';
-  /** Animations-Uhr (ms) für den Boden-Shader (Wind-Schimmer). */
+  /** Animations-Uhr (ms) für den Boden-Shader (Wind-Schimmer). Im Dorf läuft
+   *  stattdessen die UI-Thread-Uhr aus VillageAnimContext (kein Neu-Render). */
   clock?: number;
   /** Boden-Tönung eines aktiven Dorf-Theme-Skins (z. B. Frostlande). Rein kosmetisch. */
   tint?: string;
@@ -216,13 +219,20 @@ export function Terrain({ gridWidth, gridHeight, variant, clock = 0, tint }: Pro
     [tint, field, darkTiles, pal, variant, scatter, decos],
   );
 
+  // Dorf: Wind-Schimmer über die UI-Thread-Uhr (Shader-Uniforms als abgeleiteter
+  // Wert) — der Boden wird dafür nicht mehr neu gerendert.
+  const anim = useContext(VillageAnimContext);
+  const clockUI = anim?.clock;
+  const grass = variant === 'grass' ? 1 : 0;
+  const uniUI = useDerivedValue(() => ({ u_time: (clockUI ? clockUI.value : 0) / 1000, u_grass: grass }));
+
   return (
     <Group>
       {under}
       {/* Hauptfläche: prozeduraler Boden-Shader (Fallback: Vertikal-Verlauf). */}
       <Path path={field}>
         {groundEffect ? (
-          <Shader source={groundEffect} uniforms={{ u_time: clock / 1000, u_grass: variant === 'grass' ? 1 : 0 }} />
+          <Shader source={groundEffect} uniforms={anim ? uniUI : { u_time: clock / 1000, u_grass: grass }} />
         ) : (
           <LinearGradient start={vec(top.x, top.y)} end={vec(bottom.x, bottom.y)} colors={[pal.top, pal.bottom]} />
         )}

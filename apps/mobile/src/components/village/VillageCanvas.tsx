@@ -8,6 +8,8 @@ import { WallSprite } from '../../rendering/wallSprite';
 import { SPRITE_CONTENT_BOX, FULL_CONTENT_BOX } from '../../rendering/spriteContentBox';
 import { useBuildingLevelSprite, useHumanBuildingSprites } from '../../rendering/humanBuildingAssets';
 import { useWorldCamera } from '../../rendering/useWorldCamera';
+import { useDerivedValue } from 'react-native-reanimated';
+import { VillageAnimContext, useAnimClock, useGlobalAnim, sel, type AnimValues, type VillageAnim } from '../../rendering/villageAnim';
 import { Terrain } from '../../rendering/terrain';
 import { backdropEffect } from '../../rendering/shaders';
 import type { ActiveSkins } from '../../rendering/skins';
@@ -101,6 +103,7 @@ export function VillageCanvas({
   const prevBuildings = useRef<Map<string, { level: number }> | null>(null);
 
   // Umgebungs-Partikel (Pollen/Glühpunkte) im Bildschirmraum — Atmosphäre.
+  // Nur die Startwerte liegen hier; die Bewegung rechnet die UI-Uhr (moteV).
   const motes = useRef<Array<{ x: number; y: number; vx: number; vy: number; r: number; ph: number }>>([]);
   if (motes.current.length === 0 && width > 0 && height > 0) {
     motes.current = Array.from({ length: 20 }).map(() => ({
@@ -208,8 +211,51 @@ export function VillageCanvas({
     // Scrollen ins Leere; town_hall bleibt am oberen Rand komplett (Turmspitzen
     // inklusive). Etwas Rand-Luft, damit Gebäude nicht am Bildrand kleben.
     containMargin: 48,
+    // Pan/Zoom rendern das Dorf NICHT neu: die Kamera-Group hängt am
+    // UI-Thread-Wert (camTransform). Vorher baute jede Fingerbewegung die
+    // ganze Szene über React neu auf — das Ziehen kam Sekunden zu spät an.
+    renderOnMove: false,
   });
   camApi.current = camera;
+
+  // --- UI-Thread-Animation (Uhr, dorfweite Werte, Kamera, Hintergrund, Motes) ---
+  const clockUI = useAnimClock(!reduceEffects);
+  const globalAnim = useGlobalAnim(clockUI, effects.idle);
+  const animCtx = useMemo<VillageAnim>(() => ({ clock: clockUI, g: globalAnim }), [clockUI, globalAnim]);
+  const camSV = camera.transformSV;
+  const camTransform = useDerivedValue(() => [
+    { translateX: camSV.value.tx },
+    { translateY: camSV.value.ty },
+    { scale: camSV.value.zoom },
+  ]);
+  const backdropUniforms = useDerivedValue(() => ({ u_res: [width, height], u_time: clockUI.value / 1000 }));
+  const moteCount = motes.current.length;
+  const moteSeeds = useMemo(
+    () => motes.current.map((m) => [m.x, m.y, m.vx, m.vy, m.ph] as [number, number, number, number, number]),
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [moteCount],
+  );
+  const moteV = useDerivedValue<AnimValues>(() => {
+    const t = clockUI.value / 1000;
+    const o: AnimValues = {};
+    const W = width + 8;
+    const H = height + 8;
+    for (let i = 0; i < moteSeeds.length; i++) {
+      const [x0, y0, vx, vy, ph0] = moteSeeds[i]!;
+      // früher je Bild (30/s) x += vx, y += vy → hier geschlossen über t;
+      // beim Umlauf nach oben springt x pseudozufällig (wie vorher Math.random).
+      const yy = y0 + 4 + vy * 30 * t;
+      const n = Math.floor(yy / H);
+      const y = yy - n * H - 4;
+      const jump = n === 0 ? 0 : (Math.abs(Math.sin(n * 12.9898 + i * 78.233)) * 43758.5453) % 1 * width;
+      const xx = x0 + 4 + vx * 30 * t + jump;
+      const x = xx - Math.floor(xx / W) * W - 4;
+      o[`m${i}x`] = x;
+      o[`m${i}y`] = y;
+      o[`m${i}a`] = 0.18 + 0.16 * (0.5 + 0.5 * Math.sin(ph0 + 1.2 * t));
+    }
+    return o;
+  });
 
   // --- Trigger: Neubau (Pop-In) & Upgrade-Abschluss (Burst + LEVEL UP) ---
   useEffect(() => {
@@ -234,31 +280,30 @@ export function VillageCanvas({
     }
     const next = new Map<string, { level: number }>();
     for (const b of buildings) next.set(b.id, { level: b.level });
+    const hadPrev = prev !== null;
     prevBuildings.current = next;
+    // Neubau/Upgrade gestartet → einmal neu rendern, damit `animating` den
+    // JS-Takt für Pop-In/Partikel/„LEVEL UP!" anwirft.
+    if (hadPrev && (popIn.current.size > 0 || upgradeAnim.current.size > 0)) force();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [buildings, base, particles, floating]);
 
-  // --- Render-Loop: Idle-Atmung + Partikel/Text-Schritt ---
-  const animating = !reduceEffects || particles.isActive() || floating.isActive() || popIn.current.size > 0 || upgradeAnim.current.size > 0;
+  // --- JS-Takt NUR für kurze Ereignisse (Partikel, „LEVEL UP!", Pop-In, Upgrade) ---
+  // Die Dauer-Animationen (Wolken, Fahnen, Rauch, Lampen, Boden, Hintergrund,
+  // Motes) laufen auf dem UI-Thread und brauchen keinen React-Render mehr.
+  const animating = particles.isActive() || floating.isActive() || popIn.current.size > 0 || upgradeAnim.current.size > 0;
   useAnimationFrame(
     (now) => {
       clockRef.current = now;
       particles.step();
       floating.step();
-      // Umgebungs-Partikel driften lassen (mit Bildschirm-Wrap).
-      if (!reduceEffects) {
-        for (const m of motes.current) {
-          m.x += m.vx; m.y += m.vy; m.ph += 0.04;
-          if (m.y < -4) { m.y = height + 4; m.x = Math.random() * width; }
-          if (m.x < -4) m.x = width + 4; else if (m.x > width + 4) m.x = -4;
-        }
-      }
       // Abgelaufene Pop-In/Upgrade-Animationen aufräumen.
       for (const [id, start] of popIn.current) if (now - start > POP_MS) popIn.current.delete(id);
       for (const [id, start] of upgradeAnim.current) if (now - start > UPGRADE_MS) upgradeAnim.current.delete(id);
       force();
     },
     animating,
-    reduceEffects ? 60 : 30, // Idle ruhig (30 FPS), Partikel flüssig genug
+    30, // kurze Ereignisse: 30 FPS genügen
   );
 
   // Externer Skalierungsfaktor je Gebäude (Pop-In/Upgrade-Squash).
@@ -293,8 +338,8 @@ export function VillageCanvas({
     [buildings],
   );
 
-  const { tx, ty, zoom } = camera.transform;
   const clock = clockRef.current;
+  const nowMs = animating ? Date.now() : 0;
 
   return (
     <View
@@ -303,10 +348,11 @@ export function VillageCanvas({
       style={{ width, height }}
     >
       <Canvas style={{ width, height }}>
+       <VillageAnimContext.Provider value={reduceEffects ? null : animCtx}>
         {/* Animierter atmosphärischer Hintergrund (Shader, Bildschirmraum) — Fallback: Vignette. */}
         {backdropEffect && !reduceEffects ? (
           <Fill>
-            <Shader source={backdropEffect} uniforms={{ u_res: [width, height], u_time: clock / 1000 }} />
+            <Shader source={backdropEffect} uniforms={backdropUniforms} />
           </Fill>
         ) : (
           <Rect x={0} y={0} width={width} height={height}>
@@ -319,8 +365,8 @@ export function VillageCanvas({
         )}
         {/* Kamera-Group: erst Pan (translate), dann Zoom (scale) — der Zoom
             skaliert die ganze Welt-Group, die Sprites laden nicht neu. */}
-        <Group transform={[{ translateX: tx }, { translateY: ty }, { scale: zoom }]}>
-          <Terrain gridWidth={gridWidth} gridHeight={gridHeight} variant="grass" clock={clock} tint={activeSkins.villageTheme?.ground} />
+        <Group transform={camTransform}>
+          <Terrain gridWidth={gridWidth} gridHeight={gridHeight} variant="grass" tint={activeSkins.villageTheme?.ground} />
           {sorted.map((b) => {
             // Footprint-bewusst am ZENTRUM der Grundfläche verankert: der Master-
             // Fußpunkt-Anker (bleibt unverändert) sitzt auf der Mitte der belegten
@@ -352,10 +398,9 @@ export function VillageCanvas({
                 cy={c.y}
                 selected={b.id === selectedId}
                 isUpgrading={b.is_upgrading}
-                clock={clock}
                 idle={effects.idle}
                 reduceEffects={reduceEffects}
-                extraScale={extraScaleFor(b.id, clock)}
+                extraScale={animating ? extraScaleFor(b.id, nowMs) : 1}
                 skin={activeSkins.buildings[b.building_type]}
                 faction={faction}
                 image={lvSprite?.image ?? buildingSprites[b.building_type]?.image ?? null}
@@ -369,11 +414,12 @@ export function VillageCanvas({
           {/* Partikel in Welt-Koordinaten (teilen die Kamera-Transform). */}
           <ParticleField particles={particles.snapshot()} clock={clock} />
         </Group>
-        {/* Umgebungs-Partikel (Bildschirmraum, über der Welt). */}
+        {/* Umgebungs-Partikel (Bildschirmraum, über der Welt) — Bewegung auf dem UI-Thread. */}
         {!reduceEffects &&
           motes.current.map((m, i) => (
-            <Circle key={`m${i}`} cx={m.x} cy={m.y} r={m.r} color="#ffe9a8" opacity={0.18 + 0.16 * (0.5 + 0.5 * Math.sin(m.ph))} />
+            <Circle key={`m${i}`} cx={sel<number>(moteV, `m${i}x`)} cy={sel<number>(moteV, `m${i}y`)} r={m.r} color="#ffe9a8" opacity={sel<number>(moteV, `m${i}a`)} />
           ))}
+       </VillageAnimContext.Provider>
       </Canvas>
       {/* Aufsteigende Zahlen als Overlay in Bildschirm-Koordinaten. */}
       <FloatingTextLayer items={floating.snapshot()} shadow={effects.floating_text.shadow} />

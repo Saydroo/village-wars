@@ -1,5 +1,5 @@
-import React from 'react';
-import { Group, Path, Circle, RoundedRect, LinearGradient, RadialGradient, Shader, vec, Image as SkiaImage, ColorMatrix, type SkImage } from '@shopify/react-native-skia';
+import React, { useContext } from 'react';
+import { Group, Path, Circle, RoundedRect, LinearGradient, RadialGradient, Shader, vec, Image as SkiaImage, ColorMatrix, type SkImage, type Transforms3d } from '@shopify/react-native-skia';
 import {
   MATERIAL_COLORS,
   TILE_HEIGHT,
@@ -14,7 +14,9 @@ import {
   type IdleConfig,
 } from '@village-wars/shared';
 import { materialEffect, MAT } from './shaders';
-import { renderBuildingEffects, lightningIntensity, LIGHTNING_TINT, type BuildingEffects } from './buildingEffects';
+import { BuildingFxImage, type BuildingEffects } from './buildingEffects';
+import { useDerivedValue, type SharedValue } from 'react-native-reanimated';
+import { VillageAnimContext, sel, type AnimProp, type AnimValues } from './villageAnim';
 
 /** Hex → [r,g,b] in 0..1 für Shader-Uniforms. */
 function rgb01(hex: string): [number, number, number] {
@@ -56,7 +58,7 @@ export interface BuildingSpriteProps {
   cy: number;
   selected?: boolean;
   isUpgrading?: boolean;
-  clock?: number;
+  /** Veraltet: Atmung/Fahnen kommen über VillageAnimContext (UI-Thread-Uhr). */
   idle?: IdleConfig;
   reduceEffects?: boolean;
   extraScale?: number;
@@ -118,15 +120,26 @@ function onRight(g: BoxGeom, s: number, t: number): P {
 
 // --- Wiederverwendbare Iso-Bausteine ---
 
-// Aktuelles Material/Clock je Gebäude (von BuildingSprite vor dem Render gesetzt;
-// Box liest sie als Fallback → kein Durchreichen an jede Box-Instanz nötig, da
+// Aktuelles Material je Gebäude (von BuildingSprite vor dem Render gesetzt;
+// Box liest es als Fallback → kein Durchreichen an jede Box-Instanz nötig, da
 // React synchron tiefenzuerst rendert).
 let _mat: number | undefined;
-let _clk = 0;
 
-function Box({ g, color, outline = true, material, clock }: { g: BoxGeom; color: string; outline?: boolean; material?: number; clock?: number }): React.ReactElement {
+type MatUniforms = { u_o: P; u_ux: P; u_vy: P; u_col: number[]; u_mat: number; u_shade: number };
+
+/** Metall-Fläche: der Glanzstreifen wandert mit der UI-Thread-Uhr (kein Neu-Render). */
+function MetalFace({ path, uni, clock }: { path: string; uni: MatUniforms; clock: SharedValue<number> }): React.ReactElement {
+  const u = useDerivedValue(() => ({ ...uni, u_time: clock.value / 1000 }));
+  return (
+    <Path path={path}>
+      <Shader source={materialEffect!} uniforms={u} />
+    </Path>
+  );
+}
+
+function Box({ g, color, outline = true, material }: { g: BoxGeom; color: string; outline?: boolean; material?: number }): React.ReactElement {
   const m = material ?? _mat;
-  const ck = clock ?? _clk;
+  const anim = useContext(VillageAnimContext);
   const topHi = lt(color, 0.3), topMid = lt(color, 0.1), topLo = dk(color, 0.05);
   const leftHi = lt(color, 0.05), leftLo = dk(color, 0.36);
   const rightHi = dk(color, 0.24), rightLo = dk(color, 0.55);
@@ -137,12 +150,16 @@ function Box({ g, color, outline = true, material, clock }: { g: BoxGeom; color:
   // Material-Shader pro Fläche (Welt-UV-Projektion + Richtungslicht); Fallback: Verlauf.
   const useMat = m !== undefined && materialEffect;
   const col01 = useMat ? rgb01(color) : [0, 0, 0];
-  const t = ck / 1000;
-  const matFace = (path: string, o: P, ux: P, vy: P, shade: number) => (
-    <Path path={path}>
-      <Shader source={materialEffect!} uniforms={{ u_o: o, u_ux: ux, u_vy: vy, u_col: col01, u_mat: m!, u_shade: shade, u_time: t }} />
-    </Path>
-  );
+  // Nur Metall benutzt u_time; Stein/Holz/Putz bleiben statisch (u_time = 0).
+  const matFace = (path: string, o: P, ux: P, vy: P, shade: number) => {
+    const uni: MatUniforms = { u_o: o, u_ux: ux, u_vy: vy, u_col: col01, u_mat: m!, u_shade: shade };
+    if (m === MAT.metal && anim) return <MetalFace path={path} uni={uni} clock={anim.clock} />;
+    return (
+      <Path path={path}>
+        <Shader source={materialEffect!} uniforms={{ ...uni, u_time: 0 }} />
+      </Path>
+    );
+  };
   return (
     <Group>
       {useMat ? (
@@ -373,7 +390,7 @@ const HUMAN_DEFAULT: Pal = { wall: '#ddd2b2', roof: HUMAN_ROOF, accent: '#f0c040
 const TYPE_SCALE: Record<string, number> = { town_hall: 1.55, clan_castle: 1.2 };
 
 /** Leuchtende-Fenster-Helfer (auf linker Wand). */
-function windows(g: BoxGeom, count: number, lit: boolean, magic: boolean, pulse: number): React.ReactElement {
+function windows(g: BoxGeom, count: number, lit: boolean, magic: boolean, glowOpacity: AnimProp<number>): React.ReactElement {
   const winColor = lit ? (magic ? '#aef0ff' : '#ffe9a8') : '#23303f';
   const glow = lit ? (magic ? '#00ccff' : '#f0b000') : null;
   return (
@@ -386,7 +403,7 @@ function windows(g: BoxGeom, count: number, lit: boolean, magic: boolean, pulse:
         const frame = lit ? (magic ? '#0a3a4a' : '#7a5a10') : '#11161e';
         return (
           <Group key={i}>
-            {glow && <Circle cx={ctr[0]} cy={ctr[1]} r={7} color={glow} opacity={0.3 + 0.25 * pulse} />}
+            {glow && <Circle cx={ctr[0]} cy={ctr[1]} r={7} color={glow} opacity={glowOpacity} />}
             <Path path={poly(c)} color={winColor} />
             {/* Sprossenkreuz + Rahmen */}
             <Path path={lineP(mid(c[0], c[1]), mid(c[3], c[2]))} color={frame} style="stroke" strokeWidth={1} opacity={0.8} />
@@ -421,9 +438,14 @@ function door(g: BoxGeom, color: string): React.ReactElement {
 
 function BuildingSpriteImpl({
   type, level, maxLevel, cx, cy, selected, isUpgrading,
-  clock = 0, idle, reduceEffects = false, extraScale = 1, flash = 0, skin, faction, image,
+  idle, reduceEffects = false, extraScale = 1, flash = 0, skin, faction, image,
   imageAnchor, imageDisplayWidth, imageEffects, imageRingRadius,
 }: BuildingSpriteProps): React.ReactElement {
+  // Dorf: animierte Werte vom UI-Thread (VillageAnimContext); Kampf bzw.
+  // „Effekte reduzieren": kein Kontext → feste Ruhewerte.
+  const anim = useContext(VillageAnimContext);
+  const av: SharedValue<AnimValues> | null = anim && !reduceEffects ? anim.g : null;
+  void idle; // Atmung/Fahnen-Parameter kommen über VillageAnimContext (useGlobalAnim)
   const t = tierProgress(level, maxLevel);
   const isHuman = faction === 'humans';
   const basePal = isHuman ? (HUMAN_PALETTE[type] ?? HUMAN_DEFAULT) : (PALETTE[type] ?? DEFAULT_PAL);
@@ -440,13 +462,10 @@ function BuildingSpriteImpl({
     : basePal;
   const wall = lt(pal.wall, t * 0.12); // Tier hellt leicht auf, Identität bleibt
   const roof = pal.roof;
-  // Aktuelles Material/Clock setzen, damit alle Box-Instanzen dieses Gebäudes
-  // die passende Shader-Textur bekommen (Fallback gilt, wenn Shader nicht kompiliert).
+  // Aktuelles Material setzen, damit alle Box-Instanzen dieses Gebäudes die
+  // passende Shader-Textur bekommen (Fallback gilt, wenn Shader nicht kompiliert).
   _mat = MATERIAL_FOR[type] ?? MAT.plaster;
-  _clk = clock;
 
-  const idleActive = idle && !reduceEffects && clock > 0;
-  const breathing = idleActive ? 1 + idle!.breathing_amplitude * Math.sin((clock / 1000 / idle!.breathing_period_seconds) * Math.PI * 2) : 1;
   // TYPE_SCALE korrigiert nur die PROZEDURALE Vektor-Optik (dort ist die Größe
   // frei erfunden). Bild-Sprites tragen ihren Maßstab bereits im Master —
   // ein zusätzlicher Typ-Faktor würde den gemeinsamen Weltmaßstab brechen.
@@ -456,9 +475,10 @@ function BuildingSpriteImpl({
   // Gebäude sichtbar „pulsieren wie ein Herz" — ein Steinbau atmet nicht. Bild-
   // Sprites bleiben daher im Ruhezustand fix bei Scale 1.0 (extraScale === 1) und
   // zeigen nur die EINMALIGE Pop-In-/Upgrade-Animation (extraScale via popIn).
-  const scale = image ? extraScale : breathing * extraScale * (TYPE_SCALE[type] ?? 1);
-  const flagSway = idleActive ? Math.sin((clock / 1000 / idle!.flag_sway_period_seconds) * Math.PI * 2) * idle!.flag_sway_amplitude_deg * 0.7 : 0;
-  const pulse = clock > 0 ? 0.5 + 0.5 * Math.sin(clock / 600) : 0.5;
+  // Die Atmung (breathT) liegt als eigene animierte Group im Vektor-Rahmen.
+  const scale = image ? extraScale : extraScale * (TYPE_SCALE[type] ?? 1);
+  // Puls-abhängige Deckkräfte (Fenster, Auren, Upgrade-Ring) als animierte Props.
+  const pv = (key: string) => sel<number>(av, key);
 
   // --- BILD-SPRITE-Pfad (z.B. Menschen-Gebäude aus der Vorlage) ---
   // Hat Vorrang vor der Vektorgrafik; behält Schatten/Auswahl/Upgrade/Flash bei.
@@ -485,10 +505,7 @@ function BuildingSpriteImpl({
     const topY = imageDisplayWidth !== undefined ? iy + 6 : iy + dispH * 0.12;
     // Auswahl-Ring am Sockel folgt der Sprite-Größe (bzw. dem Grundriss bei Level-Sprites).
     const ringR = imageRingRadius ?? dispW * 0.26;
-    // Effekte: Uhr in Sekunden; null = Ruhebild (Kampf ohne Uhr, „Effekte reduzieren").
-    const fxT = clock > 0 && !reduceEffects ? clock / 1000 : null;
     const fxFrame = { ix, iy, w: dispW, h: dispH };
-    const boltI = imageEffects ? lightningIntensity(imageEffects, fxT) : 0;
     return (
       <Group transform={[{ scale }]} origin={vec(cx, baseY)}>
         {/* KEIN Boden-Schatten mehr: die sockellosen Gebäude sitzen direkt auf
@@ -500,32 +517,27 @@ function BuildingSpriteImpl({
             <Circle cx={cx} cy={baseY - 6} r={ringR} color="#ffffff" style="stroke" strokeWidth={3} opacity={0.9} />
           </Group>
         )}
-        {/* Hintere Effekt-Ebenen (z.B. Wolken hinter dem Turm) */}
-        {imageEffects && renderBuildingEffects(imageEffects, fxFrame, fxT, 'back')}
-        {/* Das Gebäude-Sprite */}
-        <SkiaImage image={image} x={ix} y={iy} width={dispW} height={dispH} fit="contain" />
-        {/* Blitzlicht: das Gebäude leuchtet beim Einschlag kurz bläulich auf */}
-        {boltI > 0 && (
-          <Group opacity={0.22 * boltI}>
-            <SkiaImage image={image} x={ix} y={iy} width={dispW} height={dispH} fit="contain">
-              <ColorMatrix matrix={LIGHTNING_TINT} />
-            </SkiaImage>
-          </Group>
+        {imageEffects ? (
+          // Bild MIT bewegten Effekten (Wolken, Blitze, Rauch, Lampen) — UI-Thread.
+          <BuildingFxImage fx={imageEffects} frame={fxFrame} image={image} flash={flash} still={reduceEffects} />
+        ) : (
+          <>
+            {/* Das Gebäude-Sprite */}
+            <SkiaImage image={image} x={ix} y={iy} width={dispW} height={dispH} fit="contain" />
+            {/* Hit-Flash: dasselbe Sprite weiß eingefärbt darüber */}
+            {flash > 0 && (
+              <Group opacity={Math.min(1, flash)}>
+                <SkiaImage image={image} x={ix} y={iy} width={dispW} height={dispH} fit="contain">
+                  <ColorMatrix matrix={[0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 1, 0]} />
+                </SkiaImage>
+              </Group>
+            )}
+          </>
         )}
-        {/* Hit-Flash: dasselbe Sprite weiß eingefärbt darüber */}
-        {flash > 0 && (
-          <Group opacity={Math.min(1, flash)}>
-            <SkiaImage image={image} x={ix} y={iy} width={dispW} height={dispH} fit="contain">
-              <ColorMatrix matrix={[0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 1, 0]} />
-            </SkiaImage>
-          </Group>
-        )}
-        {/* Vordere Effekt-Ebenen, Lampenschein, Rauch, Blitze */}
-        {imageEffects && renderBuildingEffects(imageEffects, fxFrame, fxT, 'front')}
         {/* Upgrade-Indikator */}
         {isUpgrading && (
           <>
-            <Circle cx={cx} cy={topY - 14} r={9} color="#7cdc5a" opacity={0.25 + 0.2 * pulse} />
+            <Circle cx={cx} cy={topY - 14} r={9} color="#7cdc5a" opacity={pv('pUpg')} />
             <Circle cx={cx} cy={topY - 14} r={5} color="#7cdc5a" />
           </>
         )}
@@ -545,9 +557,11 @@ function BuildingSpriteImpl({
   const flagAt = (x: number, topY: number, color: string) => (
     <Group>
       <Path path={`M ${x} ${topY} L ${x} ${topY - 20}`} color="#2a2014" style="stroke" strokeWidth={2.4} />
-      <Path path={poly([[x, topY - 19], [x + 16 + flagSway, topY - 14 + flagSway * 0.3], [x + 14 + flagSway * 0.8, topY - 9], [x, topY - 7]])}>
-        <LinearGradient start={vec(x, topY - 18)} end={vec(x + 16, topY - 8)} colors={[lt(color, 0.2), dk(color, 0.15)]} />
-      </Path>
+      <Group transform={sel<Transforms3d>(av, 'flagT')} origin={vec(x, topY - 14)}>
+        <Path path={poly([[x, topY - 19], [x + 16, topY - 14], [x + 14, topY - 9], [x, topY - 7]])}>
+          <LinearGradient start={vec(x, topY - 18)} end={vec(x + 16, topY - 8)} colors={[lt(color, 0.2), dk(color, 0.15)]} />
+        </Path>
+      </Group>
     </Group>
   );
 
@@ -577,7 +591,7 @@ function BuildingSpriteImpl({
           const ctr = onLeft(hall, s, 0.5);
           return (
             <Group key={key}>
-              <Circle cx={ctr[0]} cy={ctr[1]} r={7} color="#ffe9a8" opacity={0.28 + 0.22 * pulse} />
+              <Circle cx={ctr[0]} cy={ctr[1]} r={7} color="#ffe9a8" opacity={pv('pThWin')} />
               <Path path={`M ${a[0]} ${a[1]} L ${a2[0]} ${a2[1]} L ${b2[0]} ${b2[1]} L ${b[0]} ${b[1]} Q ${top[0]} ${top[1]} ${a[0]} ${a[1]} Z`} color="#ffdf91" />
               <Path path={`M ${a[0]} ${a[1]} L ${a2[0]} ${a2[1]} L ${b2[0]} ${b2[1]} L ${b[0]} ${b[1]} Q ${top[0]} ${top[1]} ${a[0]} ${a[1]} Z`} style="stroke" color={humanGold!} strokeWidth={1.4} opacity={0.9} />
             </Group>
@@ -585,12 +599,12 @@ function BuildingSpriteImpl({
         };
         // lodernde Fackel am Tor (flackert über die Uhr)
         const brazier = (p: P, key: string) => {
-          const fl = 0.6 + 0.4 * Math.sin(clock / 110 + p[0] * 0.3);
+          const k = key === 'bl' ? 0 : 1;
           return (
             <Group key={key}>
               <Path path={`M ${p[0]} ${p[1]} L ${p[0]} ${p[1] - 9}`} color="#2a1d10" style="stroke" strokeWidth={2.6} />
-              <Circle cx={p[0]} cy={p[1] - 13} r={8} color="#ff9a3c" opacity={0.32 * fl} />
-              <Circle cx={p[0]} cy={p[1] - 13} r={3.6} color="#ffd45a" opacity={0.9 * fl} />
+              <Circle cx={p[0]} cy={p[1] - 13} r={8} color="#ff9a3c" opacity={pv(`brA${k}`)} />
+              <Circle cx={p[0]} cy={p[1] - 13} r={3.6} color="#ffd45a" opacity={pv(`brB${k}`)} />
               <Circle cx={p[0]} cy={p[1] - 15} r={1.6} color="#fff2c0" />
             </Group>
           );
@@ -599,8 +613,8 @@ function BuildingSpriteImpl({
           <Group>
             {/* goldener Glüh-Schein hinter dem Keep */}
             {!reduceEffects && (
-              <Circle cx={cx} cy={cy - 26} r={FW * 0.82}>
-                <RadialGradient c={vec(cx, cy - 26)} r={FW * 0.82} colors={[`rgba(255,212,120,${0.16 + 0.08 * pulse})`, 'rgba(255,200,90,0)']} />
+              <Circle cx={cx} cy={cy - 26} r={FW * 0.82} opacity={pv('pKeep')}>
+                <RadialGradient c={vec(cx, cy - 26)} r={FW * 0.82} colors={['rgba(255,212,120,1)', 'rgba(255,200,90,0)']} />
               </Circle>
             )}
             {/* hinterer Eckturm (zuerst = hinten) */}
@@ -647,7 +661,7 @@ function BuildingSpriteImpl({
           <Circle cx={onLeft(base, 0.5, 0.36)[0]} cy={onLeft(base, 0.5, 0.36)[1]} r={6} color={pal.accent} />
           <Circle cx={onLeft(base, 0.5, 0.36)[0]} cy={onLeft(base, 0.5, 0.36)[1]} r={3} color={dk(pal.accent, 0.3)} />
           <Box g={tier2} color={lt(wall, 0.05)} />
-          {windows(tier2, 2, winLit, level >= 9, pulse)}
+          {windows(tier2, 2, winLit, level >= 9, pv('pWin'))}
           <Roof g={tier2} height={40} color={roof} overhang={0.2} />
           {flagAt(cx, cy - 30 - 26 - 40, level >= 7 ? MATERIAL_COLORS.magic_cyan : pal.accent)}
         </Group>
@@ -861,7 +875,7 @@ function BuildingSpriteImpl({
       return wrap(
         <Group>
           <Box g={shaft} color={wall} />
-          {windows(shaft, 1, winLit, level >= 9, pulse)}
+          {windows(shaft, 1, winLit, level >= 9, pv('pWin'))}
           {/* überstehende Aussichtsplattform */}
           <Box g={platform} color={lt(wall, 0.05)} />
           {battlements(platform, wall)}
@@ -886,7 +900,7 @@ function BuildingSpriteImpl({
         return wrap(
           <Group>
             <Box g={twr} color={wall} />
-            {windows(twr, 1, true, false, pulse)}
+            {windows(twr, 1, true, false, pv('pWin'))}
             {battlements(twr, wall)}
             {/* Lafette + Kanonenrohr */}
             <RoundedRect x={cx - 12} y={cy - 44} width={24} height={8} r={2} color="#5a4124" />
@@ -1016,7 +1030,7 @@ function BuildingSpriteImpl({
         <Group>
           <Box g={g} color={wall} />
           {door(g, dk(roof, 0.2))}
-          {windows(g, winCount, winLit, true, pulse)}
+          {windows(g, winCount, winLit, true, pv('pWin'))}
           <Roof g={g} height={24} color={roof} overhang={0.16} spire={isHuman} finial={humanGold} />
           {/* schwebender Kristall */}
           <Path path={poly([[cx, cy - 30 - 30], [cx + 6, cy - 30 - 20], [cx, cy - 30 - 10], [cx - 6, cy - 30 - 20]])} color={lt(pal.accent, 0.1)} opacity={0.9} />
@@ -1035,6 +1049,7 @@ function BuildingSpriteImpl({
   function frame(): React.ReactElement {
     return (
       <Group transform={[{ scale }]} origin={vec(cx, cy + FH / 2)}>
+       <Group transform={sel<Transforms3d>(av, 'breathT')} origin={vec(cx, cy + FH / 2)}>
         {/* Weicher Kontakt-Schatten (Radial) */}
         <Group transform={[{ scaleY: 0.32 }]} origin={vec(cx, cy + 3)}>
           <Circle cx={cx} cy={cy + 3} r={FW * 0.6}>
@@ -1062,13 +1077,15 @@ function BuildingSpriteImpl({
         })()}
         {/* Aura */}
         {showAura && (
-          <Circle cx={cx} cy={(cy + topY) / 2} r={FW * (0.6 + 0.08 * pulse)}>
-            <RadialGradient c={vec(cx, (cy + topY) / 2)} r={FW * (0.6 + 0.08 * pulse)} colors={[`rgba(255,68,255,${0.3 + 0.16 * pulse})`, 'rgba(119,0,187,0)']} />
-          </Circle>
+          <Group transform={sel<Transforms3d>(av, 'pAuraT')} origin={vec(cx, (cy + topY) / 2)}>
+            <Circle cx={cx} cy={(cy + topY) / 2} r={FW * 0.6} opacity={pv('pAuraA')}>
+              <RadialGradient c={vec(cx, (cy + topY) / 2)} r={FW * 0.6} colors={['rgba(255,68,255,1)', 'rgba(119,0,187,0)']} />
+            </Circle>
+          </Group>
         )}
         {showMagic && !showAura && (
-          <Circle cx={cx} cy={(cy + topY) / 2} r={FW * 0.5}>
-            <RadialGradient c={vec(cx, (cy + topY) / 2)} r={FW * 0.5} colors={[`rgba(170,68,255,${0.22 + 0.13 * pulse})`, 'rgba(170,68,255,0)']} />
+          <Circle cx={cx} cy={(cy + topY) / 2} r={FW * 0.5} opacity={pv('pMagic')}>
+            <RadialGradient c={vec(cx, (cy + topY) / 2)} r={FW * 0.5} colors={['rgba(170,68,255,1)', 'rgba(170,68,255,0)']} />
           </Circle>
         )}
 
@@ -1079,14 +1096,11 @@ function BuildingSpriteImpl({
           <Group>
             <RoundedRect x={cx - 15} y={topY + 8} width={7} height={11} r={1.5} color={dk(roof, 0.25)} />
             <RoundedRect x={cx - 15} y={topY + 8} width={7} height={3} r={1.5} color={dk(roof, 0.45)} />
-            {[0, 1, 2, 3].map((i) => {
-              const ph = ((clock / 950 + i * 0.27) % 1 + 1) % 1;
-              const yy = topY + 6 - ph * 26;
-              const rr = 2 + ph * 5;
-              return (
-                <Circle key={i} cx={cx - 11.5 + Math.sin(clock / 520 + i * 1.6) * 5 * ph} cy={yy} r={rr} color="#dcdcdc" opacity={(1 - ph) * 0.32} />
-              );
-            })}
+            <Group transform={[{ translateX: cx - 11.5 }, { translateY: topY }]}>
+              {[0, 1, 2, 3].map((i) => (
+                <Circle key={i} cx={pv(`smk${i}x`)} cy={pv(`smk${i}y`)} r={pv(`smk${i}r`)} color="#dcdcdc" opacity={pv(`smk${i}a`)} />
+              ))}
+            </Group>
           </Group>
         )}
 
@@ -1100,8 +1114,10 @@ function BuildingSpriteImpl({
 
         {/* Magie-Funken ab Lvl 7 */}
         {showMagic && [0, 1, 2, 3].map((i) => (
-          <Circle key={i} cx={cx - 16 + i * 11 + Math.cos(clock / 700 + i) * 4} cy={topY - 4 - (i % 2) * 9 - Math.sin(clock / 500 + i) * 4}
-            r={1.8 + (i % 2) * 0.8} color={i % 2 ? '#dcc4ff' : MATERIAL_COLORS.magic_cyan} opacity={0.5 + 0.4 * pulse} />
+          <Group key={i} transform={[{ translateX: cx - 16 + i * 11 }, { translateY: topY - 4 - (i % 2) * 9 }]}>
+            <Circle cx={pv(`spk${i}x`)} cy={pv(`spk${i}y`)}
+              r={1.8 + (i % 2) * 0.8} color={i % 2 ? '#dcc4ff' : MATERIAL_COLORS.magic_cyan} opacity={pv('pSpark')} />
+          </Group>
         ))}
 
         {/* Hit-Flash über die Bounding-Box */}
@@ -1123,10 +1139,11 @@ function BuildingSpriteImpl({
         {/* Upgrade-Indikator */}
         {isUpgrading && (
           <>
-            <Circle cx={cx} cy={topY - 16} r={9} color="#7cdc5a" opacity={0.25 + 0.2 * pulse} />
+            <Circle cx={cx} cy={topY - 16} r={9} color="#7cdc5a" opacity={pv('pUpg')} />
             <Circle cx={cx} cy={topY - 16} r={5} color="#7cdc5a" />
           </>
         )}
+       </Group>
       </Group>
     );
   }
@@ -1135,12 +1152,13 @@ function BuildingSpriteImpl({
 }
 
 /**
- * React.memo — RENDER-PERFORMANCE (Battle/Village zeichnen jeden Frame neu via
- * force()/clock). Ohne Memo würde JEDES der ~80 Gebäude jeden Frame komplett neu
- * aufgebaut. Der Vergleich überspringt Gebäude mit unveränderten Props; Voraus-
- * setzung sind referenzstabile `image`/`imageAnchor` (siehe useHumanBuildingSprites,
- * useMemo). Im KAMPF wird `clock` NICHT durchgereicht → statische Gebäude bleiben
- * stehen, nur getroffene/einstürzende animieren (flash/extraScale). Im DORF ändert
- * sich `clock` je Frame bewusst weiter → die Idle-Atmung bleibt unverändert.
+ * React.memo — RENDER-PERFORMANCE. Ohne Memo würde JEDES der ~80 Gebäude bei
+ * jedem Render des Canvas komplett neu aufgebaut. Der Vergleich überspringt
+ * Gebäude mit unveränderten Props; Voraussetzung sind referenzstabile
+ * `image`/`imageAnchor` (siehe useHumanBuildingSprites, useMemo). Bewegung
+ * (Atmung, Fahnen, Rauch, Lampen, Rathaus-Effekte) kommt im DORF über die
+ * UI-Thread-Uhr (VillageAnimContext) — dafür rendert kein Gebäude neu. Im KAMPF
+ * gibt es keinen Kontext → Ruhebild; nur getroffene/einstürzende Gebäude
+ * ändern sich (flash/extraScale).
  */
 export const BuildingSprite = React.memo(BuildingSpriteImpl);

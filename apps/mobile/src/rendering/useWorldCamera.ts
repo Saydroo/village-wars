@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useReducer, useRef } from 'react';
 import { PanResponder, Platform, type GestureResponderEvent } from 'react-native';
+import { useSharedValue, type SharedValue } from 'react-native-reanimated';
 import { ZOOM_DEFAULT, clampZoom, zoomAround } from '@village-wars/shared';
 
 /**
@@ -41,6 +42,12 @@ export interface WorldCamera {
   subscribe: (listener: () => void) => () => void;
   /** Änderungszähler der Kamera (Snapshot für useSyncExternalStore). Referenzstabil. */
   getVersion: () => number;
+  /**
+   * Live-Transform als Reanimated-Wert (UI-Thread). Eine Skia-Group, deren
+   * `transform` daraus abgeleitet ist, folgt Pan/Zoom OHNE React-Render —
+   * Skia übernimmt den neuen Wert direkt beim nächsten Bild. Referenzstabil.
+   */
+  transformSV: SharedValue<CameraTransform>;
 }
 
 interface Options {
@@ -88,6 +95,8 @@ export function useWorldCamera({ base, onTap, wheelStep = 0.0016, viewport, worl
   const containerRef = useRef<unknown>(null);
   const renderOnMoveRef = useRef(renderOnMove);
   renderOnMoveRef.current = renderOnMove;
+  // Reanimated-Spiegel des Live-Transforms (für Skia-Groups ohne React-Render).
+  const transformSV = useSharedValue<CameraTransform>({ tx: base.x, ty: base.y, zoom: ZOOM_DEFAULT });
 
   // Abo-Mechanik + Live-Lesezugriff — EINMAL erzeugt, damit die Funktionen
   // referenzstabil sind (useSyncExternalStore abonniert sonst pro Render neu).
@@ -124,11 +133,18 @@ export function useWorldCamera({ base, onTap, wheelStep = 0.0016, viewport, worl
     };
   }, []);
 
-  /** Kamera hat sich bewegt: Abonnenten informieren, im Dorf-Modus neu rendern. */
+  /** Kamera hat sich bewegt: UI-Wert setzen, Abonnenten informieren, ggf. neu rendern. */
   const changed = () => {
+    transformSV.value = live.getTransform();
     live.notify();
     if (renderOnMoveRef.current) bump();
   };
+
+  // Grid-Zentrierung (base) ändert sich bei Größenwechsel → UI-Wert nachziehen.
+  useEffect(() => {
+    transformSV.value = live.getTransform();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [base.x, base.y]);
 
   /**
    * Pan so begrenzen, dass der Dorfrand nicht weiter als EDGE_SLACK über den
@@ -272,5 +288,6 @@ export function useWorldCamera({ base, onTap, wheelStep = 0.0016, viewport, worl
     getTransform: live.getTransform,
     subscribe: live.subscribe,
     getVersion: live.getVersion,
+    transformSV,
   };
 }
