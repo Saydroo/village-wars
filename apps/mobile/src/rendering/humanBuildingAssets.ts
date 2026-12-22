@@ -15,7 +15,8 @@ import type { BuildingEffects, EffectLayer, EffectOrbit, EffectParts, EffectSpot
  *
  * RN `require()` braucht statische String-Literale → die real vorhandenen
  * Gebäude-PNGs stehen in BUILDING_SOURCES; der Anker kommt generisch aus dem
- * Manifest. Rathaus, Goldtresor, Wachturm, Kanone und Mauer haben stattdessen Stufenbilder (unten).
+ * Manifest. Rathaus, Goldtresor, Wachturm, Kanone, Mauer, Kaserne, Labor und Heldenhalle haben
+ * stattdessen Stufenbilder (unten).
  *
  * Die Anzeigegröße kommt NICHT von hier, sondern aus dem gemeinsamen
  * Weltmaßstab (`buildingDisplayWidth`, packages/shared → worldScale.ts).
@@ -80,14 +81,11 @@ function baseEffectsTable(): Record<string, BuildingEffects> {
 
 const BUILDING_SOURCES: Record<string, number> = {
   clan_castle: require('../assets/factions/humans/buildings/clan_castle.png'),
-  barracks: require('../assets/factions/humans/buildings/barracks.png'),
   gold_mine: require('../assets/factions/humans/buildings/gold_mine.png'),
   quarry: require('../assets/factions/humans/buildings/quarry.png'),
   lumber_camp: require('../assets/factions/humans/buildings/lumber_camp.png'),
   storage_stone: require('../assets/factions/humans/buildings/storage_stone.png'),
   storage_wood: require('../assets/factions/humans/buildings/storage_wood.png'),
-  research_lab: require('../assets/factions/humans/buildings/research_lab.png'),
-  hero_hall: require('../assets/factions/humans/buildings/hero_hall.png'),
 };
 const BUILDING_TYPES = Object.keys(BUILDING_SOURCES);
 const BUILDING_FILES = Object.values(BUILDING_SOURCES);
@@ -107,7 +105,7 @@ export function useHumanBuildingSprites(): Record<string, BuildingSprite> {
 }
 
 // ---------------------------------------------------------------------------
-// PRO-LEVEL-SPRITES (Anime-Gebäude: Rathaus, Goldtresor, Wachturm, Kanone, Mauerteile)
+// PRO-LEVEL-SPRITES (Anime-Gebäude: Rathaus, Goldtresor, Wachturm, Kanone, Mauerteile, Kaserne, Labor, Heldenhalle)
 // ---------------------------------------------------------------------------
 // Welches Bild zu welchem Level gehört, steht im Manifest (`building_levels`).
 // Die require()-Liste dazu (buildingLevelSources.ts) schreibt der Export:

@@ -188,7 +188,8 @@ def export_level(src, tag, L):
         pad = PAD * 3 if kind else PAD
         lx0, ly0 = max(0, bb[0] - pad), max(0, bb[1] - pad)
         lx1, ly1 = min(OUT_RES, bb[2] + pad), min(OUT_RES, bb[3] + pad)
-        out = im
+        out = im.copy()                            # Rechenreste vom Verkleinern (Alpha 1-3, unsichtbar) entfernen
+        out.putalpha(im.getchannel("A").point(lambda a: a if a > 3 else 0))
         if kind == "light":
             out = lighten(im, 0.62)
         elif kind == "shine":
