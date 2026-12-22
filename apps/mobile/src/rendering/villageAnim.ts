@@ -2,6 +2,7 @@ import { createContext, useEffect } from 'react';
 import { select, type SharedValueSelector } from '@shopify/react-native-skia';
 import { useDerivedValue, useFrameCallback, useSharedValue, type SharedValue } from 'react-native-reanimated';
 import type { IdleConfig } from '@village-wars/shared';
+import { batched } from './uiValues';
 
 /**
  * ANIMATION AUF DEM UI-THREAD (Dorf).
@@ -131,6 +132,6 @@ export type AnimProp<T> = T | SharedValueSelector<T>;
 
 /** Schlüssel `key` aus `v` als animierte Prop; ohne `v` der feste Wert aus `fallback`. */
 export function sel<T>(v: SharedValue<AnimValues> | null | undefined, key: string, fallback?: AnimValues): AnimProp<T> {
-  if (v) return select(v as SharedValue<Record<string, unknown>>, key) as unknown as SharedValueSelector<T>;
+  if (v) return select(batched(v) as SharedValue<Record<string, unknown>>, key) as unknown as SharedValueSelector<T>;
   return (fallback ?? STATIC_GLOBAL_ANIM)[key] as T;
 }

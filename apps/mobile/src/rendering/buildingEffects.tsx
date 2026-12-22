@@ -4,6 +4,7 @@ import {
   Image as SkiaImage, vec, rect, type SkImage, type SkPoint, type Transforms3d,
 } from '@shopify/react-native-skia';
 import { useDerivedValue, type SharedValue } from 'react-native-reanimated';
+import { batched } from './uiValues';
 import { VillageAnimContext, sel, type AnimValues } from './villageAnim';
 import { clothEffect, shineEffect } from './shaders';
 import {
@@ -131,7 +132,7 @@ const ClothLayer = React.memo(function ClothLayer({ image, b, cloth, amp, seed, 
   const src = whole ?? b;
   return (
     <Rect x={x - m} y={y - m} width={w + 2 * m} height={h + 2 * m}>
-      <Shader source={clothEffect!} uniforms={uniforms}>
+      <Shader source={clothEffect!} uniforms={batched(uniforms)}>
         <ImageShader image={image} fit="fill" rect={rect(src.x, src.y, src.w, src.h)} tx="decal" ty="decal" />
       </Shader>
     </Rect>
@@ -153,7 +154,7 @@ const ShineLayer = React.memo(function ShineLayer({ image, b, seed, clock }: {
   });
   return (
     <Rect x={x} y={y} width={w} height={h}>
-      <Shader source={shineEffect!} uniforms={uniforms}>
+      <Shader source={shineEffect!} uniforms={batched(uniforms)}>
         <ImageShader image={image} fit="fill" rect={rect(x, y, w, h)} tx="decal" ty="decal" />
       </Shader>
     </Rect>

@@ -4,13 +4,8 @@
  * Sound-Cues. Alle Effekte sind kosmetisch und beeinflussen KEINE Balance.
  * Zahlenwerte stammen aus game-config.json (`effects`).
  */
-export { EASING, lerp, clamp01 } from './easing';
-export { ParticleSystem, buildPreset } from './particles';
+export { buildPreset } from './particles';
 export type { Particle, ParticleType } from './particles';
-export { FloatingTextSystem } from './floatingText';
-export type { FloatingText, FloatingKind } from './floatingText';
+export type { FloatingKind } from './floatingText';
 export { playCue, setSoundEnabled, isSoundEnabled, setSoundPlayer } from './sound';
 export type { SoundCue, SoundPlayer } from './sound';
-export { useAnimationFrame } from './useAnimationFrame';
-export { ParticleField } from './ParticleField';
-export { FloatingTextLayer } from './FloatingTextLayer';

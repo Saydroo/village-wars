@@ -1,6 +1,7 @@
 import React, { useContext, useMemo } from 'react';
 import { Group, Path, Circle, ImageShader, LinearGradient, Shader, vec, FilterMode, MipmapMode } from '@shopify/react-native-skia';
 import { useDerivedValue } from 'react-native-reanimated';
+import { batched } from './uiValues';
 import { VillageAnimContext } from './villageAnim';
 import { gridToScreen } from '@village-wars/shared';
 import { groundEffect, noiseImage } from './shaders';
@@ -235,7 +236,7 @@ export function Terrain({ gridWidth, gridHeight, variant, clock = 0, tint }: Pro
       {/* Hauptfläche: prozeduraler Boden-Shader (Fallback: Vertikal-Verlauf). */}
       <Path path={field}>
         {groundEffect ? (
-          <Shader source={groundEffect} uniforms={anim ? uniUI : { u_time: clock / 1000, u_grass: grass }}>
+          <Shader source={groundEffect} uniforms={anim ? batched(uniUI) : { u_time: clock / 1000, u_grass: grass }}>
             <ImageShader image={noiseImage} tx="repeat" ty="repeat" sampling={NOISE_SAMPLING} />
           </Shader>
         ) : (

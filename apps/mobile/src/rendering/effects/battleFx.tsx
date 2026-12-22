@@ -7,7 +7,7 @@ import { buildPreset } from './particles';
 import type { FloatingKind } from './floatingText';
 
 /**
- * KAMPF-EFFEKTE AUF DEM UI-THREAD.
+ * KAMPF-EFFEKTE AUF DEM UI-THREAD (das Dorf nutzt sie für „LEVEL UP!", Funken und Pop-In).
  *
  * Vorher hat der Kampf für Funken, Schadenszahlen, Aufblitzen, Wackeln und jede
  * Bildfolge die ganze Szene 30- bis 60-mal pro Sekunde über React neu gebaut; der
@@ -35,7 +35,7 @@ interface Spark {
   kind: 'dot' | 'coin' | 'smoke';
   c: Rgba;
 }
-interface Rising { t0: number; x: number; y: number; text: string; big: boolean; c: Rgba }
+interface Rising { t0: number; x: number; y: number; dx: number; text: string; big: boolean; c: Rgba }
 /** Startzeiten je Objekt-ID (ms der Kampf-Uhr). */
 export interface Marks { flash: Record<string, number>; spawn: Record<string, number>; collapse: Record<string, number> }
 
@@ -50,6 +50,10 @@ export interface BattleFx {
   shakeSV: SharedValue<{ t0: number; power: number }>;
   emit: (preset: string, x: number, y: number) => void;
   text: (text: string, x: number, y: number, kind: FloatingKind) => void;
+  /** Große Schrift, waagerecht um x zentriert. */
+  title: (text: string, x: number, y: number, kind: FloatingKind) => void;
+  /** Uhr mindestens `ms` weiterlaufen lassen (eigene Animationen des Aufrufers). */
+  keepAlive: (ms: number) => void;
   mark: (kind: keyof Marks, id: string) => void;
   shake: (event: ShakeEvent) => void;
   /** Gesammelte Ereignisse an den UI-Thread übergeben (einmal je Server-Meldung). */
@@ -110,7 +114,11 @@ export function spawnAt(m: Marks, id: string, t: number, from: number, over: num
   return p < 0.6 ? from + (over - from) * (p / 0.6) : over + (1 - over) * ((p - 0.6) / 0.4);
 }
 
-export function useBattleFx(effects: EffectsConfig, reduce: boolean, clipsPlaying: boolean): BattleFx {
+/**
+ * `onDemand`: Die Uhr fragt nur nach einem Ereignis jedes Bild ab und ruht sonst ganz
+ * (Dorf — dort soll im Leerlauf nichts Zusätzliches laufen).
+ */
+export function useBattleFx(effects: EffectsConfig, reduce: boolean, clipsPlaying: boolean, onDemand = false): BattleFx {
   const [epoch] = useState(() => Date.now());
   const clock = useSharedValue(0);
   const until = useSharedValue(0);
@@ -124,7 +132,7 @@ export function useBattleFx(effects: EffectsConfig, reduce: boolean, clipsPlayin
     clips.value = clipsPlaying;
   }, [clips, clipsPlaying]);
 
-  useFrameCallback(() => {
+  const frame = useFrameCallback(() => {
     'worklet';
     // Erst stehen bleiben, wenn die Uhr SELBST am Ende vorbei ist — sonst bliebe nach
     // einem langsamen Bild der letzte Funke stehen.
@@ -132,7 +140,11 @@ export function useBattleFx(effects: EffectsConfig, reduce: boolean, clipsPlayin
     if (!busy && !clips.value) return;
     const now = Date.now() - epoch;
     if (now - clock.value >= (busy ? TICK_EFFECTS_MS : TICK_CLIPS_MS)) clock.value = now;
-  }, true);
+  }, !onDemand);
+  const sleepTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  useEffect(() => () => {
+    if (sleepTimer.current) clearTimeout(sleepTimer.current);
+  }, []);
 
   const fonts = useMemo(() => ({ normal: makeFont(15), big: makeFont(22) }), []);
   const { rise_px_per_frame: rise, life_decay_per_frame: fade, shadow } = effects.floating_text;
@@ -192,11 +204,11 @@ export function useBattleFx(effects: EffectsConfig, reduce: boolean, clipsPlayin
         if (shadow) {
           // Weicher Schlagschatten: zweimal versetzt, dünn deckend.
           paint.setColor(Float32Array.of(0, 0, 0, 0.45 * life));
-          canvas.drawText(f.text, f.x - 19, y + 1, paint, font);
-          canvas.drawText(f.text, f.x - 20, y + 2, paint, font);
+          canvas.drawText(f.text, f.x - f.dx + 1, y + 1, paint, font);
+          canvas.drawText(f.text, f.x - f.dx, y + 2, paint, font);
         }
         paint.setColor(Float32Array.of(f.c[0], f.c[1], f.c[2], f.c[3] * life));
-        canvas.drawText(f.text, f.x - 20, y, paint, font);
+        canvas.drawText(f.text, f.x - f.dx, y, paint, font);
       }
     }, Skia.XYWHRect(-4000, -4000, 8000, 8000));
   });
@@ -228,9 +240,16 @@ export function useBattleFx(effects: EffectsConfig, reduce: boolean, clipsPlayin
       },
       text(text, x, y, kind) {
         const c = cfg.current.effects.floating_text;
-        pending.current.texts.push({ t0: now(), x, y, text, big: kind === 'crit', c: rgba(c.colors[kind] ?? '#ffffff') });
+        pending.current.texts.push({ t0: now(), x, y, dx: 20, text, big: kind === 'crit', c: rgba(c.colors[kind] ?? '#ffffff') });
         busyFor(STEP_MS / c.life_decay_per_frame);
       },
+      title(text, x, y, kind) {
+        const c = cfg.current.effects.floating_text;
+        const dx = (fonts.big?.measureText(text).width ?? 40) / 2;
+        pending.current.texts.push({ t0: now(), x, y, dx, text, big: true, c: rgba(c.colors[kind] ?? '#ffffff') });
+        busyFor(STEP_MS / c.life_decay_per_frame);
+      },
+      keepAlive: busyFor,
       mark(kind, id) {
         pending.current.marks[kind][id] = now();
         busyFor(kind === 'flash' ? STEP_MS / FLASH_PER_STEP : kind === 'spawn' ? SPAWN_MS : COLLAPSE_MS);
@@ -259,6 +278,14 @@ export function useBattleFx(effects: EffectsConfig, reduce: boolean, clipsPlayin
         textList.value = [...p.texts];
         marks.value = { flash: { ...p.marks.flash }, spawn: { ...p.marks.spawn }, collapse: { ...p.marks.collapse } };
         until.value = p.end;
+        if (onDemand) {
+          frame.setActive(true);
+          if (sleepTimer.current) clearTimeout(sleepTimer.current);
+          sleepTimer.current = setTimeout(() => {
+            frame.setActive(false);
+            clock.value = now(); // Endstand, falls das letzte Bild zu früh lag
+          }, p.end - t + 100);
+        }
       },
     };
     // Alle SharedValues sind referenzstabil; Konfiguration kommt live über `cfg`.

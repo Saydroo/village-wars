@@ -1,6 +1,6 @@
-import React, { useEffect, useMemo, useRef, useState } from 'react';
+import React, { useEffect, useMemo, useRef } from 'react';
 import { View } from 'react-native';
-import { Canvas, Group, Rect, Circle, RadialGradient, Fill, ImageShader, Shader, vec } from '@shopify/react-native-skia';
+import { Canvas, Group, Rect, Circle, RadialGradient, Fill, ImageShader, Picture, Shader, vec, type Transforms3d } from '@shopify/react-native-skia';
 import type { Building, EffectsConfig } from '@village-wars/shared';
 import { gridToScreen, screenToGrid, buildingDisplayWidth, buildingDisplayScale, wallPredicate, wallConnectionAt, footprintCenter, footprintContains, footprintTiles, fitZoom, VILLAGE_ZOOM_MAX, ZOOM_DEFAULT, ZOOM_MIN } from '@village-wars/shared';
 import { BuildingSprite } from '../../rendering/buildingSprite';
@@ -9,21 +9,15 @@ import { SPRITE_CONTENT_BOX, FULL_CONTENT_BOX } from '../../rendering/spriteCont
 import { useBuildingLevelSprites, useHumanBuildingSprites } from '../../rendering/humanBuildingAssets';
 import { useWorldCamera } from '../../rendering/useWorldCamera';
 import { ZoomControls } from './ZoomControls';
-import { useDerivedValue } from 'react-native-reanimated';
+import { useDerivedValue, useSharedValue } from 'react-native-reanimated';
 import { VillageAnimContext, useAnimClock, useGlobalAnim, sel, type AnimValues, type VillageAnim } from '../../rendering/villageAnim';
 import { Terrain } from '../../rendering/terrain';
 import { backdropEffect, noiseImage } from '../../rendering/shaders';
 import { PortalArt, PORTAL_TOP, PORTAL_W } from './DungeonPortal';
 import type { ActiveSkins } from '../../rendering/skins';
-import {
-  EASING,
-  FloatingTextLayer,
-  FloatingTextSystem,
-  ParticleField,
-  ParticleSystem,
-  playCue,
-  useAnimationFrame,
-} from '../../rendering/effects';
+import { playCue } from '../../rendering/effects';
+import { useBattleFx } from '../../rendering/effects/battleFx';
+import { batched } from '../../rendering/uiValues';
 
 interface Props {
   width: number;
@@ -52,6 +46,16 @@ interface Props {
 
 const POP_MS = 360; // Pop-In-Dauer (easeOutBack)
 const UPGRADE_MS = 520; // Upgrade-Squash-Dauer
+
+/** Skalierung beim Pop-In (easeOutBack 0 → 1) bzw. nach einem Ausbau (sanfter Puls). */
+function popScale(p: { t0: number; up: boolean } | undefined, t: number, peak: number): number {
+  'worklet';
+  if (!p) return 1;
+  const k = Math.min(1, Math.max(0, t - p.t0) / (p.up ? UPGRADE_MS : POP_MS));
+  if (k >= 1) return 1;
+  if (p.up) return 1 + (peak - 1) * Math.sin(Math.PI * k);
+  return Math.max(0.05, 1 + 2.70158 * (k - 1) ** 3 + 1.70158 * (k - 1) ** 2);
+}
 
 function diamondPath(gx: number, gy: number): string {
   const c = gridToScreen(gx + 0.5, gy + 0.5);
@@ -100,16 +104,18 @@ export function VillageCanvas({
   // die im Dorf stehen. Ohne Eintrag: Einzelbild. Lädt noch (undefined): Platz bleibt leer.
   const levelSprite = useBuildingLevelSprites(buildings);
 
-  const [, setTick] = useState(0);
-  const force = () => setTick((t) => t + 1);
-
-  // --- Effekt-Systeme (einmalig erstellt) ---
-  const particles = useRef(new ParticleSystem(effects, reduceEffects)).current;
-  const floating = useRef(new FloatingTextSystem(effects.floating_text)).current;
-  const clockRef = useRef(0);
-  // Pop-In/Upgrade-Animationen je Gebäude (id → Startzeit).
-  const popIn = useRef(new Map<string, number>());
-  const upgradeAnim = useRef(new Map<string, number>());
+  // Kurze Ereignisse („LEVEL UP!", Funken, Pop-In) laufen auf dem UI-Thread: Ein Ereignis
+  // baut die Karte nicht neu auf (früher 30× je Sekunde über React, 5 s Stillstand bei 64 Mauern).
+  const fx = useBattleFx(effects, reduceEffects, false, true);
+  const pops = useSharedValue<Record<string, { t0: number; up: boolean }>>({});
+  const popIds = useMemo(() => buildings.filter((b) => b.building_type !== 'wall').map((b) => b.id), [buildings]);
+  const popPeak = effects.squash.upgrade_peak_scale;
+  const popV = useDerivedValue<AnimValues>(() => {
+    const t = fx.clock.value;
+    const o: AnimValues = {};
+    for (let i = 0; i < popIds.length; i++) o[popIds[i]!] = [{ scale: popScale(pops.value[popIds[i]!], t, popPeak) }];
+    return o;
+  });
   // Voriger Gebäudestand zum Erkennen von Neubau/Upgrade-Abschluss.
   const prevBuildings = useRef<Map<string, { level: number }> | null>(null);
 
@@ -126,10 +132,6 @@ export function VillageCanvas({
       ph: Math.random() * Math.PI * 2,
     }));
   }
-
-  useEffect(() => {
-    particles.setReduce(reduceEffects);
-  }, [particles, reduceEffects]);
 
   // Gemeinsame Kamera (Pan + Zoom). Tap-Rückprojektion nutzt Pan UND Zoom.
   const spriteBoxes = useRef<Array<{ id: string; depth: number; x0: number; x1: number; y0: number; y1: number }>>([]);
@@ -313,67 +315,38 @@ export function VillageCanvas({
   // --- Trigger: Neubau (Pop-In) & Upgrade-Abschluss (Burst + LEVEL UP) ---
   useEffect(() => {
     const prev = prevBuildings.current;
-    if (prev) {
-      for (const b of buildings) {
-        const p = prev.get(b.id);
-        const c = gridToScreen(b.grid_x + 0.5, b.grid_y + 0.5);
-        if (!p) {
-          // Neu platziert/aus Inventar → Pop-In.
-          popIn.current.set(b.id, Date.now());
-        } else if (b.level > p.level) {
-          // Upgrade abgeschlossen → Burst + Squash + „LEVEL UP!" + Sound.
-          upgradeAnim.current.set(b.id, Date.now());
-          particles.emit('upgradeBurst', c.x, c.y - 24);
-          // Aufsteigender Text im Bildschirmraum → Weltpunkt inkl. Zoom umrechnen.
-          const s = camApi.current?.worldToScreen(c.x, c.y - 40) ?? { x: c.x, y: c.y - 40 };
-          floating.spawn('LEVEL UP!', s.x, s.y, 'resource');
-          playCue('upgrade');
-        }
-      }
+    prevBuildings.current = new Map(buildings.map((b) => [b.id, { level: b.level }]));
+    if (!prev) return;
+    const t0 = Date.now() - fx.epoch;
+    const started: Record<string, { t0: number; up: boolean }> = {};
+    const leveled: Array<{ x: number; y: number; sx: number; sy: number }> = [];
+    for (const b of buildings) {
+      const p = prev.get(b.id);
+      if (p && b.level <= p.level) continue;
+      started[b.id] = { t0, up: !!p }; // neu platziert/aus Inventar → Pop-In, sonst Puls
+      if (!p) continue;
+      const c = gridToScreen(b.grid_x + 0.5, b.grid_y + 0.5);
+      // Aufsteigender Text im Bildschirmraum → Weltpunkt inkl. Zoom umrechnen.
+      const s = camApi.current?.worldToScreen(c.x, c.y - 40) ?? { x: c.x, y: c.y - 40 };
+      leveled.push({ x: c.x, y: c.y, sx: s.x, sy: s.y });
     }
-    const next = new Map<string, { level: number }>();
-    for (const b of buildings) next.set(b.id, { level: b.level });
-    const hadPrev = prev !== null;
-    prevBuildings.current = next;
-    // Neubau/Upgrade gestartet → einmal neu rendern, damit `animating` den
-    // JS-Takt für Pop-In/Partikel/„LEVEL UP!" anwirft.
-    if (hadPrev && (popIn.current.size > 0 || upgradeAnim.current.size > 0)) force();
+    if (Object.keys(started).length === 0) return;
+    pops.value = started;
+    fx.keepAlive(UPGRADE_MS);
+    if (leveled.length > 0) {
+      // Werden viele Gebäude zugleich fertig (alle Mauern): nur EIN Text in der Bildmitte
+      // und Funken für die zwölf nächsten zur Bildmitte.
+      const d = (p: { sx: number; sy: number }) => Math.hypot(p.sx - width / 2, p.sy - height / 2);
+      leveled.sort((a, z) => d(a) - d(z));
+      for (const p of leveled.slice(0, 12)) fx.emit('upgradeBurst', p.x, p.y - 24);
+      const [first] = leveled;
+      if (leveled.length > 1) fx.title(`${leveled.length}× LEVEL UP!`, width / 2, height / 2, 'resource');
+      else fx.title('LEVEL UP!', first!.sx, first!.sy, 'resource');
+      playCue('upgrade');
+    }
+    fx.commit();
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [buildings, base, particles, floating]);
-
-  // --- JS-Takt NUR für kurze Ereignisse (Partikel, „LEVEL UP!", Pop-In, Upgrade) ---
-  // Die Dauer-Animationen (Wolken, Fahnen, Rauch, Lampen, Boden, Hintergrund,
-  // Motes) laufen auf dem UI-Thread und brauchen keinen React-Render mehr.
-  const animating = particles.isActive() || floating.isActive() || popIn.current.size > 0 || upgradeAnim.current.size > 0;
-  useAnimationFrame(
-    (now) => {
-      clockRef.current = now;
-      particles.step();
-      floating.step();
-      // Abgelaufene Pop-In/Upgrade-Animationen aufräumen.
-      for (const [id, start] of popIn.current) if (now - start > POP_MS) popIn.current.delete(id);
-      for (const [id, start] of upgradeAnim.current) if (now - start > UPGRADE_MS) upgradeAnim.current.delete(id);
-      force();
-    },
-    animating,
-    30, // kurze Ereignisse: 30 FPS genügen
-  );
-
-  // Externer Skalierungsfaktor je Gebäude (Pop-In/Upgrade-Squash).
-  const extraScaleFor = (id: string, now: number): number => {
-    const pop = popIn.current.get(id);
-    if (pop !== undefined) {
-      const tp = Math.min(1, (now - pop) / POP_MS);
-      return Math.max(0.05, EASING.easeOutBack(tp));
-    }
-    const up = upgradeAnim.current.get(id);
-    if (up !== undefined) {
-      const tp = Math.min(1, (now - up) / UPGRADE_MS);
-      const peak = effects.squash.upgrade_peak_scale;
-      return 1 + (peak - 1) * Math.sin(Math.PI * tp); // sanfter Squash-Puls
-    }
-    return 1;
-  };
+  }, [buildings, fx]);
 
   // Tiefensortierung an der Footprint-Vorderecke (konsistent zur Platzierung).
   const sorted = useMemo(() => {
@@ -391,9 +364,6 @@ export function VillageCanvas({
     [buildings],
   );
 
-  const clock = clockRef.current;
-  const nowMs = animating ? Date.now() : 0;
-
   return (
     <View style={{ width, height }}>
     <View
@@ -408,7 +378,7 @@ export function VillageCanvas({
         {/* Animierter atmosphärischer Hintergrund (Shader, Bildschirmraum) — Fallback: Vignette. */}
         {backdropEffect && !reduceEffects ? (
           <Fill>
-            <Shader source={backdropEffect} uniforms={backdropUniforms}>
+            <Shader source={backdropEffect} uniforms={batched(backdropUniforms)}>
               <ImageShader image={noiseImage} tx="repeat" ty="repeat" />
             </Shader>
           </Fill>
@@ -423,7 +393,7 @@ export function VillageCanvas({
         )}
         {/* Kamera-Group: erst Pan (translate), dann Zoom (scale) — der Zoom
             skaliert die ganze Welt-Group, die Sprites laden nicht neu. */}
-        <Group transform={camTransform}>
+        <Group transform={batched(camTransform)}>
           <Terrain gridWidth={gridWidth} gridHeight={gridHeight} variant="grass" tint={activeSkins.villageTheme?.ground} />
           {sorted.map((b) => {
             // Footprint-bewusst am ZENTRUM der Grundfläche verankert: der Master-
@@ -448,8 +418,8 @@ export function VillageCanvas({
             const lvSprite = levelSprite(b.building_type, b.level);
             if (lvSprite === undefined) return null;
             return (
+              <Group key={b.id} transform={sel<Transforms3d>(popV, b.id)} origin={vec(c.x, c.y)}>
               <BuildingSprite
-                key={b.id}
                 type={b.building_type}
                 level={b.level}
                 maxLevel={maxLevelFor(b.building_type)}
@@ -459,7 +429,6 @@ export function VillageCanvas({
                 isUpgrading={b.is_upgrading}
                 idle={effects.idle}
                 reduceEffects={reduceEffects}
-                extraScale={animating ? extraScaleFor(b.id, nowMs) : 1}
                 skin={activeSkins.buildings[b.building_type]}
                 faction={faction}
                 image={lvSprite?.image ?? buildingSprites[b.building_type]?.image ?? null}
@@ -468,10 +437,11 @@ export function VillageCanvas({
                 imageEffects={lvSprite ? lvSprite.effects : buildingSprites[b.building_type]?.effects}
                 imageRingRadius={lvSprite?.ringRadius}
               />
+              </Group>
             );
           })}
-          {/* Partikel in Welt-Koordinaten (teilen die Kamera-Transform). */}
-          <ParticleField particles={particles.snapshot()} clock={clock} />
+          {/* Funken in Welt-Koordinaten (teilen die Kamera-Transform). */}
+          <Picture picture={batched(fx.sparks)} />
         </Group>
         {/* Umgebungs-Partikel (Bildschirmraum, über der Welt) — Bewegung auf dem UI-Thread. */}
         {!reduceEffects &&
@@ -479,10 +449,10 @@ export function VillageCanvas({
             <Circle key={`m${i}`} cx={sel<number>(moteV, `m${i}x`)} cy={sel<number>(moteV, `m${i}y`)} r={m.r} color="#ffe9a8" opacity={sel<number>(moteV, `m${i}a`)} />
           ))}
         {portal && <PortalArt x={(width - PORTAL_W) / 2} y={PORTAL_TOP} clock={clockUI} />}
+        {/* „LEVEL UP!" in Bildschirm-Koordinaten. */}
+        <Picture picture={batched(fx.texts)} />
        </VillageAnimContext.Provider>
       </Canvas>
-      {/* Aufsteigende Zahlen als Overlay in Bildschirm-Koordinaten. */}
-      <FloatingTextLayer items={floating.snapshot()} shadow={effects.floating_text.shadow} />
     </View>
       {/* Außerhalb der Pan-View: Tipps auf die Knöpfe lösen kein Ziehen aus. */}
       <ZoomControls

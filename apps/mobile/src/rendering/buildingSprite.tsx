@@ -61,7 +61,6 @@ export interface BuildingSpriteProps {
   /** Veraltet: Atmung/Fahnen kommen über VillageAnimContext (UI-Thread-Uhr). */
   idle?: IdleConfig;
   reduceEffects?: boolean;
-  extraScale?: number;
   /** Angewandter Gebäude-Skin (rein kosmetisch): überschreibt Wand-/Dach-/Akzentfarbe. */
   skin?: { primary?: string; accent?: string };
   /** Fraktion des Gebäude-Besitzers → fraktionseigener Baustil (z.B. Menschen: blaue Dächer, Grassockel). */
@@ -437,7 +436,7 @@ function door(g: BoxGeom, color: string): React.ReactElement {
 
 function BuildingSpriteImpl({
   type, level, maxLevel, cx, cy, selected, isUpgrading,
-  idle, reduceEffects = false, extraScale = 1, skin, faction, image,
+  idle, reduceEffects = false, skin, faction, image,
   imageAnchor, imageDisplayWidth, imageEffects, imageRingRadius,
 }: BuildingSpriteProps): React.ReactElement {
   // Dorf: animierte Werte vom UI-Thread (VillageAnimContext); Kampf bzw.
@@ -472,10 +471,10 @@ function BuildingSpriteImpl({
   // Die Idle-„Atmung" (breathing) wirkt NUR auf die prozeduralen Vektor-Fallbacks.
   // Auf den fotorealistischen Bild-Sprites ließ das dauerhafte Skalieren jedes
   // Gebäude sichtbar „pulsieren wie ein Herz" — ein Steinbau atmet nicht. Bild-
-  // Sprites bleiben daher im Ruhezustand fix bei Scale 1.0 (extraScale === 1) und
-  // zeigen nur die EINMALIGE Pop-In-/Upgrade-Animation (extraScale via popIn).
+  // Sprites bleiben daher im Ruhezustand fix bei Scale 1.0; die
+  // EINMALIGE Pop-In-/Upgrade-Animation legt die Dorfkarte außen herum (popV).
   // Die Atmung (breathT) liegt als eigene animierte Group im Vektor-Rahmen.
-  const scale = image ? extraScale : extraScale * (TYPE_SCALE[type] ?? 1);
+  const scale = image ? 1 : (TYPE_SCALE[type] ?? 1);
   // Puls-abhängige Deckkräfte (Fenster, Auren, Upgrade-Ring) als animierte Props.
   const pv = (key: string) => sel<number>(av, key);
 
