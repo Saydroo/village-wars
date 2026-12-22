@@ -76,7 +76,13 @@ Gradle 9.4.1, NDK 27.1, compileSdk 37. Voller Neubau ~6 min. Das Config-Plugin
 
 - **Gebäude:** 14 Menschen-Typen als Blender-Renders (noch weicher Cycles-Look, ohne Grassockel), Footprints in
   `packages/shared/src/game/footprints.ts`, Bild und Anker in `apps/mobile/src/assets/factions/humans/manifest.json`.
-  Grid 44×44, Zoom 0,5–1,5×, gemeinsamer Weltmaßstab in `packages/shared/src/game/worldScale.ts`.
+  Grid 44×44, Zoom im Kampf 0,5–1,5×, im Dorf bis 2× und heraus bis zur Gesamtübersicht (Knöpfe + / − / Übersicht);
+  gemeinsamer Weltmaßstab in `packages/shared/src/game/worldScale.ts`.
+- **Rathaus im Anime-Look, Stufe 1–10 (v03):** `town_hall_anime.py` (Render) → `town_hall_export.py <ordner> v03`
+  (App-Bilder + Manifest `building_levels`). Bewegte Ebenen rechnet `apps/mobile/src/rendering/buildingFxMath.ts`;
+  Fahnen, Glut und Glanz der übrigen Gebäude stehen im Manifest unter `building_effects`.
+- **Dorfkarte animiert komplett auf dem UI-Thread** (Reanimated + Skia, Takt 30 Bilder/s). Keine Animation über
+  React-State bauen: Das hat die Karte vorher auf ~5 Bilder/s gebremst (jetzt ~27 beim Ziehen, gleiche Bedingungen).
 - **Einheiten im Anime-Look** (Regeln: ART_STYLE.md, Blender-Skripte unter `design/blender/_scripts/`):
   - Milizionär: Sheet v09, Posen v01, Bildfolgen v01 — in master.
   - Bogenschütze: Sheet v12, Posen v10, Bildfolgen v01 — in master.
@@ -88,7 +94,7 @@ Gradle 9.4.1, NDK 27.1, compileSdk 37. Voller Neubau ~6 min. Das Config-Plugin
 ## 6. Offene Punkte
 
 - **Grafik:** Ziel (Ufuk, 2026-12-22): Grafik und Technik insgesamt mehrere Stufen aufwerten.
-  Konkret: Gebäude auf den Anime-Look umstellen (entschieden), weitere Menschen-Einheiten,
+  Konkret: übrige Gebäude auf den Anime-Look umstellen (entschieden, Rathaus fertig), weitere Menschen-Einheiten,
   Paletten der anderen Fraktionen festlegen.
 - **Bauen:** `placeBuilding` prüft nur die Ursprungskachel, nicht den Footprint — nötig, sobald Spieler frei bauen.
 - **Config-Lücken (keine Werte erfinden, mit Ufuk klären):** Upgrade-Kosten fehlen für Mauer, Wachturm,
