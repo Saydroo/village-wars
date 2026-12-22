@@ -1024,6 +1024,7 @@ def add_outlines():
         src = ob.data.materials[0]
         me.materials.clear(); me.materials.append(ol_mat(src))
         me.polygons.foreach_set("use_smooth", [False] * len(me.polygons))
+        me.polygons.foreach_set("material_index", [0] * len(me.polygons))
         o2 = bpy.data.objects.new("OL_" + ob.name, me); o2.matrix_world = ob.matrix_world
         o2.visible_shadow = False
         for k in ("layer", "fx"):
@@ -1123,12 +1124,14 @@ def render(L, path, fxd=None):
         st = select_layer(ob, fxd)
         ob.hide_render = st is None
         if st == "mask":
-            swapped.append((ob, ob.data.materials[0]))
-            ob.data.materials[0] = _holdout(ob.name.startswith("OL_"))
+            swapped.append((ob, list(ob.data.materials)))
+            for i in range(len(ob.data.materials)):      # Felsen haben mehrere Farbtoene
+                ob.data.materials[i] = _holdout(ob.name.startswith("OL_"))
     sc.render.filepath = path
     bpy.ops.render.render(write_still=True)
-    for ob, m_ in swapped:
-        ob.data.materials[0] = m_
+    for ob, ms in swapped:
+        for i, m_ in enumerate(ms):
+            ob.data.materials[i] = m_
     import numpy as np
     a = _alpha(path)
     ys, xs = np.where(a > 0.08)
