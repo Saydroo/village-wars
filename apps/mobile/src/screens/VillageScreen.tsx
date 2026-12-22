@@ -49,6 +49,8 @@ export function VillageScreen(): React.ReactElement {
     placeAt,
     startUpgrade,
     skipUpgrade,
+    upgradeWalls,
+    tradeResources,
     removeBuilding,
     beginMove,
     commitMoveAt,
@@ -207,7 +209,11 @@ export function VillageScreen(): React.ReactElement {
           config={config}
           player={player}
           building={selected}
+          buildings={buildings}
+          capacities={capacities}
           onUpgrade={() => void startUpgrade(selected.id)}
+          onUpgradeWalls={(level) => void upgradeWalls(level)}
+          onTrade={(from, amount) => void tradeResources(from, amount)}
           onSkip={() => void skipUpgrade(selected.id)}
           onMove={() => beginMove(selected.id)}
           onStore={() => void storeToInventory(selected.id)}
@@ -233,6 +239,7 @@ export function VillageScreen(): React.ReactElement {
           config={config}
           player={player}
           army={army}
+          buildings={buildings}
           onTrain={(type, qty) => void trainUnit(type, qty)}
           onClose={() => setArmyOpen(false)}
         />

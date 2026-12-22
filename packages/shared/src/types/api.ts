@@ -76,6 +76,18 @@ export interface UpgradeResponse {
   player: Player;
 }
 
+/** Ergebnis von „Alle Mauern dieser Stufe ausbauen": wie viele Segmente bezahlt wurden. */
+export interface UpgradeWallsResponse {
+  upgraded: number;
+  player: Player;
+}
+
+/** Ergebnis eines Tauschs im Handelsposten. */
+export interface TradeResponse {
+  received: number;
+  player: Player;
+}
+
 /** Spieler inkl. abgeleiteter Kapazitäten (für die Ressourcenanzeige). */
 export interface PlayerStateResponse {
   player: Player;

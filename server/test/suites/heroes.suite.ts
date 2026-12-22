@@ -7,8 +7,8 @@ import { api, registerPlayer, sql, grant, setTownHallLevel, cfg } from '../harne
  * Abbrechen, Validierung und Auth-Schutz.
  */
 
-/** Legt eine Heldenhalle für den Spieler an (Level 1 → sofort fertig). */
-async function giveHeroHall(playerId: string): Promise<void> {
+/** Legt eine fertige Heldenhalle an. Stufe 2 erlaubt den Helden bis Stufe 2. */
+async function giveHeroHall(playerId: string, level = 2): Promise<void> {
   await setTownHallLevel(playerId, 5); // TH5 = Voraussetzung
   // Nur einfügen wenn noch keine Heldenhalle vorhanden
   const existing = await sql(
@@ -18,8 +18,8 @@ async function giveHeroHall(playerId: string): Promise<void> {
   if (existing.length === 0) {
     await sql(
       `INSERT INTO buildings (player_id, building_type, level, grid_x, grid_y)
-       VALUES ($1, 'hero_hall', 1, 3, 3)`,
-      [playerId],
+       VALUES ($1, 'hero_hall', $2, 3, 3)`,
+      [playerId, level],
     );
   }
 }
@@ -75,6 +75,15 @@ test('POST /api/heroes/levelup — mit Gold → leveling_until gesetzt, Gold abg
 
   const [player] = await sql<{ gold: string }>(`SELECT gold FROM players WHERE id = $1`, [p.id]);
   assert.equal(Number(player!.gold), 500, 'Gold muss abgezogen worden sein');
+});
+
+test('POST /api/heroes/levelup — Halle Stufe 1 erlaubt noch keinen Helden Stufe 2 → 400', async () => {
+  const p = await registerPlayer();
+  await giveHeroHall(p.id, 1);
+  await grant(p.id, { gold: 100000 });
+  const res = await api('POST', '/api/heroes/levelup', { token: p.token });
+  assert.equal(res.status, 400);
+  assert.match(JSON.stringify(res.body), /Heldenhalle Stufe 2/);
 });
 
 test('POST /api/heroes/levelup — doppelt → 400 (Queue bereits aktiv)', async () => {

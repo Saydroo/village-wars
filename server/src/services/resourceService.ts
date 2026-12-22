@@ -15,6 +15,15 @@ import { getGameConfig } from '../gameConfig';
  * Lager-Caps (Abschnitt 4) werden angewandt.
  */
 
+/** Typ und Stufe aller Gebäude eines Spielers (für Produktion, Lager, Rabatte und Boni). */
+export async function loadOwnedBuildings(client: PoolClient, playerId: string): Promise<OwnedBuilding[]> {
+  const res = await client.query(`SELECT building_type, level FROM buildings WHERE player_id = $1`, [playerId]);
+  return (res.rows as Array<{ building_type: string; level: number }>).map((r) => ({
+    building_type: r.building_type,
+    level: Number(r.level),
+  }));
+}
+
 const MIN_SETTLE_SECONDS = 60; // unter 1 Min keine Produktion gutschreiben (vermeidet Churn/Rundungsverluste)
 
 export interface SettleResult {
@@ -46,14 +55,7 @@ export async function settleResourcesTx(
     | undefined;
   if (!p) return null;
 
-  const br = await client.query(
-    `SELECT building_type, level FROM buildings WHERE player_id = $1`,
-    [playerId],
-  );
-  const buildings: OwnedBuilding[] = br.rows.map((r) => ({
-    building_type: r.building_type as string,
-    level: Number(r.level),
-  }));
+  const buildings = await loadOwnedBuildings(client, playerId);
 
   const capacities: ResourceCapacities = {
     wood: resourceCap(config, buildings, 'wood'),
@@ -81,7 +83,7 @@ export async function settleResourcesTx(
     let prodS = 0;
     let prodG = 0;
     for (const b of buildings) {
-      const prod = buildingProductionPerHour(config, b.building_type, b.level, p.faction);
+      const prod = buildingProductionPerHour(config, b.building_type, b.level, p.faction, buildings);
       prodW += prod.wood;
       prodS += prod.stone;
       prodG += prod.gold;

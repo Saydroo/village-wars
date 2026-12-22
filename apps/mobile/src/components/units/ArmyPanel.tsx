@@ -1,12 +1,14 @@
 import React, { useMemo } from 'react';
 import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
-import type { ArmyResponse, GameConfig, Player } from '@village-wars/shared';
+import type { ArmyResponse, Building, GameConfig, Player } from '@village-wars/shared';
 import { getTrainCost, unitsForFaction } from '@village-wars/shared';
 
 interface Props {
   config: GameConfig;
   player: Player;
   army: ArmyResponse | null;
+  /** Gebäude des Dorfs: Kaserne und Spezialgebäude ändern Zeit und Kosten. */
+  buildings: Building[];
   onTrain: (unitType: string, quantity: number) => void;
   onClose: () => void;
 }
@@ -16,7 +18,7 @@ function shortNum(n: number): string {
 }
 
 /** Vollflächiges Panel zum Rekrutieren von Einheiten + Armeebestand (Phase 3). */
-export function ArmyPanel({ config, player, army, onTrain, onClose }: Props): React.ReactElement {
+export function ArmyPanel({ config, player, army, buildings, onTrain, onClose }: Props): React.ReactElement {
   const units = useMemo(() => unitsForFaction(config, player.faction), [config, player.faction]);
   const readyByType = useMemo(() => {
     const m: Record<string, number> = {};
@@ -44,7 +46,7 @@ export function ArmyPanel({ config, player, army, onTrain, onClose }: Props): Re
       <ScrollView contentContainerStyle={styles.list}>
         {units.map((u) => {
           const locked = player.village_level < u.unlock_town_hall_level;
-          const cost = getTrainCost(config, u.id, 1, player.faction);
+          const cost = getTrainCost(config, u.id, 1, player.faction, buildings);
           const ready = readyByType[u.id] ?? 0;
           const inTraining = trainingByType[u.id] ?? 0;
           const costStr = cost
@@ -65,7 +67,7 @@ export function ArmyPanel({ config, player, army, onTrain, onClose }: Props): Re
                 </Text>
                 <Text style={styles.meta}>
                   {locked ? `🔒 ab Rathaus ${u.unlock_town_hall_level}` : costStr}
-                  {`  ·  ⏱ ${u.train_time_seconds}s  ·  ⌂${u.housing_space}`}
+                  {`  ·  ⏱ ${cost?.train_time_seconds ?? u.train_time_seconds}s  ·  ⌂${u.housing_space}`}
                 </Text>
                 <Text style={styles.stock}>
                   Bereit: {ready}

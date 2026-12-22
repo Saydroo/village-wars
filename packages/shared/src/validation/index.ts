@@ -54,6 +54,15 @@ export const placeBuildingSchema = z.object({
   grid_y: z.number().int().min(0),
 });
 
+/** Alle Mauern einer Stufe ausbauen. */
+export const upgradeWallsSchema = z.object({ level: z.number().int().min(1) });
+
+/** Tausch im Handelsposten: `from` wird abgegeben. */
+export const tradeSchema = z.object({
+  from: z.enum(['wood', 'stone']),
+  amount: z.number().int().min(1),
+});
+
 export const moveBuildingSchema = z.object({
   grid_x: z.number().int().min(0),
   grid_y: z.number().int().min(0),

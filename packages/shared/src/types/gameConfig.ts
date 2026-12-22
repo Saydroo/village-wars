@@ -106,6 +106,8 @@ export interface CommonBuildingConfig {
   stone_cost?: number;
   gold_cost?: number;
   build_time_minutes?: number;
+  /** Kaserne: so viel Prozent kürzer wird die Ausbildungszeit je Stufe über 1. */
+  train_time_reduction_per_level_percent?: number;
 }
 
 export interface CommonUnitConfig {
@@ -123,6 +125,31 @@ export interface CommonUnitConfig {
   train_time_seconds: number;
 }
 
+/** Wirkung eines Spezialgebäudes; Wert auf Stufe N = base + per_level × (N − 1). */
+export type BuildingEffectConfig =
+  | {
+      kind:
+        | 'trade'
+        | 'production_bonus'
+        | 'defense_upgrade_discount'
+        | 'unit_cost_discount'
+        | 'melee_train_time'
+        | 'exclusive_train_time';
+      base_percent: number;
+      per_level_percent: number;
+    }
+  | {
+      kind: 'slow_aura';
+      base_percent: number;
+      per_level_percent: number;
+      radius_tiles: number;
+      /** Fliegende Einheiten, die nicht verlangsamt werden. */
+      immune_units: string[];
+    }
+  | { kind: 'range_aura'; base_tiles: number; per_level_tiles: number; radius_tiles: number };
+
+export type BuildingEffectKind = BuildingEffectConfig['kind'];
+
 export interface ExclusiveBuildingConfig {
   id: string;
   display_name: string;
@@ -130,6 +157,11 @@ export interface ExclusiveBuildingConfig {
   function?: string;
   type?: string;
   base_hp?: number;
+  effect?: BuildingEffectConfig;
+  /** Förderstätten (Felsbrocken-Grube, Tiefer Stollen): Rohstoff + Ertrag wie bei buildings_common. */
+  produces?: 'wood' | 'stone' | 'gold';
+  base_production_per_hour?: number;
+  production_growth_per_level_percent?: number;
   wood_cost?: number;
   stone_cost?: number;
   gold_cost?: number;
@@ -416,6 +448,13 @@ export interface GameConfig {
   };
   buildings_common: Record<string, CommonBuildingConfig> & { description: string };
   units_common: Record<string, CommonUnitConfig> & { description: string };
+  /** Ausbaukosten aller Spezialgebäude: Baukosten × Faktor der Zielstufe. */
+  exclusive_building_upgrades: {
+    description?: string;
+    round_to: number;
+    round_gold_to: number;
+    levels: Array<{ level: number; cost_factor: number; time_factor: number }>;
+  };
   factions_exclusive_content: Record<FactionId, FactionExclusiveContent>;
   skins: SkinsConfig;
   iap: IapConfig;

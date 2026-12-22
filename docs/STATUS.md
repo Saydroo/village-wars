@@ -7,7 +7,7 @@
 
 **Stand 2026-12-22:** Alle 6 Briefing-Phasen und das Programm „CoC-Level" (P1–P9) fertig.
 Grafik im Anime-Look: Milizionär, Bogenschütze, Rathaus, Goldtresor und Wachturm fertig; als Nächstes die übrigen Gebäude.
-Tests: Shared 251, Server 183 (`npm test`, `npm run test:server`, `npm run test:types`). DB-Migration 021.
+Tests: Shared 263, Server 189 (`npm test`, `npm run test:server`, `npm run test:types`). DB-Migration 021.
 
 ---
 
@@ -69,6 +69,9 @@ Gradle 9.4.1, NDK 27.1, compileSdk 37. Voller Neubau ~6 min. Das Config-Plugin
   Season-Pass, Onboarding, Clan-Chat, Spenden-Anfragen, Freundschaftskämpfe. Limited-Time-Events
   (aktuell Winter-Event „Frostfeldzug", 20.12.2026–01.02.2027).
 - **8 Fraktionen** inkl. Drachenmenschen. Grafik bisher nur für die **Menschen**.
+- **Gebäude-Wirkungen:** Alle 10 Spezialgebäude, Kaserne, Labor und Heldenhalle wirken je Stufe
+  (`packages/shared/src/game/buildingEffects.ts`, Werte in der Config, Tabellen im Briefing §5/§6). Es zählt die höchste
+  fertige Stufe im Dorf. Mauern lassen sich alle auf einmal ausbauen; Mauer-HP wachsen jetzt wie im Briefing um 30 % je Stufe.
 - **Kampf (Dez. 2026):** Nahkämpfer greifen an der Gebäudekante an, Verteidigungsreichweite ab der Grundfläche;
   Karte ziehen im Kampf ohne Neu-Render; kein App-Hänger mehr, wenn der Server den Kampf nicht mehr kennt.
 
@@ -90,9 +93,12 @@ Gradle 9.4.1, NDK 27.1, compileSdk 37. Voller Neubau ~6 min. Das Config-Plugin
     und Balken sind EIN Bild (`battleScene.tsx`).
   - Wenige Reanimated-Werte je Canvas: Skia liest beim Aufbau jeden einzeln und wartet dabei auf den UI-Thread
     (ein Wert je Gebäude = 2–3 s Stillstand).
+  - Animierte Props immer über `sel()` bzw. `batched()` (`uiValues.ts`) anhängen: liest alle Werte mit EINER Abfrage
+    (vorher ~900; Kartenaufbau 231 → 98 ms, auf gebremstem Emulator 2,6 → 0,2 s).
+  - „LEVEL UP!", Funken und Pop-In im Dorf laufen über dieselbe Effekt-Ebene wie im Kampf (`useBattleFx`).
   - Vollbild-Canvas mit `opaque` (direkter Anzeigeweg), Umgebungs-Uhr 20 Bilder/s, Pause hinter Menü und Armee.
   - Bilder nur über `imageCache.ts` laden (ein Neuaufbau statt einem je Bild).
-  - Messwerte Emulator (100 % = 1 Kern): Dorf 98 → 30, Kampf gegen 80 Gebäude 178 → 101, Hänger beim Kampfstart
+  - Messwerte Emulator (100 % = 1 Kern): Dorf 98 → 13, Kampf gegen 80 Gebäude 178 → 101, Hänger beim Kampfstart
     4,4 → 0,3 s. Messskripte: `C:\Users\Ufuk\Claude Code\Werkzeuge\messung`.
 - **Einheiten im Anime-Look** (Regeln: ART_STYLE.md, Blender-Skripte unter `design/blender/_scripts/`):
   - Milizionär: Sheet v09, Posen v01, Bildfolgen v01 — in master.
@@ -108,12 +114,11 @@ Gradle 9.4.1, NDK 27.1, compileSdk 37. Voller Neubau ~6 min. Das Config-Plugin
   Konkret: die 11 übrigen Gebäude auf den Anime-Look umstellen (entschieden), weitere Menschen-Einheiten,
   Paletten der anderen Fraktionen festlegen.
 - **Stufen:** Jede Struktur hat so viele Stufen wie das Rathaus (10, Entscheidung 2026-12-22; `getBuildingMaxLevel`),
-  jede mit eigener Grafik. Kein Gebäude geht über die Rathausstufe hinaus (`needsHigherTownHall`, Server und App). Forschung und
-  Helden sind nicht gekoppelt. Lager lassen sich ausbauen (Kosten 2026-12-22 freigegeben); Rathaus Stufe 10 braucht je 3.
+  jede mit eigener Grafik. Kein Gebäude geht über die Rathausstufe hinaus (`needsHigherTownHall`, Server und App). Forschung geht
+  bis zur Stufe des Labors, der Held bis zur Stufe der Heldenhalle. Lager lassen sich ausbauen (Kosten 2026-12-22 freigegeben); Rathaus Stufe 10 braucht je 3.
 - **Bauen:** `placeBuilding` prüft nur die Ursprungskachel, nicht den Footprint — nötig, sobald Spieler frei bauen.
-- **Config-Lücken (keine Werte erfinden, mit Ufuk klären):** Upgrade-Kosten fehlen für Mauer, Wachturm, Kanone,
-  Kaserne, Labor, Heldenhalle und Exklusivgebäude (ab Stufe 2), Goldmine (9–10) und Clanburg (6–10, dort auch die
-  Stellplätze). Diese Stufen lassen sich bis dahin nicht ausbauen.
+- **Config-Lücken:** keine mehr, jedes Gebäude hat Ausbaukosten bis Stufe 10. Neue Werte nie erfinden, mit Ufuk klären.
+  `defense_building_cost_multiplier` (Orks) und `attack_speed_multiplier` (Elfen) stehen in der Config, wirken aber noch nicht.
 - **Nicht simuliert:** textuelle Einheiten-Spezialfähigkeiten (Regen, Dodge, Rage, Slow, Auren …),
   Fishfolk-Wasserbonus (kein Wasser-Tile), Clan-Krieg-Bot-Fallback.
 - **Vor einem Release:** echte IAP-Prüfung (`services/iap/verify.ts`, `IAP_ALLOW_SANDBOX=false`),
@@ -142,6 +147,8 @@ Sonst ist `game-config.json` 1:1 der Appendix. Ergänzt wurden:
 - Vor jedem Gerätetest prüfen: `adb shell service check activity` muss „found" melden. Sonst hängt Android
   (Befund 21.12.2026: nach Stunden Laufzeit hing der Systemprozess, der Emulator war nicht mehr bedienbar)
   → `VW_Emulator` stoppen, die eigenen Emulator-Prozesse beenden, Task neu starten (Boot ~10–25 s).
+- Wird nach Stunden zäh (Karte 8 statt 20 Bilder/s, `composer` ~90 % CPU): `adb emu kill`, warten bis `VW_Emulator`
+  auf „Ready" steht, dann Task starten und `adb reverse` neu setzen. Vorher keiner Lastmessung trauen.
 - Log pro Start: `logs/emulator_<Datum>_<Uhrzeit>.log`, es bleiben nur die letzten 5. Androids eigene
   Absturzberichte überleben einen Neustart: `adb shell dumpsys dropbox` (Zeiten in GMT).
 - Schnellstart ohne Datei-Speicher (`QuickbootFileBacked = off` in `%USERPROFILE%\.android\advancedFeatures.ini`),

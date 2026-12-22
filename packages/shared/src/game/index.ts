@@ -1,5 +1,6 @@
 export * from './factions';
 export * from './economy';
+export * from './buildingEffects';
 export * from './units';
 export * from './combat';
 export * from './render';

@@ -1,20 +1,28 @@
 import React from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
-import type { Building, FactionId, GameConfig, Player } from '@village-wars/shared';
+import type { Building, FactionId, GameConfig, Player, ResourceCapacities } from '@village-wars/shared';
 import {
+  buildingEffectText,
   buildingProductionPerHour,
   getBuildingMaxLevel,
   getUpgradeCost,
   needsHigherTownHall,
   skipCostBars,
   tierName,
+  villageEffectPercent,
 } from '@village-wars/shared';
+import { TradePanel } from './TradePanel';
 
 interface Props {
   config: GameConfig;
   player: Player;
   building: Building;
+  /** Alle Gebäude des Dorfs (Rabatte, Boni, Anzahl gleicher Mauern). */
+  buildings: Building[];
+  capacities: ResourceCapacities | null;
   onUpgrade: () => void;
+  onUpgradeWalls: (level: number) => void;
+  onTrade: (from: 'wood' | 'stone', amount: number) => void;
   onSkip: () => void;
   onMove: () => void;
   onStore: () => void;
@@ -29,11 +37,25 @@ function buildingName(config: GameConfig, type: string, faction: FactionId): str
   return ex?.display_name ?? type;
 }
 
+/** 90 → „1 Std 30 Min", 2520 → „1 Tag 18 Std". */
+function formatMinutes(min: number): string {
+  const d = Math.floor(min / 1440);
+  const h = Math.floor((min % 1440) / 60);
+  const m = min % 60;
+  return [d ? `${d} ${d === 1 ? 'Tag' : 'Tage'}` : '', h ? `${h} Std` : '', m && !d ? `${m} Min` : '']
+    .filter(Boolean)
+    .join(' ');
+}
+
 export function BuildingInfoSheet({
   config,
   player,
   building,
+  buildings,
+  capacities,
   onUpgrade,
+  onUpgradeWalls,
+  onTrade,
   onSkip,
   onMove,
   onStore,
@@ -47,9 +69,9 @@ export function BuildingInfoSheet({
   const atMax = maxLevel !== null && building.level >= maxLevel;
   const nextCost = atMax
     ? null
-    : getUpgradeCost(config, building.building_type, building.level + 1, player.faction);
+    : getUpgradeCost(config, building.building_type, building.level + 1, player.faction, buildings);
 
-  const prod = buildingProductionPerHour(config, building.building_type, building.level, player.faction);
+  const prod = buildingProductionPerHour(config, building.building_type, building.level, player.faction, buildings);
   const prodLine =
     prod.wood > 0
       ? `${Math.round(prod.wood)} Holz/h`
@@ -58,6 +80,22 @@ export function BuildingInfoSheet({
         : prod.gold > 0
           ? `${Math.round(prod.gold)} Gold/h`
           : null;
+
+  const effect = buildingEffectText(config, player.faction, building.building_type, building.level);
+  const nextEffect =
+    effect && !atMax ? buildingEffectText(config, player.faction, building.building_type, building.level + 1) : null;
+  // Kurs wie auf dem Server: es zählt der Handelsposten mit der höchsten Stufe.
+  const tradeRate =
+    building.building_type === 'trade_post' && !underConstruction
+      ? villageEffectPercent(config, player.faction, buildings, 'trade')
+      : 0;
+
+  // Mauern: alle Segmente dieser Stufe auf einmal, so viele der Vorrat hergibt.
+  const sameWalls =
+    building.building_type === 'wall'
+      ? buildings.filter((b) => b.building_type === 'wall' && b.level === building.level && !b.is_upgrading).length
+      : 0;
+  const wallCount = nextCost?.stone ? Math.min(sameWalls, Math.floor(player.stone / nextCost.stone)) : 0;
 
   let remainingMin = 0;
   if (building.is_upgrading && building.upgrade_finish_at) {
@@ -81,11 +119,20 @@ export function BuildingInfoSheet({
       </View>
 
       {prodLine ? <Text style={styles.info}>Produktion: {prodLine}</Text> : null}
+      {effect ? (
+        <Text style={styles.info}>
+          ✨ {effect}
+          {nextEffect ? <Text style={styles.next}>{`\nStufe ${building.level + 1}: ${nextEffect}`}</Text> : null}
+        </Text>
+      ) : null}
+      {tradeRate > 0 ? (
+        <TradePanel player={player} capacities={capacities} rate={tradeRate} onTrade={onTrade} />
+      ) : null}
 
       {building.is_upgrading ? (
         <View>
           <Text style={styles.upgradingText}>
-            {underConstruction ? '🏗️ Im Bau' : '⏳ Upgrade läuft'} · noch ~{Math.ceil(remainingMin)} Min
+            {underConstruction ? '🏗️ Im Bau' : '⏳ Upgrade läuft'} · noch ~{formatMinutes(Math.max(1, Math.ceil(remainingMin)))}
           </Text>
           <Pressable style={[styles.btn, styles.skipBtn]} onPress={onSkip}>
             <Text style={styles.btnText}>Sofort fertig · {skipCost} 🟡</Text>
@@ -108,12 +155,28 @@ export function BuildingInfoSheet({
             ]
               .filter(Boolean)
               .join('  ')}{' '}
-            · {nextCost.build_time_minutes} Min
+            · {nextCost.build_time_minutes ? formatMinutes(nextCost.build_time_minutes) : 'sofort'}
           </Text>
         </Pressable>
       ) : (
         <Text style={styles.info}>Für diesen Typ sind keine Upgrade-Kosten konfiguriert.</Text>
       )}
+
+      {nextCost && sameWalls > 1 && !needsHigherTownHall('wall', building.level + 1, player.village_level) ? (
+        <Pressable
+          disabled={wallCount < 1}
+          style={[styles.btn, styles.wallBtn, wallCount < 1 && styles.disabled]}
+          onPress={() => onUpgradeWalls(building.level)}
+        >
+          <Text style={styles.btnText}>
+            {wallCount < 1
+              ? `Zu wenig Stein für ${sameWalls} Mauern`
+              : `${wallCount < sameWalls ? `${wallCount} von ${sameWalls}` : `Alle ${sameWalls}`} Mauern → Lvl ${
+                  building.level + 1
+                } · ${(wallCount * nextCost.stone).toLocaleString('de-DE')} 🪨`}
+          </Text>
+        </Pressable>
+      ) : null}
 
       {!building.is_upgrading ? (
         <View style={styles.actions}>
@@ -150,6 +213,9 @@ const styles = StyleSheet.create({
   upgradingText: { color: '#f0c040', fontSize: 13, marginBottom: 8 },
   btn: { borderRadius: 10, paddingVertical: 12, alignItems: 'center' },
   upBtn: { backgroundColor: '#2563eb' },
+  wallBtn: { backgroundColor: '#475569' },
+  disabled: { opacity: 0.45 },
+  next: { color: '#8b949e' },
   skipBtn: { backgroundColor: '#b8860b' },
   actions: { flexDirection: 'row', gap: 8 },
   actionBtn: {

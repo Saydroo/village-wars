@@ -46,7 +46,9 @@ import type {
   ShopActionResponse,
   ShopSkinsResponse,
   TrainResponse,
+  TradeResponse,
   UpgradeResponse,
+  UpgradeWallsResponse,
   VillageResponse,
 } from '@village-wars/shared';
 
@@ -247,6 +249,12 @@ export async function startUpgrade(id: string): Promise<UpgradeResponse> {
 }
 export async function skipUpgrade(id: string): Promise<UpgradeResponse> {
   return (await api.post<UpgradeResponse>(`/api/village/buildings/${id}/upgrade/skip`, {})).data;
+}
+export async function upgradeWalls(level: number): Promise<UpgradeWallsResponse> {
+  return (await api.post<UpgradeWallsResponse>('/api/village/walls/upgrade', { level })).data;
+}
+export async function tradeResources(from: 'wood' | 'stone', amount: number): Promise<TradeResponse> {
+  return (await api.post<TradeResponse>('/api/village/trade', { from, amount })).data;
 }
 
 // --- Einheiten (Phase 3) ---

@@ -445,15 +445,19 @@ CREATE INDEX idx_leaderboard_clan_season ON leaderboard_clan(season_number, seas
 
 | Fraktion | Gebäude | TH-Level | Funktion |
 |---|---|---|---|
-| Menschen | Handelsposten | 5 | Tauscht Holz/Stein zu festem Kurs |
-| Fischmenschen | Gezeitenbrunnen | 4 | +15% Ertrag wasserangrenzender Gebäude |
-| Fischmenschen | Kanalschleuse | 6 | Verlangsamt Einheiten auf Wasser-Tiles |
-| Riesen | Felsbrocken-Grube | 5 | Effizienter Steinabbau |
-| Zwerge | Tiefer Stollen | 4 | Stein mit Fraktionsbonus |
-| Zwerge | Schmiede | 5 | Zusatzrabatt auf Verteidigungsupgrades |
-| Elfen | Baumwipfel-Ausguck | 5 | Erhöht Reichweite benachbarter Verteidigungsgebäude |
-| Untote | Knochenhof | 5 | Zusatzrabatt auf Einheitenkosten |
-| Orks | Kriegszelt | 5 | Kürzere Rekrutierungszeit Nahkampf |
+| Menschen | Handelsposten | 5 | Tauscht Holz ⇄ Stein, Kurs 50 % (+3 Punkte je Stufe) |
+| Fischmenschen | Gezeitenbrunnen | 4 | Holz- und Steinertrag des Dorfs +15 % (+1 je Stufe) |
+| Fischmenschen | Kanalschleuse | 6 | Bodeneinheiten im Umkreis von 5 Feldern 20 % langsamer (+2 je Stufe), solange sie steht |
+| Riesen | Felsbrocken-Grube | 5 | Fördert 250 Stein/h, +18 %/Level |
+| Zwerge | Tiefer Stollen | 4 | Fördert 200 Stein/h (+15 % Fraktionsbonus), +18 %/Level |
+| Zwerge | Schmiede | 5 | Ausbau von Türmen, Kanonen, Mauern 5 % günstiger (+2 je Stufe) |
+| Elfen | Baumwipfel-Ausguck | 5 | Türme und Kanonen im Umkreis von 6 Feldern: Reichweite +0,5 (+0,1 je Stufe) |
+| Untote | Knochenhof | 5 | Alle Einheiten 5 % günstiger (+1 je Stufe) |
+| Orks | Kriegszelt | 5 | Nahkampf-Ausbildung 10 % kürzer (+2 je Stufe) |
+| Drachenmenschen | Drachenhorst | 5 | Ausbildung der Drachen-Einheiten 10 % kürzer (+3 je Stufe) |
+
+- Mehrere gleiche Gebäude addieren sich nicht, es zählt die höchste fertige Stufe.
+- Ausbaukosten: Baukosten × Faktor (`exclusive_building_upgrades` in `game-config.json`).
 
 ---
 
@@ -515,6 +519,8 @@ CREATE INDEX idx_leaderboard_clan_season ON leaderboard_clan(season_number, seas
 | 6 | 40.000 | 26.000 | 4.320 | 62 |
 | 7 | 60.000 | 40.000 | 5.760 | 74 |
 | 8 | 85.000 | 58.000 | 7.200 | 89 |
+| 9 | 102.000 | 72.000 | 8.640 | 107 |
+| 10 | 130.000 | 92.000 | 10.080 | 129 |
 
 #### Lager (Holz / Stein / Gold)
 - Holzlager: TH 1, Max 10, Startkapazität 2.000, +35%/Level
@@ -523,11 +529,12 @@ CREATE INDEX idx_leaderboard_clan_season ON leaderboard_clan(season_number, seas
 
 #### Mauer
 - TH 2 | Max: Level 10 | Basis-HP: 300 | +30%/Level
-- Kosten: 50 Stein/Segment (Level 1), steigend
+- Ausbau ist sofort fertig; „Alle Mauern dieser Stufe" baut so viele aus, wie der Stein reicht
+- Stein je Segment, Level 1–10: 50 / 100 / 180 / 300 / 500 / 800 / 1.200 / 1.800 / 2.700 / 4.000
 
 #### Kaserne
 - TH 1 | Max: Level 10
-- Schaltet Einheiten-Rekrutierung frei
+- Schaltet Einheiten-Rekrutierung frei; jede Stufe über 1 verkürzt die Ausbildung um 5 % (Level 10: 45 %)
 
 #### Wachturm (Verteidigung)
 - TH 2 | Max: Level 10
@@ -538,7 +545,7 @@ CREATE INDEX idx_leaderboard_clan_season ON leaderboard_clan(season_number, seas
 - Basis: 22 DPS, 500 HP, 7 Tiles Reichweite
 
 #### Clan-Burg
-- TH 5 | Max: Level 10 (Werte ab Level 6 noch offen)
+- TH 5 | Max: Level 10
 
 | Level | Housing Space | Holz | Stein | Gold | Bauzeit (Min) |
 |---|---|---|---|---|---|
@@ -547,6 +554,28 @@ CREATE INDEX idx_leaderboard_clan_season ON leaderboard_clan(season_number, seas
 | 3 | 20 | 10.000 | 7.500 | 500 | 1.440 |
 | 4 | 25 | 18.000 | 14.000 | 1.200 | 2.880 |
 | 5 | 30 | 30.000 | 24.000 | 2.500 | 5.760 |
+| 6 | 35 | 42.000 | 33.000 | 3.500 | 7.200 |
+| 7 | 40 | 56.000 | 44.000 | 5.000 | 7.920 |
+| 8 | 45 | 72.000 | 57.000 | 7.500 | 8.640 |
+| 9 | 50 | 92.000 | 73.000 | 11.000 | 9.360 |
+| 10 | 55 | 120.000 | 95.000 | 16.000 | 10.080 |
+
+#### Forschungslabor und Heldenhalle
+- Forschungslabor Stufe N erlaubt Truppenstufe N, Heldenhalle Stufe N den Helden bis Stufe N
+
+#### Ausbaukosten (Holz / Stein · Bauzeit in Min)
+
+| Auf Level | Kaserne | Wachturm | Kanone | Labor | Heldenhalle |
+|---|---|---|---|---|---|
+| 2 | 500 / 100 · 15 | 1.000 / 500 · 60 | 3.000 / 1.900 · 180 | 1.800 / 1.200 · 120 | 3.000 / 2.400 · 240 |
+| 3 | 900 / 300 · 30 | 1.400 / 700 · 90 | 3.600 / 2.400 · 240 | 2.200 / 1.600 · 150 | 3.700 / 3.000 · 300 |
+| 4 | 1.800 / 700 · 60 | 2.000 / 1.100 · 120 | 4.400 / 3.000 · 300 | 3.000 / 2.200 · 180 | 4.700 / 3.800 · 360 |
+| 5 | 3.500 / 1.500 · 180 | 3.200 / 2.000 · 240 | 6.000 / 4.200 · 360 | 5.000 / 3.800 · 300 | 6.500 / 5.200 · 420 |
+| 6 | 6.500 / 3.000 · 360 | 5.500 / 3.800 · 420 | 9.000 / 6.500 · 540 | 8.000 / 6.500 · 480 | 10.000 / 8.000 · 600 |
+| 7 | 11.000 / 6.000 · 720 | 9.000 / 6.500 · 720 | 14.000 / 10.500 · 900 | 13.000 / 10.500 · 840 | 15.500 / 12.500 · 960 |
+| 8 | 19.000 / 11.000 · 1.080 | 15.000 / 11.000 · 1.080 | 22.000 / 16.500 · 1.440 | 21.000 / 17.000 · 1.320 | 24.000 / 19.000 · 1.440 |
+| 9 | 31.000 / 18.000 · 1.800 | 24.000 / 18.000 · 1.800 | 34.000 / 26.000 · 2.160 | 33.000 / 27.000 · 2.040 | 37.000 / 29.500 · 2.160 |
+| 10 | 48.000 / 28.000 · 2.520 | 37.000 / 28.000 · 2.520 | 52.000 / 40.000 · 3.240 | 50.000 / 42.000 · 2.880 | 56.000 / 44.000 · 3.240 |
 
 ---
 
@@ -918,6 +947,8 @@ PATCH  /api/village/buildings/:id/move -- Gebäude verschieben
 DELETE /api/village/buildings/:id
 POST   /api/village/buildings/:id/upgrade/start
 POST   /api/village/buildings/:id/upgrade/skip  -- Goldbarren-Skip
+POST   /api/village/walls/upgrade      -- alle Mauern einer Stufe ausbauen
+POST   /api/village/trade              -- Holz/Stein tauschen (Handelsposten)
 
 UNITS
 GET    /api/units/me

@@ -8,6 +8,7 @@ import {
   Text,
   View,
 } from 'react-native';
+import { highestLevel } from '@village-wars/shared';
 import { useAppStore } from '../store';
 
 /**
@@ -22,6 +23,7 @@ export function HeroScreen(): React.ReactElement {
   const cancelLevelUp = useAppStore((s) => s.cancelHeroLevelUpAction);
   const setScreen = useAppStore((s) => s.setScreen);
   const config = useAppStore((s) => s.config);
+  const hallLevel = useAppStore((s) => highestLevel(s.buildings, 'hero_hall'));
   const [now, setNow] = useState(Date.now());
 
   useEffect(() => {
@@ -151,7 +153,11 @@ export function HeroScreen(): React.ReactElement {
             {hero.level < maxLevel ? (
               <View style={styles.levelupCard}>
                 <Text style={styles.levelupTitle}>Nächstes Level ({hero.level + 1})</Text>
-                {nextLevelCost ? (
+                {hallLevel <= hero.level ? (
+                  <Text style={styles.levelupCost}>
+                    🔒 Erst ab Heldenhalle Stufe {hero.level + 1} (deine Halle: {hallLevel})
+                  </Text>
+                ) : nextLevelCost ? (
                   <>
                     <Text style={styles.levelupCost}>
                       {nextLevelCost.gold.toLocaleString()} Gold · {nextLevelCost.minutes >= 60 ? `${Math.round(nextLevelCost.minutes / 60)}h` : `${nextLevelCost.minutes}m`}

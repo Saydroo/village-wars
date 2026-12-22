@@ -4,6 +4,8 @@ import type {
   FactionId,
   GameConfig,
 } from '../types/gameConfig';
+import type { LeveledBuilding } from './buildingEffects';
+import { barracksTimeReduction, highestLevel, villageEffectPercent } from './buildingEffects';
 import { mod } from './factions';
 import { researchHpMultiplier, researchDpsMultiplier } from './research';
 
@@ -107,23 +109,33 @@ export interface TrainCost {
 
 /**
  * Trainingskosten und -zeit für `quantity` Einheiten inkl. Fraktions-Rabatt
- * (unit_cost_multiplier, z.B. Untote 0.85). Liefert null bei unbekannter Einheit.
+ * (unit_cost_multiplier, z.B. Untote 0.85). `village` sind alle Gebäude des Dorfs: Kaserne,
+ * Kriegszelt und Drachenhorst verkürzen die Zeit, der Knochenhof senkt die Kosten.
+ * Liefert null bei unbekannter Einheit.
  */
 export function getTrainCost(
   config: GameConfig,
   unitType: string,
   quantity: number,
   faction: FactionId,
+  village: readonly LeveledBuilding[] = [],
 ): TrainCost | null {
   const def = findUnitDefinition(config, unitType, faction);
   if (!def) return null;
   const m = config.factions[faction].modifiers;
-  const costMul = mod(m, 'unit_cost_multiplier');
+  const less = (percent: number): number => 1 - percent / 100;
+  const costMul =
+    mod(m, 'unit_cost_multiplier') * less(villageEffectPercent(config, faction, village, 'unit_cost_discount'));
+  const isMelee = def.range_tiles === null && def.damage_per_second > 0;
+  const timeMul =
+    less(barracksTimeReduction(config, highestLevel(village, 'barracks'))) *
+    less(isMelee ? villageEffectPercent(config, faction, village, 'melee_train_time') : 0) *
+    less(def.exclusive ? villageEffectPercent(config, faction, village, 'exclusive_train_time') : 0);
   return {
     wood: Math.ceil(def.cost.wood * costMul * quantity),
     stone: Math.ceil(def.cost.stone * costMul * quantity),
     gold: Math.ceil(def.cost.gold * costMul * quantity),
-    train_time_seconds: def.train_time_seconds * quantity,
+    train_time_seconds: Math.ceil(def.train_time_seconds * quantity * timeMul - 1e-6),
   };
 }
 

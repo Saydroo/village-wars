@@ -9,8 +9,9 @@ import type {
   UnitFacing,
   UnitVisualState,
 } from '../types/combat';
+import { effectValue, exclusiveBuilding } from './buildingEffects';
 import { mod } from './factions';
-import { footprintTiles } from './footprints';
+import { footprintCenter, footprintTiles } from './footprints';
 import { getUnitCombatStats } from './units';
 
 /**
@@ -104,9 +105,7 @@ function buildingBaseStats(
       is_defense: dps > 0,
     };
   }
-  const ex = config.factions_exclusive_content[faction]?.exclusive_buildings.find(
-    (b) => b.id === type,
-  );
+  const ex = exclusiveBuilding(config, faction, type);
   if (ex) {
     return {
       base_hp: typeof ex.base_hp === 'number' ? ex.base_hp : null,
@@ -135,7 +134,10 @@ function buildingMaxHp(
 ): number {
   const stats = buildingBaseStats(config, type, faction);
   const base = stats.base_hp ?? hpFallback(config, type);
-  const growth = config.combat.building_hp_growth_per_level_percent;
+  // Eigenes HP-Wachstum des Typs (Mauer: 30 %), sonst der allgemeine Wert.
+  const growth =
+    commonBuildingDef(config, type)?.hp_growth_per_level_percent ??
+    config.combat.building_hp_growth_per_level_percent;
   const lvl = Math.max(1, level);
   let hp = base * Math.pow(1 + growth / 100, lvl - 1);
 
@@ -150,6 +152,18 @@ function buildingDps(config: GameConfig, type: string, level: number, faction: F
   if (stats.base_dps <= 0) return 0;
   const growth = config.combat.defense_dps_growth_per_level_percent;
   return stats.base_dps * Math.pow(1 + growth / 100, Math.max(1, level) - 1);
+}
+
+/** Umkreis-Wirkung eines Spezialgebäudes auf seiner Stufe (undefined = keine). */
+function buildingAura(config: GameConfig, type: string, level: number, faction: FactionId): BattleBuilding['aura'] {
+  const effect = exclusiveBuilding(config, faction, type)?.effect;
+  if (effect?.kind !== 'slow_aura' && effect?.kind !== 'range_aura') return undefined;
+  return {
+    kind: effect.kind === 'slow_aura' ? 'slow' : 'range',
+    radius: effect.radius_tiles,
+    value: effectValue(effect, level),
+    immune_units: effect.kind === 'slow_aura' ? effect.immune_units : [],
+  };
 }
 
 // --- Initialisierung ---------------------------------------------------------
@@ -237,6 +251,7 @@ export function initBattleState(config: GameConfig, p: InitBattleParams): Battle
     if (b.level < 1) continue; // im Bau: zählt nicht zur Verteidigung/Zerstörung
     const maxHp = buildingMaxHp(config, b.building_type, b.level, p.defenderFaction);
     const stats = buildingBaseStats(config, b.building_type, p.defenderFaction);
+    const aura = buildingAura(config, b.building_type, b.level, p.defenderFaction);
     buildings.push({
       id: b.id,
       building_type: b.building_type,
@@ -250,6 +265,7 @@ export function initBattleState(config: GameConfig, p: InitBattleParams): Battle
       dps: buildingDps(config, b.building_type, b.level, p.defenderFaction),
       range: stats.range,
       alive: true,
+      ...(aura ? { aura } : {}),
     });
   }
 
@@ -418,16 +434,32 @@ function nearestUnit(state: BattleState, x: number, y: number, maxRange: number)
  * mit Reichweite D getroffen, wenn R <= D + 0.5 — unabhängig davon, ob sie von
  * vorn oder hinten angreift (früher ab der Ursprungskachel gemessen).
  */
-function nearestUnitInBuildingRange(state: BattleState, b: BattleBuilding): BattleUnit | null {
+function nearestUnitInBuildingRange(state: BattleState, b: BattleBuilding, range: number): BattleUnit | null {
   let best: BattleUnit | null = null;
   let bestD = Infinity;
   for (const u of state.units) {
     if (!u.alive) continue;
     const d = distToBuilding(u.x, u.y, b);
-    if (d <= b.range + 0.5 && d < bestD) {
+    if (d <= range + 0.5 && d < bestD) {
       bestD = d;
       best = u;
     }
+  }
+  return best;
+}
+
+/** Stehende Gebäude mit Umkreis-Wirkung dieser Art (fast immer leer). */
+function liveAuras(state: BattleState, kind: 'slow' | 'range'): BattleBuilding[] {
+  return state.buildings.filter((b) => b.alive && b.aura?.kind === kind);
+}
+
+/** Stärkste Umkreis-Wirkung an (x,y) — mehrere Gebäude addieren sich nicht. */
+function strongestAura(auras: BattleBuilding[], x: number, y: number, unitType?: string): number {
+  let best = 0;
+  for (const b of auras) {
+    const aura = b.aura;
+    if (!aura || aura.value <= best || (unitType && aura.immune_units.includes(unitType))) continue;
+    if (distToBuilding(x, y, b) <= aura.radius) best = aura.value;
   }
   return best;
 }
@@ -683,6 +715,18 @@ export function stepBattle(config: GameConfig, state: BattleState, dt: number): 
   // Lebende Mauer-Tiles einmal pro Tick (für das Bresche-Ansteuern der Angreifer).
   const liveWallTiles = buildLiveWallTiles(state);
 
+  // Kanalschleuse: Angreifer im Umkreis sind für diesen Tick langsamer (danach wieder normal).
+  const slowAuras = liveAuras(state, 'slow');
+  const slowed: Array<[BattleUnit, number]> = [];
+  if (slowAuras.length > 0) {
+    for (const u of state.units) {
+      const slow = u.alive ? strongestAura(slowAuras, u.x, u.y, u.unit_type) : 0;
+      if (slow <= 0) continue;
+      slowed.push([u, u.speed]);
+      u.speed *= 1 - slow / 100;
+    }
+  }
+
   // 1) Einheiten: Ziel wählen, bewegen, angreifen / heilen.
   for (const u of state.units) {
     if (!u.alive) continue;
@@ -759,6 +803,8 @@ export function stepBattle(config: GameConfig, state: BattleState, dt: number): 
     }
   }
 
+  for (const [u, speed] of slowed) u.speed = speed;
+
   // 1b) Clan-Burg-Verteidiger: nächsten Angreifer verfolgen, heilen, angreifen.
   for (const d of state.defenders) {
     if (!d.alive) continue;
@@ -798,9 +844,11 @@ export function stepBattle(config: GameConfig, state: BattleState, dt: number): 
   }
 
   // 2) Verteidigungsgebäude feuern auf die nächste Einheit in Reichweite.
+  const rangeAuras = liveAuras(state, 'range');
   for (const b of state.buildings) {
     if (!b.alive || !b.is_defense || b.dps <= 0) continue;
-    const u = nearestUnitInBuildingRange(state, b);
+    const c = rangeAuras.length > 0 ? footprintCenter(b.building_type, b.gx, b.gy) : null;
+    const u = nearestUnitInBuildingRange(state, b, b.range + (c ? strongestAura(rangeAuras, c[0], c[1]) : 0));
     if (u) damageUnit(u, b.dps * dt);
   }
 

@@ -123,6 +123,11 @@ export async function startResearch(playerId: string, unitType: string): Promise
       throw badRequest(`${unitType} ist bereits auf dem maximalen Level (${maxLevel})`);
     }
 
+    const labLevel = Math.max(0, ...buildings.filter((b) => b.type === 'research_lab').map((b) => b.level));
+    if (targetLevel > labLevel) {
+      throw badRequest(`Forschung auf Stufe ${targetLevel} erst ab Forschungslabor Stufe ${targetLevel} (aktuell ${labLevel})`);
+    }
+
     const cost = getResearchCost(config, targetLevel);
     if (!cost) {
       throw badRequest(`Keine Kosten für Level ${targetLevel} definiert`);

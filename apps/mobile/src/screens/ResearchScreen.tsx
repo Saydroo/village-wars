@@ -8,7 +8,7 @@ import {
   Text,
   View,
 } from 'react-native';
-import { unitsForFaction, getResearchCost, researchHpMultiplier, researchDpsMultiplier } from '@village-wars/shared';
+import { unitsForFaction, getResearchCost, highestLevel, researchHpMultiplier, researchDpsMultiplier } from '@village-wars/shared';
 import { useAppStore } from '../store';
 
 /**
@@ -39,7 +39,8 @@ export function ResearchScreen(): React.ReactElement {
   const active = research?.active ?? null;
   const maxLevel = config.unit_research.max_level;
 
-  const hasLab = buildings.some((b) => b.building_type === 'research_lab' && b.level >= 1);
+  const labLevel = highestLevel(buildings, 'research_lab');
+  const hasLab = labLevel >= 1;
 
   async function onStart(unitType: string): Promise<void> {
     setBusy(true);
@@ -131,7 +132,7 @@ export function ResearchScreen(): React.ReactElement {
                 </Text>
               )}
 
-              {!maxed && !isResearching && hasLab && cost && !active && (
+              {!maxed && !isResearching && labLevel >= nextLevel && cost && !active && (
                 <Pressable
                   style={[s.researchBtn, busy && s.btnDisabled]}
                   disabled={busy}
@@ -153,6 +154,12 @@ export function ResearchScreen(): React.ReactElement {
 
               {!hasLab && !maxed && (
                 <Text style={s.lockedText}>🔒 Labor benötigt</Text>
+              )}
+
+              {hasLab && !maxed && !isResearching && labLevel < nextLevel && (
+                <Text style={s.lockedText}>
+                  🔒 Truppenstufe {nextLevel} erst ab Labor Stufe {nextLevel} (dein Labor: {labLevel})
+                </Text>
               )}
             </View>
           );

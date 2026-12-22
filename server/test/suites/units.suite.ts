@@ -84,3 +84,24 @@ test('Zu wenig Ressourcen → 400', async () => {
   });
   assert.equal(res.status, 400);
 });
+
+test('Kaserne Stufe 5: Ausbildung dauert 20 % kürzer', async () => {
+  const p = await registerPlayer();
+  const seconds = async (): Promise<number> => {
+    await sql(`DELETE FROM unit_training_queue WHERE player_id = $1`, [p.id]);
+    await grant(p.id, { wood: 1000 });
+    const res = await api('POST', '/api/units/train', { token: p.token, body: { unit_type: 'militia', quantity: 10 } });
+    assert.equal(res.status, 201);
+    const [q] = await sql<{ s: string }>(
+      `SELECT EXTRACT(EPOCH FROM (finish_at - started_at)) AS s FROM unit_training_queue WHERE player_id = $1`,
+      [p.id],
+    );
+    return Math.round(Number(q!.s));
+  };
+  const normal = await seconds();
+  await sql(
+    `INSERT INTO buildings (player_id, building_type, level, grid_x, grid_y) VALUES ($1, 'barracks', 5, 5, 5)`,
+    [p.id],
+  );
+  assert.equal(await seconds(), Math.ceil(normal * 0.8));
+});

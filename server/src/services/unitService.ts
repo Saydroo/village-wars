@@ -5,6 +5,7 @@ import { query, withTransaction } from '../db/pool';
 import { getGameConfig } from '../gameConfig';
 import { badRequest, notFound } from '../utils/httpError';
 import { incrementQuestProgress } from './questService';
+import { loadOwnedBuildings } from './resourceService';
 import {
   mapPlayer,
   mapTrainingItem,
@@ -103,7 +104,13 @@ export async function trainUnits(
       );
     }
 
-    const cost = getTrainCost(config, unitType, quantity, p.faction);
+    const cost = getTrainCost(
+      config,
+      unitType,
+      quantity,
+      p.faction,
+      await loadOwnedBuildings(client, playerId),
+    );
     if (!cost) throw badRequest('Keine Kostendaten für diese Einheit');
 
     if (Number(p.wood) < cost.wood || Number(p.stone) < cost.stone || Number(p.gold) < cost.gold) {

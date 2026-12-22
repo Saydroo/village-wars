@@ -325,8 +325,8 @@
   "unit_target_priorities": {
     "description": "Ziel-Prioritäten der Einheiten (Roadmap P5). Fehlt ein Eintrag → 'nearest' (nächstes Gebäude). Priorität gilt nur, wenn noch Gebäude der bevorzugten Kategorie leben; sonst Fallback auf nächstes Gebäude.",
     "building_categories": {
-      "defense":  ["watchtower", "cannon"],
-      "resource": ["lumber_camp", "quarry", "gold_mine", "storage_wood", "storage_stone", "storage_gold"],
+      "defense":  ["watchtower", "cannon", "canal_lock"],
+      "resource": ["lumber_camp", "quarry", "gold_mine", "storage_wood", "storage_stone", "storage_gold", "boulder_quarry", "deep_mine_shaft"],
       "wall":     ["wall"]
     },
     "unit_priorities": {
@@ -666,7 +666,12 @@
         { "level": 2, "housing_space": 15, "wood": 5000, "stone": 3500, "build_time_minutes": 480 },
         { "level": 3, "housing_space": 20, "wood": 10000, "stone": 7500, "gold": 500, "build_time_minutes": 1440 },
         { "level": 4, "housing_space": 25, "wood": 18000, "stone": 14000, "gold": 1200, "build_time_minutes": 2880 },
-        { "level": 5, "housing_space": 30, "wood": 30000, "stone": 24000, "gold": 2500, "build_time_minutes": 5760 }
+        { "level": 5, "housing_space": 30, "wood": 30000, "stone": 24000, "gold": 2500, "build_time_minutes": 5760 },
+        { "level": 6, "housing_space": 35, "wood": 42000, "stone": 33000, "gold": 3500, "build_time_minutes": 7200 },
+        { "level": 7, "housing_space": 40, "wood": 56000, "stone": 44000, "gold": 5000, "build_time_minutes": 7920 },
+        { "level": 8, "housing_space": 45, "wood": 72000, "stone": 57000, "gold": 7500, "build_time_minutes": 8640 },
+        { "level": 9, "housing_space": 50, "wood": 92000, "stone": 73000, "gold": 11000, "build_time_minutes": 9360 },
+        { "level": 10, "housing_space": 55, "wood": 120000, "stone": 95000, "gold": 16000, "build_time_minutes": 10080 }
       ]
     },
     "name_length_min": 3,
@@ -745,7 +750,9 @@
         { "level": 5, "wood_cost": 25000, "stone_cost": 16000, "build_time_minutes": 2880 },
         { "level": 6, "wood_cost": 40000, "stone_cost": 26000, "build_time_minutes": 4320 },
         { "level": 7, "wood_cost": 60000, "stone_cost": 40000, "build_time_minutes": 5760 },
-        { "level": 8, "wood_cost": 85000, "stone_cost": 58000, "build_time_minutes": 7200 }
+        { "level": 8, "wood_cost": 85000, "stone_cost": 58000, "build_time_minutes": 7200 },
+        { "level": 9, "wood_cost": 102000, "stone_cost": 72000, "build_time_minutes": 8640 },
+        { "level": 10, "wood_cost": 130000, "stone_cost": 92000, "build_time_minutes": 10080 }
       ]
     },
     "storage_wood": {
@@ -811,36 +818,75 @@
       "max_level": 10,
       "base_hp": 300,
       "hp_growth_per_level_percent": 30,
-      "cost_per_segment_level_1": { "stone": 50 }
+      "cost_per_segment_level_1": { "stone": 50 },
+      "levels": [
+        { "level": 2, "wood_cost": 0, "stone_cost": 100, "build_time_minutes": 0 },
+        { "level": 3, "wood_cost": 0, "stone_cost": 180, "build_time_minutes": 0 },
+        { "level": 4, "wood_cost": 0, "stone_cost": 300, "build_time_minutes": 0 },
+        { "level": 5, "wood_cost": 0, "stone_cost": 500, "build_time_minutes": 0 },
+        { "level": 6, "wood_cost": 0, "stone_cost": 800, "build_time_minutes": 0 },
+        { "level": 7, "wood_cost": 0, "stone_cost": 1200, "build_time_minutes": 0 },
+        { "level": 8, "wood_cost": 0, "stone_cost": 1800, "build_time_minutes": 0 },
+        { "level": 9, "wood_cost": 0, "stone_cost": 2700, "build_time_minutes": 0 },
+        { "level": 10, "wood_cost": 0, "stone_cost": 4000, "build_time_minutes": 0 }
+      ]
     },
     "barracks": {
       "display_name": "Kaserne",
       "unlock_town_hall_level": 1,
       "max_level": 10,
       "function": "Rekrutiert Basis-Einheiten. Fraktionsspezifische Einheiten benötigen teils zusätzliche Spezialgebäude (siehe factions_exclusive_content).",
-      "wood_cost": 400,
-      "stone_cost": 0,
-      "build_time_minutes": 10
+      "train_time_reduction_per_level_percent": 5,
+      "levels": [
+        { "level": 1, "wood_cost": 400, "stone_cost": 0, "build_time_minutes": 10 },
+        { "level": 2, "wood_cost": 500, "stone_cost": 100, "build_time_minutes": 15 },
+        { "level": 3, "wood_cost": 900, "stone_cost": 300, "build_time_minutes": 30 },
+        { "level": 4, "wood_cost": 1800, "stone_cost": 700, "build_time_minutes": 60 },
+        { "level": 5, "wood_cost": 3500, "stone_cost": 1500, "build_time_minutes": 180 },
+        { "level": 6, "wood_cost": 6500, "stone_cost": 3000, "build_time_minutes": 360 },
+        { "level": 7, "wood_cost": 11000, "stone_cost": 6000, "build_time_minutes": 720 },
+        { "level": 8, "wood_cost": 19000, "stone_cost": 11000, "build_time_minutes": 1080 },
+        { "level": 9, "wood_cost": 31000, "stone_cost": 18000, "build_time_minutes": 1800 },
+        { "level": 10, "wood_cost": 48000, "stone_cost": 28000, "build_time_minutes": 2520 }
+      ]
     },
     "research_lab": {
       "display_name": "Forschungslabor",
       "unlock_town_hall_level": 3,
       "max_level": 10,
-      "function": "Ermöglicht Truppen-Level-Forschung (Roadmap P3). Je höheres Level, desto stärkere Truppen erforschbar.",
+      "function": "Ermöglicht Truppen-Level-Forschung (Roadmap P3). Stufe N erlaubt Forschung bis Truppenstufe N.",
       "base_hp": 600,
-      "wood_cost": 1500,
-      "stone_cost": 1000,
-      "build_time_minutes": 90
+      "levels": [
+        { "level": 1, "wood_cost": 1500, "stone_cost": 1000, "build_time_minutes": 90 },
+        { "level": 2, "wood_cost": 1800, "stone_cost": 1200, "build_time_minutes": 120 },
+        { "level": 3, "wood_cost": 2200, "stone_cost": 1600, "build_time_minutes": 150 },
+        { "level": 4, "wood_cost": 3000, "stone_cost": 2200, "build_time_minutes": 180 },
+        { "level": 5, "wood_cost": 5000, "stone_cost": 3800, "build_time_minutes": 300 },
+        { "level": 6, "wood_cost": 8000, "stone_cost": 6500, "build_time_minutes": 480 },
+        { "level": 7, "wood_cost": 13000, "stone_cost": 10500, "build_time_minutes": 840 },
+        { "level": 8, "wood_cost": 21000, "stone_cost": 17000, "build_time_minutes": 1320 },
+        { "level": 9, "wood_cost": 33000, "stone_cost": 27000, "build_time_minutes": 2040 },
+        { "level": 10, "wood_cost": 50000, "stone_cost": 42000, "build_time_minutes": 2880 }
+      ]
     },
     "hero_hall": {
       "display_name": "Heldenhalle",
       "unlock_town_hall_level": 5,
       "max_level": 10,
-      "function": "Beherbergt den Helden der Fraktion (Roadmap P6). Nur ein Held je Dorf; Held regeneriert sich nach Einsatz.",
+      "function": "Beherbergt den Helden der Fraktion (Roadmap P6). Nur ein Held je Dorf; Held regeneriert sich nach Einsatz. Stufe N erlaubt den Helden bis Stufe N.",
       "base_hp": 800,
-      "wood_cost": 2500,
-      "stone_cost": 2000,
-      "build_time_minutes": 240
+      "levels": [
+        { "level": 1, "wood_cost": 2500, "stone_cost": 2000, "build_time_minutes": 240 },
+        { "level": 2, "wood_cost": 3000, "stone_cost": 2400, "build_time_minutes": 240 },
+        { "level": 3, "wood_cost": 3700, "stone_cost": 3000, "build_time_minutes": 300 },
+        { "level": 4, "wood_cost": 4700, "stone_cost": 3800, "build_time_minutes": 360 },
+        { "level": 5, "wood_cost": 6500, "stone_cost": 5200, "build_time_minutes": 420 },
+        { "level": 6, "wood_cost": 10000, "stone_cost": 8000, "build_time_minutes": 600 },
+        { "level": 7, "wood_cost": 15500, "stone_cost": 12500, "build_time_minutes": 960 },
+        { "level": 8, "wood_cost": 24000, "stone_cost": 19000, "build_time_minutes": 1440 },
+        { "level": 9, "wood_cost": 37000, "stone_cost": 29500, "build_time_minutes": 2160 },
+        { "level": 10, "wood_cost": 56000, "stone_cost": 44000, "build_time_minutes": 3240 }
+      ]
     },
     "clan_castle": {
       "display_name": "Clan-Burg",
@@ -855,9 +901,18 @@
       "base_damage_per_second": 12,
       "base_hp": 400,
       "range_tiles": 6,
-      "wood_cost": 800,
-      "stone_cost": 400,
-      "build_time_minutes": 45
+      "levels": [
+        { "level": 1, "wood_cost": 800, "stone_cost": 400, "build_time_minutes": 45 },
+        { "level": 2, "wood_cost": 1000, "stone_cost": 500, "build_time_minutes": 60 },
+        { "level": 3, "wood_cost": 1400, "stone_cost": 700, "build_time_minutes": 90 },
+        { "level": 4, "wood_cost": 2000, "stone_cost": 1100, "build_time_minutes": 120 },
+        { "level": 5, "wood_cost": 3200, "stone_cost": 2000, "build_time_minutes": 240 },
+        { "level": 6, "wood_cost": 5500, "stone_cost": 3800, "build_time_minutes": 420 },
+        { "level": 7, "wood_cost": 9000, "stone_cost": 6500, "build_time_minutes": 720 },
+        { "level": 8, "wood_cost": 15000, "stone_cost": 11000, "build_time_minutes": 1080 },
+        { "level": 9, "wood_cost": 24000, "stone_cost": 18000, "build_time_minutes": 1800 },
+        { "level": 10, "wood_cost": 37000, "stone_cost": 28000, "build_time_minutes": 2520 }
+      ]
     },
     "cannon": {
       "display_name": "Kanone",
@@ -867,9 +922,18 @@
       "base_damage_per_second": 22,
       "base_hp": 500,
       "range_tiles": 7,
-      "wood_cost": 2500,
-      "stone_cost": 1500,
-      "build_time_minutes": 180
+      "levels": [
+        { "level": 1, "wood_cost": 2500, "stone_cost": 1500, "build_time_minutes": 180 },
+        { "level": 2, "wood_cost": 3000, "stone_cost": 1900, "build_time_minutes": 180 },
+        { "level": 3, "wood_cost": 3600, "stone_cost": 2400, "build_time_minutes": 240 },
+        { "level": 4, "wood_cost": 4400, "stone_cost": 3000, "build_time_minutes": 300 },
+        { "level": 5, "wood_cost": 6000, "stone_cost": 4200, "build_time_minutes": 360 },
+        { "level": 6, "wood_cost": 9000, "stone_cost": 6500, "build_time_minutes": 540 },
+        { "level": 7, "wood_cost": 14000, "stone_cost": 10500, "build_time_minutes": 900 },
+        { "level": 8, "wood_cost": 22000, "stone_cost": 16500, "build_time_minutes": 1440 },
+        { "level": 9, "wood_cost": 34000, "stone_cost": 26000, "build_time_minutes": 2160 },
+        { "level": 10, "wood_cost": 52000, "stone_cost": 40000, "build_time_minutes": 3240 }
+      ]
     }
   },
 
@@ -935,6 +999,23 @@
     }
   },
 
+  "exclusive_building_upgrades": {
+    "description": "Ausbaukosten aller Spezialgebäude der Fraktionen: Baukosten (Stufe 1) mal Faktor der Zielstufe, Holz/Stein auf round_to und Gold auf round_gold_to gerundet. Je Dorf zählt bei Boni nur das Spezialgebäude mit der höchsten Stufe, mehrere addieren sich nicht.",
+    "round_to": 100,
+    "round_gold_to": 10,
+    "levels": [
+      { "level": 2, "cost_factor": 1.2, "time_factor": 1 },
+      { "level": 3, "cost_factor": 1.5, "time_factor": 1 },
+      { "level": 4, "cost_factor": 1.9, "time_factor": 1.25 },
+      { "level": 5, "cost_factor": 2.5, "time_factor": 1.5 },
+      { "level": 6, "cost_factor": 3.5, "time_factor": 2 },
+      { "level": 7, "cost_factor": 5, "time_factor": 2.5 },
+      { "level": 8, "cost_factor": 7, "time_factor": 3.5 },
+      { "level": 9, "cost_factor": 10, "time_factor": 5 },
+      { "level": 10, "cost_factor": 14, "time_factor": 7 }
+    ]
+  },
+
   "factions_exclusive_content": {
     "humans": {
       "exclusive_buildings": [
@@ -942,7 +1023,8 @@
           "id": "trade_post",
           "display_name": "Handelsposten",
           "unlock_town_hall_level": 5,
-          "function": "Tauscht Holz/Stein im festen Kurs gegen die jeweils andere Ressource (Notfall-Liquidität).",
+          "function": "Tauscht Holz gegen Stein und umgekehrt. Der Kurs steigt mit der Stufe.",
+          "effect": { "kind": "trade", "base_percent": 50, "per_level_percent": 3 },
           "wood_cost": 4000,
           "stone_cost": 3000,
           "build_time_minutes": 480
@@ -1007,7 +1089,8 @@
           "id": "tide_well",
           "display_name": "Gezeitenbrunnen",
           "unlock_town_hall_level": 4,
-          "function": "Erhöht Holz-/Steinertrag aller angrenzenden Gebäude um den fraktionseigenen Wasser-Bonus (siehe factions.fishfolk.modifiers).",
+          "function": "Erhöht den Holz- und Steinertrag aller Holzfällerlager und Steinbrüche im Dorf. Stufe 1 entspricht dem Wasser-Bonus der Fischmenschen (15 %).",
+          "effect": { "kind": "production_bonus", "base_percent": 15, "per_level_percent": 1 },
           "wood_cost": 3000,
           "stone_cost": 2200,
           "build_time_minutes": 360
@@ -1016,7 +1099,8 @@
           "id": "canal_lock",
           "display_name": "Kanalschleuse",
           "unlock_town_hall_level": 6,
-          "function": "Defensivgebäude, das gegnerische Bodeneinheiten beim Durchqueren von Wasser-Tiles verlangsamt.",
+          "function": "Defensivgebäude: verlangsamt gegnerische Bodeneinheiten im Umkreis, solange es steht.",
+          "effect": { "kind": "slow_aura", "base_percent": 20, "per_level_percent": 2, "radius_tiles": 5, "immune_units": ["dragon_rider"] },
           "type": "defense",
           "base_hp": 350,
           "wood_cost": 5000,
@@ -1060,7 +1144,10 @@
           "id": "boulder_quarry",
           "display_name": "Felsbrocken-Grube",
           "unlock_town_hall_level": 5,
-          "function": "Spezial-Steinproduktion mit höherem Output pro Gebäude-Slot (kompensiert lange Bauzeiten durch Effizienz statt Geschwindigkeit).",
+          "function": "Fördert deutlich mehr Stein als ein normaler Steinbruch.",
+          "produces": "stone",
+          "base_production_per_hour": 250,
+          "production_growth_per_level_percent": 18,
           "wood_cost": 4500,
           "stone_cost": 3500,
           "build_time_minutes": 600
@@ -1102,7 +1189,10 @@
           "id": "deep_mine_shaft",
           "display_name": "Tiefer Stollen",
           "unlock_town_hall_level": 4,
-          "function": "Alternative/zusätzliche Steinproduktionsstätte mit fraktionseigenem Abbau-Bonus.",
+          "function": "Zusätzliche Steinproduktion, auf die der Abbau-Bonus der Zwerge wirkt.",
+          "produces": "stone",
+          "base_production_per_hour": 200,
+          "production_growth_per_level_percent": 18,
           "wood_cost": 2500,
           "stone_cost": 1800,
           "build_time_minutes": 300
@@ -1111,7 +1201,8 @@
           "id": "forge",
           "display_name": "Schmiede",
           "unlock_town_hall_level": 5,
-          "function": "Reduziert Upgrade-Kosten für Verteidigungsgebäude zusätzlich zum allgemeinen Zwerge-Rabatt.",
+          "function": "Senkt die Ausbaukosten von Wachturm, Kanone und Mauer zusätzlich zum Zwerge-Rabatt.",
+          "effect": { "kind": "defense_upgrade_discount", "base_percent": 5, "per_level_percent": 2 },
           "wood_cost": 3500,
           "stone_cost": 3000,
           "gold_cost": 200,
@@ -1152,7 +1243,8 @@
           "id": "treetop_lookout",
           "display_name": "Baumwipfel-Ausguck",
           "unlock_town_hall_level": 5,
-          "function": "Erhöht Reichweite aller Verteidigungsgebäude in der Nähe leicht.",
+          "function": "Erhöht die Reichweite von Wachtürmen und Kanonen im Umkreis, solange er steht.",
+          "effect": { "kind": "range_aura", "base_tiles": 0.5, "per_level_tiles": 0.1, "radius_tiles": 6 },
           "type": "defense_support",
           "wood_cost": 4000,
           "stone_cost": 1500,
@@ -1194,7 +1286,8 @@
           "id": "bone_yard",
           "display_name": "Knochenhof",
           "unlock_town_hall_level": 5,
-          "function": "Reduziert Rekrutierungskosten für Untoten-Einheiten zusätzlich zum allgemeinen Fraktionsrabatt.",
+          "function": "Senkt die Ausbildungskosten aller Einheiten zusätzlich zum Untoten-Rabatt.",
+          "effect": { "kind": "unit_cost_discount", "base_percent": 5, "per_level_percent": 1 },
           "wood_cost": 3000,
           "stone_cost": 2000,
           "build_time_minutes": 420
@@ -1236,7 +1329,8 @@
           "id": "war_tent",
           "display_name": "Kriegszelt",
           "unlock_town_hall_level": 5,
-          "function": "Beschleunigt Rekrutierung von Nahkampf-Einheiten zusätzlich.",
+          "function": "Verkürzt die Ausbildungszeit von Nahkampf-Einheiten zusätzlich zur Kaserne.",
+          "effect": { "kind": "melee_train_time", "base_percent": 10, "per_level_percent": 2 },
           "wood_cost": 3500,
           "stone_cost": 2500,
           "build_time_minutes": 420
@@ -1276,7 +1370,8 @@
           "id": "dragon_roost",
           "display_name": "Drachenhorst",
           "unlock_town_hall_level": 5,
-          "function": "Brutstätte der Drachenwesen – beschleunigt die Ausbildung fraktionseigener Drachen-Einheiten.",
+          "function": "Verkürzt die Ausbildungszeit der eigenen Drachen-Einheiten zusätzlich zur Kaserne.",
+          "effect": { "kind": "exclusive_train_time", "base_percent": 10, "per_level_percent": 3 },
           "wood_cost": 3800,
           "stone_cost": 2800,
           "build_time_minutes": 450

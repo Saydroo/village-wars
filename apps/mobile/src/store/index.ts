@@ -279,6 +279,10 @@ interface AppState {
   removeBuilding: (id: string) => Promise<void>;
   startUpgrade: (id: string) => Promise<void>;
   skipUpgrade: (id: string) => Promise<void>;
+  /** Alle Mauern einer Stufe ausbauen (so viele, wie der Stein reicht). */
+  upgradeWalls: (level: number) => Promise<void>;
+  /** Holz/Stein im Handelsposten tauschen. */
+  tradeResources: (from: 'wood' | 'stone', amount: number) => Promise<void>;
 
   // Verschieben
   beginMove: (id: string) => void;
@@ -806,6 +810,24 @@ export const useAppStore = create<AppState>((set, get) => ({
     try {
       await apiClient.skipUpgrade(id);
       await get().refreshAll();
+    } catch (e) {
+      set({ error: errMsg(e) });
+    }
+  },
+
+  upgradeWalls: async (level) => {
+    try {
+      await apiClient.upgradeWalls(level);
+      await get().refreshAll();
+    } catch (e) {
+      set({ error: errMsg(e) });
+    }
+  },
+
+  tradeResources: async (from, amount) => {
+    try {
+      const res = await apiClient.tradeResources(from, amount);
+      set({ player: res.player });
     } catch (e) {
       set({ error: errMsg(e) });
     }

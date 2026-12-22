@@ -134,3 +134,73 @@ test('Nicht-UUID-Gebäude-ID → 400 (zentrale 22P02-Abbildung), nicht 500', asy
   const res = await api('POST', `/api/village/buildings/kein-uuid/upgrade/start`, { token: p.token });
   assert.equal(res.status, 400);
 });
+
+/** Legt ein Gebäude direkt in der DB an (Testhelfer). */
+async function give(playerId: string, type: string, level: number, x: number, y = 3): Promise<void> {
+  await sql(
+    `INSERT INTO buildings (player_id, building_type, level, grid_x, grid_y) VALUES ($1, $2, $3, $4, $5)`,
+    [playerId, type, level, x, y],
+  );
+}
+
+test('Mauer-Ausbau ist sofort fertig; „alle Mauern" baut so viele aus, wie der Stein reicht', async () => {
+  const p = await registerPlayer();
+  await setTownHallLevel(p.id, 2);
+  for (let i = 0; i < 6; i += 1) await give(p.id, 'wall', 1, i);
+  const levels = async (): Promise<number[]> =>
+    (await sql<{ level: number }>(`SELECT level FROM buildings WHERE player_id = $1 AND building_type = 'wall' ORDER BY level`, [p.id])).map((r) => Number(r.level));
+
+  const [one] = await sql<{ id: string }>(`SELECT id FROM buildings WHERE player_id = $1 AND building_type = 'wall' LIMIT 1`, [p.id]);
+  await grant(p.id, { stone: 100 });
+  const single = await api('POST', `/api/village/buildings/${one!.id}/upgrade/start`, { token: p.token });
+  assert.equal(single.status, 200);
+  assert.equal(single.body.building.level, 2);
+  assert.equal(single.body.building.is_upgrading, false);
+  assert.equal(single.body.player.stone, 0);
+
+  await grant(p.id, { stone: 350 }); // reicht für 3 der restlichen 5 (je 100)
+  const some = await api('POST', '/api/village/walls/upgrade', { token: p.token, body: { level: 1 } });
+  assert.equal(some.status, 200, JSON.stringify(some.body));
+  assert.equal(some.body.upgraded, 3);
+  assert.equal(some.body.player.stone, 50);
+  assert.deepEqual(await levels(), [1, 1, 2, 2, 2, 2]);
+
+  // zu wenig Stein, über der Rathausstufe, keine Mauer auf der Stufe → nichts ändert sich
+  for (const [level, stone] of [[1, 50], [2, 5000], [5, 5000]] as const) {
+    await grant(p.id, { stone });
+    const res = await api('POST', '/api/village/walls/upgrade', { token: p.token, body: { level } });
+    assert.equal(res.status, 400);
+  }
+  assert.deepEqual(await levels(), [1, 1, 2, 2, 2, 2]);
+  assert.equal((await api('POST', '/api/village/walls/upgrade', { body: { level: 1 } })).status, 401);
+});
+
+test('Handelsposten: Tausch zum Kurs der Stufe, abgelehnt ohne Posten, ohne Vorrat und bei vollem Lager', async () => {
+  const p = await registerPlayer();
+  const trade = (from: string, amount: number) => api('POST', '/api/village/trade', { token: p.token, body: { from, amount } });
+  await grant(p.id, { wood: 2000, stone: 0 });
+  assert.equal((await trade('wood', 1000)).status, 400); // noch kein Handelsposten
+
+  await give(p.id, 'trade_post', 1, 8);
+  const ok = await trade('wood', 1000);
+  assert.equal(ok.status, 200, JSON.stringify(ok.body));
+  assert.equal(ok.body.received, 500);
+  assert.equal(ok.body.player.wood, 1000);
+  assert.equal(ok.body.player.stone, 500);
+
+  assert.equal((await trade('wood', 1001)).status, 400); // mehr als vorhanden
+  assert.equal((await trade('gold', 10)).status, 400); // Gold ist nicht handelbar
+  assert.equal((await trade('wood', -5)).status, 400);
+  await grant(p.id, { wood: 6000, stone: 4400 }); // Grundlager Stein fasst 4500
+  assert.equal((await trade('wood', 1000)).status, 400);
+  const [row] = await sql<{ wood: string; stone: string }>(`SELECT wood, stone FROM players WHERE id = $1`, [p.id]);
+  assert.deepEqual([Number(row!.wood), Number(row!.stone)], [6000, 4400]);
+});
+
+test('Handelsposten wirkt nur bei Menschen', async () => {
+  const p = await registerPlayer('orcs');
+  await give(p.id, 'trade_post', 5, 8);
+  await grant(p.id, { wood: 2000, stone: 0 });
+  const res = await api('POST', '/api/village/trade', { token: p.token, body: { from: 'wood', amount: 1000 } });
+  assert.equal(res.status, 400);
+});

@@ -100,6 +100,12 @@ export interface BattleBuilding {
   dps: number;
   range: number;
   alive: boolean;
+  /**
+   * Umkreis-Wirkung, solange das Gebäude steht (nur Kanalschleuse und Baumwipfel-Ausguck):
+   * `slow` = Angreifer um `value` Prozent langsamer, `range` = Verteidigung schießt `value`
+   * Tiles weiter. Abstände ab der Grundfläche.
+   */
+  aura?: { kind: 'slow' | 'range'; radius: number; value: number; immune_units: string[] };
 }
 
 /** Vollständiger, serverseitiger Kampfzustand. */

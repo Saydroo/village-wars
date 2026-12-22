@@ -122,6 +122,11 @@ export async function startHeroLevelUp(playerId: string): Promise<HeroStatusResp
       throw badRequest(`Held ist bereits auf Maximum-Level ${maxLevel}`);
     }
 
+    const hallLevel = Math.max(0, ...buildings.filter((b) => b.type === 'hero_hall').map((b) => b.level));
+    if (targetLevel > hallLevel) {
+      throw badRequest(`Held auf Stufe ${targetLevel} erst ab Heldenhalle Stufe ${targetLevel} (aktuell ${hallLevel})`);
+    }
+
     const cost = getHeroLevelCost(config, targetLevel);
     if (!cost) throw badRequest(`Keine Kosten für Level ${targetLevel} definiert`);
 

@@ -1,5 +1,5 @@
 import { Router } from 'express';
-import { placeBuildingSchema, moveBuildingSchema } from '@village-wars/shared';
+import { placeBuildingSchema, moveBuildingSchema, tradeSchema, upgradeWallsSchema } from '@village-wars/shared';
 import { asyncHandler } from '../utils/asyncHandler';
 import { requireAuth, currentPlayerId } from '../middleware/auth';
 import {
@@ -12,7 +12,8 @@ import {
   placeFromInventory,
 } from '../services/villageService';
 import { settlePlayerResources } from '../services/resourceService';
-import { startUpgrade, skipUpgrade } from '../services/upgradeService';
+import { startUpgrade, skipUpgrade, upgradeWalls } from '../services/upgradeService';
+import { trade } from '../services/tradeService';
 
 export const villageRouter = Router();
 
@@ -109,5 +110,25 @@ villageRouter.post(
   asyncHandler(async (req, res) => {
     const result = await skipUpgrade(currentPlayerId(req), String(req.params.id));
     res.json(result);
+  }),
+);
+
+// POST /api/village/walls/upgrade — alle Mauern einer Stufe ausbauen
+villageRouter.post(
+  '/walls/upgrade',
+  requireAuth,
+  asyncHandler(async (req, res) => {
+    const { level } = upgradeWallsSchema.parse(req.body);
+    res.json(await upgradeWalls(currentPlayerId(req), level));
+  }),
+);
+
+// POST /api/village/trade — Holz/Stein im Handelsposten tauschen
+villageRouter.post(
+  '/trade',
+  requireAuth,
+  asyncHandler(async (req, res) => {
+    const { from, amount } = tradeSchema.parse(req.body);
+    res.json(await trade(currentPlayerId(req), from, amount));
   }),
 );

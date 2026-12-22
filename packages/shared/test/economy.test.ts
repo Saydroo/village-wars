@@ -105,10 +105,8 @@ test('getUpgradeCost: Fraktions-Multiplikatoren (Riesen: Kosten ×1.15 aufgerund
   assert.equal(cost.build_time_minutes, Math.ceil(base.build_time_minutes * timeMul));
 });
 
-test('getUpgradeCost: keine Tabelle → null (keine erfundenen Werte)', () => {
-  for (const t of ['wall', 'watchtower', 'cannon', 'barracks']) {
-    assert.equal(getUpgradeCost(cfg, t, 2, 'humans'), null, `${t} sollte null liefern`);
-  }
+test('getUpgradeCost: unbekannter Typ → null', () => {
+  assert.equal(getUpgradeCost(cfg, 'nichtexistent', 2, 'humans'), null);
 });
 
 test('Lager: Ausbaukosten bis zur Maximalstufe, jede Stufe mit je EINEM Lager bezahlbar', () => {

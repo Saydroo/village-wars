@@ -1,4 +1,5 @@
 import type { CommonBuildingConfig, FactionId, GameConfig } from '../types/gameConfig';
+import { exclusiveBuilding, villageEffectPercent } from './buildingEffects';
 import { mod } from './factions';
 
 /**
@@ -25,16 +26,21 @@ export function productionPerHour(base: number, growthPercent: number, level: nu
   return base * Math.pow(1 + growthPercent / 100, level - 1);
 }
 
-/** Produktion (mit Fraktionsbonus) eines Produktionsgebäudes pro Stunde. */
+/**
+ * Produktion (mit Fraktionsbonus) eines Produktionsgebäudes pro Stunde. `village` sind alle
+ * Gebäude des Dorfs: daraus kommt der Bonus des Gezeitenbrunnens auf Holz und Stein.
+ */
 export function buildingProductionPerHour(
   config: GameConfig,
   buildingType: string,
   level: number,
   factionId: FactionId,
+  village: readonly OwnedBuilding[] = [],
 ): BuildingProduction {
   const out: BuildingProduction = { wood: 0, stone: 0, gold: 0 };
   if (level < 1) return out; // im Bau (Stufe 0): noch keine Produktion
-  const def = commonBuilding(config, buildingType);
+  const special = exclusiveBuilding(config, factionId, buildingType);
+  const def = commonBuilding(config, buildingType) ?? special;
   if (!def || typeof def.base_production_per_hour !== 'number') return out;
   const growth = def.production_growth_per_level_percent ?? 0;
   const raw = productionPerHour(def.base_production_per_hour, growth, level);
@@ -42,11 +48,16 @@ export function buildingProductionPerHour(
   const m = config.factions[factionId].modifiers;
   const general = mod(m, 'resource_production_multiplier');
 
-  if (buildingType === 'lumber_camp') {
-    out.wood = raw * general;
-  } else if (buildingType === 'quarry') {
-    out.stone = raw * general * mod(m, 'resource_production_multiplier_stone');
-  } else if (buildingType === 'gold_mine') {
+  const kind: ResourceKind | undefined =
+    special?.produces ??
+    ({ lumber_camp: 'wood', quarry: 'stone', gold_mine: 'gold' } as Record<string, ResourceKind>)[buildingType];
+  const tide = 1 + villageEffectPercent(config, factionId, village, 'production_bonus') / 100;
+
+  if (kind === 'wood') {
+    out.wood = raw * general * tide;
+  } else if (kind === 'stone') {
+    out.stone = raw * general * mod(m, 'resource_production_multiplier_stone') * tide;
+  } else if (kind === 'gold') {
     out.gold = raw * general * mod(m, 'resource_production_multiplier_gold');
   }
   return out;
@@ -103,6 +114,7 @@ function baseUpgradeRequirement(
   config: GameConfig,
   buildingType: string,
   targetLevel: number,
+  factionId: FactionId,
 ): UpgradeCost | null {
   if (buildingType === 'town_hall') {
     const e = config.town_hall_levels.upgrade_requirements.find((r) => r.level === targetLevel);
@@ -122,24 +134,46 @@ function baseUpgradeRequirement(
     if (!e) return null;
     return { wood: e.wood_cost, stone: e.stone_cost, gold: 0, build_time_minutes: e.build_time_minutes };
   }
-  return null;
+  // Spezialgebäude der Fraktion: Baukosten × Faktor der Zielstufe.
+  const ex = exclusiveBuilding(config, factionId, buildingType);
+  const scale = config.exclusive_building_upgrades;
+  const step = scale.levels.find((l) => l.level === targetLevel);
+  if (!ex || !step) return null;
+  const scaled = (cost: number | undefined, roundTo: number): number =>
+    Math.round(((cost ?? 0) * step.cost_factor) / roundTo) * roundTo;
+  return {
+    wood: scaled(ex.wood_cost, scale.round_to),
+    stone: scaled(ex.stone_cost, scale.round_to),
+    gold: scaled(ex.gold_cost, scale.round_gold_to),
+    build_time_minutes: Math.round((ex.build_time_minutes ?? 0) * step.time_factor),
+  };
+}
+
+/** Wachturm, Kanone, Kanalschleuse und Mauer: darauf wirkt der Rabatt der Schmiede. */
+function isDefenseUpgrade(config: GameConfig, buildingType: string): boolean {
+  const cats = config.unit_target_priorities.building_categories;
+  return cats.defense.includes(buildingType) || cats.wall.includes(buildingType);
 }
 
 /**
- * Upgrade-Kosten/-Zeit für die Zielstufe inkl. Fraktions-Modifikatoren.
- * Liefert null, wenn die Config für diesen Gebäudetyp (noch) keine Kostentabelle
- * definiert (z.B. Mauer, Wachturm, Kanone — keine erfundenen Werte!).
+ * Upgrade-Kosten/-Zeit für die Zielstufe inkl. Fraktions-Modifikatoren und Schmiede-
+ * Rabatt (`village` = alle Gebäude des Dorfs). Liefert null, wenn die Config für den
+ * Gebäudetyp oder die Stufe keine Kosten definiert.
  */
 export function getUpgradeCost(
   config: GameConfig,
   buildingType: string,
   targetLevel: number,
   factionId: FactionId,
+  village: readonly OwnedBuilding[] = [],
 ): UpgradeCost | null {
-  const base = baseUpgradeRequirement(config, buildingType, targetLevel);
+  const base = baseUpgradeRequirement(config, buildingType, targetLevel, factionId);
   if (!base) return null;
   const m = config.factions[factionId].modifiers;
-  const costMul = mod(m, 'upgrade_cost_multiplier');
+  const forge = isDefenseUpgrade(config, buildingType)
+    ? villageEffectPercent(config, factionId, village, 'defense_upgrade_discount')
+    : 0;
+  const costMul = mod(m, 'upgrade_cost_multiplier') * (1 - forge / 100);
   const timeMul = mod(m, 'build_time_multiplier');
   return {
     wood: Math.ceil(base.wood * costMul),
@@ -192,9 +226,7 @@ function basePlacementRequirement(
   }
 
   // Fraktionsexklusives Gebäude (pauschale Kosten direkt am Eintrag).
-  const ex = config.factions_exclusive_content[factionId]?.exclusive_buildings.find(
-    (b) => b.id === buildingType,
-  );
+  const ex = exclusiveBuilding(config, factionId, buildingType);
   if (ex) {
     return {
       wood: ex.wood_cost ?? 0,

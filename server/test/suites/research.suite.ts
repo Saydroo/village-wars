@@ -8,13 +8,13 @@ import { api, registerPlayer, sql, grant, setTownHallLevel } from '../harness';
  * Vergangenheit) und Abbruch.
  */
 
-/** Platziert ein Forschungslabor auf Level 1 direkt in der DB (Testhelfer). */
-async function giveResearchLab(playerId: string): Promise<void> {
+/** Platziert ein Forschungslabor direkt in der DB (Testhelfer). Stufe 2 erlaubt Truppenstufe 2. */
+async function giveResearchLab(playerId: string, level = 2): Promise<void> {
   await sql(
     `INSERT INTO buildings (player_id, building_type, level, grid_x, grid_y)
-     VALUES ($1, 'research_lab', 1, 5, 5)
+     VALUES ($1, 'research_lab', $2, 5, 5)
      ON CONFLICT DO NOTHING`,
-    [playerId],
+    [playerId, level],
   );
 }
 
@@ -65,6 +65,18 @@ test('Forschung starten: Gold abgezogen, active gesetzt', async () => {
   const after = (await api('GET', '/api/player/me', { token: p.token })).body.player;
   // Gold wurde abgezogen (Kosten für Level 2 aus Config).
   assert.ok(after.gold < before.gold, 'Gold muss nach Forschungsstart gesunken sein');
+});
+
+test('Labor Stufe 1 erlaubt noch keine Truppenstufe 2 → 400, Gold bleibt', async () => {
+  const p = await registerPlayer();
+  await setTownHallLevel(p.id, 3);
+  await giveResearchLab(p.id, 1);
+  await grant(p.id, { gold: 50000 });
+  const res = await api('POST', '/api/research/start', { token: p.token, body: { unit_type: 'militia' } });
+  assert.equal(res.status, 400);
+  assert.match(JSON.stringify(res.body), /Forschungslabor Stufe 2/);
+  const [row] = await sql<{ gold: string }>(`SELECT gold FROM players WHERE id = $1`, [p.id]);
+  assert.equal(Number(row!.gold), 50000);
 });
 
 test('Zweite Forschung bei laufender → 400', async () => {
