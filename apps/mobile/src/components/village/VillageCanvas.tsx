@@ -6,7 +6,7 @@ import { gridToScreen, screenToGrid, buildingDisplayWidth, buildingDisplayScale,
 import { BuildingSprite } from '../../rendering/buildingSprite';
 import { WallSprite } from '../../rendering/wallSprite';
 import { SPRITE_CONTENT_BOX, FULL_CONTENT_BOX } from '../../rendering/spriteContentBox';
-import { useBuildingLevelSprite, useHumanBuildingSprites } from '../../rendering/humanBuildingAssets';
+import { useBuildingLevelSprites, useHumanBuildingSprites } from '../../rendering/humanBuildingAssets';
 import { useWorldCamera } from '../../rendering/useWorldCamera';
 import { ZoomControls } from './ZoomControls';
 import { useDerivedValue } from 'react-native-reanimated';
@@ -96,13 +96,9 @@ export function VillageCanvas({
 
   // Gebäude-Sprites (Blender-Master, Fußpunkt-Anker) — Fallback: Vektor-Optik.
   const buildingSprites = useHumanBuildingSprites();
-  // Rathaus: eigenes Bild je Level (Manifest building_levels), geladen wird nur
-  // das Bild des aktuellen Levels. Bis es da ist bzw. ohne Eintrag: altes Bild.
-  const townHallLevel = useMemo(
-    () => buildings.find((b) => b.building_type === 'town_hall')?.level,
-    [buildings],
-  );
-  const townHallSprite = useBuildingLevelSprite('town_hall', townHallLevel);
+  // Eigenes Bild je Level (Manifest building_levels); geladen werden nur die Levels,
+  // die im Dorf stehen. Ohne Eintrag: Einzelbild. Lädt noch (undefined): Platz bleibt leer.
+  const levelSprite = useBuildingLevelSprites(buildings);
 
   const [, setTick] = useState(0);
   const force = () => setTick((t) => t + 1);
@@ -210,7 +206,8 @@ export function VillageCanvas({
         maxY = Math.max(maxY, gridToScreen(b.grid_x + 1, b.grid_y + 1).y);
         continue;
       }
-      const lvSprite = b.building_type === 'town_hall' ? townHallSprite : null;
+      const lvSprite = levelSprite(b.building_type, b.level);
+      if (lvSprite === undefined) continue; // lädt noch → Kachel-Ecke genügt
       const sprite = lvSprite ?? buildingSprites[b.building_type];
       const img = sprite?.image;
       if (!sprite || !img) continue; // Vektor-Fallback: keine feste Sprite-Box → Kachel-Ecke genügt
@@ -244,7 +241,7 @@ export function VillageCanvas({
     // Kein Sprite geladen (leeres Dorf / Sprites noch am Dekodieren) → volles Grid.
     if (!Number.isFinite(minX)) { minX = gridMinX; maxX = gridMaxX; minY = gridMinY; maxY = gridMaxY; }
     return { minX, maxX, minY, maxY };
-  }, [gridWidth, gridHeight, buildings, buildingSprites, townHallSprite, placing]);
+  }, [gridWidth, gridHeight, buildings, buildingSprites, levelSprite, placing]);
   // Zoom-Grenzen wachsen mit dem Dorf: so weit raus, dass alles ins Bild passt.
   const overviewZoom = Math.min(VILLAGE_ZOOM_MAX, fitZoom(worldBounds, { width, height }, OVERVIEW_MARGIN));
   const minZoom = Math.min(ZOOM_MIN, overviewZoom);
@@ -448,7 +445,8 @@ export function VillageCanvas({
                 />
               );
             }
-            const lvSprite = b.building_type === 'town_hall' ? townHallSprite : null;
+            const lvSprite = levelSprite(b.building_type, b.level);
+            if (lvSprite === undefined) return null;
             return (
               <BuildingSprite
                 key={b.id}

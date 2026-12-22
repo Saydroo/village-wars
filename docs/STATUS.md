@@ -6,8 +6,8 @@
 > `git show a92f466:docs/STATUS.md`.
 
 **Stand 2026-12-22:** Alle 6 Briefing-Phasen und das Programm „CoC-Level" (P1–P9) fertig.
-Grafik im Anime-Look: Milizionär und Bogenschütze fertig; als Nächstes weitere Einheiten und die Gebäude.
-Tests: Shared 246, Server 182 (`npm test`, `npm run test:server`, `npm run test:types`). DB-Migration 021.
+Grafik im Anime-Look: Milizionär, Bogenschütze, Rathaus, Goldtresor und Wachturm fertig; als Nächstes die übrigen Gebäude.
+Tests: Shared 251, Server 183 (`npm test`, `npm run test:server`, `npm run test:types`). DB-Migration 021.
 
 ---
 
@@ -74,13 +74,17 @@ Gradle 9.4.1, NDK 27.1, compileSdk 37. Voller Neubau ~6 min. Das Config-Plugin
 
 ## 5. Grafik (Stand)
 
-- **Gebäude:** 14 Menschen-Typen als Blender-Renders (noch weicher Cycles-Look, ohne Grassockel), Footprints in
+- **Gebäude:** 14 Menschen-Typen; 11 davon noch als alte Blender-Renders (weicher Cycles-Look, ohne Grassockel). Footprints in
   `packages/shared/src/game/footprints.ts`, Bild und Anker in `apps/mobile/src/assets/factions/humans/manifest.json`.
   Grid 44×44, Zoom im Kampf 0,5–1,5×, im Dorf bis 2× und heraus bis zur Gesamtübersicht (Knöpfe + / − / Übersicht);
   gemeinsamer Weltmaßstab in `packages/shared/src/game/worldScale.ts`.
-- **Rathaus im Anime-Look, Stufe 1–10 (v03):** `town_hall_anime.py` (Render) → `town_hall_export.py <ordner> v03`
-  (App-Bilder + Manifest `building_levels`). Bewegte Ebenen rechnet `apps/mobile/src/rendering/buildingFxMath.ts`;
-  Fahnen, Glut und Glanz der übrigen Gebäude stehen im Manifest unter `building_effects`.
+- **Gebäude im Anime-Look mit eigenem Bild je Stufe:** Rathaus 1–10 (v03, `town_hall_anime.py`), Goldtresor und
+  Wachturm 1–8 (v01, `gebaeude_anime.py`, nutzt das Rathaus-Skript als Baukasten).
+  - Export: `town_hall_export.py <ordner> <tag> --typ=<typ>` schreibt App-Bilder, Manifest `building_levels` und die
+    require()-Liste `buildingLevelSources.ts`; mit `--entwurf` nur Design-Bilder und Größenvergleich vor der Abnahme.
+  - App: `useBuildingLevelSprites` lädt nur die vorkommenden Stufen; ein neuer Typ braucht keinen App-Code. Solange ein
+    Bild lädt, bleibt der Platz leer (beim Ausbau steht so lange die alte Stufe).
+  - Bewegte Ebenen rechnet `buildingFxMath.ts`; Fahnen, Glut und Glanz der alten Renders stehen unter `building_effects`.
 - **Dorf und Kampf zeichnen komplett auf dem UI-Thread** (Reanimated + Skia). Regeln, damit die Last niedrig bleibt:
   - Keine Animation über React-State. Im Kampf meldet JS nur Ereignisse (`effects/battleFx.tsx`); Gebäude, Einheiten
     und Balken sind EIN Bild (`battleScene.tsx`).
@@ -101,7 +105,7 @@ Gradle 9.4.1, NDK 27.1, compileSdk 37. Voller Neubau ~6 min. Das Config-Plugin
 ## 6. Offene Punkte
 
 - **Grafik:** Ziel (Ufuk, 2026-12-22): Grafik und Technik insgesamt mehrere Stufen aufwerten.
-  Konkret: übrige Gebäude auf den Anime-Look umstellen (entschieden, Rathaus fertig), weitere Menschen-Einheiten,
+  Konkret: die 11 übrigen Gebäude auf den Anime-Look umstellen (entschieden), weitere Menschen-Einheiten,
   Paletten der anderen Fraktionen festlegen.
 - **Stufen:** Kein Gebäude geht über die Rathausstufe hinaus (`needsHigherTownHall`, Server und App). Forschung und
   Helden sind nicht gekoppelt. Lager lassen sich ausbauen (Kosten 2026-12-22 freigegeben); Rathaus Stufe 10 braucht je 3.

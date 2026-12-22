@@ -1,5 +1,7 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
 import { Skia, loadData, type SkImage } from '@shopify/react-native-skia';
+import { footprintTiles } from '@village-wars/shared';
+import { LEVEL_SOURCES } from './buildingLevelSources';
 import { useImages } from './imageCache';
 import type { ContentBox } from './spriteContentBox';
 import type { BuildingEffects, EffectLayer, EffectOrbit, EffectParts, EffectSpot, EffectWarp, Vec2 } from './buildingEffects';
@@ -13,7 +15,7 @@ import type { BuildingEffects, EffectLayer, EffectOrbit, EffectParts, EffectSpot
  *
  * RN `require()` braucht statische String-Literale → die real vorhandenen
  * Gebäude-PNGs stehen in BUILDING_SOURCES; der Anker kommt generisch aus dem
- * Manifest. Neues Gebäude = EINE Zeile in BUILDING_SOURCES.
+ * Manifest. Rathaus, Goldtresor und Wachturm haben stattdessen Stufenbilder (unten).
  *
  * Die Anzeigegröße kommt NICHT von hier, sondern aus dem gemeinsamen
  * Weltmaßstab (`buildingDisplayWidth`, packages/shared → worldScale.ts).
@@ -77,16 +79,13 @@ function baseEffectsTable(): Record<string, BuildingEffects> {
 }
 
 const BUILDING_SOURCES: Record<string, number> = {
-  town_hall: require('../assets/factions/humans/buildings/town_hall.png'),
   clan_castle: require('../assets/factions/humans/buildings/clan_castle.png'),
   barracks: require('../assets/factions/humans/buildings/barracks.png'),
-  watchtower: require('../assets/factions/humans/buildings/watchtower.png'),
   cannon: require('../assets/factions/humans/buildings/cannon.png'),
   wall: require('../assets/factions/humans/buildings/wall.png'),
   gold_mine: require('../assets/factions/humans/buildings/gold_mine.png'),
   quarry: require('../assets/factions/humans/buildings/quarry.png'),
   lumber_camp: require('../assets/factions/humans/buildings/lumber_camp.png'),
-  storage_gold: require('../assets/factions/humans/buildings/storage_gold.png'),
   storage_stone: require('../assets/factions/humans/buildings/storage_stone.png'),
   storage_wood: require('../assets/factions/humans/buildings/storage_wood.png'),
   research_lab: require('../assets/factions/humans/buildings/research_lab.png'),
@@ -110,116 +109,15 @@ export function useHumanBuildingSprites(): Record<string, BuildingSprite> {
 }
 
 // ---------------------------------------------------------------------------
-// PRO-LEVEL-SPRITES (Anime-Gebäude, zuerst das Rathaus mit 10 Stufen)
+// PRO-LEVEL-SPRITES (Anime-Gebäude: Rathaus, Goldtresor, Wachturm)
 // ---------------------------------------------------------------------------
-// Welches Bild zu welchem Level gehört, steht im Manifest (`building_levels`),
-// nicht im Code. Hier stehen nur die statischen require()-Zeilen, weil Metro
-// String-Literale braucht. Geladen wird je Gebäude NUR das Bild des aktuellen
-// Levels (useBuildingLevelSprite), nicht alle zehn.
-// Quelle der Rathaus-Bilder: design/blender/_scripts/town_hall_anime.py.
-
-const LEVEL_SOURCES: Record<string, number> = {
-  'town_hall_l01_fx_busch0_v03.png': require('../assets/factions/humans/buildings/town_hall_l01_fx_busch0_v03.png'),
-  'town_hall_l01_fx_busch1_v03.png': require('../assets/factions/humans/buildings/town_hall_l01_fx_busch1_v03.png'),
-  'town_hall_l01_fx_fahne_tuch_v03.png': require('../assets/factions/humans/buildings/town_hall_l01_fx_fahne_tuch_v03.png'),
-  'town_hall_l01_fx_glocke_x_v03.png': require('../assets/factions/humans/buildings/town_hall_l01_fx_glocke_x_v03.png'),
-  'town_hall_l01_fx_glocke_y_v03.png': require('../assets/factions/humans/buildings/town_hall_l01_fx_glocke_y_v03.png'),
-  'town_hall_l01_fx_licht_a_v03.png': require('../assets/factions/humans/buildings/town_hall_l01_fx_licht_a_v03.png'),
-  'town_hall_l01_fx_licht_b_v03.png': require('../assets/factions/humans/buildings/town_hall_l01_fx_licht_b_v03.png'),
-  'town_hall_l01_v03.png': require('../assets/factions/humans/buildings/town_hall_l01_v03.png'),
-  'town_hall_l02_fx_busch0_v03.png': require('../assets/factions/humans/buildings/town_hall_l02_fx_busch0_v03.png'),
-  'town_hall_l02_fx_busch1_v03.png': require('../assets/factions/humans/buildings/town_hall_l02_fx_busch1_v03.png'),
-  'town_hall_l02_fx_fahne_tuch_v03.png': require('../assets/factions/humans/buildings/town_hall_l02_fx_fahne_tuch_v03.png'),
-  'town_hall_l02_fx_licht_a_v03.png': require('../assets/factions/humans/buildings/town_hall_l02_fx_licht_a_v03.png'),
-  'town_hall_l02_fx_licht_b_v03.png': require('../assets/factions/humans/buildings/town_hall_l02_fx_licht_b_v03.png'),
-  'town_hall_l02_v03.png': require('../assets/factions/humans/buildings/town_hall_l02_v03.png'),
-  'town_hall_l03_fx_ban3_v03.png': require('../assets/factions/humans/buildings/town_hall_l03_fx_ban3_v03.png'),
-  'town_hall_l03_fx_busch0_v03.png': require('../assets/factions/humans/buildings/town_hall_l03_fx_busch0_v03.png'),
-  'town_hall_l03_fx_busch1_v03.png': require('../assets/factions/humans/buildings/town_hall_l03_fx_busch1_v03.png'),
-  'town_hall_l03_fx_busch2_v03.png': require('../assets/factions/humans/buildings/town_hall_l03_fx_busch2_v03.png'),
-  'town_hall_l03_fx_glanz_v03.png': require('../assets/factions/humans/buildings/town_hall_l03_fx_glanz_v03.png'),
-  'town_hall_l03_fx_licht_a_v03.png': require('../assets/factions/humans/buildings/town_hall_l03_fx_licht_a_v03.png'),
-  'town_hall_l03_fx_licht_b_v03.png': require('../assets/factions/humans/buildings/town_hall_l03_fx_licht_b_v03.png'),
-  'town_hall_l03_v03.png': require('../assets/factions/humans/buildings/town_hall_l03_v03.png'),
-  'town_hall_l04_fx_ban1_v03.png': require('../assets/factions/humans/buildings/town_hall_l04_fx_ban1_v03.png'),
-  'town_hall_l04_fx_busch0_v03.png': require('../assets/factions/humans/buildings/town_hall_l04_fx_busch0_v03.png'),
-  'town_hall_l04_fx_busch1_v03.png': require('../assets/factions/humans/buildings/town_hall_l04_fx_busch1_v03.png'),
-  'town_hall_l04_fx_fahne1_tuch_v03.png': require('../assets/factions/humans/buildings/town_hall_l04_fx_fahne1_tuch_v03.png'),
-  'town_hall_l04_fx_fahne2_tuch_v03.png': require('../assets/factions/humans/buildings/town_hall_l04_fx_fahne2_tuch_v03.png'),
-  'town_hall_l04_fx_glanz_v03.png': require('../assets/factions/humans/buildings/town_hall_l04_fx_glanz_v03.png'),
-  'town_hall_l04_fx_licht_a_v03.png': require('../assets/factions/humans/buildings/town_hall_l04_fx_licht_a_v03.png'),
-  'town_hall_l04_fx_licht_b_v03.png': require('../assets/factions/humans/buildings/town_hall_l04_fx_licht_b_v03.png'),
-  'town_hall_l04_fx_schwebe0_v03.png': require('../assets/factions/humans/buildings/town_hall_l04_fx_schwebe0_v03.png'),
-  'town_hall_l04_fx_schwebe1_v03.png': require('../assets/factions/humans/buildings/town_hall_l04_fx_schwebe1_v03.png'),
-  'town_hall_l04_fx_schwebe2_v03.png': require('../assets/factions/humans/buildings/town_hall_l04_fx_schwebe2_v03.png'),
-  'town_hall_l04_fx_spitzkristall_v03.png': require('../assets/factions/humans/buildings/town_hall_l04_fx_spitzkristall_v03.png'),
-  'town_hall_l04_v03.png': require('../assets/factions/humans/buildings/town_hall_l04_v03.png'),
-  'town_hall_l05_fx_ban2_v03.png': require('../assets/factions/humans/buildings/town_hall_l05_fx_ban2_v03.png'),
-  'town_hall_l05_fx_busch0_v03.png': require('../assets/factions/humans/buildings/town_hall_l05_fx_busch0_v03.png'),
-  'town_hall_l05_fx_busch1_v03.png': require('../assets/factions/humans/buildings/town_hall_l05_fx_busch1_v03.png'),
-  'town_hall_l05_fx_fahne1_tuch_v03.png': require('../assets/factions/humans/buildings/town_hall_l05_fx_fahne1_tuch_v03.png'),
-  'town_hall_l05_fx_fahne2_tuch_v03.png': require('../assets/factions/humans/buildings/town_hall_l05_fx_fahne2_tuch_v03.png'),
-  'town_hall_l05_fx_glanz_v03.png': require('../assets/factions/humans/buildings/town_hall_l05_fx_glanz_v03.png'),
-  'town_hall_l05_fx_licht_a_v03.png': require('../assets/factions/humans/buildings/town_hall_l05_fx_licht_a_v03.png'),
-  'town_hall_l05_fx_licht_b_v03.png': require('../assets/factions/humans/buildings/town_hall_l05_fx_licht_b_v03.png'),
-  'town_hall_l05_v03.png': require('../assets/factions/humans/buildings/town_hall_l05_v03.png'),
-  'town_hall_l06_fx_ban1_v03.png': require('../assets/factions/humans/buildings/town_hall_l06_fx_ban1_v03.png'),
-  'town_hall_l06_fx_busch0_v03.png': require('../assets/factions/humans/buildings/town_hall_l06_fx_busch0_v03.png'),
-  'town_hall_l06_fx_busch1_v03.png': require('../assets/factions/humans/buildings/town_hall_l06_fx_busch1_v03.png'),
-  'town_hall_l06_fx_glanz_v03.png': require('../assets/factions/humans/buildings/town_hall_l06_fx_glanz_v03.png'),
-  'town_hall_l06_fx_insel_l_v03.png': require('../assets/factions/humans/buildings/town_hall_l06_fx_insel_l_v03.png'),
-  'town_hall_l06_fx_insel_r_v03.png': require('../assets/factions/humans/buildings/town_hall_l06_fx_insel_r_v03.png'),
-  'town_hall_l06_fx_licht_a_v03.png': require('../assets/factions/humans/buildings/town_hall_l06_fx_licht_a_v03.png'),
-  'town_hall_l06_fx_licht_b_v03.png': require('../assets/factions/humans/buildings/town_hall_l06_fx_licht_b_v03.png'),
-  'town_hall_l06_fx_licht_schwebeturm_v03.png': require('../assets/factions/humans/buildings/town_hall_l06_fx_licht_schwebeturm_v03.png'),
-  'town_hall_l06_fx_schwebeturm_v03.png': require('../assets/factions/humans/buildings/town_hall_l06_fx_schwebeturm_v03.png'),
-  'town_hall_l06_fx_wolke0_v03.png': require('../assets/factions/humans/buildings/town_hall_l06_fx_wolke0_v03.png'),
-  'town_hall_l06_fx_wolke1_v03.png': require('../assets/factions/humans/buildings/town_hall_l06_fx_wolke1_v03.png'),
-  'town_hall_l06_fx_wolke_h_v03.png': require('../assets/factions/humans/buildings/town_hall_l06_fx_wolke_h_v03.png'),
-  'town_hall_l06_v03.png': require('../assets/factions/humans/buildings/town_hall_l06_v03.png'),
-  'town_hall_l07_fx_ban1_v03.png': require('../assets/factions/humans/buildings/town_hall_l07_fx_ban1_v03.png'),
-  'town_hall_l07_fx_gewitter0_v03.png': require('../assets/factions/humans/buildings/town_hall_l07_fx_gewitter0_v03.png'),
-  'town_hall_l07_fx_gewitter1_v03.png': require('../assets/factions/humans/buildings/town_hall_l07_fx_gewitter1_v03.png'),
-  'town_hall_l07_fx_glanz_v03.png': require('../assets/factions/humans/buildings/town_hall_l07_fx_glanz_v03.png'),
-  'town_hall_l07_fx_licht_a_v03.png': require('../assets/factions/humans/buildings/town_hall_l07_fx_licht_a_v03.png'),
-  'town_hall_l07_fx_licht_b_v03.png': require('../assets/factions/humans/buildings/town_hall_l07_fx_licht_b_v03.png'),
-  'town_hall_l07_v03.png': require('../assets/factions/humans/buildings/town_hall_l07_v03.png'),
-  'town_hall_l08_fx_ban1_v03.png': require('../assets/factions/humans/buildings/town_hall_l08_fx_ban1_v03.png'),
-  'town_hall_l08_fx_busch0_v03.png': require('../assets/factions/humans/buildings/town_hall_l08_fx_busch0_v03.png'),
-  'town_hall_l08_fx_busch1_v03.png': require('../assets/factions/humans/buildings/town_hall_l08_fx_busch1_v03.png'),
-  'town_hall_l08_fx_fahne2_tuch_v03.png': require('../assets/factions/humans/buildings/town_hall_l08_fx_fahne2_tuch_v03.png'),
-  'town_hall_l08_fx_fahne_tuch_v03.png': require('../assets/factions/humans/buildings/town_hall_l08_fx_fahne_tuch_v03.png'),
-  'town_hall_l08_fx_glanz_v03.png': require('../assets/factions/humans/buildings/town_hall_l08_fx_glanz_v03.png'),
-  'town_hall_l08_fx_licht_a_v03.png': require('../assets/factions/humans/buildings/town_hall_l08_fx_licht_a_v03.png'),
-  'town_hall_l08_fx_licht_b_v03.png': require('../assets/factions/humans/buildings/town_hall_l08_fx_licht_b_v03.png'),
-  'town_hall_l08_fx_sonne_strahlen2_v03.png': require('../assets/factions/humans/buildings/town_hall_l08_fx_sonne_strahlen2_v03.png'),
-  'town_hall_l08_fx_sonne_strahlen_v03.png': require('../assets/factions/humans/buildings/town_hall_l08_fx_sonne_strahlen_v03.png'),
-  'town_hall_l08_v03.png': require('../assets/factions/humans/buildings/town_hall_l08_v03.png'),
-  'town_hall_l09_fx_ban1_v03.png': require('../assets/factions/humans/buildings/town_hall_l09_fx_ban1_v03.png'),
-  'town_hall_l09_fx_busch0_v03.png': require('../assets/factions/humans/buildings/town_hall_l09_fx_busch0_v03.png'),
-  'town_hall_l09_fx_busch1_v03.png': require('../assets/factions/humans/buildings/town_hall_l09_fx_busch1_v03.png'),
-  'town_hall_l09_fx_glanz_v03.png': require('../assets/factions/humans/buildings/town_hall_l09_fx_glanz_v03.png'),
-  'town_hall_l09_fx_licht_a_v03.png': require('../assets/factions/humans/buildings/town_hall_l09_fx_licht_a_v03.png'),
-  'town_hall_l09_fx_licht_b_v03.png': require('../assets/factions/humans/buildings/town_hall_l09_fx_licht_b_v03.png'),
-  'town_hall_l09_fx_mond_v03.png': require('../assets/factions/humans/buildings/town_hall_l09_fx_mond_v03.png'),
-  'town_hall_l09_fx_planet_v03.png': require('../assets/factions/humans/buildings/town_hall_l09_fx_planet_v03.png'),
-  'town_hall_l09_v03.png': require('../assets/factions/humans/buildings/town_hall_l09_v03.png'),
-  'town_hall_l10_fx_ban1_v03.png': require('../assets/factions/humans/buildings/town_hall_l10_fx_ban1_v03.png'),
-  'town_hall_l10_fx_busch0_v03.png': require('../assets/factions/humans/buildings/town_hall_l10_fx_busch0_v03.png'),
-  'town_hall_l10_fx_busch1_v03.png': require('../assets/factions/humans/buildings/town_hall_l10_fx_busch1_v03.png'),
-  'town_hall_l10_fx_fahne1_tuch_v03.png': require('../assets/factions/humans/buildings/town_hall_l10_fx_fahne1_tuch_v03.png'),
-  'town_hall_l10_fx_fahne2_tuch_v03.png': require('../assets/factions/humans/buildings/town_hall_l10_fx_fahne2_tuch_v03.png'),
-  'town_hall_l10_fx_fluegel-1_v03.png': require('../assets/factions/humans/buildings/town_hall_l10_fx_fluegel-1_v03.png'),
-  'town_hall_l10_fx_fluegel1_v03.png': require('../assets/factions/humans/buildings/town_hall_l10_fx_fluegel1_v03.png'),
-  'town_hall_l10_fx_glanz_v03.png': require('../assets/factions/humans/buildings/town_hall_l10_fx_glanz_v03.png'),
-  'town_hall_l10_fx_licht_a_v03.png': require('../assets/factions/humans/buildings/town_hall_l10_fx_licht_a_v03.png'),
-  'town_hall_l10_fx_licht_b_v03.png': require('../assets/factions/humans/buildings/town_hall_l10_fx_licht_b_v03.png'),
-  'town_hall_l10_fx_schein_back_v03.png': require('../assets/factions/humans/buildings/town_hall_l10_fx_schein_back_v03.png'),
-  'town_hall_l10_fx_schein_front_v03.png': require('../assets/factions/humans/buildings/town_hall_l10_fx_schein_front_v03.png'),
-  'town_hall_l10_v03.png': require('../assets/factions/humans/buildings/town_hall_l10_v03.png'),
-};
+// Welches Bild zu welchem Level gehört, steht im Manifest (`building_levels`).
+// Die require()-Liste dazu (buildingLevelSources.ts) schreibt der Export:
+// design/blender/_scripts/town_hall_export.py. Neues Gebäude = nur exportieren.
+// Geladen werden NUR die Bilder der Levels, die gerade zu sehen sind.
 
 interface LevelEntry {
+  type: string;
   file: string;
   anchor: [number, number];
   displayWidth: number;
@@ -233,11 +131,10 @@ interface EffectsEntry extends Omit<BuildingEffects, 'layers'> {
 }
 
 /**
- * Alle Level-Master stammen aus derselben Blender-Kamera (Leinwand 484 Weltpixel
- * breit, Grundriss ±2 Felder). Der Auswahlring folgt dem Grundriss, nicht dem
- * Zuschnitt des Bildes — sonst schrumpft er mit jedem engeren Zuschnitt.
+ * Radius des Auswahlrings je Feld Grundrissbreite (Weltpixel). Der Ring folgt dem
+ * Grundriss, nicht dem Zuschnitt des Bildes — sonst schrumpft er mit jedem engeren Zuschnitt.
  */
-const LEVEL_RING_RADIUS = 484 * 0.26;
+const RING_PER_TILE = (484 * 0.26) / 4;
 
 /** Ein geladenes Level-Sprite: Bild + seine eigene Platzierung. */
 export interface LevelBuildingSprite {
@@ -368,6 +265,7 @@ const LEVEL_TABLE: Map<string, Map<number, LevelEntry>> = (() => {
       const effects = parseEffects(e.effects);
       if (effects === undefined) continue;
       byLevel.set(Number(lv), {
+        type,
         file: e.file,
         anchor: [a[0]!, a[1]!],
         displayWidth: e.display_width,
@@ -411,7 +309,7 @@ function spriteFromCache(entry: LevelEntry): LevelBuildingSprite | null {
     anchor: entry.anchor,
     displayWidth: entry.displayWidth,
     contentBox: entry.contentBox,
-    ringRadius: LEVEL_RING_RADIUS,
+    ringRadius: footprintTiles(entry.type)[0] * RING_PER_TILE,
     effects,
   };
   levelSpriteCache.set(entry, sprite);
@@ -419,37 +317,57 @@ function spriteFromCache(entry: LevelEntry): LevelBuildingSprite | null {
 }
 
 /**
- * Sprite eines Gebäudes für GENAU ein Level. Lädt nur die Bilder dieses Levels
- * (Grundbild + seine Effekt-Ebenen). Liefert null, solange es dafür keinen
- * Manifest-Eintrag gibt (→ der Aufrufer nimmt das alte Einzelbild als Fallback).
- * Beim Levelwechsel bleibt das alte Bild MIT seiner alten Platzierung stehen, bis
- * ALLE neuen Bilder dekodiert sind — so springt beim Upgrade nichts, und es
- * erscheint nie ein Grundbild ohne seine Wolken/Ebenen.
+ * Stufenbild eines Gebäudes. undefined = lädt noch (nichts zeichnen, sonst blitzt ein
+ * falsches Gebäude auf); null = gibt es nicht (→ Einzelbild bzw. Vektor-Optik).
  */
-export function useBuildingLevelSprite(type: string, level: number | undefined): LevelBuildingSprite | null {
-  const entry = level === undefined ? undefined : LEVEL_TABLE.get(type)?.get(level);
-  const [loaded, setLoaded] = useState<LevelBuildingSprite | null>(() => (entry ? spriteFromCache(entry) : null));
+export type LevelSpriteLookup = (type: string, level: number) => LevelBuildingSprite | null | undefined;
+
+/**
+ * Stufenbilder für alle Gebäude der Liste; geladen werden nur die vorkommenden
+ * Kombinationen aus Typ und Level (Grundbild + Effekt-Ebenen).
+ * Fehlt das Bild eines Levels noch, gilt solange das nächstniedrigere geladene
+ * MIT seiner eigenen Platzierung — so springt beim Upgrade nichts, und es
+ * erscheint nie ein Grundbild ohne seine Wolken/Ebenen.
+ * Referenzstabil: die Funktion wechselt nur, wenn andere Bilder gebraucht oder fertig werden.
+ */
+export function useBuildingLevelSprites(buildings: readonly { building_type: string; level: number }[]): LevelSpriteLookup {
+  const wanted = useMemo(
+    () => [...new Set(buildings.filter((b) => LEVEL_TABLE.get(b.building_type)?.has(b.level)).map((b) => `${b.building_type}|${b.level}`))].sort().join(','),
+    [buildings],
+  );
+  /** Die Auswahl, deren Bilder zuletzt fertig wurden (auch wenn einzelne defekt sind). */
+  const [ready, setReady] = useState('');
   useEffect(() => {
-    if (!entry) return;
-    const hit = spriteFromCache(entry);
-    if (hit) {
-      setLoaded(hit);
-      return;
-    }
+    const files = wanted.split(',').flatMap((key) => {
+      const [type = '', level] = key.split('|');
+      const entry = LEVEL_TABLE.get(type)?.get(Number(level));
+      return entry ? filesOf(entry).filter((file) => !levelImageCache.has(file)) : [];
+    });
     let alive = true;
-    Promise.all(
-      filesOf(entry).map(async (file) => {
-        if (levelImageCache.has(file)) return;
-        const img = await loadData<SkImage>(LEVEL_SOURCES[file], imgFactory);
-        if (img) levelImageCache.set(file, img);
-      }),
-    ).then(() => {
-      const sprite = spriteFromCache(entry);
-      if (alive && sprite) setLoaded(sprite);
+    const load = async (file: string) => {
+      const img = await loadData<SkImage>(LEVEL_SOURCES[file], imgFactory);
+      if (img) levelImageCache.set(file, img);
+    };
+    // Erst melden, wenn alles da ist: ein Neuaufbau statt einer je Bild. Ein defektes
+    // Bild hält die anderen Gebäude nicht auf.
+    void Promise.allSettled(files.map(load)).then(() => {
+      if (alive) setReady(wanted);
     });
     return () => {
       alive = false;
     };
-  }, [entry]);
-  return entry ? loaded : null;
+  }, [wanted]);
+  return useCallback(
+    (type, level) => {
+      const levels = LEVEL_TABLE.get(type);
+      if (!levels?.has(level)) return null;
+      for (let l = level; l > 0; l--) {
+        const entry = levels.get(l);
+        const sprite = entry && spriteFromCache(entry);
+        if (sprite) return sprite;
+      }
+      return ready === wanted ? null : undefined;
+    },
+    [wanted, ready],
+  );
 }

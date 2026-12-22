@@ -12,7 +12,8 @@ Je Stufe liest es <render_dir>/menschen_town-hall_lNN_<tag>.png (+ _fx_<ebene>.p
 - schreibt die App-Bilder  apps/mobile/src/assets/factions/humans/buildings/town_hall_lNN[_fx_<ebene>]_<tag>.png,
 - schreibt das Design-Master (Ruhebild aller Ebenen) design/blender/buildings/town_hall_anime/menschen_town-hall_lNN_<tag>.png
   und den Uebersichtsbogen menschen_town-hall_stufen_<tag>.png,
-- ersetzt im Manifest building_levels.town_hall (Anker, Anzeigebreite, content_box, effects).
+- ersetzt im Manifest building_levels.<typ> (Anker, Anzeigebreite, content_box, effects),
+- schreibt die require()-Liste der App neu (apps/mobile/src/rendering/buildingLevelSources.ts).
 
 v03: Lichtebenen (kind=light) werden aufgehellt und in halber Aufloesung gespeichert, dazu je Fenster ein
 Punkt fuer den Lichtschein (windows); die Glanzmaske (kind=shine) ist weiss mit Alpha. Uhren, Glanzsterne,
@@ -38,6 +39,7 @@ ENTWURF = "--entwurf" in OPT
 SLUG = TYP.replace("_", "-")
 DESIGN_DIR = os.path.join(ROOT, "design", "blender", "buildings", TYP + "_anime")
 MANIFEST = os.path.join(ROOT, "apps", "mobile", "src", "assets", "factions", "humans", "manifest.json")
+SOURCES = os.path.join(ROOT, "apps", "mobile", "src", "rendering", "buildingLevelSources.ts")
 
 OUT_RES = 1280            # App-Leinwand (volle Kamera-Flaeche)
 FRAME_DW = 484            # Weltpixel, in denen die volle Leinwand bei Zoom 1 erscheint
@@ -192,6 +194,8 @@ def export_level(src, tag, L):
         out = out.crop((lx0, ly0, lx1, ly1))
         if kind:
             out = half(out)
+        if kind == "shine":                          # Maske: duenne Staebe behalten beim Verkleinern klare Raender
+            out.putalpha(out.getchannel("A").point(lambda v: min(255, max(0, round((v - 64) * 2)))))
         if not ENTWURF:
             out.save(os.path.join(APP_DIR, fname), optimize=True)
         files.append(fname)
@@ -266,18 +270,25 @@ def export_level(src, tag, L):
 
 def write_manifest(entries):
     raw = open(MANIFEST, encoding="utf-8").read()
-    m = re.search(r'\n(\s*)"town_hall": \{\n', raw[raw.index('"building_levels"'):])
-    start = raw.index('"building_levels"') + m.start() + 1
-    ind = m.group(1)
-    depth, i = 0, raw.index("{", start)
-    while True:
-        c = raw[i]
-        depth += c == "{"
-        depth -= c == "}"
-        i += 1
-        if depth == 0:
-            break
-    lines = [f'{ind}"town_hall": {{']
+
+    def block_end(i):
+        """Index hinter der Klammer, die das bei i beginnende Objekt schliesst."""
+        depth = 0
+        while True:
+            depth += (raw[i] == "{") - (raw[i] == "}")
+            i += 1
+            if depth == 0:
+                return i
+    top = raw.index("{", raw.index('"building_levels":'))
+    top_end = block_end(top)
+    ind = re.match(r"\{\n(\s*)", raw[top:]).group(1)
+    m = re.search(rf'\n{ind}"{TYP}": \{{\n', raw[top:top_end])
+    if m:
+        start = top + m.start() + 1
+        i = block_end(raw.index("{", start))
+    else:                                            # neuer Typ: hinter den letzten Eintrag
+        start = i = raw.rindex("}", top, top_end - 1) + 1
+    lines = [f'{ind}"{TYP}": {{']
     dump = lambda v: json.dumps(v, ensure_ascii=False, separators=(", ", ": "))
     keys = sorted(entries)
     for n, L in enumerate(keys):
@@ -301,9 +312,23 @@ def write_manifest(entries):
         lines.append(f'{ind}    "effects": {{\n' + ",\n".join(fxl) + f"\n{ind}    }}")
         lines.append(f"{ind}  }}{comma}")
     lines.append(f"{ind}}}")
-    new = raw[:start] + "\n".join(lines) + raw[i:]
-    json.loads(new)  # muss gueltig bleiben
+    new = raw[:start] + ("" if m else ",\n") + "\n".join(lines) + raw[i:]
+    levels = json.loads(new)["building_levels"]      # muss gueltig bleiben
     open(MANIFEST, "w", encoding="utf-8").write(new)
+    write_sources(levels)
+
+
+def write_sources(levels):
+    """Metro braucht je Bild ein require() mit festem Text; die Liste folgt deshalb dem Manifest."""
+    files = sorted({f for lv in levels.values() for e in lv.values()
+                    for f in (e["file"], *(ly["file"] for ly in e.get("effects", {}).get("layers", [])))})
+    missing = [f for f in files if not os.path.exists(os.path.join(APP_DIR, f))]
+    assert not missing, f"Bilder fehlen: {missing}"
+    rows = "\n".join(f"  '{f}': require('../assets/factions/humans/buildings/{f}')," for f in files)
+    with open(SOURCES, "w", encoding="utf-8") as out:
+        out.write("// ERZEUGT von design/blender/_scripts/town_hall_export.py aus manifest.json (building_levels).\n"
+                  "// Nicht von Hand aendern: Export neu laufen lassen.\n"
+                  f"export const LEVEL_SOURCES: Record<string, number> = {{\n{rows}\n}};\n")
 
 
 def sheet(rests, tag):

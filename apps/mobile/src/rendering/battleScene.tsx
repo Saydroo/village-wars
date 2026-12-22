@@ -5,7 +5,7 @@ import type { BattleBuilding, BattleStateUpdate, EffectsConfig } from '@village-
 import { buildingDisplayScale, buildingDisplayWidth, footprintCenter, gridToScreen, lerpColor, unitDisplayWidth, wallConnectionAt, wallPredicate } from '@village-wars/shared';
 import { BuildingSprite } from './buildingSprite';
 import { WallSprite } from './wallSprite';
-import { useBuildingLevelSprite, useHumanBuildingSprites } from './humanBuildingAssets';
+import { useBuildingLevelSprites, useHumanBuildingSprites } from './humanBuildingAssets';
 import type { HumanUnitSprites } from './humanUnitAssets';
 import { collapseAt, flashAt, rgba, spawnAt, type BattleFx, type Marks, type Rgba } from './effects/battleFx';
 
@@ -164,9 +164,8 @@ export function useBattleScene({ buildings, update, fx, effects, unitSprites, ma
 
   // --- Gebäude: jede Optik einmal aufzeichnen, dann platzieren ---
   const buildingSprites = useHumanBuildingSprites();
-  // Rathaus: eigenes Bild je Level (Manifest building_levels), nur dieses eine wird geladen.
-  const townHallLevel = useMemo(() => buildings.find((b) => b.building_type === 'town_hall')?.level, [buildings]);
-  const townHallSprite = useBuildingLevelSprite('town_hall', townHallLevel);
+  // Eigenes Bild je Level (Manifest building_levels), geladen werden nur die vorkommenden Levels.
+  const levelSprite = useBuildingLevelSprites(buildings);
   const maxLevelRef = useRef(maxLevelFor);
   maxLevelRef.current = maxLevelFor;
   useEffect(() => {
@@ -174,10 +173,11 @@ export function useBattleScene({ buildings, update, fx, effects, unitSprites, ma
     // Mauern verbinden sich über denselben Auto-Connect-Pfad wie im Dorf (shared/wallConnect).
     const isWall = wallPredicate(buildings.filter((b) => b.building_type === 'wall').map((b) => ({ grid_x: b.gx, grid_y: b.gy })));
     const looks = new Map<string, Promise<SkPicture>>();
-    const jobs = buildings.map(async (b): Promise<SceneBuilding> => {
+    // Gebäude, deren Stufenbild noch lädt, kommen beim nächsten Durchlauf dazu (levelSprite wechselt dann).
+    const jobs = buildings.filter((b) => levelSprite(b.building_type, b.level) !== undefined).map(async (b): Promise<SceneBuilding> => {
       const wall = b.building_type === 'wall';
       const connection = wall ? wallConnectionAt(isWall, b.gx, b.gy) : null;
-      const level = b.building_type === 'town_hall' ? townHallSprite : null;
+      const level = levelSprite(b.building_type, b.level);
       const base = buildingSprites[b.building_type];
       const image = level?.image ?? base?.image ?? null;
       const anchor = level?.anchor ?? base?.anchor;
@@ -227,7 +227,7 @@ export function useBattleScene({ buildings, update, fx, effects, unitSprites, ma
     return () => {
       alive = false;
     };
-  }, [buildings, buildingSprites, townHallSprite, faction, placed]);
+  }, [buildings, buildingSprites, levelSprite, faction, placed]);
 
   // --- Bildfolgen der Einheiten: einmal übergeben, sobald die Bilder da sind ---
   useEffect(() => {
