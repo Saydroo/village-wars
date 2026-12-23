@@ -9,7 +9,7 @@ import { VillageAnimContext, sel, type AnimValues } from './villageAnim';
 import { clothEffect, shineEffect, sparkEffect, sparkSlots, sparkTurns, type SparkKind } from './shaders';
 import {
   GLOW_ALPHA, PUFFS, computeFx, windAt,
-  type EffectBolt, type EffectClock, type EffectFrame, type EffectOrbit, type EffectParts, type EffectSpot, type FxSpec, type SparkSpec, type Vec2,
+  type EffectBolt, type EffectClock, type EffectFrame, type EffectOrbit, type EffectParts, type EffectSpot, type FxSpec, type LayerSpec, type SparkSpec, type Vec2,
 } from './buildingFxMath';
 
 export type { EffectBolt, EffectClock, EffectFrame, EffectOrbit, EffectParts, EffectSpot, Vec2 } from './buildingFxMath';
@@ -24,6 +24,8 @@ export type { EffectBolt, EffectClock, EffectFrame, EffectOrbit, EffectParts, Ef
  *  - Stoff (cloth): ein Shader verformt das Bild im Wind und zeichnet Falten.
  *  - Licht (kind light): hellere Fensterscheiben, die flackern, plus Lichtschein.
  *  - Glanz (kind shine): ein Lichtband läuft über Gold, Stahl und Kristall.
+ *  - Waffe (turn): Sammelbild mit allen Richtungen; ohne Ziel sieht sie sich ruhig um.
+ *    Im Kampf zeichnet battleScene.tsx sie selbst, damit jedes Gebäude einzeln zielt.
  * Uhrzeiger, Glanzsterne, Kreisbahnen, Teilchen, Funken, Blitze und Rauch
  * entstehen hier an den Punkten, die Blender mitliefert.
  *
@@ -31,7 +33,7 @@ export type { EffectBolt, EffectClock, EffectFrame, EffectOrbit, EffectParts, Ef
  * Gebäude (Worklet `computeFx`) aus der Dorf-Uhr; die Zeichenknoten hängen über
  * `select()` daran. React rendert das Gebäude dafür nicht neu.
  *
- * Ohne laufende Uhr (Kampf, „Effekte reduzieren") → Ruhebild: alle Ebenen an
+ * Ohne laufende Uhr („Effekte reduzieren") → Ruhebild: alle Ebenen an
  * ihrer Ruheposition, Uhr auf 10:10, sonst nichts. Die Ebenen werden immer
  * gezeichnet, weil das Grundbild sie nicht enthält.
  *
@@ -67,6 +69,21 @@ export interface EffectLayer {
   /** Lichtebene: Fenstermitten [x, y, Radius in Weltpixeln] für den Lichtschein. */
   windows?: [number, number, number][];
   warm?: boolean;
+  /** Drehbare Waffe: `image` ist ein Sammelbild mit `turn` Richtungen in `cols` Spalten, `box` gilt je Richtung. */
+  turn?: number;
+  cols?: number;
+  /** Geladenes Geschoss: nach dem Schuss kurz weg, bis nachgeladen ist. */
+  load?: boolean;
+}
+
+/** Was ein Verteidigungsgebäude verschießt und wo je Richtung die Mündung liegt (0..1 des Grundbilds). */
+export interface EffectShot {
+  kind: 'bolt' | 'ball' | 'orb' | 'lightning' | 'beam';
+  color: string;
+  core: string;
+  /** Größe des Geschosses in Weltpixeln. */
+  r: number;
+  muzzles: Vec2[];
 }
 
 export type EffectGlow = EffectSpot;
@@ -94,6 +111,7 @@ export interface BuildingEffects {
   parts: EffectParts[];
   arcs: EffectSpot[];
   warps: EffectWarp[];
+  shot?: EffectShot;
 }
 
 /** Färbt ein Bild Richtung Weiß-Cyan auf (Wolke/Gebäude im Blitzlicht). */
@@ -165,10 +183,10 @@ const ShineLayer = React.memo(function ShineLayer({ image, b, seed, clock }: {
 });
 
 /** Zeichenknoten der Ebenen EINER Tiefe (Struktur fest, Werte animiert). */
-function renderLayers(fx: BuildingEffects, f: EffectFrame, v: V, z: 'back' | 'front', litable: Set<number>, clock?: SharedValue<number>): React.ReactElement[] {
+function renderLayers(fx: BuildingEffects, f: EffectFrame, v: V, z: 'back' | 'front', litable: Set<number>, clock?: SharedValue<number>, from = 0, to = Infinity): React.ReactElement[] {
   const out: React.ReactElement[] = [];
   fx.layers.forEach((l, i) => {
-    if (l.z !== z) return;
+    if (l.z !== z || i < from || i >= to) return;
     const b = boxOf(l, f);
     if (l.kind === 'shine') {
       if (clock && shineEffect) out.push(<ShineLayer key={`L${i}`} image={l.image} b={b} seed={i} clock={clock} />);
@@ -176,6 +194,20 @@ function renderLayers(fx: BuildingEffects, f: EffectFrame, v: V, z: 'back' | 'fr
     }
     if (l.cloth && clock && clothEffect) {
       out.push(<ClothLayer key={`L${i}`} image={l.image} b={b} cloth={l.cloth} amp={l.amp ?? 2} seed={i} clock={clock} />);
+      return;
+    }
+    if (l.turn) {
+      // Fenster auf das Sammelbild: es zeigt immer nur die aktuelle Richtung.
+      const rows = Math.ceil(l.turn / (l.cols ?? 1));
+      out.push(
+        <Group key={`L${i}`} transform={sel<Transforms3d>(v, `L${i}`)}>
+          <Group clip={rect(b.x, b.y, b.w, b.h)}>
+            <Group transform={sel<Transforms3d>(v, `L${i}F`)}>
+              <SkiaImage image={l.image} x={b.x} y={b.y} width={b.w * (l.cols ?? 1)} height={b.h * rows} fit="fill" />
+            </Group>
+          </Group>
+        </Group>,
+      );
       return;
     }
     const pv = l.pivot ? vec(f.ix + l.pivot[0] * f.w, f.iy + l.pivot[1] * f.h) : undefined;
@@ -447,14 +479,60 @@ interface FxImageProps {
   image: SkImage;
   /** Effekte ausgeschaltet („Effekte reduzieren") → Ruhebild. */
   still: boolean;
+  /** Kampf: nur, was unter bzw. über der drehbaren Waffe liegt (die Waffe selbst fehlt dann). */
+  part?: 'under' | 'over';
+}
+
+/** Lage der drehbaren Waffe in der Ebenenliste: [erste, letzte + 1]; null = keine. */
+export function weaponRange(fx: BuildingEffects): [number, number] | null {
+  const first = fx.layers.findIndex((l) => l.turn);
+  if (first < 0) return null;
+  let end = first;
+  while (fx.layers[end]?.turn) end++;
+  return [first, end];
+}
+
+/** Feste Zahlen einer Ebene für die Worklets. */
+export function layerSpec(l: EffectLayer, f: EffectFrame): LayerSpec {
+  return {
+    move: l.move ?? [0, 0],
+    period: l.period ?? 4,
+    phase: l.phase ?? 0,
+    spin: l.spin ?? 0,
+    swing: l.swing ?? 0,
+    ring: l.ring ?? 0,
+    slots: l.slots ?? [],
+    rest: l.rest ?? false,
+    pivot: !!l.pivot,
+    light: l.kind !== 'light' ? 0 : l.warm ? 1 : 2,
+    turn: l.turn ?? 0,
+    cols: l.cols ?? 1,
+    cell: [(l.box[2] - l.box[0]) * f.w, (l.box[3] - l.box[1]) * f.h],
+  };
+}
+
+const fxIds = new WeakMap<BuildingEffects, number>();
+let nextFxId = 1;
+
+/**
+ * Wechseln die Effekte (Baustelle fertig, neue Stufe, „Effekte reduzieren"), beginnt das
+ * Bild von vorn. Sonst läse Skia für ein Bild die Werte der alten Effekte: Fehlt darin
+ * eine Shader-Angabe der neuen, stürzt die App ab (Gerätetest: stufenwechsel.sh).
+ */
+export function BuildingFxImage(props: FxImageProps): React.ReactElement {
+  const anim = useContext(VillageAnimContext);
+  const moving = !props.still && anim?.clock !== undefined;
+  let id = fxIds.get(props.fx);
+  if (id === undefined) fxIds.set(props.fx, (id = nextFxId++));
+  return <FxImage key={`${id}${moving ? 'm' : 's'}`} {...props} />;
 }
 
 /**
  * Gebäudebild MIT Effekten: hintere Ebenen, Grundbild, Blitzlicht-Tönung,
- * vordere Ebenen + Lampen + Rauch + Blitze. Im Dorf hängen alle
- * Bewegungen an der UI-Thread-Uhr, im Kampf (kein Kontext) bleibt das Ruhebild.
+ * vordere Ebenen + Lampen + Rauch + Blitze. Alle Bewegungen hängen an der
+ * UI-Thread-Uhr des Kontexts; ohne Kontext bleibt das Ruhebild.
  */
-export function BuildingFxImage({ fx, frame, image, still }: FxImageProps): React.ReactElement {
+function FxImage({ fx, frame, image, still, part }: FxImageProps): React.ReactElement {
   const anim = useContext(VillageAnimContext);
   const clock = still ? undefined : anim?.clock;
   const { ix, iy, w, h } = frame;
@@ -462,18 +540,7 @@ export function BuildingFxImage({ fx, frame, image, still }: FxImageProps): Reac
   const spec = useMemo<FxSpec>(
     () => ({
       f: { ix, iy, w, h },
-      layers: fx.layers.map((l) => ({
-        move: l.move ?? [0, 0],
-        period: l.period ?? 4,
-        phase: l.phase ?? 0,
-        spin: l.spin ?? 0,
-        swing: l.swing ?? 0,
-        ring: l.ring ?? 0,
-        slots: l.slots ?? [],
-        rest: l.rest ?? false,
-        pivot: !!l.pivot,
-        light: l.kind !== 'light' ? 0 : l.warm ? 1 : 2,
-      })),
+      layers: fx.layers.map((l) => layerSpec(l, { ix, iy, w, h })),
       glows: fx.glows.map((g) => g.at),
       glowSpark: spotSpec('glow', fx.glows, 1.6),
       smoke: fx.smoke,
@@ -502,8 +569,9 @@ export function BuildingFxImage({ fx, frame, image, still }: FxImageProps): Reac
   const hole = useMemo(() => warps.map(({ b }) => `M ${b.x} ${b.y} h ${b.w} v ${b.h} h ${-b.w} Z`).join(' '), [warps]);
   const base = <SkiaImage image={image} x={ix} y={iy} width={w} height={h} fit="contain" />;
   const litable = useMemo(() => new Set((fx.lightning?.bolts ?? []).map((b) => b.layer)), [fx]);
-  return (
-    <Group>
+  const weapon = part ? weaponRange(fx) : null;
+  const under = (
+    <>
       {clock && renderParts(fx.parts, frame, v, ['meteor'])}
       {clock && renderOrbits(fx.orbits, frame, v, 'b')}
       {renderLayers(fx, frame, v, 'back', litable, clock)}
@@ -525,7 +593,12 @@ export function BuildingFxImage({ fx, frame, image, still }: FxImageProps): Reac
       )}
       {renderClocks(fx.clocks, frame, v, clock !== undefined)}
       {clock && renderParts(fx.parts, frame, v, ['rain'])}
-      {renderLayers(fx, frame, v, 'front', litable, clock)}
+      {renderLayers(fx, frame, v, 'front', litable, clock, 0, weapon?.[0])}
+    </>
+  );
+  const over = (
+    <>
+      {weapon && renderLayers(fx, frame, v, 'front', litable, clock, weapon[1])}
       {renderGlows(fx.glows, frame, v, clock !== undefined)}
       {clock && renderSmoke(fx.smoke, v)}
       {clock && renderOrbits(fx.orbits, frame, v, 'f')}
@@ -533,6 +606,12 @@ export function BuildingFxImage({ fx, frame, image, still }: FxImageProps): Reac
       {clock && renderParts(fx.parts, frame, v, ['ember', 'mote', 'star', 'feather'])}
       {clock && renderSpots('T', v, 'twinkle', fx.twinkles, frame, 1.8)}
       {clock && fx.lightning && renderLightning(fx.lightning, frame, v)}
+    </>
+  );
+  return (
+    <Group>
+      {part !== 'over' && under}
+      {part !== 'under' && over}
     </Group>
   );
 }

@@ -120,6 +120,7 @@ export function BattleScreen(): React.ReactElement {
             maxLevelFor={maxLevelFor}
             unitSkins={activeSkins.units}
             faction={battleSetup.defender_faction}
+            over={battlePhase === 'ended' || battlePhase === 'aborted'}
             onTapTile={(gx, gy) => deployAt(gx, gy)}
           />
         ) : null}

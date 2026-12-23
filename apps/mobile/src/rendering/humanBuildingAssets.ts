@@ -5,7 +5,7 @@ import { LEVEL_SOURCES } from './buildingLevelSources';
 import { loadImage } from './imageCache';
 import { SITE_PREFIX } from './constructionSite';
 import type { ContentBox } from './spriteContentBox';
-import type { BuildingEffects, EffectLayer, EffectOrbit, EffectParts, EffectSpot, EffectWarp, Vec2 } from './buildingEffects';
+import type { BuildingEffects, EffectLayer, EffectOrbit, EffectParts, EffectShot, EffectSpot, EffectWarp, Vec2 } from './buildingEffects';
 
 /**
  * Lädt die MENSCHEN-Gebäude: jedes Gebäude hat ein eigenes Bild je Stufe
@@ -27,6 +27,7 @@ interface ManifestEffects {
     file: string; box?: number[]; z?: string; move?: number[]; period?: number; phase?: number;
     spin?: number; swing?: number; ring?: number; pivot?: number[]; cloth?: string; amp?: number;
     kind?: string; windows?: number[][]; warm?: boolean; slots?: number[]; rest?: boolean;
+    turn?: number; cols?: number; load?: boolean;
   }[];
   glows?: { at?: number[]; r?: number; color?: string }[];
   smoke?: number[][];
@@ -40,6 +41,7 @@ interface ManifestEffects {
   parts?: { at?: number[]; w?: number; h?: number; n?: number; period?: number; kind?: string; color?: string }[];
   arcs?: { at?: number[]; r?: number; color?: string }[];
   warps?: { box?: number[]; cloth?: string; amp?: number; flip?: boolean }[];
+  shot?: { kind?: string; color?: string; core?: string; r?: number; muzzles?: number[][] };
 }
 
 // Welches Bild zu welchem Level gehört, steht im Manifest (`building_levels`).
@@ -99,6 +101,7 @@ function parseSpots(list: { at?: number[]; r?: number; color?: string }[] | unde
 
 const CLOTHS = ['flag', 'banner', 'bush'];
 const ORBIT_KINDS = ['dot', 'star', 'bird', 'ball'];
+const SHOT_KINDS = ['bolt', 'ball', 'orb', 'lightning', 'beam'];
 const PART_KINDS = ['ember', 'mote', 'star', 'rain', 'feather', 'meteor'];
 
 /**
@@ -116,6 +119,7 @@ function parseEffects(fx: ManifestEffects | undefined): EffectsEntry | null | un
     if (l.cloth !== undefined && !CLOTHS.includes(l.cloth)) return undefined;
     if (l.kind !== undefined && l.kind !== 'light' && l.kind !== 'shine') return undefined;
     if (l.slots !== undefined && (!Array.isArray(l.slots) || l.slots.length === 0 || !isNum(l.period, ...l.slots))) return undefined;
+    if (l.turn !== undefined && !(isNum(l.turn, l.cols) && l.turn > 0 && l.cols! > 0)) return undefined;
     if (l.windows?.some((w) => w.length !== 3 || !isNum(...w))) return undefined;
     layers.push({
       file: l.file,
@@ -135,6 +139,9 @@ function parseEffects(fx: ManifestEffects | undefined): EffectsEntry | null | un
       kind: l.kind as EffectLayer['kind'],
       windows: l.windows as EffectLayer['windows'],
       warm: l.warm,
+      turn: l.turn,
+      cols: l.cols,
+      load: l.load,
     });
   }
   const glows = parseSpots(fx.glows);
@@ -179,7 +186,16 @@ function parseEffects(fx: ManifestEffects | undefined): EffectsEntry | null | un
     if (q.box?.length !== 4 || !isNum(...q.box, q.amp) || !CLOTHS.includes(q.cloth ?? '')) return undefined;
     warps.push({ box: q.box as EffectWarp['box'], cloth: q.cloth as EffectWarp['cloth'], amp: q.amp!, flip: q.flip === true });
   }
-  return { layers, glows, smoke, lightning, clocks, twinkles, orbits, parts, arcs, warps };
+  let shot: BuildingEffects['shot'];
+  if (fx.shot) {
+    const q = fx.shot;
+    // Eine Mündung je Richtung der Waffe; feste Waffen haben genau eine.
+    const n = layers.find((l) => l.turn)?.turn ?? 1;
+    if (!SHOT_KINDS.includes(q.kind ?? '') || typeof q.color !== 'string' || typeof q.core !== 'string' || !isNum(q.r)) return undefined;
+    if (q.muzzles?.length !== n || !q.muzzles.every(isVec2)) return undefined;
+    shot = q as EffectShot;
+  }
+  return { layers, glows, smoke, lightning, clocks, twinkles, orbits, parts, arcs, warps, shot };
 }
 
 /** Manifest einmal lesen; Einträge ohne passende require()-Zeile fallen weg (→ Fallback). */

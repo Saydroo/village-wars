@@ -83,6 +83,8 @@ TWINKLES = []         # Glanzsterne: dict(at, r, color)
 ORBITS = []           # Kreisbahnen: dict(c, u, v, n, period, r, color, kind='dot'|'star'|'bird'|'ball')
 PARTS = []            # Teilchen: dict(at, w, h, n, period, kind, color), Flaeche um at (Kacheln)
 ARCS = []             # Funkenbogen an einer Kugel: dict(at, r, color)
+WAFFE = {}            # drehbare Waffe der Stufe (class waffe) bzw. nur der Schuss (def schuss)
+RICHTUNGEN = 24       # Bilder je drehbarer Waffe, 15 Grad Schritt
 CUR_H = [4.0]         # Hoehe der aktuellen Stufe (Farbverlauf)
 LIT = ("glass", "glass_m")          # leuchtende Scheiben -> Lichtebenen
 SHINY = ("gold", "gold_l", "steel", "crystal")  # -> Glanzmaske
@@ -91,7 +93,7 @@ SHINY = ("gold", "gold_l", "steel", "crystal")  # -> Glanzmaske
 def reset_registers():
     for reg in (FX, WALLS, RINGS, OPEN, FOOT, GLOWS, SMOKE, CLOCKS, TWINKLES, ORBITS, PARTS, ARCS):
         reg.clear()
-    POINTS.clear(); LIGHTNING.clear()
+    POINTS.clear(); LIGHTNING.clear(); WAFFE.clear()
     CUR_LAYER[0] = None
 
 
@@ -112,6 +114,47 @@ class fx_layer:
 
     def __exit__(self, *a):
         CUR_LAYER[0] = None
+
+
+class waffe:
+    """Drehbare Waffe: alles im with-Block dreht sich um die senkrechte Achse durch pivot (Bild 0 zielt nach +X).
+    Gerendert werden RICHTUNGEN Bilder; feststehende Teile davor schneiden sie aus. Leuchtpunkte, Glanzsterne und
+    Funken im Block wuerden an ihrer Stelle stehen bleiben und entfallen; der Lichtschein sitzt in der App an der Muendung.
+    traeger = Effekt-Ebene, auf der die Waffe steht (schwebendes Teil): sie bewegt sich mit und verdeckt auch.
+    Teile mit laden() liegen auf einer zweiten Ebene (Bolzen: nach dem Schuss kurz weg)."""
+
+    def __init__(self, pivot, traeger=None):
+        self.pivot, self.traeger = Vector(pivot), traeger
+
+    def __enter__(self):
+        self.vorher = CUR_LAYER[0]
+        self.n = [(reg, len(reg)) for reg in (TWINKLES, GLOWS, ARCS, PARTS, OPEN)]
+        CUR_LAYER[0] = "waffe"
+        WAFFE.update(pivot=self.pivot, traeger=self.traeger)
+        return self
+
+    def __exit__(self, *a):
+        CUR_LAYER[0] = self.vorher
+        for reg, k in self.n:
+            del reg[k:]
+
+
+class laden:
+    """Teile im Block gehoeren zur Ladung (Bolzen), sofern gerade eine Waffe gebaut wird."""
+
+    def __enter__(self):
+        self.vorher = CUR_LAYER[0]
+        if self.vorher == "waffe":
+            CUR_LAYER[0] = "bolzen"
+
+    def __exit__(self, *a):
+        CUR_LAYER[0] = self.vorher
+
+
+def schuss(art, muendung, farbe, kern="#FFFFFF", r=0.1):
+    """Was die Stufe verschiesst (die App zeichnet es): art = bolzen | kugel | licht | blitz | strahl,
+    muendung = Weltpunkt bei Bild 0, r = Radius des Geschosses in Kacheln."""
+    WAFFE.update(schuss=dict(art=art, farbe=farbe, kern=kern, r=r), muendung=Vector(muendung))
 
 
 class _nolayer:
@@ -1083,6 +1126,8 @@ def select_layer(ob, fxd):
         return "show" if ob.name in sel_["names"] else "mask"
     if lay == fxd["name"]:
         return "show"
+    if lay in fxd.get("maske", ()):
+        return "mask"
     return "mask" if fxd["z"] == "front_cut" and lay is None else None
 
 
@@ -1095,6 +1140,8 @@ def add_auto_layers():
         if o.get("mkey") in LIT:
             groups.setdefault(o.get("layer"), []).append(o.name)
     for lay, names in groups.items():
+        if lay in ("waffe", "bolzen"):             # leuchtet im Bild selbst, flackert nicht
+            continue
         mo = {}
         if lay is not None:
             src = next(f for f in FX if f["name"] == lay)
@@ -1111,6 +1158,65 @@ def add_auto_layers():
     cloth = [f for f in FX if "cloth" in f["motion"] or "ring" in f["motion"]]
     FX[:] = cloth + [n for n in new if n["select"]["layer"] is None] + [f for f in FX if f not in cloth] \
         + [n for n in new if n["select"]["layer"] is not None]
+    if "pivot" not in WAFFE:
+        return
+    # Waffe vor Fahnen, Licht und Glanz des Gebaeudes, hinter schwebenden Teilen; auf einem Traeger direkt darueber
+    tr = WAFFE["traeger"]
+    at = next(i + 1 for i, f in enumerate(FX) if f["name"] == tr) if tr else len(cloth) + sum(n["select"]["layer"] is None for n in new)
+    mo = dict(next(f for f in FX if f["name"] == tr)["motion"]) if tr else {}
+    vor = [tr] if tr else []
+    neu = [dict(name="waffe", z="front_cut", motion=dict(mo, turn=RICHTUNGEN), maske=vor)]
+    if any(o.get("layer") == "bolzen" for o in obs):
+        neu.append(dict(name="bolzen", z="front_cut", motion=dict(mo, turn=RICHTUNGEN, ladung=True), maske=vor + ["waffe"]))
+    FX[at:at] = neu
+
+
+def drehen(k):
+    """Waffe in Richtung k stellen (0 = +X, weiter gegen den Uhrzeigersinn von oben gesehen)."""
+    p = WAFFE["pivot"]
+    M = Matrix.Translation(p) @ Matrix.Rotation(2 * math.pi * k / RICHTUNGEN, 4, 'Z') @ Matrix.Translation(-p)
+    for ob in bpy.context.scene.objects:
+        if ob.get("layer") in ("waffe", "bolzen"):
+            if "ruhe" not in ob:
+                ob["ruhe"] = [x for row in ob.matrix_world for x in row]
+            r = list(ob["ruhe"])
+            ob.matrix_world = M @ Matrix((r[0:4], r[4:8], r[8:12], r[12:16]))
+    bpy.context.view_layer.update()
+    return M
+
+
+def check_drehung(L, frei=()):
+    """Stoesst die Waffe beim Drehen gegen feststehende Teile? Verglichen werden Abstand und Hoehe zur Drehachse:
+    je Abstandsring zaehlt die Hoehe von der tiefsten bis zur hoechsten Stelle der Waffe."""
+    if "pivot" not in WAFFE:
+        return
+    p, tr, B = WAFFE["pivot"], WAFFE["traeger"], 0.03
+    def punkte(ob):
+        me = ob.data; me.calc_loop_triangles(); V = [ob.matrix_world @ v.co - p for v in me.vertices]
+        for t in me.loop_triangles:
+            a, b, c = (V[i] for i in t.vertices)
+            n = max(1, int(max((b - a).length, (c - a).length, (c - b).length) / 0.05))
+            for i in range(n + 1):
+                for j in range(n + 1 - i):
+                    yield a + (b - a) * (i / n) + (c - a) * (j / n)
+    ring, fest = {}, []
+    for ob in bpy.context.scene.objects:
+        if ob.type != 'MESH' or ob.name.startswith("OL_"):
+            continue
+        lay = ob.get("layer")
+        if lay in ("waffe", "bolzen"):
+            for q in punkte(ob):
+                k = int(math.hypot(q.x, q.y) / B); lo, hi = ring.get(k, (9, -9)); ring[k] = (min(lo, q.z), max(hi, q.z))
+        elif (lay is None or lay == tr) and not ob.name.startswith(frei or ("\0",)):
+            fest.append(ob)
+    bad = {}
+    for ob in fest:
+        for q in punkte(ob):
+            k = int(math.hypot(q.x, q.y) / B)
+            if k in ring and ring[k][0] + 0.03 < q.z < ring[k][1] - 0.03:
+                n = ob.name.split(".")[0]; bad[n] = max(bad.get(n, 0), min(q.z - ring[k][0], ring[k][1] - q.z))
+    print(f"DREHUNG L{L}: Reichweite {max(ring) * B + B:.2f} Kacheln, " + ("STOSS " + str({k: round(v, 2) for k, v in bad.items()}) if bad else "frei"))
+    must(not bad or "stoss_ok" in sys.argv, f"L{L}: Waffe stoesst beim Drehen an {sorted(bad)}")
 
 
 def render(L, path, fxd=None):
@@ -1879,7 +1985,13 @@ def run(slug, level_fn, levels):
       reset_registers()
       CUR_H[0] = HMAX[L]
       level_fn[L]()
-      check_budget(L)
+      if "pivot" in WAFFE:                          # auch schraeg gestellt muss die Waffe ins Budget passen
+          for k in (0, RICHTUNGEN // 8, RICHTUNGEN // 4):
+              drehen(k); check_budget(L)
+          drehen(0)
+      else:
+          check_budget(L)
+      check_drehung(L, WAFFE.get("frei", ()))
       add_auto_layers()
       add_outlines()
       stem = os.path.join(OUT, f"menschen_{slug}_l{L:02d}_{TAG}")
@@ -1900,7 +2012,22 @@ def run(slug, level_fn, levels):
                   parts=[dict(at=proj(q["at"]), w=q["w"], h=q["h"], n=q["n"], period=q["period"], kind=q["kind"],
                               color=q["color"]) for q in PARTS],
                   arcs=[dict(at=proj(q["at"]), r=q["r"], color=q["color"]) for q in ARCS])
+      if "schuss" in WAFFE:
+          q = WAFFE["muendung"]
+          meta["schuss"] = dict(WAFFE["schuss"], muendung=[proj(drehen(k) @ q) for k in range(RICHTUNGEN)] if "pivot" in WAFFE else [proj(q)])
       for fxd in FX:
+          if "turn" in fxd["motion"]:
+              bilder = []
+              for k in range(RICHTUNGEN):
+                  bilder.append(f"{stem}_fx_{fxd['name']}_r{k:02d}.png")
+                  if ONLY and os.path.exists(bilder[-1]) and not fxd["name"].startswith(ONLY):
+                      continue
+                  drehen(k)
+                  if not render(L, bilder[-1], fxd):
+                      print(f"L{L} {fxd['name']} Richtung {k}: ganz verdeckt")
+              drehen(0)
+              meta["layers"].append(dict(name=fxd["name"], files=[os.path.basename(b) for b in bilder], z="front", **fxd["motion"]))
+              continue
           lp = f"{stem}_fx_{fxd['name']}.png"
           if ONLY and os.path.exists(lp) and not fxd["name"].startswith(ONLY):
               pass                                   # Bild vom letzten Lauf bleibt gueltig

@@ -251,10 +251,33 @@ def ballista(name, c, rz=-8.0, s=1.0, wood="wood", metal="steel", tip="steel", s
                 rod(f"{name}_arm{sg}{i}", q[i], q[i + 1], 0.045 - 0.008 * i, wood, n=8, olw=OLW_S)
             sphere(f"{name}_ende{sg}", q[3], 0.045, metal, seg=10, olw=OLW_S * 0.8)
             rod(f"{name}_sehne{sg}", q[3], hinten, 0.016, string, n=6, olw=OLW_S * 0.5, shadow=False)
-        rod(name + "_bolzen", (-0.2, 0, 0.42), (0.52, 0, 0.42), 0.026, "wood_d" if wood == "wood" else "white", n=8, olw=OLW_S * 0.7)
-        q = lathe(name + "_spitze", (0, 0, 0), [(0.07, 0.0), (0.0, 0.2)], tip, n=4, smooth=False, olw=OLW_S * 0.8)
-        q.data.transform(Matrix.Translation((0.5, 0, 0.42)) @ Matrix.Rotation(math.radians(90), 4, 'Y'))
+        with laden():
+            rod(name + "_bolzen", (-0.2, 0, 0.42), (0.52, 0, 0.42), 0.026, "wood_d" if wood == "wood" else "white", n=8, olw=OLW_S * 0.7)
+            q = lathe(name + "_spitze", (0, 0, 0), [(0.07, 0.0), (0.0, 0.2)], tip, n=4, smooth=False, olw=OLW_S * 0.8)
+            q.data.transform(Matrix.Translation((0.5, 0, 0.42)) @ Matrix.Rotation(math.radians(90), 4, 'Y'))
         twinkle((0.58, 0, 0.44), 0.13)
+
+
+def dreh_balliste(c, s, traeger=None, **kw):
+    """Balliste als drehbare Waffe; der Bolzen ist die Ladung."""
+    with waffe(c, traeger):
+        ballista("balliste", c, rz=0, s=s, **kw)
+    schuss("bolzen", (c[0] + 0.7 * s, c[1], c[2] + 0.42 * s), {"wood": "#8A5A34", "iron": "#7E8696", "roof": "#F0BE4E", "white": "#8DEBFF"}[kw.get("wood", "wood")], r=0.3 * s)
+
+
+# (Azimut, Hoehe, Groesse) rund um eine Kuppel, die sich dreht; vorn (0 Grad) sitzt das Rohr
+KUPPELSTERNE = tuple((az, el, g) for az, el, g in ((32, 20, 0.1), (62, 40, 0.08), (74, 10, 0.08), (106, 28, 0.1), (138, 12, 0.07), (146, 46, 0.08), (176, 24, 0.1),
+                                                   (206, 42, 0.07), (222, 12, 0.08), (250, 30, 0.1), (286, 14, 0.08), (298, 44, 0.08), (328, 22, 0.09)))
+
+
+def sterne_rund(name, c, r, h):
+    """Goldsterne, die auf der Kuppelflaeche liegen (dome_stars schaut zur Kamera und taugt nur fuer feste Kuppeln)."""
+    for k, (az, el, q) in enumerate(KUPPELSTERNE):
+        a, e = math.radians(az), math.radians(el)
+        n = Vector((h * math.cos(e) * math.cos(a), h * math.cos(e) * math.sin(a), r * math.sin(e))).normalized()
+        U = Vector((-math.sin(a), math.cos(a), 0)); V = n.cross(U)
+        p = Vector(c) + Vector((r * math.cos(e) * math.cos(a), r * math.cos(e) * math.sin(a), h * math.sin(e))) + n * 0.012
+        prism(f"{name}{k}", p, U, V, n, star_pts(q * 1.15, q * 0.42, 4, 90), 0.02, "gold_l", olw=None, shadow=False)
 
 
 def rail(name, s, z, h, m="wood", post="wood_d", n=3):
@@ -793,7 +816,7 @@ def turm_1():
         box("traeger", (u, 0, zp - 0.05), (0.09, 1.5, 0.09), "wood_d", olw=OLW_S)
     rail("gelaender", 0.66, zp + 0.1, 0.32)
     top = posts_roof("dach", 0.58, zp + 0.1, 1.14, roof_h=0.62, over=0.12, beam_m="wood_d")
-    ballista("balliste", (0.05, 0.0, zp + 0.11), rz=-6, s=0.92)
+    dreh_balliste((0, 0, zp + 0.11), 0.92)
     with fx_layer("glocke", "front_cut", swing=11, period=0.9, ring=9.0, pivot=Vector((0.62, 0.62, zp + 1.18))):
         lathe("glocke", (0.62, 0.62, zp + 0.98), [(0.1, 0), (0.075, 0.05), (0.06, 0.14), (0.0, 0.18)], "gold", n=14, olw=OLW_S)
         sphere("kloeppel", (0.62, 0.62, zp + 0.975), 0.028, "iron", seg=8, olw=None)
@@ -839,9 +862,9 @@ def turm_2():
     zo = zw + 0.68
     box("deck", (0, 0, zo), (w + 0.06, w + 0.06, 0.08), "wood", bev=0.02)
     rail("gelaender", e - 0.02, zo + 0.03, 0.24, n=4)
-    ballista("balliste", (0.0, -0.05, zo + 0.04), rz=-6, s=0.92, wood="wood")
-    fire("feuer", (-0.44, 0.46, zo + 0.04), 0.8)
-    flag("fahne", (-0.52, -0.52, zo), 1.12, L=0.5, H=0.29, pole="wood_d")
+    dreh_balliste((0, 0, zo + 0.04), 0.92)
+    fire("feuer", (-0.52, 0.52, zo + 0.04), 0.66)
+    flag("fahne", (-0.55, -0.55, zo), 1.12, L=0.5, H=0.29, pole="wood_d")
     lantern("laterne", (0.7, 0.56, P), h=0.5)
     barrel("fass", (0.1, 0.72, P), r=0.12, h=0.26)
     garden(P, [(-0.5, 0.7, 0.48, "flower")])
@@ -869,10 +892,10 @@ def turm_3():
     crenels_round("zinne", (0, 0), 0.8, zp + 0.15, "steel", n=11, mer=0.2, h=0.2, d=0.12)
     for k in range(4):
         a = math.pi / 4 + k * math.pi / 2 + math.pi / 4
-        rod(f"pfosten{k}", (0.6 * math.cos(a), 0.6 * math.sin(a), zp + 0.14), (0.6 * math.cos(a), 0.6 * math.sin(a), zp + 1.2), 0.045, "steel", n=10, olw=OLW_S)
-    ballista("balliste", (0.0, 0.0, zp + 0.15), rz=0, s=0.95, wood="iron", metal="steel", tip="gold")
-    cyl("helmring", (0, 0, zp + 1.16), 0.66, 0.09, "steel", n=28, olw=OLW_S)
-    cone_roof("helm", (0, 0, zp + 1.22), 0.68, 0.66, "roof", rows=2, n=24)
+        rod(f"pfosten{k}", (0.68 * math.cos(a), 0.68 * math.sin(a), zp + 0.14), (0.68 * math.cos(a), 0.68 * math.sin(a), zp + 1.2), 0.045, "steel", n=10, olw=OLW_S)
+    dreh_balliste((0, 0, zp + 0.15), 0.86, wood="iron", metal="steel", tip="gold")
+    cyl("helmring", (0, 0, zp + 1.16), 0.74, 0.09, "steel", n=28, olw=OLW_S)
+    cone_roof("helm", (0, 0, zp + 1.22), 0.75, 0.66, "roof", rows=2, n=24)
     lathe("helmspitze", (0, 0, zp + 1.72), [(0.17, 0), (0.1, 0.1), (0.035, 0.18), (0.0, 0.52)], "steel", n=14, olw=OLW_S)
     twinkle((0, 0, zp + 2.16), 0.17)
     fire("feuer", (0.68, 0.64, P + 0.3), 0.72, bowl="steel")
@@ -910,6 +933,7 @@ def turm_4():
     with fx_layer("kristall", "front", move=(0, -4), period=3.2, phase=0.0):
         crystal("kristall", (0, 0, kz), 0.27, 0.46, 0.8, fx=True, shadow=False)
     GLOWS.append(dict(at=Vector((0, 0, kz + 0.1)), r=0.6, color="#8DEBFF"))
+    schuss("licht", (0, 0, kz + 0.15), "#5AD8FF", kern="#E8FCFF", r=0.13)
     tilt = (13, -10, 0); rm = Euler([math.radians(x) for x in tilt]).to_matrix()
     torus("ring", (0, 0, kz), 0.66, 0.042, "glass_m", rot=tilt, olw=OLW_S, fx=True, shadow=False)
     ORBITS.append(dict(c=Vector((0, 0, kz)), u=rm @ Vector((0.66, 0, 0)), v=rm @ Vector((0, 0.66, 0)), n=5, period=5.5, r=0.12, color="#FFFFFF", kind="star"))
@@ -945,10 +969,10 @@ def turm_5():
     crenels_rect("zinne", (0, 0), w + 0.02, w + 0.02, zp + 0.17, "stone", mer=0.2, gap=0.16, h=0.2, d=0.13)
     for sx in (-1, 1):
         for sy in (-1, 1):
-            cyl(f"saeule{sx}{sy}", (sx * 0.44, sy * 0.44, zp + 0.16), 0.055, 0.98, "gold", n=12, olw=OLW_S)
-    ballista("balliste", (0.06, 0.0, zp + 0.17), rz=0, s=0.92, wood="roof", metal="gold", tip="gold_l")
-    box("pavillon", (0, 0, zp + 1.16), (1.08, 1.08, 0.1), "stone", bev=0.02)
-    box("pavillon_g", (0, 0, zp + 1.23), (1.0, 1.0, 0.07), "gold", olw=OLW_S)
+            cyl(f"saeule{sx}{sy}", (sx * 0.5, sy * 0.5, zp + 0.16), 0.05, 0.98, "gold", n=12, olw=OLW_S)
+    dreh_balliste((0, 0, zp + 0.17), 0.88, wood="roof", metal="gold", tip="gold_l")
+    box("pavillon", (0, 0, zp + 1.16), (1.18, 1.18, 0.1), "stone", bev=0.02)
+    box("pavillon_g", (0, 0, zp + 1.23), (1.1, 1.1, 0.07), "gold", olw=OLW_S)
     top = crown("krone", (0, 0, zp + 1.25), 0.44)
     PARTS.append(dict(at=Vector((0, 0, zp + 1.2)), w=1.5, h=1.6, n=6, period=4.2, kind="star", color="#FFE08A"))
     flag("fahne", (0.7, -0.7, P), 0.98, L=0.42, H=0.26, pole="gold")
@@ -975,10 +999,10 @@ def turm_6():
         crenels_round("zinne", (0, 0), 0.69, zf + 0.17, "marble", n=10, mer=0.18, h=0.16, d=0.11)
         for k in range(4):
             a = k * math.pi / 2
-            cyl(f"saeule{k}", (0.5 * math.cos(a), 0.5 * math.sin(a), zf + 0.17), 0.05, 0.94, "white", n=12, olw=OLW_S)
-        ballista("balliste", (0.04, 0.0, zf + 0.18), rz=0, s=0.86, wood="white", metal="gold", tip="glass_m")
-        cyl("dachkranz", (0, 0, zf + 1.1), 0.57, 0.09, "gold", n=28, olw=OLW_S)
-        cone_roof("dach", (0, 0, zf + 1.17), 0.62, 0.86, "roof", rows=3, n=24, tip="gold")
+            cyl(f"saeule{k}", (0.6 * math.cos(a), 0.6 * math.sin(a), zf + 0.17), 0.045, 0.94, "white", n=12, olw=OLW_S)
+        dreh_balliste((0, 0, zf + 0.18), 0.76, wood="white", metal="gold", tip="glass_m", traeger="schwebeteil")
+        cyl("dachkranz", (0, 0, zf + 1.1), 0.66, 0.09, "gold", n=28, olw=OLW_S)
+        cone_roof("dach", (0, 0, zf + 1.17), 0.68, 0.86, "roof", rows=3, n=24, tip="gold")
     for i, (du, dz, s_, mv, per) in enumerate(((-0.52, zp + 0.36, 0.36, 5, 9.5), (0.54, zp + 0.28, 0.35, -5, 11.0))):
         with fx_layer(f"wolke{i}", "front", move=(mv, 0), period=per, phase=0.3 * i):
             cloud(f"wolke{i}", Vector((0, 0, dz)) + R_SCR * du + TO_CAM * 0.4, s_, seed=i + 3)
@@ -1017,6 +1041,7 @@ def turm_7():
     ARCS.append(dict(at=kp, r=0.52, color="#C9F6FF")); ARCS.append(dict(at=Vector((0, 0, zp + 0.8)), r=0.4, color="#C9F6FF"))
     GLOWS.append(dict(at=kp, r=0.6, color="#8DEBFF"))
     POINTS["kugel"] = kp
+    schuss("blitz", kp, "#8DEBFF", kern="#FFFFFF", r=0.14)
     for i, (sx, sy) in enumerate(((1, -1), (-1, 1))):
         q = (sx * 0.56, sy * 0.56, zp + 0.3)
         cyl(f"stab{i}", q, 0.03, 0.5, "steel", n=8, olw=OLW_S); sphere(f"stabk{i}", (q[0], q[1], q[2] + 0.53), 0.06, "glass_m", seg=12, olw=OLW_S, shadow=False)
@@ -1061,8 +1086,14 @@ def turm_8():
     for k in range(4):
         a = math.pi * k / 2
         cyl(f"saeule{k}", (0.42 * math.cos(a), 0.42 * math.sin(a), zp + 0.16), 0.05, 0.92, "gold", n=12, olw=OLW_S)
-    sphere("glut", (0, 0, zp + 0.6), 0.25, "sun_l", seg=22, olw=OLW_S, shadow=False)
-    cam_prism("spiegel", Vector((0, 0, zp + 0.58)) - TO_CAM * 0.1, circle(0, 0, 0.36, 28), 0.05, "sun", olw=OLW_S, shadow=False)
+    n = Vector((1, 0, 0.12)); m = Vector((0, 0, zp + 0.62))          # drehbarer Brennspiegel: goldene Schale, davor die Glut
+    with waffe((0, 0, zp + 0.16)):
+        cyl("spiegelfuss", (0, 0, zp + 0.16), 0.13, 0.07, "gold", n=16, olw=OLW_S); cyl("spiegelstab", (0, 0, zp + 0.2), 0.05, 0.14, "gold", n=10, olw=OLW_S)
+        disc("spiegel_r", m - n * 0.1, n, 0.33, 0.07, "gold", olw=OLW_S)
+        disc("spiegel", m - n * 0.03, n, 0.27, 0.03, "sun", olw=OLW_S * 0.7, shadow=False)
+        disc("spiegel_h", m - n * 0.15, n, 0.15, 0.06, "roof", olw=OLW_S, shadow=False)
+        sphere("glut", m + n * 0.07, 0.17, "sun_l", seg=22, olw=OLW_S, shadow=False)
+    schuss("strahl", m + n * 0.24, "#FFB02E", kern="#FFF6CF", r=0.12)
     GLOWS.append(dict(at=Vector((0, 0, zp + 0.58)), r=0.75, color="#FFC04A"))
     cyl("kammerkranz", (0, 0, zp + 1.05), 0.53, 0.09, "gold", n=28, olw=OLW_S)
     sun_disc("sonne", Vector((0, 0, zp + 1.52)) - TO_CAM * 0.6, 0.44, spin=8.0)
@@ -1093,18 +1124,19 @@ def turm_9():
     cyl("trommel", (0, 0, zp + 0.14), 0.52, 0.34, "stone", n=28)
     cyl("kranz", (0, 0, zp + 0.46), 0.57, 0.07, "gold", n=28, olw=OLW_S)
     kb = (0, 0, zp + 0.52)
+    # Die ganze Kuppel dreht sich mit dem Teleskop (es ist die Waffe), Sterne rundum
+    dreh = waffe(kb); dreh.__enter__(); WAFFE["frei"] = ("dorn", "stab")
     dome("kuppel", kb, 0.53, 0.6, "dome")
-    dome_stars("kuppelstern", kb, 0.53, 0.6, ((26, 22, 0.1), (58, 34, 0.08), (44, 8, 0.08), (12, 56, 0.07), (-62, 12, 0.08)))
-    # Teleskop: ragt nach links oben aus der Kuppel, Linse leuchtet
-    d = (-R_SCR * 0.66 + TO_CAM * 0.28 + Vector((0, 0, 0.70))).normalized()
-    a = Vector((0, 0, zp + 0.70)) + TO_CAM * 0.2
+    sterne_rund("kuppelstern", kb, 0.53, 0.6)
+    d = Vector((math.cos(math.radians(30)), 0, math.sin(math.radians(30))))
+    a = Vector((0.12, 0, zp + 0.74))
     rod("tele_schlitz", a + d * 0.2, a + d * 0.42, 0.2, "gold", n=20, olw=OLW_S)
     rod("tele_rohr", a + d * 0.3, a + d * 0.86, 0.14, "roof", n=20)
     rod("tele_band", a + d * 0.60, a + d * 0.66, 0.16, "gold", n=20, olw=OLW_S, shadow=False)
     rod("tele_kopf", a + d * 0.84, a + d * 1.04, 0.185, "gold", n=20)
     rod("tele_linse", a + d * 1.03, a + d * 1.06, 0.135, "glass_m", n=20, olw=OLW_S, shadow=False)
-    GLOWS.append(dict(at=a + d * 1.08, r=0.42, color="#8DEBFF"))
-    twinkle(a + d * 1.12, 0.18, "#E8FCFF")
+    dreh.__exit__()
+    schuss("licht", a + d * 1.12, "#A78BFA", kern="#F3EDFF", r=0.13)
     cyl("dorn", (0, 0, kb[2] + 0.56), 0.09, 0.1, "gold", n=14, olw=OLW_S)
     cyl("stab", (0, 0, kb[2] + 0.64), 0.028, 0.4, "gold", n=8, olw=OLW_S)
     pc = Vector((0, 0, kb[2] + 1.18))
@@ -1149,6 +1181,7 @@ def turm_10():
     with fx_layer("kristall", "front_cut", move=(0, -3), period=3.6, phase=0.0):
         crystal("lichtkristall", (0, 0, zp + 0.5), 0.24, 0.3, 0.44, fx=True, shadow=False)
     GLOWS.append(dict(at=Vector((0, 0, zp + 0.62)) + TO_CAM * 0.2, r=0.7, color="#BFF4FF"))
+    schuss("strahl", (0, 0, zp + 0.62), "#7FE3FF", kern="#FFFFFF", r=0.13)
     twinkle(Vector((0, 0, zp + 0.8)) + TO_CAM * 0.3, 0.2, "#E8FCFF")
     cyl("dachkranz", (0, 0, zp + 1.26), 0.54, 0.1, "gold", n=28, olw=OLW_S)
     cone_roof("dach", (0, 0, zp + 1.33), 0.58, 0.68, "roof", rows=3, n=24)

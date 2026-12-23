@@ -278,6 +278,30 @@ test('toStateUpdate: nur lebende Einheiten, Gebäude-HP gerundet', () => {
   assert.ok(upd.timer <= state.duration_seconds);
 });
 
+test('toStateUpdate: Verteidigung meldet ihr Ziel, solange sie feuert', () => {
+  const state = initState({
+    army: { militia: 1 },
+    defenderBuildings: [townHall(1, 1), { id: 'cn', building_type: 'cannon', level: 1, grid_x: 15, grid_y: 15 }],
+  });
+  const dt = 1 / cfg.combat.tick_rate_per_second;
+  const target = () => toStateUpdate(state).buildings.find((b) => b.id === 'cn')!.target_id;
+  const u = deployUnit(cfg, state, { unit_type: 'militia', x: 20, y: 16 }).unit!;
+  u.speed = 0;
+  assert.equal(target(), undefined, 'vor dem ersten Schuss kein Ziel');
+  stepBattle(cfg, state, dt);
+  assert.equal(target(), u.id);
+  assert.ok(!('target_id' in toStateUpdate(state).buildings.find((b) => b.id !== 'cn')!), 'Rathaus feuert nicht');
+  u.x = 29;
+  u.y = 29;
+  stepBattle(cfg, state, dt);
+  assert.equal(target(), undefined, 'außer Reichweite → kein Ziel mehr');
+  u.x = 20;
+  u.y = 16;
+  stepBattle(cfg, state, dt);
+  state.buildings.find((b) => b.id === 'cn')!.alive = false;
+  assert.equal(target(), undefined, 'zerstört → kein Ziel');
+});
+
 // --- Anim-Zustand + Blickrichtung (deriveUnitVisual) ---
 
 test('deriveUnitVisual: Blickrichtung — die 4 Iso-Facings aus der Zielrichtung', () => {

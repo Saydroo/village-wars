@@ -1,5 +1,5 @@
-import { useEffect, useMemo, useRef } from 'react';
-import { FilterMode, MipmapMode, Skia, createPicture, drawAsPicture, type SkCanvas, type SkImage, type SkPicture } from '@shopify/react-native-skia';
+import React, { useEffect, useMemo, useRef } from 'react';
+import { FilterMode, MipmapMode, Skia, createPicture, type SkCanvas, type SkImage, type SkPicture } from '@shopify/react-native-skia';
 import { useDerivedValue, useSharedValue, type SharedValue } from 'react-native-reanimated';
 import type { BattleBuilding, BattleStateUpdate, EffectsConfig } from '@village-wars/shared';
 import { footprintCenter, gridToScreen, lerpColor, unitDisplayWidth, wallConnectionAt, wallPiece, wallPredicate } from '@village-wars/shared';
@@ -7,6 +7,11 @@ import { BuildingSprite } from './buildingSprite';
 import { WallSprite } from './wallSprite';
 import { useBuildingLevelSprites } from './humanBuildingAssets';
 import type { HumanUnitSprites } from './humanUnitAssets';
+import { weaponRange } from './buildingEffects';
+import { idleTurn, weaponSeed } from './buildingFxMath';
+import { drawShot, drawWeapon, sceneWeapon, stepGun, type Gun, type SceneWeapon } from './battleWeapons';
+import { LOOK_ORIGIN, recordLook, refreshLook, type LiveLook } from './liveLook';
+import type { VillageAnim } from './villageAnim';
 import { collapseAt, flashAt, rgba, spawnAt, type BattleFx, type Marks, type Rgba } from './effects/battleFx';
 
 /**
@@ -14,7 +19,9 @@ import { collapseAt, flashAt, rgba, spawnAt, type BattleFx, type Marks, type Rgb
  * UI-Thread zeichnet.
  *
  * Jede unterschiedliche Optik (Typ bzw. Mauerteil + Stufe) wird einmal über
- * die normalen React-Bausteine aufgezeichnet und danach nur noch platziert. Pro
+ * die normalen React-Bausteine aufgezeichnet und danach nur noch platziert; Fahnen,
+ * Lichter, Rauch usw. bewegen sich einmal je Optik für alle gleichen Gebäude
+ * (liveLook.tsx). Drehbare Waffen liegen einzeln dazwischen (battleWeapons.ts). Pro
  * Server-Meldung wandern bloß HP, Zustand und Einheiten-Positionen hinüber; React
  * baut dafür nichts neu. Wichtig: NICHT je Gebäude/Einheit einen eigenen
  * Reanimated-Wert in den Canvas hängen — Skia liest beim Aufbau jeden einzeln und
@@ -24,7 +31,9 @@ import { collapseAt, flashAt, rgba, spawnAt, type BattleFx, type Marks, type Rgb
 /** Ein platziertes Gebäude; Bilder und Maße relativ zum Fußpunkt (x, y). */
 interface SceneBuilding {
   id: string; x: number; y: number; depth: number; wall: boolean;
-  look: SkPicture;
+  /** Bilder in `looks`: Gebäude und, was über der drehbaren Waffe liegt (-1 = nichts). */
+  look: number; over: number;
+  weapon: SceneWeapon | null;
   /** Fläche fürs weiße Aufblitzen [x, y, w, h]. */
   area: [number, number, number, number];
 }
@@ -35,9 +44,13 @@ interface SceneUnit {
   bar: Rgba; body: Rgba; head: Rgba; outline: Rgba; defender: boolean;
 }
 interface SceneClip { images: SkImage[]; fps: number; x: number; y: number; w: number; h: number }
-interface SceneLive { ratio: Record<string, number>; dead: Record<string, boolean>; units: SceneUnit[] }
+interface SceneLive { ratio: Record<string, number>; dead: Record<string, boolean>; units: SceneUnit[]; targets: Record<string, string> }
+interface Scene { buildings: SceneBuilding[]; looks: LiveLook[] }
+/** Gedächtnis der Szene auf dem UI-Thread (wird an Ort und Stelle geändert, löst kein Neuzeichnen aus). */
+interface Memory { guns: Record<string, Gun>; ambient: number }
 
 const WORLD = Skia.XYWHRect(-4000, -4000, 8000, 8000);
+const LOOK_BOUNDS = Skia.XYWHRect(0, 0, 2 * LOOK_ORIGIN, 2 * LOOK_ORIGIN);
 const EMPTY = createPicture(() => undefined, { width: 1, height: 1 });
 const WHITE = [0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 1, 0];
 const BAR_BACK = rgba('#000000aa');
@@ -60,7 +73,7 @@ function unitColor(type: string): string {
 }
 
 function drawScene(
-  canvas: SkCanvas, buildings: SceneBuilding[], live: SceneLive, clips: Record<string, SceneClip>, marks: Marks,
+  canvas: SkCanvas, { buildings, looks }: Scene, live: SceneLive, guns: Record<string, Gun>, ambient: number | null, clips: Record<string, SceneClip>, marks: Marks,
   t: number, epoch: number, spawnFrom: number, spawnOver: number,
 ): void {
   'worklet';
@@ -86,17 +99,28 @@ function drawScene(
       if (!b.wall) circle(b.x, b.y, 6, RUBBLE); // zerstörte Mauer = Lücke
       return;
     }
+    const gun = b.weapon ? guns[b.id] : undefined;
+    const drawLook = () => {
+      canvas.translate(-LOOK_ORIGIN, -LOOK_ORIGIN);
+      canvas.drawPicture(looks[b.look]!.picture);
+      canvas.translate(LOOK_ORIGIN, LOOK_ORIGIN);
+      if (b.weapon && gun) drawWeapon(canvas, b.weapon, gun, t, ambient);
+      if (b.over < 0) return;
+      canvas.translate(-LOOK_ORIGIN, -LOOK_ORIGIN);
+      canvas.drawPicture(looks[b.over]!.picture);
+      canvas.translate(LOOK_ORIGIN, LOOK_ORIGIN);
+    };
     canvas.save();
     canvas.translate(b.x, b.y);
     canvas.scale(scale, scale);
-    canvas.drawPicture(b.look);
+    drawLook();
     const flash = b.wall ? 0 : flashAt(marks, b.id, t);
     if (flash > 0) {
       const white = Skia.Paint();
       white.setColorFilter(Skia.ColorFilter.MakeMatrix(WHITE));
       white.setAlphaf(flash);
       canvas.saveLayer(white, Skia.XYWHRect(b.area[0], b.area[1], b.area[2], b.area[3]));
-      canvas.drawPicture(b.look);
+      drawLook();
       canvas.restore();
     }
     const ratio = live.ratio[b.id];
@@ -143,6 +167,24 @@ function drawScene(
     drawUnit(u);
   }
   while (i < buildings.length) drawBuilding(buildings[i++]!);
+  // Geschosse fliegen über allem.
+  for (const b of buildings) if (b.weapon && guns[b.id]) drawShot(canvas, b.weapon, guns[b.id]!, b.x, b.y, t, ambient);
+}
+
+/** Alle Waffen einen Zeitschritt weiterdrehen und schießen lassen. */
+function stepGuns(buildings: SceneBuilding[], live: SceneLive, guns: Record<string, Gun>, t: number, ambient: number | null): void {
+  'worklet';
+  let at: Record<string, SceneUnit> | null = null;
+  for (const b of buildings) {
+    if (!b.weapon) continue;
+    const g = (guns[b.id] ??= { dir: idleTurn(ambient, b.weapon.seed), t, t0: -1e6, fly: 0, target: '', from: [0, 0], to: [0, 0] });
+    const id = live.dead[b.id] ? undefined : live.targets[b.id];
+    if (id !== undefined && !at) {
+      at = {};
+      for (const u of live.units) at[u.id] = u;
+    }
+    stepGun(b.weapon, g, b.x, b.y, id ?? '', (id !== undefined && at?.[id]) || null, t, ambient);
+  }
 }
 
 interface Options {
@@ -154,12 +196,17 @@ interface Options {
   maxLevelFor: (type: string) => number;
   faction?: string;
   unitSkins?: Record<string, { primary?: string; accent?: string }>;
+  /** Uhr und Werte für Fahnen, Lichter, Rauch …; null = „Effekte reduzieren" (alles steht). */
+  anim: VillageAnim | null;
+  /** Kampf vorbei → niemand schießt mehr. */
+  over: boolean;
 }
 
 /** Liefert die gezeichnete Szene (Weltkoordinaten). Nach dem Melden der Effekte aufrufen. */
-export function useBattleScene({ buildings, update, fx, effects, unitSprites, maxLevelFor, faction, unitSkins }: Options): SharedValue<SkPicture> {
-  const placed = useSharedValue<SceneBuilding[]>([]);
-  const live = useSharedValue<SceneLive>({ ratio: {}, dead: {}, units: [] });
+export function useBattleScene({ buildings, update, fx, effects, unitSprites, maxLevelFor, faction, unitSkins, anim, over }: Options): SharedValue<SkPicture> {
+  const placed = useSharedValue<Scene>({ buildings: [], looks: [] });
+  const live = useSharedValue<SceneLive>({ ratio: {}, dead: {}, units: [], targets: {} });
+  const memory = useSharedValue<Memory>({ guns: {}, ambient: 0 });
   const clips = useSharedValue<Record<string, SceneClip>>({});
 
   // --- Gebäude: jede Optik einmal aufzeichnen, dann platzieren ---
@@ -177,54 +224,68 @@ export function useBattleScene({ buildings, update, fx, effects, unitSprites, ma
   maxLevelRef.current = maxLevelFor;
   useEffect(() => {
     let alive = true;
-    const looks = new Map<string, Promise<SkPicture>>();
+    const looks: ReturnType<typeof recordLook>[] = [];
+    const index = new Map<string, number>();
+    /** Jede Optik nur einmal aufnehmen; liefert ihren Platz in `looks`. */
+    const lookOf = (key: string, element: () => React.ReactElement): number => {
+      let i = index.get(key);
+      if (i === undefined) {
+        i = looks.push(recordLook(element(), LOOK_BOUNDS, anim)) - 1;
+        index.set(key, i);
+      }
+      return i;
+    };
     // Gebäude, deren Stufenbild noch lädt, kommen beim nächsten Durchlauf dazu (levelSprite wechselt dann).
-    const jobs = buildings.map((b, i) => ({ b, type: looksOf[i]!.building_type })).filter(({ b, type }) => levelSprite(type, b.level) !== undefined).map(async ({ b, type }): Promise<SceneBuilding> => {
+    const list = buildings.map((b, i) => ({ b, type: looksOf[i]!.building_type })).filter(({ b, type }) => levelSprite(type, b.level) !== undefined).map(({ b, type }): SceneBuilding => {
       const wall = b.building_type === 'wall';
       const sprite = levelSprite(type, b.level) ?? null;
       const key = `${type}|${b.level}`;
-      let look = looks.get(key);
-      if (!look) {
-        look = drawAsPicture(
-          wall ? (
-            <WallSprite cx={0} cy={0} sprite={sprite} still />
-          ) : (
-            <BuildingSprite
-              type={b.building_type}
-              level={b.level}
-              maxLevel={maxLevelRef.current(b.building_type)}
-              cx={0}
-              cy={0}
-              selected={false}
-              isUpgrading={false}
-              faction={faction}
-              sprite={sprite}
-            />
-          ),
-          WORLD,
+      const draw = (part?: 'under' | 'over') => () =>
+        wall ? (
+          <WallSprite cx={LOOK_ORIGIN} cy={LOOK_ORIGIN} sprite={sprite} still={!anim} />
+        ) : (
+          <BuildingSprite
+            type={b.building_type}
+            level={b.level}
+            maxLevel={maxLevelRef.current(b.building_type)}
+            cx={LOOK_ORIGIN}
+            cy={LOOK_ORIGIN}
+            selected={false}
+            isUpgrading={false}
+            reduceEffects={!anim}
+            faction={faction}
+            sprite={sprite}
+            part={part}
+          />
         );
-        looks.set(key, look);
-      }
+      const turning = !!sprite?.effects && weaponRange(sprite.effects) !== null;
+      let weapon: SceneWeapon | null = null;
       let area: SceneBuilding['area'] = [-110, -190, 220, 240]; // Vektor-Optik
       if (sprite) {
         const w = sprite.displayWidth;
         const h = w * (sprite.image.height() / sprite.image.width());
         area = [-sprite.anchor[0] * w, -sprite.anchor[1] * h, w, h];
+        weapon = sceneWeapon(sprite.effects, { ix: area[0], iy: area[1], w, h }, weaponSeed(b.gx, b.gy));
       }
       // Am ZENTRUM der Grundfläche verankert, identisch zu Dorf und Sperrzone; die Tiefe
       // zählt ebenfalls ab der Mitte, sonst stünde eine Einheit an der Rückseite eines
       // großen Gebäudes optisch darin.
       const [gx, gy] = footprintCenter(b.building_type, b.gx, b.gy);
       const p = gridToScreen(gx, gy);
-      return { id: b.id, x: p.x, y: p.y, depth: gx + gy, wall, look: await look, area };
+      return {
+        id: b.id, x: p.x, y: p.y, depth: gx + gy, wall, area, weapon,
+        look: lookOf(key, draw(turning ? 'under' : undefined)),
+        over: turning ? lookOf(`${key}|over`, draw('over')) : -1,
+      };
     });
-    void Promise.all(jobs).then((list) => {
-      if (alive) placed.value = list.sort((a, z) => a.depth - z.depth);
+    void Promise.all(looks).then((done) => {
+      if (alive) placed.value = { buildings: list.sort((a, z) => a.depth - z.depth), looks: done.map((d) => d.look) };
     });
     return () => {
       alive = false;
+      for (const l of looks) void l.then((d) => d.dispose());
     };
-  }, [buildings, levelSprite, looksOf, faction, placed]);
+  }, [buildings, levelSprite, looksOf, faction, placed, anim]);
 
   // --- Bildfolgen der Einheiten: einmal übergeben, sobald die Bilder da sind ---
   useEffect(() => {
@@ -251,7 +312,9 @@ export function useBattleScene({ buildings, update, fx, effects, unitSprites, ma
     if (!update) return;
     const ratio: SceneLive['ratio'] = {};
     const dead: SceneLive['dead'] = {};
+    const targets: SceneLive['targets'] = {};
     for (const b of update.buildings) {
+      if (b.target_id && !over) targets[b.id] = b.target_id;
       if (!b.alive) dead[b.id] = true;
       else if (b.hp < b.max_hp) ratio[b.id] = Math.max(0, b.hp / b.max_hp);
     }
@@ -272,18 +335,32 @@ export function useBattleScene({ buildings, update, fx, effects, unitSprites, ma
       };
     });
     units.sort((a, z) => a.depth - z.depth);
-    live.value = { ratio, dead, units };
-  }, [update, unitSkins, live]);
+    live.value = { ratio, dead, units, targets };
+  }, [update, unitSkins, live, over]);
 
   const { clock, epoch, marks } = fx;
   const { spawn_start_scale: spawnFrom, spawn_overshoot_scale: spawnOver } = effects.squash;
+  const ambientClock = anim?.clock;
   return useDerivedValue(() => {
-    const list = placed.value;
-    if (list.length === 0) return EMPTY;
+    const scene = placed.value;
+    if (scene.buildings.length === 0) return EMPTY;
     const l = live.value;
     const c = clips.value;
     const m = marks.value;
     const t = clock.value;
-    return createPicture((canvas) => drawScene(canvas, list, l, c, m, t, epoch, spawnFrom, spawnOver), WORLD);
+    const mem = memory.value;
+    let ambient: number | null = null;
+    if (ambientClock) {
+      // Je nach Reihenfolge auf dem UI-Thread gelten noch die Werte des letzten Schritts —
+      // eine Fahne, die 50 ms nachhinkt, sieht niemand.
+      const now = ambientClock.value;
+      if (now !== mem.ambient) {
+        for (const look of scene.looks) refreshLook(look);
+        mem.ambient = now;
+      }
+      ambient = now / 1000;
+    }
+    stepGuns(scene.buildings, l, mem.guns, t, ambient);
+    return createPicture((canvas) => drawScene(canvas, scene, l, mem.guns, ambient, c, m, t, epoch, spawnFrom, spawnOver), WORLD);
   });
 }

@@ -66,6 +66,8 @@ export interface BuildingSpriteProps {
   faction?: string;
   /** Stufenbild mit Anker, Größe und bewegten Ebenen (humanBuildingAssets.ts). Hat Vorrang vor der Vektorgrafik. */
   sprite?: LevelBuildingSprite | null;
+  /** Kampf: nur, was unter bzw. über der drehbaren Waffe liegt (siehe BuildingFxImage). */
+  part?: 'under' | 'over';
 }
 
 type P = [number, number];
@@ -423,7 +425,7 @@ function door(g: BoxGeom, color: string): React.ReactElement {
 
 function BuildingSpriteImpl({
   type, level, maxLevel, cx, cy, selected, isUpgrading,
-  idle, reduceEffects = false, skin, faction, sprite,
+  idle, reduceEffects = false, skin, faction, sprite, part,
 }: BuildingSpriteProps): React.ReactElement {
   // Dorf: animierte Werte vom UI-Thread (VillageAnimContext); Kampf bzw.
   // „Effekte reduzieren": kein Kontext → feste Ruhewerte.
@@ -490,7 +492,7 @@ function BuildingSpriteImpl({
         )}
         {sprite.effects ? (
           // Bild MIT bewegten Effekten (Wolken, Blitze, Rauch, Lampen) — UI-Thread.
-          <BuildingFxImage fx={sprite.effects} frame={fxFrame} image={image} still={reduceEffects} />
+          <BuildingFxImage fx={sprite.effects} frame={fxFrame} image={image} still={reduceEffects} part={part} />
         ) : (
           <SkiaImage image={image} x={ix} y={iy} width={dispW} height={dispH} fit="contain" />
         )}
@@ -1107,8 +1109,8 @@ function BuildingSpriteImpl({
  * jedem Render des Canvas komplett neu aufgebaut. Der Vergleich überspringt
  * Gebäude mit unveränderten Props; Voraussetzung sind referenzstabile
  * `sprite`-Objekte (siehe useBuildingLevelSprites). Bewegung
- * (Atmung, Fahnen, Rauch, Lampen, Rathaus-Effekte) kommt im DORF über die
- * UI-Thread-Uhr (VillageAnimContext) — dafür rendert kein Gebäude neu. Der KAMPF
- * zeichnet jede Optik einmal ohne Kontext (Ruhebild) auf, siehe battleScene.
+ * (Atmung, Fahnen, Rauch, Lampen, Rathaus-Effekte) kommt über die UI-Thread-Uhr
+ * (VillageAnimContext) — dafür rendert kein Gebäude neu. Der KAMPF nimmt jede
+ * Optik nur einmal auf und spielt sie für alle gleichen Gebäude ab (liveLook.tsx).
  */
 export const BuildingSprite = React.memo(BuildingSpriteImpl);

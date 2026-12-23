@@ -21,6 +21,10 @@ v03: Lichtebenen (kind=light) werden aufgehellt und in halber Aufloesung gespeic
 Punkt fuer den Lichtschein (windows); die Glanzmaske (kind=shine) ist weiss mit Alpha. Uhren, Glanzsterne,
 Kreisbahnen, Teilchen und Funkenboegen gehen als reine Zahlen ins Manifest.
 
+Drehbare Waffen (Wachturm, Kanone): die Richtungsbilder einer Ebene kommen als EIN Sammelbild (cols Spalten,
+Bild 0 zielt nach links unten, dann gegen den Uhrzeigersinn von oben gesehen); `shot` sagt, was die Stufe
+verschiesst und wo je Richtung die Muendung liegt.
+
 Koordinaten im Manifest: Punkte und Boxen in 0..1 des zugeschnittenen Grundbilds; Bewegungen,
 Radien in Weltpixeln bei Zoom 1 (wie display_width); Zeiten in Sekunden, Drehung in Grad.
 """
@@ -52,6 +56,8 @@ GROUND_Y = 0.7802 if MAUER else 0.7768    # Bodenmitte im Bild (x = 0,5)
 PAD = 6                   # px Rand um jeden Zuschnitt (sprite_qa: nichts am Rand)
 K = OUT_RES / FRAME_DW    # Bildpixel je Weltpixel
 WPX_PER_TILE = FRAME_DW / ORTHO
+TURN_COLS = 6             # Spalten im Sammelbild einer drehbaren Waffe
+SHOTS = {"bolzen": "bolt", "kugel": "ball", "licht": "orb", "blitz": "lightning", "strahl": "beam"}
 THEMES = {1: "Holz", 2: "Stein", 3: "Metall", 4: "Magie", 5: "Legendär", 6: "Himmel", 7: "Sturm", 8: "Sonne",
           9: "Kosmos", 10: "Göttlich"}
 
@@ -152,14 +158,29 @@ def windows_of(im):
     return out
 
 
+def turn_sheet(ims, bb):
+    """Richtungsbilder mit gemeinsamem Ausschnitt bb zu einem Sammelbild zusammensetzen."""
+    w, h = bb[2] - bb[0], bb[3] - bb[1]
+    out = Image.new("RGBA", (w * TURN_COLS, h * math.ceil(len(ims) / TURN_COLS)), (0, 0, 0, 0))
+    for k, im in enumerate(ims):
+        out.paste(im.crop(bb), (k % TURN_COLS * w, k // TURN_COLS * h))
+    return out
+
+
 def export_level(src, tag, L):
     stem = os.path.join(src, f"menschen_{SLUG}_l{L:02d}_{tag}")
     meta = json.load(open(stem + ".json", encoding="utf-8"))
     base = load_small(stem + ".png")
     layers = []
+    turns = {}                                       # Ebenenname -> alle Richtungsbilder (Ruhebild = Richtung 0)
     for ly in meta["layers"]:
-        im = load_small(os.path.join(src, ly["file"]))
+        im = load_small(os.path.join(src, ly["files"][0] if "files" in ly else ly["file"]))
         bb = alpha_bbox(im)
+        if "files" in ly:
+            turns[ly["name"]] = [im] + [load_small(os.path.join(src, f)) for f in ly["files"][1:]]
+            for q in turns[ly["name"]]:
+                bq = alpha_bbox(q)
+                bb = union(bb, bq) if bq else bb
         if not bb and ly.get("kind"):
             continue
         assert bb, f"L{L} Ebene {ly['name']} leer"
@@ -201,7 +222,11 @@ def export_level(src, tag, L):
         elif kind == "shine":
             out = Image.merge("RGBA", (*[Image.new("L", im.size, 255)] * 3, im.getchannel("A")))
         fname = f"{TYP}_l{L:02d}_fx_{ly['name']}_{tag}.png"
-        out = out.crop((lx0, ly0, lx1, ly1))
+        if ly["name"] in turns:
+            clean = [Image.merge("RGBA", (*q.split()[:3], q.getchannel("A").point(lambda a: a if a > 3 else 0))) for q in turns[ly["name"]]]
+            out = turn_sheet(clean, (lx0, ly0, lx1, ly1))
+        else:
+            out = out.crop((lx0, ly0, lx1, ly1))
         if kind:
             out = half(out)
         if kind == "shine":                          # Maske: duenne Staebe behalten beim Verkleinern klare Raender
@@ -215,6 +240,10 @@ def export_level(src, tag, L):
                 e[k] = list(ly[k]) if isinstance(ly[k], (list, tuple)) else ly[k]
         if ly.get("pivot") is not None:
             e["pivot"] = npt(ly["pivot"])
+        if ly["name"] in turns:
+            e.update(turn=len(turns[ly["name"]]), cols=TURN_COLS)
+            if ly.get("ladung"):
+                e["load"] = True
         if kind == "light":
             e["windows"] = [[nx(x), ny(y), round(r / K * 2.6, 1)] for x, y, r in windows_of(im)]
             r_, g_, b_ = im.crop(bb).convert("RGB").resize((1, 1), Image.BOX).getpixel((0, 0))
@@ -250,6 +279,10 @@ def export_level(src, tag, L):
                              "kind": q["kind"], "color": q["color"]} for q in meta["parts"]]
     if meta.get("arcs"):
         effects["arcs"] = [{"at": npt(q["at"]), "r": tl(q["r"]), "color": q["color"]} for q in meta["arcs"]]
+    if meta.get("schuss"):
+        q = meta["schuss"]
+        effects["shot"] = {"kind": SHOTS[q["art"]], "color": q["farbe"], "core": q["kern"], "r": tl(q["r"]),
+                           "muzzles": [npt(m) for m in q["muendung"]]}
     entry = {"file": name, "theme": THEMES[L], "anchor": [r4((OUT_RES / 2 - X0) / cw), r4((GROUND_Y * OUT_RES - Y0) / ch)],
              "display_width": round(FRAME_DW * cw / OUT_RES, 2),
              "content_box": [nx(content[0]), ny(content[1]), nx(content[2]), ny(content[3])]}
@@ -311,7 +344,7 @@ def write_manifest(entries):
         lines.append(f'{ind}  "{L}": {{ {head},')
         fx = e["effects"]
         fxl = []
-        for k in ("layers", "glows", "smoke", "lightning", "clocks", "twinkles", "orbits", "parts", "arcs"):
+        for k in ("layers", "glows", "smoke", "lightning", "clocks", "twinkles", "orbits", "parts", "arcs", "shot"):
             if k not in fx:
                 continue
             if k in ("layers", "orbits", "parts"):

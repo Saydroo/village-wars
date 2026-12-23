@@ -106,6 +106,8 @@ export interface BattleBuilding {
    * Tiles weiter. Abstände ab der Grundfläche.
    */
   aura?: { kind: 'slow' | 'range'; radius: number; value: number; immune_units: string[] };
+  /** Einheit, auf die das Gebäude in diesem Tick feuert (nur für die Darstellung). */
+  target_id?: string;
 }
 
 /** Vollständiger, serverseitiger Kampfzustand. */
@@ -154,7 +156,8 @@ export interface BattleStateUpdate {
     /** Quantisierte Blickrichtung (az45/az135/az225/az315) für die Sprite-Wahl. */
     facing: UnitFacing;
   }>;
-  buildings: Array<{ id: string; hp: number; max_hp: number; alive: boolean }>;
+  /** `target_id` = Einheit, auf die ein Verteidigungsgebäude gerade feuert. */
+  buildings: Array<{ id: string; hp: number; max_hp: number; alive: boolean; target_id?: string }>;
 }
 
 /** Ergebnis-Payload (battle:ended). */

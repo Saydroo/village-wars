@@ -80,6 +80,10 @@ export interface LayerSpec {
   rest: boolean;
   /** 0 = keine Lichtebene, 1 = warmes Licht (flackert), 2 = Magie (pulsiert). */
   light: 0 | 1 | 2;
+  /** Drehbare Waffe: Anzahl Richtungen im Sammelbild (0 = keine), Spalten, Bildgröße in Weltpixeln. */
+  turn: number;
+  cols: number;
+  cell: Vec2;
 }
 /** Gruppe, die ein Shader zeichnet (shaders.ts, sparkEffect): Plätze, feste Werte, mit Drehung? */
 export interface SparkSpec {
@@ -153,6 +157,41 @@ export function windAt(t: number, x: number): number {
   return 0.62 + 0.14 * Math.sin(u * 0.9) + 0.6 * gust;
 }
 
+// ---------------------------------------------------------------------------
+// Drehbare Waffen: Bild 0 zielt nach links unten (+gy), dann gegen den
+// Uhrzeigersinn von oben gesehen; ein Viertel weiter zeigt nach rechts unten (+gx).
+// ---------------------------------------------------------------------------
+
+/** Eine Wache schaut so lange (s) in eine Richtung, bevor sie sich umsieht. */
+const LOOK_S = 4.2;
+/** Drehtempo beim Umsehen in Umdrehungen je Sekunde. */
+const LOOK_SPEED = 0.34;
+
+/** Eigene Zufallszahl je Gebäude aus seiner Lage, damit nicht alle im Gleichschritt schwenken. */
+export function weaponSeed(x: number, y: number): number {
+  'worklet';
+  return Math.round(Math.abs(x) * 3 + Math.abs(y) * 7);
+}
+
+/** Blickrichtung (0..1 = volle Umdrehung) ohne Ziel: ruhiges Umsehen, meist zur Kamera hin. t = null → Grundstellung. */
+export function idleTurn(t: number | null, seed: number): number {
+  'worklet';
+  const home = 1 / 8 + (hash(seed * 13 + 5) - 0.5) * 0.3;
+  if (t === null) return home;
+  const u = t / LOOK_S + hash(seed * 17 + 3);
+  const slot = Math.floor(u);
+  const a = (hash(seed * 31 + slot) - 0.5) * 0.4;
+  const b = (hash(seed * 31 + slot + 1) - 0.5) * 0.4;
+  const p = Math.min(1, ((u - slot) * LOOK_S * LOOK_SPEED) / Math.max(0.02, Math.abs(b - a)));
+  return home + a + (b - a) * p * p * (3 - 2 * p);
+}
+
+/** Bildnummer im Sammelbild zu einer Blickrichtung. */
+export function turnFrame(dir: number, n: number): number {
+  'worklet';
+  return ((Math.round(dir * n) % n) + n) % n;
+}
+
 /** Gerade nicht gezeigte Bilder einer Bildfolge liegen weit außerhalb und werden nicht gezeichnet. */
 const HIDDEN = { dx: -1e5, dy: 0, deg: 0 };
 
@@ -166,7 +205,7 @@ function layerShown(l: LayerSpec, t: number | null): boolean {
   return l.slots[((k % n) + n) % n] === 1;
 }
 
-function layerMotion(l: LayerSpec, t: number | null): { dx: number; dy: number; deg: number } {
+export function layerMotion(l: LayerSpec, t: number | null): { dx: number; dy: number; deg: number } {
   'worklet';
   if (!layerShown(l, t)) return HIDDEN;
   if (t === null) return { dx: 0, dy: 0, deg: 0 };
@@ -385,6 +424,11 @@ export function computeFx(sp: FxSpec, t: number | null): AnimValues {
   for (let i = 0; i < sp.layers.length; i++) {
     const m = layerMotion(sp.layers[i]!, t);
     o[`L${i}`] = [{ translateX: m.dx }, { translateY: m.dy }, { rotate: (m.deg * Math.PI) / 180 }];
+    const q = sp.layers[i]!;
+    if (q.turn > 0) {
+      const k = turnFrame(idleTurn(t, weaponSeed(f.ix, f.iy)), q.turn);
+      o[`L${i}F`] = [{ translateX: -(k % q.cols) * q.cell[0] }, { translateY: -Math.floor(k / q.cols) * q.cell[1] }];
+    }
     let lit = 0;
     if (st) for (let k = 0; k < st.bolts.length; k++) if (sp.bolts[st.bolts[k]!]!.layer === i) lit = st.I;
     o[`L${i}lit`] = lit * 0.7;

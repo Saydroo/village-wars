@@ -8,6 +8,7 @@ import { useBattleScene } from '../../rendering/battleScene';
 import { useHumanUnitSprites, selectUnitClip } from '../../rendering/humanUnitAssets';
 import { useWorldCamera } from '../../rendering/useWorldCamera';
 import { Terrain } from '../../rendering/terrain';
+import { VillageAnimContext, useGlobalAnim, type VillageAnim } from '../../rendering/villageAnim';
 import { GROUND_VIEW } from '../../rendering/groundLayout';
 import { playCue } from '../../rendering/effects';
 import { shakeOffset, useBattleFx } from '../../rendering/effects/battleFx';
@@ -28,6 +29,8 @@ interface Props {
   unitSkins?: Record<string, { primary?: string; accent?: string }>;
   /** Fraktion des verteidigenden Dorfs → fraktionseigener Baustil der Gebäude. */
   faction?: string;
+  /** Kampf entschieden (Ergebnis wird gezeigt) → Türme stellen das Feuer ein. */
+  over: boolean;
   /** Tap auf ein Feld (zum Deployen). */
   onTapTile: (gx: number, gy: number) => void;
 }
@@ -54,8 +57,9 @@ function tapTileDiamond(gx: number, gy: number): string {
  * wenn sich Größe oder Sperrzone ändern.
  */
 const BattleView = React.memo(function BattleView({
-  width, height, gridWidth, gridHeight, zonePath, zoneEdge, camera, scene, sparks, texts,
+  width, height, gridWidth, gridHeight, zonePath, zoneEdge, camera, scene, sparks, texts, anim,
 }: {
+  anim: VillageAnim | null;
   width: number; height: number; gridWidth: number; gridHeight: number; zonePath: string; zoneEdge: string;
   camera: SharedValue<({ translateX: number } | { translateY: number } | { scale: number })[]>;
   scene: SharedValue<SkPicture>; sparks: SharedValue<SkPicture>; texts: SharedValue<SkPicture>;
@@ -64,7 +68,10 @@ const BattleView = React.memo(function BattleView({
     // opaque (das Meer deckt alles): direkter Anzeigeweg wie im Dorf (siehe VillageCanvas).
     <Canvas style={{ width, height }} opaque>
       <Group transform={camera}>
-        <Terrain variant="battle" />
+        {/* Mit der Kampf-Uhr bewegt sich auch das Meer. */}
+        <VillageAnimContext.Provider value={anim}>
+          <Terrain variant="battle" />
+        </VillageAnimContext.Provider>
         {/* Rote Deploy-Sperrzone auf dem Boden (unter Gebäuden/Einheiten).
             Dieselbe geteilte Logik, die der Server autoritativ durchsetzt.
             Leichter Rotton, damit die Wiese sichtbar bleibt; die kachelgenaue
@@ -97,6 +104,7 @@ export function BattleCanvas({
   maxLevelFor,
   unitSkins,
   faction,
+  over,
   onTapTile,
 }: Props): React.ReactElement {
   const base = useMemo(() => {
@@ -107,11 +115,19 @@ export function BattleCanvas({
   // Einheiten-Sprites (aus manifest.json, inkl. Anker) — Fallback: Kreis.
   const unitSprites = useHumanUnitSprites();
   // --- Effekte: laufen auf dem UI-Thread (battleFx), hier werden nur Ereignisse gemeldet. ---
-  // Die Uhr läuft auch für Bildfolgen; gezählt wird nur, was WIRKLICH eine Folge hat.
+  // Die Uhr läuft dauernd, damit sich das gegnerische Dorf bewegt. Mit „Effekte reduzieren"
+  // läuft sie nur für Bildfolgen und Schüsse.
   const anyClipPlaying = (update?.units ?? []).some(
     (u) => (selectUnitClip(unitSprites, u.unit_type, u.state, u.facing)?.images.length ?? 0) > 1,
   );
-  const fx = useBattleFx(effects, reduceEffects, anyClipPlaying);
+  const shooting = !over && (update?.buildings ?? []).some((b) => b.target_id);
+  const fx = useBattleFx(effects, reduceEffects, !reduceEffects || anyClipPlaying || shooting);
+  const ambientClock = fx.ambient;
+  const ambientValues = useGlobalAnim(ambientClock, effects.idle);
+  const anim = useMemo<VillageAnim | null>(
+    () => (reduceEffects ? null : { clock: ambientClock, g: ambientValues }),
+    [reduceEffects, ambientClock, ambientValues],
+  );
   const prevB = useRef<Map<string, { hp: number; alive: boolean }> | null>(null);
   const prevU = useRef<Map<string, { hp: number; x: number; y: number }>>(new Map());
   // Aktuelle Sperrzonen-Gebäude für den Tap-Reject (stets der neueste Render-Stand).
@@ -265,7 +281,7 @@ export function BattleCanvas({
   }, [update, buildingPos, fx]);
 
   // Gebäude + Einheiten (nach den Triggern, damit Effekt-Startzeiten schon gesetzt sind).
-  const scene = useBattleScene({ buildings, update, fx, effects, unitSprites, maxLevelFor, faction, unitSkins });
+  const scene = useBattleScene({ buildings, update, fx, effects, unitSprites, maxLevelFor, faction, unitSkins, anim, over });
 
   // Kamera auf dem UI-Thread, inklusive Wackeln nach Einschlägen.
   const { transformSV } = camera;
@@ -296,6 +312,7 @@ export function BattleCanvas({
         scene={scene}
         sparks={fx.sparks}
         texts={fx.texts}
+        anim={anim}
       />
     </View>
   );

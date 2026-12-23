@@ -849,7 +849,10 @@ export function stepBattle(config: GameConfig, state: BattleState, dt: number): 
     if (!b.alive || !b.is_defense || b.dps <= 0) continue;
     const c = rangeAuras.length > 0 ? footprintCenter(b.building_type, b.gx, b.gy) : null;
     const u = nearestUnitInBuildingRange(state, b, b.range + (c ? strongestAura(rangeAuras, c[0], c[1]) : 0));
-    if (u) damageUnit(u, b.dps * dt);
+    if (u) {
+      b.target_id = u.id;
+      damageUnit(u, b.dps * dt);
+    } else delete b.target_id;
   }
 
   // 3) Zerstörungs-Prozent aus dem Gebäude-Wahrheitszustand ableiten. Bewusst NICHT
@@ -1079,6 +1082,7 @@ export function toStateUpdate(state: BattleState): BattleStateUpdate {
       hp: Math.round(b.hp),
       max_hp: b.max_hp,
       alive: b.alive,
+      ...(b.alive && b.target_id ? { target_id: b.target_id } : {}),
     })),
   };
 }

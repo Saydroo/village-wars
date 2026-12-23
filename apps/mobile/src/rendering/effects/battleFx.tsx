@@ -22,6 +22,8 @@ const STEP_MS = 1000 / 60;
 /** Mindestabstand zweier Bilder: ~30/s mit Effekten, ~20/s wenn nur Bildfolgen laufen (die haben 10/s). */
 const TICK_EFFECTS_MS = 28;
 const TICK_CLIPS_MS = 45;
+/** Fahnen, Lichter, Rauch, Meer: ~20 Bilder/s wie im Dorf, auch wenn die Effekte schneller laufen. */
+const TICK_AMBIENT_MS = 45;
 const FLASH_PER_STEP = 0.12; // Spec 3.3
 const SPAWN_MS = 300;
 const COLLAPSE_MS = 500;
@@ -42,6 +44,8 @@ export interface Marks { flash: Record<string, number>; spawn: Record<string, nu
 export interface BattleFx {
   /** Kampf-Uhr: ms seit `epoch`. Steht still, wenn sich nichts bewegt → dann wird nichts gezeichnet. */
   clock: SharedValue<number>;
+  /** Dieselbe Uhr in ruhigeren Schritten für alles, was sich dauernd bewegt. */
+  ambient: SharedValue<number>;
   epoch: number;
   marks: SharedValue<Marks>;
   /** Funken in Weltkoordinaten, Zahlen in Bildschirmkoordinaten. */
@@ -121,6 +125,7 @@ export function spawnAt(m: Marks, id: string, t: number, from: number, over: num
 export function useBattleFx(effects: EffectsConfig, reduce: boolean, clipsPlaying: boolean, onDemand = false): BattleFx {
   const [epoch] = useState(() => Date.now());
   const clock = useSharedValue(0);
+  const ambient = useSharedValue(0);
   const until = useSharedValue(0);
   const clips = useSharedValue(clipsPlaying);
   const sparkList = useSharedValue<Spark[]>([]);
@@ -139,7 +144,10 @@ export function useBattleFx(effects: EffectsConfig, reduce: boolean, clipsPlayin
     const busy = clock.value < until.value;
     if (!busy && !clips.value) return;
     const now = Date.now() - epoch;
-    if (now - clock.value >= (busy ? TICK_EFFECTS_MS : TICK_CLIPS_MS)) clock.value = now;
+    if (now - clock.value < (busy ? TICK_EFFECTS_MS : TICK_CLIPS_MS)) return;
+    clock.value = now;
+    // Beide Uhren im selben Bild stellen, sonst zeichnet die Karte je Schritt zweimal.
+    if (now - ambient.value >= TICK_AMBIENT_MS) ambient.value = now;
   }, !onDemand);
   const sleepTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   useEffect(() => () => {
@@ -224,7 +232,7 @@ export function useBattleFx(effects: EffectsConfig, reduce: boolean, clipsPlayin
       pending.current.end = Math.max(pending.current.end, now() + ms);
     };
     return {
-      clock, epoch, marks, sparks, texts, shakeSV,
+      clock, ambient, epoch, marks, sparks, texts, shakeSV,
       emit(name, x, y) {
         const { effects: e, reduce: less } = cfg.current;
         const preset = e.presets[name];
