@@ -259,7 +259,7 @@ export function DungeonBattleView({ width, height, replay, isBoss, waveLabel, un
     if (now - clock.value >= TICK_MS || now < clock.value) clock.value = now;
   });
   const ring = useSharedValue<SkPicture[]>([]);
-  const memory = useSharedValue<ArenaMemory>({ walkers: {}, born: {}, view: null, last: 0 });
+  const memory = useSharedValue<ArenaMemory>({ walkers: {}, born: {}, bars: {}, view: null, last: 0 });
   const picture = useDerivedValue(() => {
     const t = clock.value;
     const list = units.value;

@@ -7,6 +7,7 @@ import { gridToScreen, screenToGrid, footprintCenter, isDeployBlocked, deployBlo
 import { useBattleScene } from '../../rendering/battleScene';
 import { useUnitSheets } from '../../rendering/unitSheets';
 import { FALL_MS } from '../../rendering/battleUnits';
+import { BAR_MS } from '../../rendering/hpBar';
 import { useWorldCamera } from '../../rendering/useWorldCamera';
 import { Terrain } from '../../rendering/terrain';
 import { freeMemory } from '../../rendering/freeMemory';
@@ -102,13 +103,13 @@ function zonePicture(fill: string, edge: string): SkPicture {
  * Neuaufbau mitten im Kampf zeigt für ein Bild einen alten Stand (Einsturz springt zurück).
  */
 const BattleView = React.memo(function BattleView({
-  width, height, season, zone, camera, scene, sparks, texts, anim,
+  width, height, season, zone, camera, scene, sparks, anim,
 }: {
   season: MapSeason;
   anim: VillageAnim | null;
   width: number; height: number;
   camera: SharedValue<({ translateX: number } | { translateY: number } | { scale: number })[]>;
-  zone: SharedValue<SkPicture>; scene: SharedValue<SkPicture>; sparks: SharedValue<SkPicture>; texts: SharedValue<SkPicture>;
+  zone: SharedValue<SkPicture>; scene: SharedValue<SkPicture>; sparks: SharedValue<SkPicture>;
 }): React.ReactElement {
   return (
     // opaque (das Meer deckt alles): direkter Anzeigeweg wie im Dorf (siehe VillageCanvas).
@@ -123,8 +124,6 @@ const BattleView = React.memo(function BattleView({
         <Picture picture={sparks} />
       </Group>
       {anim && <SeasonDrift season={season} width={width} height={height} clock={anim.clock} />}
-      {/* Aufsteigende Schadenszahlen in Bildschirm-Koordinaten. */}
-      <Picture picture={texts} />
     </Canvas>
   );
 });
@@ -195,7 +194,7 @@ export function BattleCanvas({
     onTapTile(gx, gy);
   };
   // renderOnMove=false: Ziehen/Zoomen rendert NICHT neu, die Kamera-Group hängt am
-  // UI-Thread-Wert (transformSV). Taps/Schadenszahlen lesen die Kamera live (toWorld/worldToScreen).
+  // UI-Thread-Wert (transformSV). Taps lesen die Kamera live (toWorld).
   // Übersicht: so weit heraus, dass das ganze gegnerische Dorf zwischen die Bedienung passt.
   const view = useMemo(() => {
     const feet = buildings.map((b) => gridToScreen(...footprintCenter(b.building_type, b.gx, b.gy)));
@@ -297,10 +296,7 @@ export function BattleCanvas({
   // --- Trigger aus dem Live-Update ableiten (Treffer, Zerstörung, Spawn, Tod) ---
   useEffect(() => {
     if (!update) return;
-    // Aufsteigende Zahlen im Bildschirmraum → Weltpunkt inkl. Zoom umrechnen.
-    const w2s = camApi.current?.worldToScreen ?? ((x: number, y: number) => ({ x, y }));
-
-    // Gebäude: HP-Verlust → Funken/Flash/Schadenszahl; Zerstörung → Burst/Shake.
+    // Gebäude: Schaden zeigt nur der Lebensbalken (hpBar.ts), dazu die Funken am Einschlag; Zerstörung → Einsturz und Wackeln.
     const prev = prevB.current;
     if (prev) {
       for (const b of update.buildings) {
@@ -308,23 +304,12 @@ export function BattleCanvas({
         if (!p) continue;
         const pos = buildingPos.get(b.id);
         if (!pos) continue;
-        // Effekte am footprint-zentrierten Fuß (wie das Gebäude gezeichnet wird).
-        const [cgx, cgy] = footprintCenter(pos.type, pos.gx, pos.gy);
-        const c = gridToScreen(cgx, cgy);
         if (p.alive && !b.alive) {
           fx.mark('collapse', b.id);
-          fx.mark('flash', b.id);
           fx.shake(pos.type === 'town_hall' ? 'town_hall_destroyed' : 'building_destroyed');
           playCue('destroy');
         } else if (b.hp < p.hp) {
-          const dmg = Math.round(p.hp - b.hp);
-          fx.emit('hitSpark', c.x, c.y - 12);
-          fx.mark('flash', b.id);
-          if (dmg > 0) {
-            const crit = dmg >= 300;
-            const s = w2s(c.x, c.y - 30);
-            fx.text(crit ? `-${dmg}!` : `-${dmg}`, s.x, s.y, crit ? 'crit' : 'damage');
-          }
+          fx.keepAlive(BAR_MS);
           playCue('hit');
         }
       }
@@ -389,7 +374,6 @@ export function BattleCanvas({
         camera={camTransform}
         scene={scene}
         sparks={fx.sparks}
-        texts={fx.texts}
         anim={anim}
       />
     </View>

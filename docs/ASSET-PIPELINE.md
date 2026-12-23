@@ -48,7 +48,7 @@ Die App nutzt **2:1-Iso** (Diamant-Tiles **64×32 px**, `render.ts`: `TILE_WIDTH
   Welteinheit** skaliert werden (aktuell **38.74 px/Welteinheit** bei 512er Leinwand) — sonst wird ein
   Wachturm so groß wie ein Rathaus, weil die App alle Master mit derselben Leinwandbreite zeigt.
 - **Kein gebackener Schatten, keine Auswahl-Ringe:** Die App fügt **Boden-Schatten, Auswahl, Upgrade-Ring,
-  Hit-Flash** selbst hinzu. Bitte **nur das Gebäude/die Einheit** rendern, frei auf Transparenz.
+  Lebensbalken** selbst hinzu. Bitte **nur das Gebäude/die Einheit** rendern, frei auf Transparenz.
 
 ## 3. Ausgabeformat
 - **PNG-24 mit Alpha** (echte Transparenz, kein Matte/Halo). Hintergrund komplett transparent.
@@ -99,7 +99,7 @@ Pro Fraktion eine `manifest.json` neben den PNGs. Der Assistent liest sie und l�
 1. Dormante Infra **reaktivieren + generalisieren**: `rendering/humanBuildingAssets.ts` →
    fraktions-agnostischer `factionSprites`-Loader, der `manifest.json` liest (statt fest verdrahteter Liste).
 2. `buildingSprite.tsx` hat bereits die **`image`-Prop** (hat Vorrang vor der Vektor-Optik) — Schatten/
-   Auswahl/Upgrade/Hit-Flash bleiben generisch drüber; Anker/`tiles` aus dem Manifest fürs Positionieren.
+   Auswahl/Upgrade/Lebensbalken bleiben generisch drüber; Anker/`tiles` aus dem Manifest fürs Positionieren.
 3. **Skin-Vorrang** bleibt: aktiver Skin überschreibt weiterhin (Farb-Tönung über dem Sprite).
 4. **Emulator-Verifikation** (Maßstab/Anker/Look), dann grünes Licht für die Serie.
 > Fallback bleibt erhalten: fehlt ein Sprite, rendert die App weiter die aktuelle scharfe Vektor-Optik —

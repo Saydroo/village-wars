@@ -5,12 +5,11 @@ import { useDerivedValue, useFrameCallback, useSharedValue, type SharedValue } f
 import type { EffectsConfig, ScreenshakeConfig } from '@village-wars/shared';
 import { recordFrame } from '../pictureRing';
 import { buildPreset } from './particles';
-import type { FloatingKind } from './floatingText';
 
 /**
  * KAMPF-EFFEKTE AUF DEM UI-THREAD (das Dorf nutzt sie für „LEVEL UP!", Funken und Pop-In).
  *
- * Vorher hat der Kampf für Funken, Schadenszahlen, Aufblitzen, Wackeln und jede
+ * Vorher hat der Kampf für Funken, Schriften, Wackeln und jede
  * Bildfolge die ganze Szene 30- bis 60-mal pro Sekunde über React neu gebaut; der
  * JS-Thread war damit zu ~90 % ausgelastet. Jetzt meldet JS nur das EREIGNIS mit
  * Startzeit, und jedes Bild ergibt sich auf dem UI-Thread allein aus der Uhr
@@ -25,11 +24,11 @@ const TICK_EFFECTS_MS = 28;
 export const TICK_CALM_MS = 45;
 /** Fahnen, Lichter, Rauch, Meer: ~20 Bilder/s wie im Dorf, auch wenn die Effekte schneller laufen. */
 const TICK_AMBIENT_MS = 45;
-const FLASH_PER_STEP = 0.12; // Spec 3.3
 const SPAWN_MS = 300;
+/** Schriftgröße der aufsteigenden Titel. */
+const TITLE_SIZE = 22;
 /** Einsturz samt Staub und Trümmern (battleRuin.tsx). */
 export const RUIN_MS = 2000;
-const MAX_TEXTS = 40;
 
 export type ShakeEvent = keyof Omit<ScreenshakeConfig, 'decay_per_frame' | 'min_intensity'>;
 export type Rgba = [number, number, number, number];
@@ -39,9 +38,9 @@ interface Spark {
   kind: 'dot' | 'coin';
   c: Rgba;
 }
-interface Rising { t0: number; x: number; y: number; dx: number; text: string; big: boolean; c: Rgba }
+interface Rising { t0: number; x: number; y: number; dx: number; text: string; c: Rgba }
 /** Startzeiten je Objekt-ID (ms der Kampf-Uhr). */
-export interface Marks { flash: Record<string, number>; spawn: Record<string, number>; collapse: Record<string, number> }
+export interface Marks { spawn: Record<string, number>; collapse: Record<string, number> }
 
 export interface BattleFx {
   /** Kampf-Uhr: ms seit `epoch`. Steht still, wenn sich nichts bewegt → dann wird nichts gezeichnet. */
@@ -50,14 +49,13 @@ export interface BattleFx {
   ambient: SharedValue<number>;
   epoch: number;
   marks: SharedValue<Marks>;
-  /** Funken in Weltkoordinaten, Zahlen in Bildschirmkoordinaten. */
+  /** Funken in Weltkoordinaten, Schriften in Bildschirmkoordinaten. */
   sparks: SharedValue<SkPicture>;
   texts: SharedValue<SkPicture>;
   shakeSV: SharedValue<{ t0: number; power: number }>;
   emit: (preset: string, x: number, y: number) => void;
-  text: (text: string, x: number, y: number, kind: FloatingKind) => void;
-  /** Große Schrift, waagerecht um x zentriert. */
-  title: (text: string, x: number, y: number, kind: FloatingKind) => void;
+  /** Aufsteigende große Schrift („LEVEL UP!"), waagerecht um x zentriert. */
+  title: (text: string, x: number, y: number) => void;
   /** Uhr mindestens `ms` weiterlaufen lassen (eigene Animationen des Aufrufers). */
   keepAlive: (ms: number) => void;
   mark: (kind: keyof Marks, id: string) => void;
@@ -97,13 +95,6 @@ export function shakeOffset(s: { t0: number; power: number }, t: number, cfg: { 
   return p === 0 ? { x: 0, y: 0 } : { x: (Math.random() * 2 - 1) * p, y: (Math.random() * 2 - 1) * p };
 }
 
-/** Weißes Aufblitzen nach einem Treffer, 1 → 0. */
-export function flashAt(m: Marks, id: string, t: number): number {
-  'worklet';
-  const t0 = m.flash[id];
-  return t0 === undefined ? 0 : Math.max(0, 1 - (FLASH_PER_STEP * Math.max(0, t - t0)) / STEP_MS);
-}
-
 /** Absetzen: from → over → 1. */
 export function spawnAt(m: Marks, id: string, t: number, from: number, over: number): number {
   'worklet';
@@ -126,7 +117,7 @@ export function useBattleFx(effects: EffectsConfig, reduce: boolean, every: numb
   const calm = useSharedValue(every);
   const sparkList = useSharedValue<Spark[]>([]);
   const textList = useSharedValue<Rising[]>([]);
-  const marks = useSharedValue<Marks>({ flash: {}, spawn: {}, collapse: {} });
+  const marks = useSharedValue<Marks>({ spawn: {}, collapse: {} });
   const shakeSV = useSharedValue({ t0: 0, power: 0 });
 
   useEffect(() => {
@@ -150,7 +141,7 @@ export function useBattleFx(effects: EffectsConfig, reduce: boolean, every: numb
     if (sleepTimer.current) clearTimeout(sleepTimer.current);
   }, []);
 
-  const fonts = useMemo(() => ({ normal: makeFont(15), big: makeFont(22) }), []);
+  const font = useMemo(() => makeFont(TITLE_SIZE), []);
   const { rise_px_per_frame: rise, life_decay_per_frame: fade, shadow } = effects.floating_text;
 
   const rings = useSharedValue<{ sparks: SkPicture[]; texts: SkPicture[] }>({ sparks: [], texts: [] });
@@ -190,7 +181,7 @@ export function useBattleFx(effects: EffectsConfig, reduce: boolean, every: numb
   const texts = useDerivedValue(() => {
     const t = clock.value;
     const list = textList.value;
-    if (list.length === 0) return EMPTY;
+    if (list.length === 0 || !font) return EMPTY;
     return recordFrame(rings.value.texts, (canvas) => {
       const paint = Skia.Paint();
       paint.setAntiAlias(true);
@@ -198,10 +189,9 @@ export function useBattleFx(effects: EffectsConfig, reduce: boolean, every: numb
         const f = list[i]!;
         const n = Math.max(0, t - f.t0) / STEP_MS;
         const life = 1 - fade * n;
-        const font = f.big ? fonts.big : fonts.normal;
-        if (life <= 0 || !font) continue;
+        if (life <= 0) continue;
         // f.y ist die Oberkante der Zeile → Grundlinie ungefähr eine Schrifthöhe tiefer.
-        const y = f.y + (f.big ? 22 : 15) - rise * n;
+        const y = f.y + TITLE_SIZE - rise * n;
         if (shadow) {
           // Weicher Schlagschatten: zweimal versetzt, dünn deckend.
           paint.setColor(Float32Array.of(0, 0, 0, 0.45 * life));
@@ -215,7 +205,7 @@ export function useBattleFx(effects: EffectsConfig, reduce: boolean, every: numb
   });
 
   // Ereignisse: auf JS gesammelt, je Server-Meldung einmal übergeben.
-  const pending = useRef({ sparks: [] as Spark[], texts: [] as Rising[], marks: { flash: {}, spawn: {}, collapse: {} } as Marks, shake: { t0: 0, power: 0 }, end: 0 });
+  const pending = useRef({ sparks: [] as Spark[], texts: [] as Rising[], marks: { spawn: {}, collapse: {} } as Marks, shake: { t0: 0, power: 0 }, end: 0 });
   const cfg = useRef({ effects, reduce });
   cfg.current = { effects, reduce };
 
@@ -239,21 +229,16 @@ export function useBattleFx(effects: EffectsConfig, reduce: boolean, every: numb
           busyFor(STEP_MS / p.decay);
         }
       },
-      text(text, x, y, kind) {
+      title(text, x, y) {
         const c = cfg.current.effects.floating_text;
-        pending.current.texts.push({ t0: now(), x, y, dx: 20, text, big: kind === 'crit', c: rgba(c.colors[kind] ?? '#ffffff') });
-        busyFor(STEP_MS / c.life_decay_per_frame);
-      },
-      title(text, x, y, kind) {
-        const c = cfg.current.effects.floating_text;
-        const dx = (fonts.big?.measureText(text).width ?? 40) / 2;
-        pending.current.texts.push({ t0: now(), x, y, dx, text, big: true, c: rgba(c.colors[kind] ?? '#ffffff') });
+        const dx = (font?.measureText(text).width ?? 40) / 2;
+        pending.current.texts.push({ t0: now(), x, y, dx, text, c: rgba(c.colors.resource) });
         busyFor(STEP_MS / c.life_decay_per_frame);
       },
       keepAlive: busyFor,
       mark(kind, id) {
         pending.current.marks[kind][id] = now();
-        busyFor(kind === 'flash' ? STEP_MS / FLASH_PER_STEP : kind === 'spawn' ? SPAWN_MS : RUIN_MS);
+        busyFor(kind === 'spawn' ? SPAWN_MS : RUIN_MS);
       },
       shake(event) {
         const { effects: e, reduce: less } = cfg.current;
@@ -272,12 +257,11 @@ export function useBattleFx(effects: EffectsConfig, reduce: boolean, every: numb
         const { effects: e, reduce: less } = cfg.current;
         // Verloschenes entfernen; über der Obergrenze wird das Älteste verdrängt.
         p.sparks = p.sparks.filter((s) => t - s.t0 < STEP_MS / s.decay).slice(-(less ? e.particle_cap_reduced : e.particle_cap));
-        p.texts = p.texts.filter((s) => t - s.t0 < STEP_MS / e.floating_text.life_decay_per_frame).slice(-MAX_TEXTS);
-        for (const id of Object.keys(p.marks.flash)) if (t - p.marks.flash[id]! > 1000) delete p.marks.flash[id];
+        p.texts = p.texts.filter((s) => t - s.t0 < STEP_MS / e.floating_text.life_decay_per_frame);
         for (const id of Object.keys(p.marks.spawn)) if (t - p.marks.spawn[id]! > 1000) delete p.marks.spawn[id];
         sparkList.value = [...p.sparks];
         textList.value = [...p.texts];
-        marks.value = { flash: { ...p.marks.flash }, spawn: { ...p.marks.spawn }, collapse: { ...p.marks.collapse } };
+        marks.value = { spawn: { ...p.marks.spawn }, collapse: { ...p.marks.collapse } };
         until.value = p.end;
         if (onDemand) {
           frame.setActive(true);

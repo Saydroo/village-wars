@@ -3,6 +3,7 @@ import type { UnitFacing } from '@village-wars/shared';
 import { box, ink } from './battleWeapons';
 import { LOOK, drawBlow, drawFigure, stepUnits, type SceneUnit, type Walker } from './battleUnits';
 import type { UnitSheets } from './unitSheets';
+import { drawHpBar, type HpBar } from './hpBar';
 import { rgba, type Rgba } from './effects/battleFx';
 
 /**
@@ -16,7 +17,7 @@ export interface ArenaUnit extends SceneUnit { size: number; icon: number }
 /** Kamera: Bildmitte in Weltpixeln ab Bodenmitte. */
 export interface View { x: number; y: number; zoom: number }
 export interface ArenaKit { floor: SkImage; w: number; h: number; top: number; fires: readonly (readonly number[])[]; icons: Record<number, SkImage> }
-export interface ArenaMemory { walkers: Record<string, Walker>; born: Record<string, number>; view: View | null; last: number; paint?: SkPaint; foe?: SkColorFilter }
+export interface ArenaMemory { walkers: Record<string, Walker>; born: Record<string, number>; bars: Record<string, HpBar>; view: View | null; last: number; paint?: SkPaint; foe?: SkColorFilter }
 
 /** Feldmaß des Servers → Kampfplatz: Weg etwas kürzer, Reihen etwas breiter, damit man die Figuren einzeln sieht. */
 const ALONG = 0.7;
@@ -45,7 +46,6 @@ const FOE = [0, 0, 1.12, 0, 0, 0, 0.45, 0, 0, 0, 0, 0, 0.33, 0, 0, -2.7, 0, 2.7,
 const FIRE: Rgba = rgba('#FF9A3C');
 const GATE: Rgba = rgba('#B27BFF');
 const SHADOW: Rgba = rgba('#00000044');
-const BAR_BACK: Rgba = rgba('#140E2CCC');
 const EDGE: Rgba = rgba('#160F30');
 const POP_MS = 320;
 
@@ -123,10 +123,7 @@ export function drawArena(
       if (icon) canvas.drawImageRectOptions(icon, box(0, 0, icon.width(), icon.height()), box(-9.5, -22.5, 19, 19), FilterMode.Linear, MipmapMode.None, paint);
       top = -33;
     }
-    if (u.fell === null && u.ratio < 1) {
-      canvas.drawRect(box(-10, top, 20, 4), ink(paint, BAR_BACK, 1));
-      canvas.drawRect(box(-9.2, top + 0.8, 18.4 * u.ratio, 2.4), ink(paint, u.bar, 1));
-    }
+    if (u.fell === null && u.ratio < 1) drawHpBar(canvas, paint, mem.bars, u.id, u.ratio, 0, top, 18.4, 2.6, u.bar, t);
     canvas.restore();
   }
   for (const u of units) if (mem.walkers[u.id]) drawBlow(canvas, paint, mem.walkers[u.id]!, t);

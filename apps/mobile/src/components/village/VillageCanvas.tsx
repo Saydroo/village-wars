@@ -349,8 +349,8 @@ export function VillageCanvas({
       leveled.sort((a, z) => d(a) - d(z));
       for (const p of leveled.slice(0, 12)) fx.emit('upgradeBurst', p.x, p.y - 24);
       const [first] = leveled;
-      if (leveled.length > 1) fx.title(`${leveled.length}× LEVEL UP!`, width / 2, height / 2, 'resource');
-      else fx.title('LEVEL UP!', first!.sx, first!.sy, 'resource');
+      if (leveled.length > 1) fx.title(`${leveled.length}× LEVEL UP!`, width / 2, height / 2);
+      else fx.title('LEVEL UP!', first!.sx, first!.sy);
       playCue('upgrade');
     }
     fx.commit();

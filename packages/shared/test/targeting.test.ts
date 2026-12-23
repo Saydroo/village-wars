@@ -87,7 +87,7 @@ function makeCfg(overrideUnitPriorities: Record<string, string> = {}): GameConfi
     leaderboard: { default_page_size: 20, max_page_size: 100 },
     skins: { catalog: [] },
     iap: { packages: [] },
-    effects: { particle_cap: 200, particle_cap_reduced: 80, fps_target: 60, reduce_effects_default: false, screen_transition_ms: 240, screenshake: { unit_hits_wall: 3, tower_fires: 2, heavy_unit_lands: 4, building_destroyed: 6, town_hall_destroyed: 10, decay_per_frame: 0.85, min_intensity: 0.05 }, floating_text: { rise_px_per_frame: 1.2, life_decay_per_frame: 0.015, shadow: true, colors: { damage: '#ff4444', resource: '#44ff44', trophy_gain: '#ffcc00', trophy_loss: '#ff8800', crit: '#ff00ff' } }, squash: { button_press_scale: 0.92, upgrade_peak_scale: 1.08, spawn_start_scale: 0.6, spawn_overshoot_scale: 1.1, destroy_collapse_seconds: 0.3 }, idle: { breathing_amplitude: 0.015, breathing_period_seconds: 3, flag_sway_amplitude_deg: 8, flag_sway_period_seconds: 2 }, presets: {} },
+    effects: { particle_cap: 200, particle_cap_reduced: 80, fps_target: 60, reduce_effects_default: false, screen_transition_ms: 240, screenshake: { unit_hits_wall: 3, tower_fires: 2, heavy_unit_lands: 4, building_destroyed: 6, town_hall_destroyed: 10, decay_per_frame: 0.85, min_intensity: 0.05 }, floating_text: { rise_px_per_frame: 1.2, life_decay_per_frame: 0.015, shadow: true, colors: { resource: '#44ff44', trophy_gain: '#ffcc00', trophy_loss: '#ff8800' } }, squash: { button_press_scale: 0.92, upgrade_peak_scale: 1.08, spawn_start_scale: 0.6, spawn_overshoot_scale: 1.1, destroy_collapse_seconds: 0.3 }, idle: { breathing_amplitude: 0.015, breathing_period_seconds: 3, flag_sway_amplitude_deg: 8, flag_sway_period_seconds: 2 }, presets: {} },
   } as unknown as GameConfig;
 }
 

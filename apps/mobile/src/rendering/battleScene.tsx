@@ -15,10 +15,11 @@ import { recordFrame } from './pictureRing';
 import { JOLT_MS, drawCollapse, drawDebris, endBlast, makeBlast, useRuinLooks, wreckOf, type Blast, type Wreck } from './battleRuin';
 import { LOOK_BOUNDS, LOOK_ORIGIN, recordLook, refreshLook, type LiveLook } from './liveLook';
 import type { VillageAnim } from './villageAnim';
-import { RUIN_MS, flashAt, rgba, spawnAt, type BattleFx, type Marks, type Rgba } from './effects/battleFx';
+import { drawHpBar, type HpBar } from './hpBar';
+import { RUIN_MS, rgba, spawnAt, type BattleFx, type Marks, type Rgba } from './effects/battleFx';
 
 /**
- * KAMPF-SZENE: Gebäude, Mauern, Einheiten und HP-Balken in EINEM Bild, das der
+ * KAMPF-SZENE: Gebäude, Mauern, Einheiten und Lebensbalken in EINEM Bild, das der
  * UI-Thread zeichnet.
  *
  * Jede unterschiedliche Optik (Typ bzw. Mauerteil + Stufe) wird einmal über
@@ -38,17 +39,19 @@ interface SceneBuilding {
   look: number; over: number;
   weapon: SceneWeapon | null;
   wreck: Wreck;
-  /** Fläche fürs weiße Aufblitzen [x, y, w, h]. */
+  /** Bildfläche [x, y, w, h], beim Einsturz zerlegt. */
   area: [number, number, number, number];
+  /** Oberkante des Lebensbalkens. */
+  barY: number;
 }
 interface SceneLive { ratio: Record<string, number>; dead: Record<string, boolean>; units: SceneUnit[]; targets: Record<string, string> }
 interface Scene { buildings: SceneBuilding[]; looks: LiveLook[] }
 /** Gedächtnis der Szene auf dem UI-Thread (wird an Ort und Stelle geändert, löst kein Neuzeichnen aus). */
-interface Memory { guns: Record<string, Gun>; walkers: Record<string, Walker>; blasts: Record<string, Blast>; ambient: number; ring: SkPicture[]; paint: SkPaint | null; white: SkPaint | null }
+interface Memory { guns: Record<string, Gun>; walkers: Record<string, Walker>; blasts: Record<string, Blast>; bars: Record<string, HpBar>; ambient: number; ring: SkPicture[]; paint: SkPaint | null }
 
 const EMPTY = createPicture(() => undefined, { width: 1, height: 1 });
-const WHITE = [0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 1, 0];
-const BAR_BACK = rgba('#000000aa');
+/** Balkenbreite nach Grundfläche (Mauer, 2×2, 3×3, 4×4). */
+const BAR_WIDTH = [24, 40, 50, 62] as const;
 const BAR_OK = rgba('#4ade80');
 const BAR_MID = rgba('#ffd24a');
 const BAR_LOW = rgba('#ff5a5a');
@@ -71,19 +74,13 @@ function drawScene(
   t: number, spawnFrom: number, spawnOver: number,
 ): void {
   'worklet';
-  const { guns, walkers, blasts } = mem;
+  const { guns, walkers, blasts, bars } = mem;
   const paint = (mem.paint ??= Skia.Paint());
   paint.setAntiAlias(true);
   const color = (c: Rgba) => paint.setColor(Float32Array.of(c[0], c[1], c[2], c[3]));
   const circle = (x: number, y: number, r: number, c: Rgba) => {
     color(c);
     canvas.drawCircle(x, y, r, paint);
-  };
-  const bar = (x: number, y: number, w: number, h: number, ratio: number, c: Rgba) => {
-    color(BAR_BACK);
-    canvas.drawRect(box(x, y, w, h), paint);
-    color(c);
-    canvas.drawRect(box(x, y, w * ratio, h), paint);
   };
 
   const drawBuilding = (b: SceneBuilding) => {
@@ -116,18 +113,6 @@ function drawScene(
     }
     if (dead) canvas.translate(Math.sin(age / 9) * 2.5, 0);
     drawLook();
-    const flash = b.wall ? 0 : flashAt(marks, b.id, t);
-    if (flash > 0) {
-      const white = mem.white ?? Skia.Paint();
-      if (!mem.white) white.setColorFilter(Skia.ColorFilter.MakeMatrix(WHITE));
-      mem.white = white;
-      white.setAlphaf(flash);
-      canvas.saveLayer(white, box(b.area[0], b.area[1], b.area[2], b.area[3]));
-      drawLook();
-      canvas.restore();
-    }
-    const ratio = live.ratio[b.id];
-    if (!dead && !b.wall && ratio !== undefined) bar(-14, -34, 28, 4, ratio, ratio > 0.5 ? BAR_OK : ratio > 0.25 ? BAR_MID : BAR_LOW);
     canvas.restore();
   };
 
@@ -139,7 +124,7 @@ function drawScene(
     canvas.translate(w.x, w.y);
     canvas.scale(scale, scale);
     if (drawFigure(canvas, paint, u, w, sheets, t)) {
-      if (u.ratio < 1 && u.fell === null) bar(-9, sheets[`${u.type}|${u.facing}`]!.top - 5, 18, 3, u.ratio, u.bar);
+      if (u.ratio < 1 && u.fell === null) drawHpBar(canvas, paint, bars, u.id, u.ratio, 0, sheets[`${u.type}|${u.facing}`]!.top - 5, 18, 2.6, u.bar, t);
     } else if (u.fell === null) {
       // Einheit ohne Bilder: gezeichnete Spielfigur, wippt leicht.
       color(SHADOW);
@@ -150,7 +135,7 @@ function drawScene(
       circle(0, -1, 4.4, u.body);
       circle(0, -5.5, 3, u.outline);
       circle(0, -5.5, 2.2, u.head);
-      bar(-7, -15, 14, 3, u.ratio, u.bar);
+      if (u.ratio < 1) drawHpBar(canvas, paint, bars, u.id, u.ratio, 0, -15, 14, 2.6, u.bar, t);
     }
     canvas.restore();
   };
@@ -162,7 +147,11 @@ function drawScene(
     drawUnit(u);
   }
   while (i < buildings.length) drawBuilding(buildings[i++]!);
-  // Geschosse und Hiebfunken liegen über allem.
+  // Balken der Gebäude, Geschosse und Hiebfunken liegen über allem.
+  for (const b of buildings) {
+    const ratio = live.ratio[b.id];
+    if (ratio !== undefined) drawHpBar(canvas, paint, bars, b.id, ratio, b.x, b.y + b.barY, BAR_WIDTH[b.wreck.size - 1]!, b.wall ? 3.4 : 5.2, ratio > 0.5 ? BAR_OK : ratio > 0.25 ? BAR_MID : BAR_LOW, t);
+  }
   for (const u of live.units) if (walkers[u.id]) drawBlow(canvas, paint, walkers[u.id]!, t);
   for (const b of buildings) if (b.weapon && guns[b.id]) drawShot(canvas, paint, b.weapon, guns[b.id]!, b.x, b.y, t, ambient);
   for (const id in blasts) {
@@ -226,7 +215,7 @@ export function useBattleScene({ buildings, update, fx, effects, sheets, maxLeve
   const { clock, epoch, marks } = fx;
   const placed = useSharedValue<Scene>({ buildings: [], looks: [] });
   const live = useSharedValue<SceneLive>({ ratio: {}, dead: {}, units: [], targets: {} });
-  const memory = useSharedValue<Memory>({ guns: {}, walkers: {}, blasts: {}, ambient: 0, ring: [], paint: null, white: null });
+  const memory = useSharedValue<Memory>({ guns: {}, walkers: {}, blasts: {}, bars: {}, ambient: 0, ring: [], paint: null });
   const ruins = useRuinLooks(buildings, anim);
   const sheetsSV = useSharedValue<UnitSheets>(sheets);
   const seen = useRef<SceneUnit[]>([]);
@@ -283,10 +272,12 @@ export function useBattleScene({ buildings, update, fx, effects, sheets, maxLeve
       const turning = !!sprite?.effects && weaponRange(sprite.effects) !== null;
       let weapon: SceneWeapon | null = null;
       let area: SceneBuilding['area'] = [-110, -190, 220, 240]; // Vektor-Optik
+      let barY = wall ? -40 : -84;
       if (sprite) {
         const w = sprite.displayWidth;
         const h = w * (sprite.image.height() / sprite.image.width());
         area = [-sprite.anchor[0] * w, -sprite.anchor[1] * h, w, h];
+        barY = area[1] + sprite.contentBox[1] * h - 8;
         weapon = sceneWeapon(sprite.effects, { ix: area[0], iy: area[1], w, h }, weaponSeed(b.gx, b.gy));
       }
       // Am ZENTRUM der Grundfläche verankert, identisch zu Dorf und Sperrzone; die Tiefe
@@ -295,7 +286,7 @@ export function useBattleScene({ buildings, update, fx, effects, sheets, maxLeve
       const [gx, gy] = footprintCenter(b.building_type, b.gx, b.gy);
       const p = gridToScreen(gx, gy);
       return {
-        id: b.id, x: p.x, y: p.y, depth: gx + gy, wall, area, weapon, wreck: wreckOf(b),
+        id: b.id, x: p.x, y: p.y, depth: gx + gy, wall, area, barY, weapon, wreck: wreckOf(b),
         look: lookOf(key, draw(turning ? 'under' : undefined)),
         over: turning ? lookOf(`${key}|over`, draw('over')) : -1,
       };

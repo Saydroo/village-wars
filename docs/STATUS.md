@@ -102,6 +102,8 @@ Gradle 9.4.1, NDK 27.1, compileSdk 37. Voller Neubau ~6 min. Das Config-Plugin
   der Stufe fliegen, zurück bleibt eine brennende Ruine (`rendering/battleRuin.tsx`, rein auf dem UI-Thread, 2 s). Ruinen v01:
   `ruine_anime.py`, Manifest-Typen `ruin_1` (Mauer) bis `ruin_4` (Rathaus) nach Grundfläche, je 10 Stufen.
   Mit „Effekte reduzieren" nur Staub und stehende Ruine.
+- **Schaden im Kampf:** wie bei Clash of Clans nur der Lebensbalken (`rendering/hpBar.ts`, auch im Dungeon): erscheint beim
+  Treffer, blendet 2 s nach dem letzten aus. Kein Aufblitzen, keine Schadenszahlen (Entscheidung 2026-12-23).
 - **Boden (v01):** Insel mit Wald, Klippe, Steg und Meer, im Dorf und im Kampf. `boden_anime.py` rendert Deko, Küste und
   Karte, `boden_export.py` packt den Atlas und schreibt `groundLayout.ts`; Wiese und Meer zeichnet `groundShader.ts`
   (Farben je Palette dort). Vorschau am PC: `boden_vorschau.mjs`. Dorf-Themes färben Wiese und Deko um.

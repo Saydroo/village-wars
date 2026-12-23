@@ -1468,11 +1468,9 @@
       "life_decay_per_frame": 0.015,
       "shadow": true,
       "colors": {
-        "damage": "#ff4444",
         "resource": "#7cdc5a",
         "trophy_gain": "#f0c040",
-        "trophy_loss": "#888888",
-        "crit": "#ff9f43"
+        "trophy_loss": "#888888"
       }
     },
     "squash": {

@@ -1232,25 +1232,18 @@ Objekte stauchen und strecken sich kurz bei Aktionen. Lässt sie elastisch und l
 - Einheit beim Spawnen: von 0.2x auf 1.1x auf 1.0x
 - Knöpfe beim Antippen: auf 0.94x während gedrückt, zurück auf 1.0x beim Loslassen
 
-### 3.3 Hit-Flash
-Getroffene Objekte blitzen einen Frame lang weiß auf, dann zurück zur Normalfarbe. Macht Treffer fühlbar.
+### 3.3 Lebensbalken statt Hit-Flash
+Wie bei Clash of Clans (Entscheidung 2026-12-23): Getroffene Objekte blitzen nicht auf. Beim Treffer erscheint über ihnen
+ein Lebensbalken, sinkt weich und blendet aus, sobald eine Weile nichts mehr trifft. Sonst ist kein Balken zu sehen.
 
-```typescript
-// Bei Treffer: hitFlash = 1.0
-// Beim Zeichnen: wenn hitFlash > 0, ersetze alle Füllfarben durch Weiß mit alpha = hitFlash
-// Pro Frame: hitFlash -= 0.12
-```
-
-### 3.4 Aufsteigende Zahlen (Floating Combat Text)
-Schadenszahlen, Ressourcengewinne, Trophäen steigen vom Ereignisort auf und verblassen.
+### 3.4 Aufsteigende Schriften
+Ressourcengewinne und Trophäen steigen vom Ereignisort auf und verblassen. Schadenszahlen gibt es nicht (Entscheidung 2026-12-23).
 
 | Typ | Farbe | Beispiel |
 |---|---|---|
-| Schaden | Rot `#ff4444` | -247 |
 | Ressourcengewinn | Grün `#7cdc5a` | +1.240 Holz |
 | Trophäen-Gewinn | Gold `#f0c040` | +28 🏆 |
 | Trophäen-Verlust | Grau `#888` | -22 🏆 |
-| Kritischer Treffer | Orange, größer | -500! |
 
 Bewegung: 1.2 px pro Frame nach oben, `life` sinkt um 0.015 pro Frame, Text verblasst mit `life`. Leichter Schatten für Lesbarkeit auf jedem Hintergrund.
 
@@ -1309,7 +1302,7 @@ const squash = Math.abs(Math.sin(Date.now()/100 + particle.spin));
 ### 5.2 Kampf (BattleScreen)
 - **Einheiten-Spawn:** `deploySpawn` + Squash&Stretch.
 - **Lauf-Animation:** Einheiten wippen leicht beim Laufen (vertikaler Sinus-Versatz).
-- **Angriff:** Kurzer Vorwärts-Lunge der Einheit, `hitSpark` am Ziel, `hitFlash` auf getroffenem Gebäude, Floating-Schadenszahl.
+- **Angriff:** Kurzer Vorwärts-Lunge der Einheit, Funken an der Einschlagstelle, Lebensbalken über dem Ziel (3.3).
 - **Turm feuert:** Mündungsblitz, Projektil fliegt mit Spur, Einschlag-Funken, leichter Screenshake.
 - **Gebäude-HP sinkt:** HP-Balken animiert weich runter (nicht sprunghaft), färbt sich grün → gelb → rot.
 - **Gebäude zerstört:** Gebäude ruckt, platzt in Bruchstücke, Staubwolke und Trümmer in den Farben der Stufe, Screenshake. Zurück bleibt eine Ruine im Thema der Stufe mit kleinen Bränden (`battleRuin.tsx`).
@@ -1371,8 +1364,8 @@ Implementierungs-Hinweis: react-native-skia rendert auf der GPU. Partikel als ei
 Diese Effekte werden NACH der funktionalen Implementierung (Master-Briefing Phasen 1 bis 5) in Phase 6 ergänzt. Reihenfolge nach Wirkung pro Aufwand:
 
 1. Knopf-Druck-Feedback (Squash) — winziger Aufwand, überall spürbar
-2. Floating Combat Text — hoher Wirkungsgrad im Kampf
-3. Hit-Flash + Screenshake — macht Kämpfe fühlbar
+2. Lebensbalken im Kampf (3.3)
+3. Screenshake — macht Kämpfe fühlbar
 4. Partikelsystem-Grundgerüst + `upgradeBurst` und `coinRain`
 5. Squash&Stretch für Gebäude und Einheiten-Spawns
 6. Sieg/Niederlage-Sequenzen

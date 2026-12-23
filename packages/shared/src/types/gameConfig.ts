@@ -711,17 +711,15 @@ export interface ScreenshakeConfig {
   min_intensity: number;
 }
 
-/** Verhalten der aufsteigenden Zahlen (Floating Combat Text). */
+/** Verhalten aufsteigender Schriften („LEVEL UP!"). */
 export interface FloatingTextConfig {
   rise_px_per_frame: number;
   life_decay_per_frame: number;
   shadow: boolean;
   colors: {
-    damage: string;
     resource: string;
     trophy_gain: string;
     trophy_loss: string;
-    crit: string;
   };
 }
 
