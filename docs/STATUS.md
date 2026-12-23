@@ -169,8 +169,8 @@ Gradle 9.4.1, NDK 27.1, compileSdk 37. Voller Neubau ~6 min. Das Config-Plugin
   `game/army.ts` in shared). Ausbildung stoppt bei voller Armee, in Kampf und Dungeon kommt höchstens diese Größe mit, der Held
   zählt nicht. Simulation gegen ein gleich hohes Dorf: mit erforschten Truppen 78–100 % Zerstörung, unerforscht ab Stufe 4 nur 39–71 %.
 - **Ausbildungszeit:** Restzeit je Einheit, für alle zusammen und am Armee-Knopf im Dorf (`components/ui/Countdown.tsx`, tickt nur
-  für sich). Fertige Einheiten lädt das Dorf von selbst nach. Offen: Aufträge laufen gleichzeitig, 5 × „+1" ist deshalb
-  schneller als einmal „+5" (mit Ufuk klären, ob nacheinander wie bei Clash of Clans). `uiautomator dump` geht nicht, solange ein Countdown läuft.
+  für sich). Fertige Einheiten lädt das Dorf von selbst nach. Ausgebildet wird nacheinander wie bei Clash of Clans
+  (Entscheidung 2026-12-23): je Einheit eine Zeile in `unit_training_queue`, jede kommt einzeln an. `uiautomator dump` geht nicht, solange ein Countdown läuft.
 - **Gegnersuche:** höchstens 1 Rathausstufe Unterschied (nach 60 s: 2), dann nach Trophäen (`matchmakingService.ts`). Nach 90 s ein
   Bot-Dorf ähnlicher Stufe, sonst das Übungsdorf auf der eigenen Stufe. Testgegner `botfull` steht deshalb wie `emuclan` auf Rathaus 5.
 - **Zerstörung ohne Mauern:** In die Prozente gehen nur die Lebenspunkte der Gebäude ein (Entscheidung 2026-12-23). Fällt das

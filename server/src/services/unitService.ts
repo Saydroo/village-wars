@@ -15,8 +15,8 @@ import {
 } from './mappers';
 
 /**
- * Einheiten-Training (Phase 3). Trainings laufen zeitbasiert über
- * unit_training_queue; fertige Aufträge werden beim Lesen (oder per Cron) in die
+ * Einheiten-Training (Phase 3). Einheiten werden nacheinander ausgebildet: je Einheit
+ * eine Zeile in unit_training_queue. Fertige werden beim Lesen (oder per Cron) in die
  * units-Tabelle (fertige Armee) verschoben. Kosten/Zeit kommen aus der Config
  * inkl. Fraktions-Rabatt (unit_cost_multiplier).
  */
@@ -24,9 +24,12 @@ import {
 /** Verschiebt fällige Trainings-Aufträge in die fertige Armee (in Transaktion). */
 export async function settleTrainingTx(client: PoolClient, playerId: string): Promise<void> {
   const due = await client.query(
-    `DELETE FROM unit_training_queue
-       WHERE player_id = $1 AND finish_at <= NOW()
-     RETURNING unit_type, quantity`,
+    `WITH due AS (
+       DELETE FROM unit_training_queue
+        WHERE player_id = $1 AND finish_at <= NOW()
+       RETURNING unit_type, quantity
+     )
+     SELECT unit_type, SUM(quantity)::int AS quantity FROM due GROUP BY unit_type`,
     [playerId],
   );
   for (const row of due.rows as Array<{ unit_type: string; quantity: number }>) {
@@ -129,9 +132,14 @@ export async function trainUnits(
       throw badRequest(`Nicht genug Ressourcen (benötigt: ${parts.join(', ')})`);
     }
 
+    // Hinten anstellen: Die erste Einheit beginnt, wenn die letzte wartende fertig ist.
     await client.query(
-      `INSERT INTO unit_training_queue (player_id, unit_type, quantity, finish_at)
-       VALUES ($1, $2, $3, NOW() + ($4 * INTERVAL '1 second'))`,
+      `INSERT INTO unit_training_queue (player_id, unit_type, quantity, started_at, finish_at)
+       SELECT $1, $2, 1, q.free_at + (n - 1) * q.each, q.free_at + n * q.each
+         FROM (SELECT COALESCE(MAX(finish_at), NOW()) AS free_at,
+                      ($4::float8 / $3::int) * INTERVAL '1 second' AS each
+                 FROM unit_training_queue WHERE player_id = $1) q,
+              generate_series(1, $3::int) n`,
       [playerId, unitType, quantity, cost.train_time_seconds],
     );
 

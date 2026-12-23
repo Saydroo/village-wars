@@ -20,7 +20,7 @@ test('Training einreihen: zieht Ressourcen ab + erscheint als laufendes Training
     body: { unit_type: 'militia', quantity: 5 },
   });
   assert.equal(res.status, 201);
-  assert.equal(res.body.training.length, 1);
+  assert.equal(res.body.training.length, 5, 'je Einheit ein Platz in der Reihe');
 
   const cfg = getGameConfig();
   const militiaWood = (cfg.units_common.militia as { cost: { wood: number } }).cost.wood;
@@ -94,7 +94,7 @@ test('Kaserne Stufe 5: Ausbildung dauert 20 % kürzer', async () => {
     const res = await api('POST', '/api/units/train', { token: p.token, body: { unit_type: 'militia', quantity: 10 } });
     assert.equal(res.status, 201);
     const [q] = await sql<{ s: string }>(
-      `SELECT EXTRACT(EPOCH FROM (finish_at - started_at)) AS s FROM unit_training_queue WHERE player_id = $1`,
+      `SELECT EXTRACT(EPOCH FROM (MAX(finish_at) - MIN(started_at))) AS s FROM unit_training_queue WHERE player_id = $1`,
       [p.id],
     );
     return Math.round(Number(q!.s));
@@ -118,4 +118,39 @@ test('Armee-Limit: fertige und laufende Einheiten zählen, darüber → 400', as
   assert.match(JSON.stringify(tooMany.body), /Kein Platz in der Armee/);
   assert.equal((await train(2)).status, 201);
   assert.equal((await train(1)).status, 400);
+});
+
+test('Ausbildung läuft nacheinander: fünfmal eine Einheit dauert so lange wie fünf auf einmal', async () => {
+  const train = async (counts: number[]): Promise<number[]> => {
+    const p = await registerPlayer();
+    await grant(p.id, { wood: 1000 });
+    for (const quantity of counts) {
+      const res = await api('POST', '/api/units/train', { token: p.token, body: { unit_type: 'militia', quantity } });
+      assert.equal(res.status, 201);
+    }
+    const rows = await sql<{ s: string }>(
+      `SELECT EXTRACT(EPOCH FROM finish_at - MIN(started_at) OVER ()) AS s
+         FROM unit_training_queue WHERE player_id = $1 ORDER BY finish_at`,
+      [p.id],
+    );
+    return rows.map((r) => Math.round(Number(r.s)));
+  };
+  const each = (getGameConfig().units_common.militia as { train_time_seconds: number }).train_time_seconds;
+  const expected = [1, 2, 3, 4, 5].map((n) => n * each);
+  assert.deepEqual(await train([5]), expected);
+  assert.deepEqual(await train([1, 1, 1, 1, 1]), expected);
+});
+
+test('Ausbildung: fertige Einheiten kommen einzeln an, der Rest läuft weiter', async () => {
+  const p = await registerPlayer();
+  await api('POST', '/api/units/train', { token: p.token, body: { unit_type: 'militia', quantity: 5 } });
+  const each = (getGameConfig().units_common.militia as { train_time_seconds: number }).train_time_seconds;
+  await sql(
+    `UPDATE unit_training_queue SET started_at = started_at - $2 * INTERVAL '1 second',
+            finish_at = finish_at - $2 * INTERVAL '1 second' WHERE player_id = $1`,
+    [p.id, each * 2.5],
+  );
+  const army = await api('GET', '/api/units/me', { token: p.token });
+  assert.equal(army.body.units.find((u: any) => u.unit_type === 'militia').quantity, 2);
+  assert.equal(army.body.training.length, 3);
 });
