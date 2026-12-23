@@ -106,8 +106,8 @@ Gradle 9.4.1, NDK 27.1, compileSdk 37. Voller Neubau ~6 min. Das Config-Plugin
   (Farben je Palette dort). Vorschau am PC: `boden_vorschau.mjs`. Dorf-Themes färben Wiese und Deko um.
 - **Jahreszeiten (v01):** Dorf und Kampf wechseln nach Datum (`effects.map_season` in der Config, `mapSeasonAt` in shared).
   Gleiche Insel, je Jahreszeit eigener Atlas, eigene Palette, Extras (Schneemann, Kürbisse …) und Wetter (`seasonDrift.tsx`).
-  Ansehen: `Werkzeuge/messung/jahreszeit_zeigen.sh <spring|summer|autumn> [kampf]`. Offen: Pflanzen und Dächer der Gebäude
-  bleiben das ganze Jahr sommerlich; Auslastung mit Wetter noch nicht gemessen.
+  Ansehen: `Werkzeuge/messung/jahreszeit_zeigen.sh <spring|summer|autumn> [kampf]`.
+  Die Gebäude bleiben absichtlich ohne Schnee (Entscheidung 2026-12-23). Das Wetter kostet nichts Messbares.
 - **Mauer 1–10 (v01, `mauer_anime.py`):** acht Bildteile je Stufe (gerade, Laterne, Turm; je Richtung), Auswahl über
   `wallPiece()` in shared. Export je Teil mit `--typ=wall_…`, Übersichtsbogen mit `mauer_bogen.py`.
   - Export: `town_hall_export.py <ordner> <tag> --typ=<typ>` schreibt App-Bilder, Manifest `building_levels` und die
@@ -135,9 +135,11 @@ Gradle 9.4.1, NDK 27.1, compileSdk 37. Voller Neubau ~6 min. Das Config-Plugin
     Ein Neuaufbau zeigt für ein Bild einen alten Stand.
   - Worklets merken sich ihre Helfer beim Anlegen: Ein Helfer muss in der Datei VOR allen Worklets stehen, die ihn nutzen,
     sonst „undefined is not a function" (der Typprüfer meldet das nicht).
-  - Nach jedem Bildschirmwechsel räumt `freeMemory.ts` auf (60 ms). Hermes sieht die Größe der Skia-Aufnahmen nicht; ohne
-    den Anstoß wuchs die App in vier Kämpfen auf 610 MB, jetzt bleibt sie bei 505 MB (`kampf_serie.sh`).
-  - Messwerte Emulator (100 % = 1 Kern): Dorf 98 → 12–19, Kampf gegen 80 Gebäude 178 → 41–45 (mit allen Animationen),
+  - Nach jedem Bildschirmwechsel und im Kampf alle 8 s räumt `freeMemory.ts` auf (JS 45 ms, UI-Thread 5 ms). Hermes sieht die
+    Größe der Skia-Aufnahmen nicht; ohne den Anstoß im Kampf wuchs die App in großen Kämpfen (36 Einheiten) auf 780 MB,
+    jetzt bleibt sie bei 505 MB (`GROSS=1 kampf_serie.sh`; `LAST=1` misst zusätzlich die Auslastung).
+  - Messwerte Emulator (100 % = 1 Kern): Dorf 98 → 15–24 je nach Stufe (`last_dorf.sh`), Kampf gegen 80 Gebäude 178 → 43 (5 Einheiten)
+    bzw. 65–72 (36 Einheiten),
     Hänger beim Kampfstart 4,4 → 0,1 s. Messskripte: `C:\Users\Ufuk\Claude Code\Werkzeuge\messung`.
 - **Einheiten im Anime-Look** (Regeln: ART_STYLE.md, Blender-Skripte unter `design/blender/_scripts/`):
   - Milizionär: Sheet v09, Posen v01. Bogenschütze: Sheet v12, Posen v10. Ritter: Sheet v01, Posen v01.

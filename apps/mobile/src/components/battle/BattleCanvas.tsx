@@ -9,6 +9,7 @@ import { useUnitSheets } from '../../rendering/unitSheets';
 import { FALL_MS } from '../../rendering/battleUnits';
 import { useWorldCamera } from '../../rendering/useWorldCamera';
 import { Terrain } from '../../rendering/terrain';
+import { freeMemory } from '../../rendering/freeMemory';
 import { SeasonDrift } from '../../rendering/seasonDrift';
 import { VillageAnimContext, useGlobalAnim, type VillageAnim } from '../../rendering/villageAnim';
 import { GROUND_VIEW } from '../../rendering/groundLayout';
@@ -43,6 +44,7 @@ interface Props {
 
 /** Keine Sperrzone (leeres Bild). */
 const NO_ZONE = createPicture(() => undefined);
+const FREE_EVERY_MS = 8_000;
 
 /** Bildabstand, solange Einheiten auf dem Feld sind. */
 const UNIT_TICK_MS = 30;
@@ -141,6 +143,11 @@ export function BattleCanvas({
   // Jahreszeit der Karte: einmal je Kampf, wechselt nie mittendrin.
   // eslint-disable-next-line react-hooks/exhaustive-deps
   const season = useMemo(() => mapSeasonAt(effects.map_season, new Date()), []);
+  // Große Kämpfe hinterlassen viel Abfall → auch zwischendurch aufräumen, nicht erst beim Verlassen.
+  useEffect(() => {
+    const id = setInterval(freeMemory, FREE_EVERY_MS);
+    return () => clearInterval(id);
+  }, []);
   const base = useMemo(() => {
     const wc = gridToScreen(gridWidth / 2, gridHeight / 2);
     return { x: width / 2 - wc.x, y: height / 2 - wc.y };

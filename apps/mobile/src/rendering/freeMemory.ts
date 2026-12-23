@@ -8,7 +8,7 @@ const collect = (): void => {
 };
 
 /**
- * Skia-Aufnahmen eines verlassenen Bildschirms sofort freigeben. Hermes sieht nur deren
+ * Nicht mehr gebrauchte Skia-Aufnahmen sofort freigeben (nach Bildschirmwechseln und im Kampf). Hermes sieht nur deren
  * winzige Hüllen, nicht den Speicher dahinter, und räumt deshalb viel zu selten auf:
  * Ohne diesen Anstoß wächst die App je Kampf um rund 25 MB (Messung: kampf_serie.sh).
  * Erst JS, dann UI-Thread — die JS-Seite hält Verweise auf Werte des UI-Threads.
