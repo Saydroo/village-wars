@@ -1450,6 +1450,8 @@
     "particle_cap_reduced": 80,
     "fps_target": 60,
     "reduce_effects_default": false,
+    "map_season": { "spring": "03-01", "summer": "06-01", "autumn": "09-01", "winter": "12-01" },
+    "map_season_note": "Aussehen der Karte je Jahreszeit (Dorf und Kampf), rein kosmetisch. Wert = erster Tag (MM-TT, meteorologischer Kalender); es gilt das Datum des Geraets.",
     "screen_transition_ms": 240,
     "screenshake": {
       "unit_hits_wall": 3,

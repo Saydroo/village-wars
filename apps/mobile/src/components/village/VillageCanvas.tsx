@@ -2,7 +2,7 @@ import React, { useCallback, useEffect, useMemo, useRef } from 'react';
 import { View } from 'react-native';
 import { Canvas, Group, Circle, Picture, vec, type Transforms3d } from '@shopify/react-native-skia';
 import type { Building, EffectsConfig } from '@village-wars/shared';
-import { gridToScreen, screenToGrid, wallPredicate, wallConnectionAt, wallPiece, footprintCenter, footprintContains, footprintTiles, fitZoom, VILLAGE_ZOOM_MAX, ZOOM_DEFAULT, ZOOM_MIN } from '@village-wars/shared';
+import { gridToScreen, screenToGrid, wallPredicate, wallConnectionAt, wallPiece, footprintCenter, footprintContains, footprintTiles, fitZoom, mapSeasonAt, VILLAGE_ZOOM_MAX, ZOOM_DEFAULT, ZOOM_MIN } from '@village-wars/shared';
 import { BuildingSprite } from '../../rendering/buildingSprite';
 import { WallSprite } from '../../rendering/wallSprite';
 import { useBuildingLevelSprites } from '../../rendering/humanBuildingAssets';
@@ -12,6 +12,7 @@ import { ZoomControls } from './ZoomControls';
 import { useDerivedValue, useSharedValue } from 'react-native-reanimated';
 import { VillageAnimContext, useAnimClock, useGlobalAnim, sel, type AnimValues, type VillageAnim } from '../../rendering/villageAnim';
 import { Terrain } from '../../rendering/terrain';
+import { SeasonDrift } from '../../rendering/seasonDrift';
 import { GROUND_VIEW } from '../../rendering/groundLayout';
 import { PortalArt, PORTAL_TOP, PORTAL_W } from './DungeonPortal';
 import type { ActiveSkins } from '../../rendering/skins';
@@ -90,6 +91,9 @@ export function VillageCanvas({
   onTapBuilding,
   onTapTile,
 }: Props): React.ReactElement {
+  // Jahreszeit der Karte; beim Zurückkommen ins Dorf neu bestimmt (App kann über den Wechseltag offen bleiben).
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  const season = useMemo(() => mapSeasonAt(effects.map_season, new Date()), [effects, paused]);
   // Kamera: Grid-Mitte auf Bildschirmmitte zentrieren, Pan additiv.
   const base = useMemo(() => {
     const wc = gridToScreen(gridWidth / 2, gridHeight / 2);
@@ -132,10 +136,10 @@ export function VillageCanvas({
   // Voriger Gebäudestand zum Erkennen von Neubau/Upgrade-Abschluss.
   const prevBuildings = useRef<Map<string, { level: number }> | null>(null);
 
-  // Umgebungs-Partikel (Pollen/Glühpunkte) im Bildschirmraum — Atmosphäre.
+  // Umgebungs-Partikel (Pollen/Glühpunkte) im Bildschirmraum — Atmosphäre im Sommer, sonst SeasonDrift.
   // Nur die Startwerte liegen hier; die Bewegung rechnet die UI-Uhr (moteV).
   const motes = useRef<Array<{ x: number; y: number; vx: number; vy: number; r: number; ph: number }>>([]);
-  if (motes.current.length === 0 && width > 0 && height > 0) {
+  if (season === 'summer' && motes.current.length === 0 && width > 0 && height > 0) {
     motes.current = Array.from({ length: 20 }).map(() => ({
       x: Math.random() * width,
       y: Math.random() * height,
@@ -358,7 +362,7 @@ export function VillageCanvas({
         {/* Kamera-Group: erst Pan (translate), dann Zoom (scale) — der Zoom
             skaliert die ganze Welt-Group, die Sprites laden nicht neu. */}
         <Group transform={batched(camTransform)}>
-          <Terrain variant="grass" tint={activeSkins.villageTheme?.ground} />
+          <Terrain variant="grass" season={season} tint={activeSkins.villageTheme?.ground} />
           {sorted.map((b) => {
             // Footprint-bewusst am ZENTRUM der Grundfläche verankert: der Master-
             // Fußpunkt-Anker (bleibt unverändert) sitzt auf der Mitte der belegten
@@ -403,7 +407,8 @@ export function VillageCanvas({
           <Picture picture={batched(fx.sparks)} />
         </Group>
         {/* Umgebungs-Partikel (Bildschirmraum, über der Welt) — Bewegung auf dem UI-Thread. */}
-        {!reduceEffects &&
+        {!reduceEffects && <SeasonDrift season={season} width={width} height={height} clock={clockUI} />}
+        {!reduceEffects && season === 'summer' &&
           motes.current.map((m, i) => (
             <Circle key={`m${i}`} cx={sel<number>(moteV, `m${i}x`)} cy={sel<number>(moteV, `m${i}y`)} r={m.r} color="#ffe9a8" opacity={sel<number>(moteV, `m${i}a`)} />
           ))}

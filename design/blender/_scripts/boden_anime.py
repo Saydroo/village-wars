@@ -1,6 +1,7 @@
 """Boden der Dorf- und Kampfkarte im Anime-Look (ART_STYLE.md §4.6): eine Insel mit Klippe, Wald und Meer.
 
-  blender -b --factory-startup --python boden_anime.py -- boden <teil> <out_dir>      teil = deko | kueste:<k> (0-4) | karte
+  blender -b --factory-startup --python boden_anime.py -- boden <teil> <out_dir> [jahreszeit]
+      teil = deko | kueste:<k> (0-4) | karte        jahreszeit = sommer (Vorgabe) | fruehling | herbst | winter
 
 deko    Einzelbilder (Baeume, Buesche, Felsen, Blumen ...), <out>/deko_<name>.png + deko.json (Fusspunkt)
 kueste  Klippe mit Graskante, Steg und Boot in fuenf Ausschnitten, <out>/kueste_<k>.png
@@ -8,13 +9,16 @@ karte   Landkarte fuer den Shader (groundShader.ts): <out>/karte.png
           r = Abstand zur Graskante (0,5 = Kante, innen groesser, 1 Stufe = 0,25 px)
           g = Abstand zur Wasserlinie auf der Wasserflaeche (1 Stufe = 1 px)
           b = Wiesenflecken, gleichverteilt 0..1 (Schwellwert = Flaechenanteil)
-Danach: python boden_export.py <out_dir> <tag>
+Jede Jahreszeit hat eigene Einzelbilder und eine eigene Kueste (eigener out_dir); Insel, Landkarte und Standorte sind
+immer dieselben. Danach: python boden_export.py <basis_dir> <tag>   (basis_dir/<jahreszeit>/...)
 
 Koordinaten: 1 Blender-Einheit = 1 Kachel; Kartenfeld (gx, gy) = Blender (gy - 22, gx - 22).
 """
 import json, math, os, random, sys
 
 sys.path.append(os.path.dirname(os.path.abspath(__file__)))
+JAHR = next((a for a in sys.argv if a in ("fruehling", "herbst", "winter")), "sommer")
+sys.argv = [a for a in sys.argv if a != JAHR]        # das vierte Argument waere im Baukasten die Bildgroesse
 from wirtschaft_teile import *
 import town_hall_anime as T
 import numpy as np
@@ -52,6 +56,43 @@ BASE_PAL.update({
     "gelbbl":   ("#FFD24A", (0.84, 0.64, 0.52), 0, False),
 })
 TOENE = {"laub": ("leaf_d", "leaf", "leaf_l"), "gelb": ("gelb_d", "gelb", "gelb_l"), "kirsch": ("kirsch_d", "kirsch", "kirsch_l")}
+
+# ---------------------------------------------------------------- Jahreszeiten
+_warm, _rosa, _kalt = (0.74, 0.58, 0.66), (0.80, 0.66, 0.86), (0.66, 0.76, 0.96)
+FARBEN = {                   # Farben, die sich gegenueber dem Sommer aendern
+    "sommer": {},
+    "fruehling": {
+        "leaf_d": ("#4C9F45", (0.64, 0.76, 0.80)), "leaf": ("#7CC853", (0.66, 0.78, 0.76)), "leaf_l": ("#C2EE82", (0.70, 0.82, 0.76)),
+        "gelb_d": ("#5BA543", (0.64, 0.76, 0.80)), "gelb": ("#8ACD52", (0.66, 0.78, 0.76)), "gelb_l": ("#CDF08C", (0.72, 0.82, 0.76)),
+        "ton2_d": ("#D79BBB", _rosa), "ton2": ("#F6DCE8", _rosa), "ton2_l": ("#FFFFFF", (0.84, 0.76, 0.92)),
+        "nadel_d": ("#2B7A58", (0.64, 0.76, 0.90)), "nadel": ("#419C63", (0.62, 0.74, 0.86)), "nadel_l": ("#86CF77", (0.64, 0.76, 0.80)),
+        "wiese_k": ("#72B844", (0.68, 0.78, 0.84)), "wiese_s": ("#356B2E", None),
+    },
+    "herbst": {
+        "leaf_d": ("#B5502A", _warm), "leaf": ("#E07B30", _warm), "leaf_l": ("#FFB450", (0.80, 0.62, 0.60)),
+        "gelb_d": ("#9A8A34", (0.70, 0.66, 0.66)), "gelb": ("#BBA440", (0.72, 0.66, 0.64)), "gelb_l": ("#E2CB63", (0.78, 0.70, 0.62)),
+        "ton2_d": ("#C98A22", _warm), "ton2": ("#F0B93A", (0.78, 0.64, 0.58)), "ton2_l": ("#FFE27C", (0.84, 0.70, 0.58)),
+        "kirsch_d": ("#97303A", (0.68, 0.50, 0.74)), "kirsch": ("#D2463C", (0.70, 0.50, 0.68)), "kirsch_l": ("#FF8660", (0.78, 0.56, 0.62)),
+        "nadel_d": ("#2E6350", (0.64, 0.74, 0.90)), "nadel": ("#4A7F54", (0.64, 0.74, 0.84)), "nadel_l": ("#86A95F", (0.68, 0.76, 0.78)),
+        "wiese_k": ("#A3913C", (0.72, 0.66, 0.70)), "wiese_s": ("#5A4A22", None), "halm": ("#A6993F", (0.70, 0.68, 0.66)),
+    },
+    "winter": {
+        "leaf_d": ("#3D7A72", (0.66, 0.76, 0.94)), "leaf": ("#86B4B8", (0.68, 0.78, 0.96)), "leaf_l": ("#F6FBFF", _kalt),
+        "gelb_d": ("#8FA592", _kalt), "gelb": ("#A9BCA0", _kalt), "gelb_l": ("#E3EED8", _kalt),
+        "ton2_d": ("#A3B8DA", (0.74, 0.82, 0.96)), "ton2": ("#DCE8F8", (0.76, 0.84, 0.97)), "ton2_l": ("#FFFFFF", (0.80, 0.88, 0.98)),
+        "nadel_d": ("#1F5F5E", (0.64, 0.76, 0.94)), "nadel": ("#2F7C6C", (0.62, 0.74, 0.92)), "nadel_l": ("#4E9A80", (0.64, 0.76, 0.90)),
+        "wiese_k": ("#EDF5FF", (0.70, 0.80, 0.98)), "wiese_s": ("#4F6C9C", None), "halm": ("#8FAE9C", _kalt),
+        "fels_l": ("#F4F9FF", _kalt), "klippe_l": ("#F1F7FF", _kalt), "klippe": ("#A89AA6", (0.62, 0.60, 0.86), ), "klippe_d": ("#877C90", (0.62, 0.58, 0.84)),
+        "rinde": ("#7A5A50", (0.62, 0.58, 0.84)), "schnitt": ("#F4F9FF", _kalt), "kern": ("#DCE8F8", _kalt),
+    },
+}
+BASE_PAL.update({"schnee": ("#F7FBFF", _kalt, 0, False), "kohle": ("#3B3B4C", (0.6, 0.6, 0.9), 0, False), "moehre": ("#F28A2E", (0.78, 0.56, 0.6), 0, False),
+                 "kuerbis": ("#F08A2C", (0.76, 0.54, 0.62), 0, False), "kuerbis_l": ("#FFB04A", (0.8, 0.6, 0.6), 0, False), "eis": ("#8FD0EE", (0.62, 0.78, 0.96), 0, False), "lila": ("#A77BE0", (0.64, 0.56, 0.9), 0, False)})
+for _k, (_h, _t) in FARBEN[JAHR].items():
+    BASE_PAL[_k] = (_h, _t, 0, _t is None)
+BASE_PAL.setdefault("halm", BASE_PAL["leaf"])
+if JAHR != "sommer":
+    TOENE["gelb"] = ("ton2_d", "ton2", "ton2_l")
 
 
 # ---------------------------------------------------------------- Pflanzen und Kleinteile
@@ -99,6 +140,16 @@ def tannenbaum(name, s=1.0, lagen=4, seed=1):
             j = (i + 1) % (2 * n)
             bm.faces.new((u[i], u[j], o[j], o[i])); bm.faces.new((o[i], o[j], sp)); bm.faces.new((u[j], u[i], m_))
         mk(f"{name}_{k}", bm, "nadel_l" if k == lagen - 1 else ("nadel" if k % 2 else "nadel_d"), smooth=True, sharp=30, olw=OLW)
+        if JAHR == "winter":                              # Schneedecke: gleicher gezackter Kegel, kuerzer, liegt obenauf
+            bm = bmesh.new(); sr = random.Random(seed * 31 + k); u = []; w = 2 * n
+            for i in range(w):
+                a = math.pi * i / n + 0.35 * k; q = sr.uniform(0.80, 0.90) if i % 2 == 0 else sr.uniform(0.60, 0.70); rr = r * q
+                u.append(bm.verts.new((rr * math.cos(a), rr * math.sin(a), z + 0.05 * s + (1 - q) * h * 0.5)))
+            o = [bm.verts.new((r * 0.46 * math.cos(math.pi * i / n + 0.35 * k), r * 0.46 * math.sin(math.pi * i / n + 0.35 * k), z + h * 0.52)) for i in range(w)]
+            sp = bm.verts.new((0, 0, z + h * 1.04))
+            for i in range(w):
+                j = (i + 1) % w; bm.faces.new((u[i], u[j], o[j], o[i])); bm.faces.new((o[i], o[j], sp))
+            mk(f"{name}_schnee{k}", bm, "schnee", smooth=True, sharp=40, olw=OLW_S)
 
 
 def bluete(name, p, r, m, mitte="gelbbl"):
@@ -118,7 +169,7 @@ def grasbueschel(name, s=1.0, seed=0, c=(0, 0)):
     rnd = random.Random(seed); n = 5
     for i in sorted(range(n), key=lambda i: -abs(i - 2)):
         t = i - 2; q = R_SCR * 0.062 * t * s
-        halm(f"{name}_{i}", c[0] + q.x, c[1] + q.y, (0.34 - 0.05 * abs(t) + rnd.uniform(-0.03, 0.03)) * s, 0.075 * t * s, ("gelb", "leaf", "gelb_l", "leaf", "gelb")[i], 0.05 * s)
+        halm(f"{name}_{i}", c[0] + q.x, c[1] + q.y, (0.34 - 0.05 * abs(t) + rnd.uniform(-0.03, 0.03)) * s, 0.075 * t * s, ("gelb", "halm", "gelb_l", "halm", "gelb")[i], 0.05 * s)
 
 
 def blumen(name, farbe_, seed, n=5, mitte="gelbbl"):
@@ -128,7 +179,7 @@ def blumen(name, farbe_, seed, n=5, mitte="gelbbl"):
         x, y = q * math.cos(a), q * math.sin(a)
         for sg in (-1, 1):
             o = R_SCR * 0.05 * sg
-            halm(f"{name}_h{i}{sg}", x + o.x, y + o.y, 0.13, 0.07 * sg, "leaf" if sg > 0 else "gelb", 0.036)
+            halm(f"{name}_h{i}{sg}", x + o.x, y + o.y, 0.13, 0.07 * sg, "halm" if sg > 0 else "gelb", 0.036)
         bluete(f"{name}_{i}", (x, y, rnd.uniform(0.14, 0.2)), 0.045, farbe_, mitte)
 
 
@@ -145,6 +196,130 @@ def stumpf(name, s=1.0):
     cyl(name + "_k", (0, 0, 0.314 * s), 0.1 * s, 0.01, "kern", n=14, olw=0, shadow=False)
 
 
+def haube(name, c, r, h, m="schnee", olw=OLW_S, n=16):
+    """Flache Kuppe mit ebener Unterseite (Schneehaufen, Schneehaube)."""
+    lathe(name, c, [(r, 0), (r * 0.97, h * 0.3), (r * 0.78, h * 0.68), (r * 0.42, h * 0.93), (0, h)], m, n=n, olw=olw)
+
+
+def kahl(name, s=1.0, seed=1, beeren=False):
+    """Kahler Baum: kraeftige Astgabeln in Bildebene, Schnee auf den Aesten."""
+    rnd = random.Random(seed)
+    lathe(name + "_stamm", (0, 0, 0), [(0.17 * s, 0), (0.1 * s, 0.14 * s), (0.078 * s, 0.6 * s)], "rinde", n=12, olw=OLW)
+    for k in range(4):
+        a = math.radians(30 + 90 * k)
+        rod(f"{name}_wurzel{k}", (0, 0, 0.09 * s), (0.24 * s * math.cos(a), 0.24 * s * math.sin(a), 0.0), 0.042 * s, "rinde", n=8, olw=OLW_S)
+    def ast(nm, p, w, l, d, tiefe):
+        q = p + (R_SCR * math.sin(w) + Vector((0, 0, math.cos(w))) + TO_CAM * rnd.uniform(-0.2, 0.2)) * l
+        rod(nm, p, q, d, "rinde", n=8, olw=OLW_S)
+        if abs(math.sin(w)) > 0.3:                        # Schnee bleibt nur auf schraegen Aesten liegen
+            for i, t in enumerate((0.38, 0.72)):
+                sphere(f"{nm}_schnee{i}", p.lerp(q, t) + Vector((0, 0, d * 0.95)), max(d * 1.25, 0.042 * s), "schnee", sz=0.6, sx=1.25, sy=1.25, seg=12, olw=OLW_S, shadow=False)
+        if tiefe == 0:
+            if beeren:
+                for i in range(2):
+                    sphere(f"{nm}_beere{i}", q + R_SCR * (0.05 * (2 * i - 1)) * s + Vector((0, 0, -0.035 * s * i)), 0.046 * s, "pilz", seg=10, olw=OLW_S * 0.8, shadow=False)
+            else:
+                sphere(nm + "_spitze", q, 0.055 * s, "schnee", sz=0.8, seg=12, olw=OLW_S, shadow=False)
+            return
+        for i, dw in enumerate((-0.44, 0.4)):
+            ast(f"{nm}{i}", q, w + dw + rnd.uniform(-0.12, 0.12), l * rnd.uniform(0.66, 0.82), max(d * 0.66, 0.02 * s), tiefe - 1)
+    for i, (w, z, l, t) in enumerate(((-0.85, 0.46, 0.4, 1), (0.8, 0.52, 0.4, 1), (-0.28, 0.58, 0.46, 2), (0.34, 0.57, 0.42, 2))):
+        ast(f"{name}_a{i}", Vector((0, 0, z * s)), w, l * s, 0.056 * s, t)
+
+
+def blatt(name, p, r, w, m):
+    """Einzelnes Laubblatt in Bildebene."""
+    c, si = math.cos(w), math.sin(w); F = ((0, -1.0), (0.55, -0.35), (0.5, 0.35), (0, 1.0), (-0.5, 0.35), (-0.55, -0.35))
+    cam_prism(name, p, [((x * c - y * si) * r, (x * si + y * c) * r) for x, y in F], 0.012, m, olw=OLW_S * 0.7, shadow=False)
+
+
+def laubhaufen(name, seed, toene, s=1.0):
+    rnd = random.Random(seed); haube(name + "_h", (0, 0, 0), 0.3 * s, 0.17 * s, toene[0], n=14)
+    for i in range(13):
+        a = rnd.uniform(0, 2 * math.pi); q = rnd.uniform(0.05, 0.34) * s; z = max(0.03, 0.19 * s * (1 - (q / (0.34 * s)) ** 2))
+        blatt(f"{name}_{i}", Vector((q * math.cos(a), q * math.sin(a), z)) + CAMD * (0.05 + 0.012 * i), rnd.uniform(0.07, 0.095) * s, rnd.uniform(0, math.pi), toene[1 + i % (len(toene) - 1)])
+
+
+def kuerbis(name, c, s):
+    c = Vector(c)
+    for i in range(8):
+        a = 2 * math.pi * i / 8 + 0.2
+        sphere(f"{name}_{i}", c + Vector((0.1 * s * math.cos(a), 0.1 * s * math.sin(a), 0.14 * s)), 0.145 * s, "kuerbis_l" if Vector((math.cos(a), math.sin(a), 0)).dot(CAMD) > 0.35 and i % 2 else "kuerbis", sz=0.92, seg=14, olw=OLW_S)
+    rod(name + "_stiel", c + Vector((0, 0, 0.24 * s)), c + Vector((0.03 * s, 0.05 * s, 0.36 * s)), 0.032 * s, "nadel_d", n=8, olw=OLW_S)
+
+
+def tulpen(name, seed, farben, n=5):
+    rnd = random.Random(seed)
+    for i in range(n):
+        a = 2 * math.pi * i / n + rnd.uniform(-0.4, 0.4); q = 0.0 if i == 0 else rnd.uniform(0.2, 0.32); x, y = q * math.cos(a), q * math.sin(a); h = rnd.uniform(0.2, 0.28)
+        for sg in (-1, 1):
+            halm(f"{name}_h{i}{sg}", x + R_SCR.x * 0.03 * sg, y + R_SCR.y * 0.03 * sg, 0.17, 0.085 * sg, "halm" if sg > 0 else "gelb", 0.036)
+        rod(f"{name}_s{i}", (x, y, 0), (x, y, h), 0.018, "leaf_d", n=6, olw=OLW_S * 0.7)
+        lathe(f"{name}_k{i}", (x, y, h - 0.01), [(0.02, 0), (0.07, 0.035), (0.078, 0.09), (0.05, 0.155), (0.0, 0.13)], farben[i % len(farben)], n=10, olw=OLW_S * 0.8)
+
+
+def schneehaufen(name, seed):
+    rnd = random.Random(seed); haube(name, (0, 0, 0), 0.3, 0.17)
+    haube(name + "b", tuple(R_SCR * rnd.choice((-0.27, 0.27)) + TO_CAM * 0.06), 0.17, 0.1)
+
+
+def eiszapfen(name, seed):
+    """Kleine Eiskristalle, die aus dem Schnee ragen."""
+    rnd = random.Random(seed); haube(name, (0, 0, 0), 0.24, 0.08)
+    for i, (du, h) in enumerate(((-0.12, 0.2), (0.02, 0.32), (0.14, 0.17))):
+        p = R_SCR * du + TO_CAM * rnd.uniform(-0.03, 0.05); lathe(f"{name}_{i}", (p.x, p.y, 0.03), [(0.05, 0), (0.062, h * 0.55), (0, h)], "ton2", n=6, olw=OLW_S)
+
+
+def schneemann(name, s=1.0):
+    lathe(name + "_u", (0, 0, 0), [(0.2 * s, 0), (0.29 * s, 0.1 * s), (0.31 * s, 0.24 * s), (0.25 * s, 0.4 * s), (0.12 * s, 0.5 * s), (0, 0.52 * s)], "schnee", n=20, olw=OLW)
+    m = Vector((0, 0, 0.62 * s)); k = Vector((0, 0, 0.98 * s))
+    sphere(name + "_m", m, 0.215 * s, "schnee", seg=18, olw=OLW); sphere(name + "_k", k, 0.18 * s, "schnee", seg=18, olw=OLW)
+    for i, z in enumerate((0.52, 0.66)):
+        cam_prism(f"{name}_knopf{i}", Vector((0, 0, z * s)) + CAMD * 0.225 * s, circle(0, 0, 0.03 * s, 8), 0.012, "kohle", olw=0, shadow=False)
+    for sg in (-1, 1):
+        cam_prism(f"{name}_auge{sg}", k + R_SCR * 0.068 * sg * s + Vector((0, 0, 0.02 * s)) + CAMD * 0.187 * s, circle(0, 0, 0.03 * s, 8), 0.012, "kohle", olw=0, shadow=False)
+        a = m + R_SCR * 0.18 * sg * s + Vector((0, 0, 0.03 * s)); b = a + R_SCR * 0.27 * sg * s + Vector((0, 0, 0.16 * s))
+        rod(f"{name}_arm{sg}", a, b, 0.024 * s, "rinde", n=6, olw=OLW_S); rod(f"{name}_finger{sg}", a.lerp(b, 0.7), a.lerp(b, 0.7) + R_SCR * 0.12 * sg * s, 0.018 * s, "rinde", n=6, olw=OLW_S)
+    n0 = k + CAMD * 0.16 * s - Vector((0, 0, 0.045 * s)); rod(name + "_nase", n0, n0 + CAMD * 0.1 * s + R_SCR * 0.12 * s - Vector((0, 0, 0.03 * s)), 0.032 * s, "moehre", n=8, olw=OLW_S)
+    torus(name + "_schal", (0, 0, 0.82 * s), 0.15 * s, 0.05 * s, "roof", rot=(0, 0, 0), n=22, k=8, olw=OLW_S)
+    e = Vector((0, 0, 0.8 * s)) + CAMD * 0.2 * s - R_SCR * 0.08 * s; rod(name + "_schal2", e, e - Vector((0, 0, 0.2 * s)) - R_SCR * 0.03 * s, 0.045 * s, "roof", n=8, olw=OLW_S)
+    cyl(name + "_krempe", (0, 0, 1.125 * s), 0.15 * s, 0.03 * s, "kohle", n=20, olw=OLW_S); cyl(name + "_hut", (0, 0, 1.15 * s), 0.1 * s, 0.18 * s, "kohle", n=18, olw=OLW_S)
+    haube(name + "_hutschnee", (0, 0, 1.33 * s), 0.095 * s, 0.045 * s)
+
+
+def flach(name, c, rx, ry, m, seed=1, z=0.02, n=11, olw=OLW_S, zack=0.12):
+    """Unregelmaessige flache Platte am Boden (Pfuetze, Eisscholle); rx laengs der Bildwaagrechten."""
+    rnd = random.Random(seed); bm = bmesh.new(); c = Vector(c); u = []; o = []
+    for i in range(n):
+        a = 2 * math.pi * i / n; q = 1 + rnd.uniform(-zack, zack); p = c + R_SCR * rx * q * math.cos(a) + TO_CAM * ry * q * math.sin(a)
+        u.append(bm.verts.new(p)); o.append(bm.verts.new(p + Vector((0, 0, z))))
+    bm.faces.new(o)
+    for i in range(n):
+        j = (i + 1) % n; bm.faces.new((u[i], u[j], o[j], o[i]))
+    bmesh.ops.recalc_face_normals(bm, faces=bm.faces[:])
+    return mk(name, bm, m, smooth=False, olw=olw)
+
+
+def eispfuetze(name, seed):
+    flach(name, (0, 0, 0), 0.42, 0.34, "schnee", seed); flach(name + "e", (0, 0, 0.012), 0.34, 0.26, "eis", seed + 1, 0.014, olw=0)
+    for i, (u, v, l) in enumerate(((-0.1, 0.04, 0.13), (0.06, -0.05, 0.09))):
+        p = R_SCR * u + TO_CAM * v + Vector((0, 0, 0.034)); q = (R_SCR * 0.8 - TO_CAM * 0.6) * l
+        rod(f"{name}_g{i}", p - q, p + q, 0.017, "schnee", n=6, olw=0, shadow=False)
+
+
+def scholle(name, seed, s=1.0):
+    """Eisscholle im Meer: blaue Kante, Schnee obenauf."""
+    flach(name, (0, 0, 0), 0.62 * s, 0.5 * s, "eis", seed, 0.12 * s, n=8, olw=OLW, zack=0.2); flach(name + "s", (0, 0, 0.12 * s), 0.52 * s, 0.41 * s, "schnee", seed, 0.035 * s, n=8, olw=0, zack=0.2)
+
+
+def lose(name, seed, toene, n=6, r=(0.055, 0.075), weit=0.42):
+    """Einzelne Blaetter oder Bluetenblaetter auf der Wiese."""
+    rnd = random.Random(seed)
+    for i in range(n):
+        a = 2 * math.pi * i / n + rnd.uniform(-0.5, 0.5); q = weit * rnd.uniform(0.35, 1.0)
+        blatt(f"{name}{i}", R_SCR * q * math.cos(a) + TO_CAM * q * math.sin(a) + Vector((0, 0, 0.05)), rnd.uniform(*r), rnd.uniform(0, math.pi), toene[i % len(toene)])
+
+
 DEKO = {
     "baum_a": lambda: laub("b", 1.12, "laub", 1, 0), "baum_b": lambda: laub("b", 1.18, "gelb", 2, 1), "baum_c": lambda: laub("b", 0.95, "laub", 3, 2),
     "kirsche": lambda: laub("b", 1.08, "kirsch", 4, 1),
@@ -159,6 +334,35 @@ DEKO = {
     "stumpf": lambda: (stumpf("s", 1.05), grasbueschel("g", 0.7, 5, tuple((R_SCR * 0.3 + TO_CAM * 0.12)[:2]))),
     "stamm": lambda: (stamm("s", R_SCR * -0.55 + Vector((0, 0, 0.17)), R_SCR * 0.4 + TO_CAM * 0.2 + Vector((0, 0, 0.17)), 0.17, enden=(-1, 1)), fliegenpilz("p", tuple(R_SCR * 0.05 + TO_CAM * 0.33), 0.6)),
 }
+
+if JAHR == "fruehling":
+    DEKO.update({
+        "blaetter": lambda: lose("l", 1, ("kirsch", "kirsch_l", "ton2"), 6, (0.045, 0.06)),
+        "pilze": lambda: tulpen("t", 3, ("flower", "gelbbl", "kirsch")), "blumen_r": lambda: tulpen("t", 5, ("flower", "kirsch_l")), "blumen_g": lambda: tulpen("t", 7, ("gelbbl", "white")),
+        "busch_a": lambda: bush("b", (0, 0, 0), 2.1, 7, "kirsch"),
+        "stamm": lambda: (stamm("s", R_SCR * -0.55 + Vector((0, 0, 0.17)), R_SCR * 0.4 + TO_CAM * 0.2 + Vector((0, 0, 0.17)), 0.17, enden=(-1, 1)), grasbueschel("g", 0.7, 5, tuple((R_SCR * 0.05 + TO_CAM * 0.33)[:2]))),
+    })
+elif JAHR == "herbst":
+    DEKO.update({
+        "blumen_w": lambda: laubhaufen("l", 1, ("leaf_d", "leaf", "ton2", "leaf_l")), "blumen_r": lambda: laubhaufen("l", 2, ("kirsch_d", "kirsch", "leaf", "kirsch_l"), 0.9),
+        "blumen_b": lambda: blumen("b", "lila", 3), "blumen_g": lambda: laubhaufen("l", 4, ("ton2_d", "ton2", "ton2_l", "leaf"), 0.85),
+        "busch_b": lambda: bush("b", (0, 0, 0), 1.7, 9, "pilz"), "busch_c": lambda: bush("b", (0, 0, 0), 1.7, 11, "lila"),
+        "blaetter": lambda: lose("l", 1, ("leaf", "ton2", "kirsch")), "blaetter_b": lambda: lose("l", 6, ("ton2", "leaf_l", "leaf_d"), 5),
+        "kuerbisse": lambda: (kuerbis("k", R_SCR * -0.2, 1.25), kuerbis("l", R_SCR * 0.24 + TO_CAM * 0.14, 0.9), kuerbis("m", R_SCR * -0.02 + TO_CAM * 0.42, 0.65)),
+    })
+elif JAHR == "winter":
+    def _mit_haube(fn, *hauben):
+        return lambda: (fn(), *[haube(f"schneehaube{i}", *h) for i, h in enumerate(hauben)])
+    DEKO.update({
+        "baum_a": lambda: laub("b", 1.12, "gelb", 1, 0), "baum_b": lambda: kahl("b", 1.3, 2), "baum_c": lambda: laub("b", 0.95, "gelb", 3, 2), "kirsche": lambda: kahl("b", 1.15, 9, beeren=True),
+        "busch_b": lambda: bush("b", (0, 0, 0), 1.7, 9, "pilz"), "busch_c": lambda: bush("b", (0, 0, 0), 1.7, 11, "pilz"),
+        "blumen_w": lambda: schneehaufen("s", 1), "blumen_r": lambda: eiszapfen("e", 2), "blumen_b": lambda: eispfuetze("e", 5), "blumen_g": lambda: schneehaufen("s", 4),
+        "pilze": lambda: bush("b", (0, 0, 0), 1.0, 5, "pilz"),
+        "stumpf": lambda: (stumpf("s", 1.05), haube("h", (0, 0, 0.31), 0.24, 0.13)),
+        "stamm": lambda: (stamm("s", R_SCR * -0.55 + Vector((0, 0, 0.17)), R_SCR * 0.4 + TO_CAM * 0.2 + Vector((0, 0, 0.17)), 0.17, enden=(-1, 1)),
+                          [haube(f"h{i}", tuple(R_SCR * u + TO_CAM * (0.1 + 0.21 * u) + Vector((0, 0, 0.3))), 0.19, 0.1) for i, u in enumerate((-0.36, -0.06, 0.24))]),
+        "schneemann": lambda: schneemann("m", 1.15), "scholle_a": lambda: scholle("s", 3), "scholle_b": lambda: scholle("s", 8, 0.7),
+    })
 
 
 def szene(ortho, res, tz, hoehe=3.0, res_y=None):
@@ -284,6 +488,8 @@ def steg():
         rod(f"wange{sg}", o + Vector((0.0, 0.45 * sg, -0.05)), o + Vector((0.8, 0.45 * sg, zs - 0.03)), 0.045, "wood_d", olw=OLW_S)
     for i in range(11):
         box(f"diele{i}", o + Vector((0.98 + 0.25 * i, 0, zs)), (0.215, 1.02, 0.075), "wood", olw=OLW_S, rz=(-1) ** i * 0.6)
+        if JAHR == "winter" and i % 4 != 2:
+            box(f"dschnee{i}", o + Vector((0.98 + 0.25 * i, 0.06 * (-1) ** i, zs + 0.055)), (0.2, 0.8, 0.05), "schnee", olw=OLW_S * 0.7, shadow=False)
     for i in range(4):
         for sg in (-1, 1):
             p = o + Vector((0.95 + 0.83 * i, 0.5 * sg, 0)); rod(f"pfahl{i}{sg}", p + Vector((0, 0, -HK - 0.3)), p + Vector((0, 0, zs + (0.34 if i in (0, 3) else 0.12))), 0.07, "wood_d", n=10, olw=OLW_S)
@@ -301,6 +507,8 @@ def steg():
             j = (k + 1) % 20; bm.faces.new((A[k], A[j], B[j], B[k]))
     bm.faces.new(ringe[-1]); bm.faces.new(ringe[0][::-1])
     mk("boot", bm, "wood", smooth=True, sharp=40, olw=OLW)
+    if JAHR == "winter":
+        haube("bootschnee", c + Vector((0.0, 0, 0.1)), 0.2, 0.12)
     for i, dx in enumerate((-0.3, 0.28)):
         box(f"bank{i}", c + Vector((dx, 0, 0.24)), (0.14, 0.56, 0.05), "wood_d", olw=OLW_S)
     rod("ruder", c + Vector((-0.6, 0.1, 0.36)), c + Vector((0.62, -0.08, 0.37)), 0.024, "schnitt", olw=OLW_S); box("blatt", c + Vector((0.72, -0.1, 0.38)), (0.24, 0.12, 0.03), "schnitt", olw=OLW_S)

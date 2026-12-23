@@ -2,13 +2,14 @@ import React, { useEffect, useMemo, useRef } from 'react';
 import { View } from 'react-native';
 import { Canvas, Group, PaintStyle, Picture, Skia, StrokeCap, createPicture, type SkPicture } from '@shopify/react-native-skia';
 import { useDerivedValue, useSharedValue, type SharedValue } from 'react-native-reanimated';
-import type { BattleBuilding, BattleSide, BattleStateUpdate, EffectsConfig, DeployZoneBuilding } from '@village-wars/shared';
-import { gridToScreen, screenToGrid, footprintCenter, isDeployBlocked, deployBlockedTiles } from '@village-wars/shared';
+import type { BattleBuilding, BattleSide, BattleStateUpdate, EffectsConfig, DeployZoneBuilding, MapSeason } from '@village-wars/shared';
+import { gridToScreen, screenToGrid, footprintCenter, isDeployBlocked, deployBlockedTiles, mapSeasonAt } from '@village-wars/shared';
 import { useBattleScene } from '../../rendering/battleScene';
 import { useUnitSheets } from '../../rendering/unitSheets';
 import { FALL_MS } from '../../rendering/battleUnits';
 import { useWorldCamera } from '../../rendering/useWorldCamera';
 import { Terrain } from '../../rendering/terrain';
+import { SeasonDrift } from '../../rendering/seasonDrift';
 import { VillageAnimContext, useGlobalAnim, type VillageAnim } from '../../rendering/villageAnim';
 import { GROUND_VIEW } from '../../rendering/groundLayout';
 import { playCue } from '../../rendering/effects';
@@ -93,8 +94,9 @@ function zonePicture(fill: string, edge: string): SkPicture {
  * Neuaufbau mitten im Kampf zeigt für ein Bild einen alten Stand (Einsturz springt zurück).
  */
 const BattleView = React.memo(function BattleView({
-  width, height, zone, camera, scene, sparks, texts, anim,
+  width, height, season, zone, camera, scene, sparks, texts, anim,
 }: {
+  season: MapSeason;
   anim: VillageAnim | null;
   width: number; height: number;
   camera: SharedValue<({ translateX: number } | { translateY: number } | { scale: number })[]>;
@@ -106,12 +108,13 @@ const BattleView = React.memo(function BattleView({
       <Group transform={camera}>
         {/* Mit der Kampf-Uhr bewegt sich auch das Meer. */}
         <VillageAnimContext.Provider value={anim}>
-          <Terrain variant="battle" />
+          <Terrain variant="battle" season={season} />
         </VillageAnimContext.Provider>
         <Picture picture={zone} />
         <Picture picture={scene} />
         <Picture picture={sparks} />
       </Group>
+      {anim && <SeasonDrift season={season} width={width} height={height} clock={anim.clock} />}
       {/* Aufsteigende Schadenszahlen in Bildschirm-Koordinaten. */}
       <Picture picture={texts} />
     </Canvas>
@@ -135,6 +138,9 @@ export function BattleCanvas({
   army,
   onTapTile,
 }: Props): React.ReactElement {
+  // Jahreszeit der Karte: einmal je Kampf, wechselt nie mittendrin.
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  const season = useMemo(() => mapSeasonAt(effects.map_season, new Date()), []);
   const base = useMemo(() => {
     const wc = gridToScreen(gridWidth / 2, gridHeight / 2);
     return { x: width / 2 - wc.x, y: height / 2 - wc.y };
@@ -330,6 +336,7 @@ export function BattleCanvas({
       style={{ width, height }}
     >
       <BattleView
+        season={season}
         width={width}
         height={height}
         zone={zone}

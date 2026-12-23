@@ -6,6 +6,8 @@
  * können. Sie enthalten selbst KEINE Zahlenwerte.
  */
 
+import type { MapSeasonConfig } from '../game/mapSeason';
+
 export type FactionId =
   | 'humans'
   | 'fishfolk'
@@ -756,6 +758,9 @@ export interface EffectsConfig {
   fps_target: number;
   /** Standardwert der „Effekte reduzieren"-Einstellung. */
   reduce_effects_default: boolean;
+  /** Erster Tag jeder Jahreszeit ("MM-TT"): Aussehen der Karte in Dorf und Kampf (mapSeasonAt). */
+  map_season: MapSeasonConfig;
+  map_season_note?: string;
   /** Dauer der Bildschirmübergänge (ms). */
   screen_transition_ms: number;
   screenshake: ScreenshakeConfig;

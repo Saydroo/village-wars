@@ -1,5 +1,6 @@
 // PC-Vorschau des Bodens mit derselben Zeichenbibliothek wie in der App (CanvasKit) und dem echten Shader-Quelltext.
-//   node boden_vorschau.mjs <aus.png> [dorf|kampf] [x y zoom breite hoehe] [zeit] [stufe] [tint]
+//   node boden_vorschau.mjs <aus.png> [dorf|kampf] [x y zoom breite hoehe] [zeit] [stufe] [jahreszeiten] [tint]
+// jahreszeiten: spring,summer,autumn,winter (mit Komma, dann muss %s im Dateinamen stehen).
 // x, y = Weltpunkt der Bildmitte. stufe > 0 stellt ein Musterdorf dieser Stufe auf (0 = leer).
 import { readFileSync, writeFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
@@ -11,7 +12,7 @@ const require = createRequire(join(root, 'package.json'));
 const R = join(root, 'apps/mobile/src/rendering');
 const { groundSource, groundColors, GROUND_PALETTES } = await import(pathToFileURL(join(R, 'groundShader.ts')));
 const G = await import(pathToFileURL(join(R, 'groundLayout.ts')));
-const [out, art = 'dorf', X = '0', Y = '704', Z = '0.55', W = '2000', H = '1100', t = '3', stufe = '5', tint] = process.argv.slice(2);
+const [out, art = 'dorf', X = '0', Y = '704', Z = '0.55', W = '2000', H = '1100', t = '3', stufe = '5', zeiten = 'summer', tint] = process.argv.slice(2);
 const CK = await require('canvaskit-wasm/bin/canvaskit.js')({ locateFile: (f) => join(root, 'node_modules/canvaskit-wasm/bin', f) });
 const HUM = join(root, 'apps/mobile/src/assets/factions/humans');
 const { readdirSync } = await import('node:fs');
@@ -19,19 +20,22 @@ const MEADOW = join(root, 'apps/mobile/src/assets/terrain/meadow');
 const bild = (p) => CK.MakeImageFromEncoded(readFileSync(p));
 const neuestes = (n) => bild(join(MEADOW, readdirSync(MEADOW).filter((f) => f.startsWith(n)).sort().at(-1)));
 const [w, h, z] = [W, H, Z].map(Number);
+for (const jahr of zeiten.split(',')) {
+const ziel = out.replace('%s', jahr);
 const sf = CK.MakeSurface(w, h); const c = sf.getCanvas(); const p = new CK.Paint(); p.setAntiAlias(true);
 c.translate(w / 2, h / 2); c.scale(z, z); c.translate(-Number(X), -Number(Y));
 const src = groundSource(G.GROUND_MAP, G.GROUND_TILE);
 const fx = CK.RuntimeEffect.Make(src, (e) => { console.error('SHADER-FEHLER', e); process.exit(1); });
-const pal = groundColors(GROUND_PALETTES[art === 'kampf' ? 'battle' : 'grass'], tint);
+const pal = groundColors(GROUND_PALETTES[jahr][art === 'kampf' ? 'battle' : 'grass'], tint);
 const uni = []; for (let i = 0; i < fx.getUniformCount(); i++) { const n = fx.getUniformName(i); uni.push(...(n === 'u_t' ? [Number(t)] : pal[n])); }
 const lin = [CK.FilterMode.Linear, CK.MipmapMode.None];
 p.setShader(fx.makeShaderWithChildren(uni, [neuestes('karte').makeShaderOptions(CK.TileMode.Clamp, CK.TileMode.Clamp, ...lin), neuestes('karte').makeShaderOptions(CK.TileMode.Repeat, CK.TileMode.Repeat, ...lin),
   neuestes('gras').makeCopyWithDefaultMipmaps().makeShaderOptions(CK.TileMode.Repeat, CK.TileMode.Repeat, CK.FilterMode.Linear, CK.MipmapMode.Linear)]));
 c.drawPaint(p); p.setShader(null);
-const atlas = neuestes('atlas').makeCopyWithDefaultMipmaps(); const src4 = []; const xf = [];
-for (let i = 0; i < G.GROUND_ITEMS.length; i += 4) {
-  const [k, x, y, s] = G.GROUND_ITEMS.slice(i, i + 4); const [sx, sy, sw, sh] = G.GROUND_SPRITES[k];
+const atlas = neuestes(`atlas_${jahr}`).makeCopyWithDefaultMipmaps(); const src4 = []; const xf = [];
+const { items, sprites } = G.GROUND_LAYOUTS[jahr];
+for (let i = 0; i < items.length; i += 4) {
+  const [k, x, y, s] = items.slice(i, i + 4); const [sx, sy, sw, sh] = sprites[k];
   src4.push(sx, sy, sx + sw, sy + sh); xf.push(s, 0, x, y);
 }
 c.drawAtlas(atlas, src4, xf, p, null, null, { filter: CK.FilterMode.Linear, mipmap: CK.MipmapMode.Linear });
@@ -48,4 +52,6 @@ if (Number(stufe) > 0) {
     ls.filter((l) => l.z === 'back').forEach(lage); mal(b, [L, T, L + dw, T + dh]); ls.filter((l) => l.z !== 'back').forEach(lage);
   }
 }
-sf.flush(); writeFileSync(out, sf.makeImageSnapshot().encodeToBytes()); console.log('ok', out);
+sf.flush(); writeFileSync(ziel, sf.makeImageSnapshot().encodeToBytes()); console.log('ok', ziel);
+sf.delete();
+}

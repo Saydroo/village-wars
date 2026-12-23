@@ -15,18 +15,49 @@ export interface GroundPalette {
   sea: string; seaLight: string; shallow: string; wave: string;
 }
 
+/** Je Jahreszeit: `grass` = eigenes Dorf, `battle` = gegnerisches Dorf im Abendlicht, damit man den Kampf sofort erkennt. */
 export const GROUND_PALETTES = {
-  /** Eigenes Dorf: frische Sommerwiese. */
-  grass: {
-    base: '#82C250', light: '#97D05C', dark: '#6DB046', bladeDark: '#5A9C3C', bladeLight: '#B4E070', edge: '#64A843', line: '#2F6330',
-    sea: '#36A9CE', seaLight: '#46B8D8', shallow: '#74D6DF', wave: '#F2FDFF',
+  spring: {
+    grass: {
+      base: '#8CD058', light: '#A6DF68', dark: '#78C04E', bladeDark: '#62AA44', bladeLight: '#CBF28A', edge: '#72B84A', line: '#356B2E',
+      sea: '#3DB2D4', seaLight: '#52C2DF', shallow: '#8AE2E4', wave: '#F6FEFF',
+    },
+    battle: {
+      base: '#B8CE62', light: '#CFDD74', dark: '#A1BB53', bladeDark: '#88A447', bladeLight: '#E8EC94', edge: '#96B04E', line: '#4A5C2A',
+      sea: '#4597BE', seaLight: '#58A8CB', shallow: '#93CDD4', wave: '#FFF4EA',
+    },
   },
-  /** Gegnerisches Dorf: Abendlicht, damit man den Kampf sofort erkennt. */
-  battle: {
-    base: '#AEC156', light: '#C5D065', dark: '#97AE49', bladeDark: '#7F973E', bladeLight: '#DDE080', edge: '#8CA345', line: '#465426',
-    sea: '#3F8FB8', seaLight: '#519FC4', shallow: '#86C6CF', wave: '#FFF6E4',
+  summer: {
+    grass: {
+      base: '#82C250', light: '#97D05C', dark: '#6DB046', bladeDark: '#5A9C3C', bladeLight: '#B4E070', edge: '#64A843', line: '#2F6330',
+      sea: '#36A9CE', seaLight: '#46B8D8', shallow: '#74D6DF', wave: '#F2FDFF',
+    },
+    battle: {
+      base: '#AEC156', light: '#C5D065', dark: '#97AE49', bladeDark: '#7F973E', bladeLight: '#DDE080', edge: '#8CA345', line: '#465426',
+      sea: '#3F8FB8', seaLight: '#519FC4', shallow: '#86C6CF', wave: '#FFF6E4',
+    },
   },
-} satisfies Record<string, GroundPalette>;
+  autumn: {
+    grass: {
+      base: '#B5B04A', light: '#DBBB54', dark: '#9B9F41', bladeDark: '#7F8436', bladeLight: '#F0DB84', edge: '#A3913C', line: '#5A4A22',
+      sea: '#3A9ABD', seaLight: '#4BA9C9', shallow: '#82CBD0', wave: '#FBFAF0',
+    },
+    battle: {
+      base: '#A39E5C', light: '#C4AE6A', dark: '#8A8850', bladeDark: '#706E40', bladeLight: '#DECB92', edge: '#8F8148', line: '#4A4028',
+      sea: '#43809F', seaLight: '#5491AE', shallow: '#8DB6BA', wave: '#FFF0DC',
+    },
+  },
+  winter: {
+    grass: {
+      base: '#DEEAF9', light: '#F0F7FF', dark: '#C9DAF1', bladeDark: '#AFC5E3', bladeLight: '#FFFFFF', edge: '#D2E1F5', line: '#5877A8',
+      sea: '#3E95C2', seaLight: '#52A6CE', shallow: '#A6DDED', wave: '#FFFFFF',
+    },
+    battle: {
+      base: '#DDD5EC', light: '#EDE6F6', dark: '#C8BEDF', bladeDark: '#ADA1CC', bladeLight: '#FFF8FF', edge: '#CFC5E3', line: '#5E5590',
+      sea: '#4A7FB0', seaLight: '#5C8FBE', shallow: '#A3BFDD', wave: '#FFF3F6',
+    },
+  },
+} satisfies Record<string, Record<'grass' | 'battle', GroundPalette>>;
 
 const PALETTE_KEYS = ['base', 'light', 'dark', 'bladeDark', 'bladeLight', 'edge', 'line', 'sea', 'seaLight', 'shallow', 'wave'] as const;
 

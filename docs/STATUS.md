@@ -7,7 +7,7 @@
 
 **Stand 2026-12-23:** Alle 6 Briefing-Phasen und das Programm „CoC-Level" (P1–P9) fertig.
 Grafik im Anime-Look: alle 15 Menschen-Gebäude mit je 10 Stufen, Baustelle, Ruinen, Boden (Insel), Milizionär, Bogenschütze und Ritter fertig; als Nächstes weitere Menschen-Einheiten.
-Tests: Shared 274, Server 191 (`npm test`, `npm run test:server`, `npm run test:types`). DB-Migration 021.
+Tests: Shared 277, Server 191 (`npm test`, `npm run test:server`, `npm run test:types`). DB-Migration 021.
 
 ---
 
@@ -104,6 +104,10 @@ Gradle 9.4.1, NDK 27.1, compileSdk 37. Voller Neubau ~6 min. Das Config-Plugin
 - **Boden (v01):** Insel mit Wald, Klippe, Steg und Meer, im Dorf und im Kampf. `boden_anime.py` rendert Deko, Küste und
   Karte, `boden_export.py` packt den Atlas und schreibt `groundLayout.ts`; Wiese und Meer zeichnet `groundShader.ts`
   (Farben je Palette dort). Vorschau am PC: `boden_vorschau.mjs`. Dorf-Themes färben Wiese und Deko um.
+- **Jahreszeiten (v01):** Dorf und Kampf wechseln nach Datum (`effects.map_season` in der Config, `mapSeasonAt` in shared).
+  Gleiche Insel, je Jahreszeit eigener Atlas, eigene Palette, Extras (Schneemann, Kürbisse …) und Wetter (`seasonDrift.tsx`).
+  Ansehen: `Werkzeuge/messung/jahreszeit_zeigen.sh <spring|summer|autumn> [kampf]`. Offen: Pflanzen und Dächer der Gebäude
+  bleiben das ganze Jahr sommerlich; Auslastung mit Wetter noch nicht gemessen.
 - **Mauer 1–10 (v01, `mauer_anime.py`):** acht Bildteile je Stufe (gerade, Laterne, Turm; je Richtung), Auswahl über
   `wallPiece()` in shared. Export je Teil mit `--typ=wall_…`, Übersichtsbogen mit `mauer_bogen.py`.
   - Export: `town_hall_export.py <ordner> <tag> --typ=<typ>` schreibt App-Bilder, Manifest `building_levels` und die

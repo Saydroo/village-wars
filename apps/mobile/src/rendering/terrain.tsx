@@ -6,7 +6,8 @@ import { VillageAnimContext } from './villageAnim';
 import { preloadImages, useImages } from './imageCache';
 import { compile } from './shaders';
 import { GROUND_PALETTES, groundColors, groundSource } from './groundShader';
-import { GROUND_ITEMS, GROUND_MAP, GROUND_SPRITES, GROUND_TILE } from './groundLayout';
+import { GROUND_LAYOUTS, GROUND_MAP, GROUND_TILE, type GroundLayout } from './groundLayout';
+import type { MapSeason } from '@village-wars/shared';
 
 /**
  * BODEN von Dorf und Kampf: eine Insel im Meer, im selben Anime-Look wie die Gebäude.
@@ -15,22 +16,30 @@ import { GROUND_ITEMS, GROUND_MAP, GROUND_SPRITES, GROUND_TILE } from './groundL
  *  1. Wiese und Meer: EIN Shader über die ganze Fläche (groundShader.ts), Form und
  *     Flecken aus der Landkarte.
  *  2. Klippe, Steg, Wald, Felsen, Blumen: Blender-Bilder aus EINEM Sammelbild in
- *     einem Rutsch (groundLayout.ts, ~780 Teile).
+ *     einem Rutsch (groundLayout.ts, ~800 Teile).
+ * Je Jahreszeit ein eigenes Sammelbild und eigene Farben auf derselben Insel; geladen
+ * wird nur das Sammelbild der laufenden Jahreszeit.
  * Neu erzeugen: design/blender/_scripts/boden_anime.py → boden_export.py.
  */
 interface Props {
   variant: 'grass' | 'battle';
+  season: MapSeason;
   /** Boden-Tönung eines aktiven Dorf-Theme-Skins (z. B. Frostlande). Rein kosmetisch. */
   tint?: string;
 }
 
-const SOURCES: readonly number[] = [
-  require('../assets/terrain/meadow/karte_v01.png'),
-  require('../assets/terrain/meadow/gras_v01.png'),
-  require('../assets/terrain/meadow/atlas_v01.png'),
-];
-// Schon beim App-Start laden: der Boden steht dann, bevor das Dorf erscheint.
-void preloadImages(SOURCES);
+const BASE: readonly number[] = [require('../assets/terrain/meadow/karte_v01.png'), require('../assets/terrain/meadow/gras_v01.png')];
+/** Fest je Jahreszeit (stabile Listen, damit useImages nicht neu lädt): Landkarte, Graskachel, Sammelbild. */
+const SOURCES: Record<MapSeason, readonly number[]> = {
+  spring: [...BASE, require('../assets/terrain/meadow/atlas_spring_v01.png')],
+  summer: [...BASE, require('../assets/terrain/meadow/atlas_summer_v01.png')],
+  autumn: [...BASE, require('../assets/terrain/meadow/atlas_autumn_v01.png')],
+  winter: [...BASE, require('../assets/terrain/meadow/atlas_winter_v01.png')],
+};
+/** Sobald die Jahreszeit feststeht (Spielwerte geladen): der Boden steht dann, bevor das Dorf erscheint. */
+export function preloadGround(season: MapSeason): void {
+  void preloadImages(SOURCES[season]);
+}
 
 const effect = compile(groundSource(GROUND_MAP, GROUND_TILE));
 const LINEAR = { filter: FilterMode.Linear, mipmap: MipmapMode.None };
@@ -38,13 +47,13 @@ const LINEAR = { filter: FilterMode.Linear, mipmap: MipmapMode.None };
 const MIPPED = { filter: FilterMode.Linear, mipmap: MipmapMode.Linear };
 
 /** Alle Einzelbilder des Bodens als eine Aufnahme; ein Theme-Skin färbt sie zur Hälfte um. */
-function recordDecor(atlas: SkImage, tint?: string): SkPicture {
+function recordDecor(atlas: SkImage, { sprites, items }: GroundLayout, tint?: string): SkPicture {
   const srcs: SkRect[] = [];
   const dsts: SkRSXform[] = [];
-  for (let i = 0; i < GROUND_ITEMS.length; i += 4) {
-    const [x, y, w, h] = GROUND_SPRITES[GROUND_ITEMS[i]!]!;
+  for (let i = 0; i < items.length; i += 4) {
+    const [x, y, w, h] = sprites[items[i]!]!;
     srcs.push(Skia.XYWHRect(x, y, w, h));
-    dsts.push(Skia.RSXform(GROUND_ITEMS[i + 3]!, 0, GROUND_ITEMS[i + 1]!, GROUND_ITEMS[i + 2]!));
+    dsts.push(Skia.RSXform(items[i + 3]!, 0, items[i + 1]!, items[i + 2]!));
   }
   const paint = Skia.Paint();
   if (tint) {
@@ -60,11 +69,11 @@ function recordDecor(atlas: SkImage, tint?: string): SkPicture {
   return createPicture((canvas) => canvas.drawAtlas(atlas, srcs, dsts, paint, undefined, undefined, MIPPED));
 }
 
-export function Terrain({ variant, tint }: Props): React.ReactElement {
-  const [map, grass, atlas] = useImages(SOURCES);
-  const pal = GROUND_PALETTES[variant];
+export function Terrain({ variant, season, tint }: Props): React.ReactElement {
+  const [map, grass, atlas] = useImages(SOURCES[season]);
+  const pal = GROUND_PALETTES[season][variant];
   const colors = useMemo(() => groundColors(pal, tint), [pal, tint]);
-  const decor = useMemo(() => (atlas ? recordDecor(atlas, tint) : null), [atlas, tint]);
+  const decor = useMemo(() => (atlas ? recordDecor(atlas, GROUND_LAYOUTS[season], tint) : null), [atlas, season, tint]);
   // Im Dorf läuft die UI-Uhr; im Kampf und bei „Effekte reduzieren" steht das Meer still.
   const clock = useContext(VillageAnimContext)?.clock;
   const moving = useDerivedValue(() => ({ ...colors, u_t: clock ? clock.value / 1000 : 0 }));

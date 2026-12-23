@@ -36,10 +36,12 @@ import type {
   ShopSkin,
   Village,
 } from '@village-wars/shared';
+import { mapSeasonAt } from '@village-wars/shared';
 import { loadGameConfig } from '../config/game-config';
 import * as apiClient from '../api/client';
 import { setTokens, clearTokens, setOnAuthFailure } from '../api/client';
 import { setSoundEnabled as applySoundEnabled } from '../rendering/effects';
+import { preloadGround } from '../rendering/terrain';
 import { deriveActiveSkins, EMPTY_ACTIVE_SKINS, type ActiveSkins } from '../rendering/skins';
 import {
   bindBattleHandlers,
@@ -422,6 +424,7 @@ export const useAppStore = create<AppState>((set, get) => ({
     set({ configLoading: true, configError: null });
     try {
       const config = await loadGameConfig();
+      preloadGround(mapSeasonAt(config.effects.map_season, new Date()));
       set({ config, configLoading: false, reduceEffects: config.effects?.reduce_effects_default ?? false });
     } catch (e) {
       set({ configLoading: false, configError: errMsg(e) });

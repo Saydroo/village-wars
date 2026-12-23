@@ -19,3 +19,4 @@ export * from './heroes';
 export * from './seasonPass';
 export * from './onboarding';
 export * from './events';
+export * from './mapSeason';
