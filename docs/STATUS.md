@@ -5,9 +5,9 @@
 > Die lange Fassung mit dem kompletten Verlauf bis 2026-12-20 (1510 Zeilen) liegt in Git:
 > `git show a92f466:docs/STATUS.md`.
 
-**Stand 2026-12-22:** Alle 6 Briefing-Phasen und das Programm „CoC-Level" (P1–P9) fertig.
-Grafik im Anime-Look: Milizionär, Bogenschütze, Rathaus, Goldtresor, Wachturm, Kanone, Mauer, Kaserne, Labor und Heldenhalle fertig; als Nächstes die übrigen 6 Gebäude.
-Tests: Shared 263, Server 189 (`npm test`, `npm run test:server`, `npm run test:types`). DB-Migration 021.
+**Stand 2026-12-23:** Alle 6 Briefing-Phasen und das Programm „CoC-Level" (P1–P9) fertig.
+Grafik im Anime-Look: alle 15 Menschen-Gebäude mit je 10 Stufen, Milizionär und Bogenschütze fertig; als Nächstes weitere Menschen-Einheiten.
+Tests: Shared 265, Server 191 (`npm test`, `npm run test:server`, `npm run test:types`). DB-Migration 021.
 
 ---
 
@@ -77,7 +77,7 @@ Gradle 9.4.1, NDK 27.1, compileSdk 37. Voller Neubau ~6 min. Das Config-Plugin
 
 ## 5. Grafik (Stand)
 
-- **Gebäude:** alle 14 Menschen-Typen im Anime-Look mit eigenem Bild je Stufe; Spezialgebäude noch Vektor-Optik. Footprints in
+- **Gebäude:** alle 15 Menschen-Typen (mit Handelsposten) im Anime-Look mit eigenem Bild je Stufe; Spezialgebäude der anderen Fraktionen und Baustellen (Stufe 0) noch Vektor-Optik. Footprints in
   `packages/shared/src/game/footprints.ts`, Bild und Anker in `apps/mobile/src/assets/factions/humans/manifest.json`.
   Grid 44×44, Zoom im Kampf 0,5–1,5×, im Dorf bis 2× und heraus bis zur Gesamtübersicht (Knöpfe + / − / Übersicht);
   gemeinsamer Weltmaßstab in `packages/shared/src/game/worldScale.ts`.
@@ -85,7 +85,7 @@ Gradle 9.4.1, NDK 27.1, compileSdk 37. Voller Neubau ~6 min. Das Config-Plugin
   Wachturm 1–10 (v01, `gebaeude_anime.py`, nutzt das Rathaus-Skript als Baukasten), Kanone 1–10 (v01, `kanone_anime.py`),
   Kaserne, Labor und Heldenhalle 1–10 (v01, `kaserne_anime.py`, `labor_anime.py`, `heldenhalle_anime.py`; gemeinsame
   Bauteile wie Waffen, Statue und Glaskolben in `militaer_teile.py`), Clanburg (`clanburg_anime.py`), Goldmine und
-  Steinbruch (`bergbau_anime.py`), Holzfällerlager und Holzlager (`holz_anime.py`), Steinlager (`steinlager_anime.py`;
+  Steinbruch (`bergbau_anime.py`), Holzfällerlager und Holzlager (`holz_anime.py`), Steinlager (`steinlager_anime.py`), Handelsposten (`handelsposten_anime.py`;
   alle v01, gemeinsame Bauteile wie Fels, Stämme, Kräne und Loren in `wirtschaft_teile.py`).
 - **Mauer 1–10 (v01, `mauer_anime.py`):** acht Bildteile je Stufe (gerade, Laterne, Turm; je Richtung), Auswahl über
   `wallPiece()` in shared. Export je Teil mit `--typ=wall_…`, Übersichtsbogen mit `mauer_bogen.py`.
@@ -118,7 +118,7 @@ Gradle 9.4.1, NDK 27.1, compileSdk 37. Voller Neubau ~6 min. Das Config-Plugin
 ## 6. Offene Punkte
 
 - **Grafik:** Ziel (Ufuk, 2026-12-22): Grafik und Technik insgesamt mehrere Stufen aufwerten.
-  Konkret: Handelsposten (Spezialgebäude der Menschen) mit 10 Stufen, weitere Menschen-Einheiten,
+  Konkret: weitere Menschen-Einheiten,
   Paletten der anderen Fraktionen festlegen.
 - **Stufen:** Jede Struktur hat so viele Stufen wie das Rathaus (10, Entscheidung 2026-12-22; `getBuildingMaxLevel`),
   jede mit eigener Grafik. Kein Gebäude geht über die Rathausstufe hinaus (`needsHigherTownHall`, Server und App). Forschung geht

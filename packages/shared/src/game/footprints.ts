@@ -44,6 +44,7 @@ export const BUILDING_FOOTPRINTS: Record<string, readonly [number, number]> = {
   wall: [1, 1],
   research_lab: [2, 2],
   hero_hall: [3, 3],
+  trade_post: [3, 3], // Handelsposten (Spezialgebäude der Menschen)
 };
 
 /** [breit, tief] in Kacheln; Default [1,1] wenn der Typ unbekannt ist. */

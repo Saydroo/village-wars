@@ -1352,7 +1352,7 @@ def banner_wall(face, plane, u, z_top, w=0.34, h=0.7, m="flag", trim="gold", nam
 def garden(P, spots):
     """Buesche an freien Stellen des Platzes: (x, y, Groesse, Bluetenfarbe oder None)."""
     for i, (x, y, s_, fl) in enumerate(spots):
-        cyl(f"busch{i}_schatten", (x + 0.03, y - 0.03, P + 0.026), 0.2 * s_ * 1.2, 0.006, "schatten", n=16, olw=None, shadow=False)
+        cyl(f"busch{i}_schatten", (x + 0.03, y - 0.03, P + 0.026), 0.2 * s_ * 1.2, 0.006, "schatten", n=16, olw=0, shadow=False)
         with fx_layer(f"busch{i}", "front_cut", cloth="bush", amp=1.3):
             bush(f"busch{i}", (x, y, P), s_ * 1.3, seed=100 + i, flowers=fl)
 

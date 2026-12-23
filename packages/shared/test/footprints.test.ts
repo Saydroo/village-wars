@@ -15,6 +15,7 @@ test('footprintTiles: bekannte Gebäude aus der geteilten Quelle', () => {
   assert.deepEqual(footprintTiles('wall'), [1, 1]);
   // gold_mine bewusst 3×3 (aktueller Laufzeitstand, keine 4×4-Vorwegnahme).
   assert.deepEqual(footprintTiles('gold_mine'), [3, 3]);
+  assert.deepEqual(footprintTiles('trade_post'), [3, 3]);
 });
 
 test('footprintTiles: unbekannter Typ → Default [1,1]', () => {
