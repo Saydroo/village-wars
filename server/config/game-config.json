@@ -341,6 +341,17 @@
     }
   },
 
+  "unit_matchups": {
+    "description": "Vor- und Nachteile der Einheiten (Roadmap P11, freigegeben 2026-12-23). damage_vs_percent = mehr/weniger Schaden gegen eine Gebäude-Kategorie (siehe unit_target_priorities) oder gegen Einheiten ('unit', gilt auch im Dungeon). damage_from_percent = mehr/weniger erlittener Schaden je Verteidigungsgebäude. Ohne Eintrag bleibt der Schaden unverändert.",
+    "units": {
+      "militia":  { "damage_vs_percent": { "resource": 50 },               "damage_from_percent": { "cannon": 25 } },
+      "archer":   { "damage_vs_percent": { "wall": -50, "defense": -50 },  "damage_from_percent": { "cannon": 50 } },
+      "spearman": { "damage_vs_percent": { "unit": 50, "defense": -25 } },
+      "knight":   { "damage_vs_percent": { "resource": -25 },              "damage_from_percent": { "watchtower": -50 } },
+      "catapult": { "damage_vs_percent": { "wall": 100, "defense": 50 },   "damage_from_percent": { "watchtower": 50 } }
+    }
+  },
+
   "heroes": {
     "description": "Helden-System (Roadmap P6). Ein Held je Fraktion, persistent (überlebt Kämpfe), regeneriert sich nach Einsatz. Benötigt Heldenhalle (TH5). Max. Level 10; HP/DPS steigen je Level. Regenerationszeit nach Einsatz = regen_minutes_per_level × Helden-Level.",
     "max_level": 10,
@@ -613,13 +624,15 @@
     "one_run_per_week": true,
     "npc_faction": "humans",
     "max_wave_seconds": 120,
+    "splash_share_percent": 10,
+    "splash_share_note": "Flächenschaden auf umstehende Einheiten in Prozent des Treffers, nur im Dungeon (im Dorfkampf 50). Mehr löscht dichte Gruppen mit einem Katapult aus (freigegeben 2026-12-23).",
     "npc_faction_note": "NPC-Gegner nutzen die Basis-Kampfwerte der genannten Fraktion (Menschen = Baseline) aus units_common, skaliert über Wellen-/Difficulty-Multiplikatoren.",
     "default_difficulty": "normal",
     "difficulties": [
       { "id": "easy", "display_name": "Leicht", "enemy_strength_multiplier": 0.75, "wave_budget_multiplier": 0.7, "reward_multiplier": 0.6 },
       { "id": "normal", "display_name": "Normal", "enemy_strength_multiplier": 1.0, "wave_budget_multiplier": 1.0, "reward_multiplier": 1.0 },
-      { "id": "hard", "display_name": "Schwer", "enemy_strength_multiplier": 1.35, "wave_budget_multiplier": 1.3, "reward_multiplier": 1.6 },
-      { "id": "nightmare", "display_name": "Albtraum", "enemy_strength_multiplier": 1.8, "wave_budget_multiplier": 1.7, "reward_multiplier": 2.4 }
+      { "id": "hard", "display_name": "Schwer", "enemy_strength_multiplier": 1.2, "wave_budget_multiplier": 1.2, "reward_multiplier": 1.6 },
+      { "id": "nightmare", "display_name": "Albtraum", "enemy_strength_multiplier": 1.35, "wave_budget_multiplier": 1.35, "reward_multiplier": 2.4 }
     ],
     "difficulties_note": "Bei Start wählbar. enemy_strength_multiplier skaliert HP+Schaden der Gegner (und des Bosses), wave_budget_multiplier die Gegner-Menge je Welle, reward_multiplier die Gold-/Edelstein-Belohnung. Albtraum = härter, aber deutlich mehr Belohnung.",
     "wave_generation": {
@@ -627,7 +640,7 @@
         { "unit_type": "militia", "cost": 1 },
         { "unit_type": "archer", "cost": 1.5 },
         { "unit_type": "knight", "cost": 3 },
-        { "unit_type": "catapult", "cost": 5 }
+        { "unit_type": "catapult", "cost": 7 }
       ],
       "base_budget": 5,
       "budget_growth_per_wave": 3.5,

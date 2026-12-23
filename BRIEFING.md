@@ -595,6 +595,18 @@ CREATE INDEX idx_leaderboard_clan_season ON leaderboard_clan(season_number, seas
 | Katapult | 6 | 6 | 120 | 35 | Sehr langsam | 300 Holz, 150 Stein | 240s |
 | Heiler | 7 | 4 | 70 | — | Mittel | 200 Holz, 20 Gold | 180s |
 
+### Vor- und Nachteile
+
+Jede Einheit passt zu anderen Zielen (`unit_matchups` in der Config, Entscheidung 2026-12-23). Einheiten ohne Eintrag haben keine; sie bekommen ihre Werte zusammen mit ihrer Figur. Angezeigt werden sie in der Armee und im Kampf bei der gewählten Einheit.
+
+| Einheit | Stark | Schwach |
+|---|---|---|
+| Milizionär | +50 % Schaden gegen Lager und Rohstoffgebäude | +25 % Schaden durch Kanonen |
+| Bogenschütze | Reichweite | −50 % Schaden gegen Mauern und Verteidigung, +50 % Schaden durch Kanonen |
+| Speerkämpfer | +50 % Schaden gegen Einheiten (auch im Dungeon) | −25 % Schaden gegen Verteidigung |
+| Ritter | −50 % Schaden durch Wachtürme | −25 % Schaden gegen Lager und Rohstoffgebäude |
+| Katapult | +100 % Schaden gegen Mauern, +50 % gegen Verteidigung | +50 % Schaden durch Wachtürme |
+
 ### Exklusiv-Einheiten pro Fraktion
 
 #### Menschen
@@ -708,6 +720,14 @@ Server → Client:
 - 5 Wellen NPC-Horden (jede Welle stärker als die vorherige)
 - 1 Abschluss-Endboss nach Welle 5
 - Spieler kann zwischen Wellen kurz pausieren
+- Erforschte Truppen kämpfen mit ihrem Level, Flächenschaden trifft umstehende Einheiten im Dungeon nur mit 10 % (`splash_share_percent`)
+
+| Schwierigkeit | Stärke der Gegner | Menge der Gegner | Belohnung | Gedacht ab Rathaus |
+|---|---|---|---|---|
+| Leicht | ×0,75 | ×0,7 | ×0,6 | 2–4 |
+| Normal | ×1 | ×1 | ×1 | 6 |
+| Schwer | ×1,2 | ×1,2 | ×1,6 | 8 |
+| Albtraum | ×1,35 | ×1,35 | ×2,4 | 10 |
 
 ### Belohnungen
 | Ergebnis | Gold | Edelsteine |

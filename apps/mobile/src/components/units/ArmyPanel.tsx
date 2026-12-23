@@ -1,7 +1,7 @@
 import React, { useMemo } from 'react';
 import { StyleSheet, View } from 'react-native';
 import type { ArmyResponse, Building, GameConfig, Player } from '@village-wars/shared';
-import { armyCapacity, getTrainCost, housingUsed, unitsForFaction } from '@village-wars/shared';
+import { armyCapacity, getTrainCost, housingUsed, unitTraits, unitsForFaction } from '@village-wars/shared';
 import { colors, fonts, gradient, radius, space } from '../../theme';
 import { AmountRow, Bar, Chip } from '../ui/Bits';
 import { Countdown, formatSeconds } from '../ui/Countdown';
@@ -72,40 +72,53 @@ export function ArmyPanel({ config, player, army, buildings, onTrain, onDisband,
           const ready = stock?.quantity ?? 0;
           const fits = Math.floor(free / u.housing_space);
           const many = fits >= 2 ? Math.min(5, fits) : 5;
+          const traits = unitTraits(config, u.id, player.faction);
           const inTraining = training.filter((t) => t.unit_type === u.id);
           const duration = (n: number) => formatSeconds(getTrainCost(config, u.id, n, player.faction, buildings)?.train_time_seconds ?? 0);
           return (
-            <Card key={u.id} style={styles.unit}>
-              <View style={styles.portrait}>
-                <UnitPicture type={u.id} role={u.role} size={70} />
-                {ready > 0 ? <Txt v="label" tone="white" edge style={styles.ready}>×{ready}</Txt> : null}
-              </View>
-              <View style={styles.info}>
-                <Txt v="heading" numberOfLines={1} adjustsFontSizeToFit>{u.display_name}</Txt>
-                <View style={styles.meta}>
-                  <Txt v="small" tone="soft">{roleLabel(u.role)}</Txt>
-                  <View style={styles.housing}><Icon name="platz" size={15} /><Txt v="small" tone="soft">{u.housing_space}</Txt></View>
+            <Card key={u.id} style={styles.card}>
+              <View style={styles.unit}>
+                <View style={styles.portrait}>
+                  <UnitPicture type={u.id} role={u.role} size={70} />
+                  {ready > 0 ? <Txt v="label" tone="white" edge style={styles.ready}>×{ready}</Txt> : null}
                 </View>
-                {cost ? <AmountRow amounts={cost} have={player} free="Gratis" /> : null}
-                {inTraining.length > 0 ? (
-                  <Countdown
-                    until={inTraining.map((t) => t.finish_at)}
-                    prefix={`+${inTraining.reduce((sum, t) => sum + t.quantity, 0)} in `}
-                    style={styles.time}
-                  />
-                ) : null}
-              </View>
-              <View style={styles.actions}>
-                <View style={styles.trainRow}>
-                  <TrainButton n={1} name={u.display_name} time={duration(1)} disabled={fits < 1} onPress={() => onTrain(u.id, 1)} />
-                  <TrainButton n={many} name={u.display_name} time={duration(many)} disabled={fits < many} onPress={() => onTrain(u.id, many)} />
+                <View style={styles.info}>
+                  <Txt v="heading" numberOfLines={1} adjustsFontSizeToFit>{u.display_name}</Txt>
+                  <View style={styles.meta}>
+                    <Txt v="small" tone="soft">{roleLabel(u.role)}</Txt>
+                    <View style={styles.housing}><Icon name="platz" size={15} /><Txt v="small" tone="soft">{u.housing_space}</Txt></View>
+                  </View>
+                  {cost ? <AmountRow amounts={cost} have={player} free="Gratis" /> : null}
+                  {inTraining.length > 0 ? (
+                    <Countdown
+                      until={inTraining.map((t) => t.finish_at)}
+                      prefix={`+${inTraining.reduce((sum, t) => sum + t.quantity, 0)} in `}
+                      style={styles.time}
+                    />
+                  ) : null}
                 </View>
-                {stock && ready > 0 ? (
-                  <JuicyButton accessibilityRole="button" accessibilityLabel={`${u.display_name} entlassen`} onPress={() => onDisband(stock.id)} style={styles.disband}>
-                    <Txt v="small" tone="bad">1 entlassen</Txt>
-                  </JuicyButton>
-                ) : null}
+                <View style={styles.actions}>
+                  <View style={styles.trainRow}>
+                    <TrainButton n={1} name={u.display_name} time={duration(1)} disabled={fits < 1} onPress={() => onTrain(u.id, 1)} />
+                    <TrainButton n={many} name={u.display_name} time={duration(many)} disabled={fits < many} onPress={() => onTrain(u.id, many)} />
+                  </View>
+                  {stock && ready > 0 ? (
+                    <JuicyButton accessibilityRole="button" accessibilityLabel={`${u.display_name} entlassen`} onPress={() => onDisband(stock.id)} style={styles.disband}>
+                      <Txt v="small" tone="bad">1 entlassen</Txt>
+                    </JuicyButton>
+                  ) : null}
+                </View>
               </View>
+              {traits.length > 0 ? (
+                <View style={styles.traits}>
+                  {traits.map((t) => (
+                    <View key={t.text} style={styles.trait}>
+                      <View style={[styles.sign, { backgroundColor: t.good ? colors.good : colors.bad }]}><Icon name={t.good ? 'plus' : 'minus'} size={10} /></View>
+                      <Txt v="small" tone={t.good ? 'good' : 'bad'} style={styles.flex}>{t.text}</Txt>
+                    </View>
+                  ))}
+                </View>
+              ) : null}
             </Card>
           );
         })}
@@ -145,7 +158,11 @@ const styles = StyleSheet.create({
   spaceRow: { flexDirection: 'row', alignItems: 'center', gap: space.sm },
   have: { columnGap: space.lg },
   timeOnBlue: { color: colors.gold, fontSize: 13, fontFamily: fonts.display, fontWeight: 'normal', fontVariant: ['tabular-nums'] },
-  unit: { flexDirection: 'row', alignItems: 'center', padding: space.sm, gap: space.sm + 2 },
+  card: { padding: space.sm, gap: space.sm },
+  unit: { flexDirection: 'row', alignItems: 'center', gap: space.sm + 2 },
+  traits: { gap: 2, paddingTop: 6, borderTopWidth: 1.5, borderTopColor: '#E3D0A2' },
+  trait: { flexDirection: 'row', alignItems: 'center', gap: 6 },
+  sign: { width: 16, height: 16, borderRadius: 8, alignItems: 'center', justifyContent: 'center' },
   portrait: { width: 74, height: 78, borderRadius: radius.md, alignItems: 'center', justifyContent: 'flex-end', overflow: 'hidden', backgroundColor: '#8DB4EC', backgroundImage: gradient('#C6DCFA', '#7FA9E6'), borderWidth: 1.5, borderColor: '#4A76BC' },
   ready: { position: 'absolute', right: 5, bottom: 1, fontSize: 15, lineHeight: 19 },
   info: { flex: 1, gap: 2 },

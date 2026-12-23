@@ -64,10 +64,9 @@
       `apps/mobile/src/assets/factions/humans/manifest.json`. **Arbeitsteilung:** Nutzer/Artist rendert in Unreal;
       Assistent reaktiviert den (dormanten) `useImage`-Loader + Manifest-Pipeline + verifiziert am Emulator. Risikofrei:
       fehlt ein Sprite → scharfer Vektor-Fallback bleibt (schrittweise Migration je Gebäude).
-- [ ] **P11 — Stärken und Schwächen der Einheiten** *(Idee von Ufuk, 2026-12-23, für später: nach dem Interface)*. Jede Einheit bekommt
-      klare Vor- und Nachteile, damit man vor dem Angriff überlegen muss, welche Truppe zu welchem Dorf passt.
-      Vorhanden ist bisher nur, welche Gebäude eine Einheit zuerst angreift (`unit_target_priorities`). Offen: Werte für
-      „stark gegen" und „schwach gegen" (Vorschlag machen, Ufuk gibt frei) und die Anzeige in Armee und Kampf.
+- [x] **P11 — Stärken und Schwächen der Einheiten** *(Idee von Ufuk, eingebaut 2026-12-23)*. Milizionär, Bogenschütze, Speerkämpfer,
+      Ritter und Katapult haben Vor- und Nachteile (`unit_matchups`, BRIEFING.md §7), sichtbar in Armee und Kampf. Die übrigen Einheiten
+      bekommen ihre Werte zusammen mit ihrer Figur (Vorschlag machen, Ufuk gibt frei).
 
 > **Reihenfolge-Logik:** Erst billige, hochwirksame **Retention** (P1/P2/P4) → frühe Spielerbindung.
 > Dann **Tiefe** (P3/P5/P6) → Langzeitmotivation. Dann **Events/Pass** (P7) → Wiederkehr-Rhythmus.

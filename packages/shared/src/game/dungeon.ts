@@ -1,5 +1,7 @@
 import type { DungeonDifficulty, FactionId, GameConfig } from '../types/gameConfig';
 import type { DungeonReplay, DungeonReplayFrame } from '../types/api';
+import { damageFactorVs } from './matchups';
+import { getUnitLevel } from './research';
 import { getUnitCombatStats } from './units';
 
 /**
@@ -49,6 +51,8 @@ export interface DungeonWaveInput {
   /** Spieler-Armee, die in die Welle zieht (unit_type -> Anzahl). */
   playerArmy: Record<string, number>;
   playerFaction: FactionId;
+  /** Erforschte Truppen-Level des Spielers (fehlt → Level 1). */
+  playerUnitLevels?: Record<string, number>;
   enemyGroups: DungeonEnemyGroup[];
   enemyFaction: FactionId;
   /** Kampf als Replay aufzeichnen (für die Client-Animation). */
@@ -181,11 +185,12 @@ function spawnSide(
   groups: DungeonEnemyGroup[],
   faction: FactionId,
   center: { x: number; y: number },
+  unitLevels?: Record<string, number>,
 ): Fighter[] {
   const out: Fighter[] = [];
   let i = 0;
   for (const g of groups) {
-    const stats = getUnitCombatStats(config, g.unit_type, faction);
+    const stats = getUnitCombatStats(config, g.unit_type, faction, getUnitLevel(unitLevels, g.unit_type));
     if (!stats || g.count <= 0) continue;
     const hpMul = g.hp_multiplier ?? 1;
     const dmgMul = g.damage_multiplier ?? 1;
@@ -201,7 +206,8 @@ function spawnSide(
         y: center.y + Math.sin(angle) * r,
         hp,
         maxHp: hp,
-        dps: stats.dps * dmgMul,
+        // Im Dungeon kämpfen nur Einheiten gegeneinander.
+        dps: stats.dps * dmgMul * damageFactorVs(config, g.unit_type, 'unit'),
         hps: stats.hps,
         range: stats.range,
         speed: stats.speed,
@@ -250,7 +256,7 @@ export function simulateDungeonWave(
     .map(([unit_type, count]) => ({ unit_type, count }));
 
   const fighters: Fighter[] = [
-    ...spawnSide(config, 'player', playerGroups, input.playerFaction, { x: 6, y: 12 }),
+    ...spawnSide(config, 'player', playerGroups, input.playerFaction, { x: 6, y: 12 }, input.playerUnitLevels),
     ...spawnSide(config, 'enemy', input.enemyGroups, input.enemyFaction, { x: 18, y: 12 }),
   ];
 
@@ -258,6 +264,7 @@ export function simulateDungeonWave(
   const maxSeconds = config.dungeon.max_wave_seconds;
   const maxTicks = Math.ceil(maxSeconds * config.combat.tick_rate_per_second);
   const splashRadius = config.combat.splash_radius_tiles;
+  const splashShare = config.dungeon.splash_share_percent / 100;
   const healRange = config.combat.healer_range_tiles;
 
   // Replay-Aufzeichnung (optional).
@@ -329,7 +336,7 @@ export function simulateDungeonWave(
         if (u.splash) {
           for (const o of fighters) {
             if (!o.alive || o.side === u.side || o === foe) continue;
-            if (dist(foe.x, foe.y, o.x, o.y) <= splashRadius) damage(o, u.dps * dt * 0.5);
+            if (dist(foe.x, foe.y, o.x, o.y) <= splashRadius) damage(o, u.dps * dt * splashShare);
           }
         }
       }

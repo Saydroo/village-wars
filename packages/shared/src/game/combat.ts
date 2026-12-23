@@ -11,6 +11,7 @@ import type {
 } from '../types/combat';
 import { effectValue, exclusiveBuilding } from './buildingEffects';
 import { mod } from './factions';
+import { damageFactorFrom, damageFactorVs } from './matchups';
 import { footprintAim, footprintCenter } from './footprints';
 import { navOf, planStep, type Nav, type PathStep } from './pathing';
 import { getUnitCombatStats } from './units';
@@ -327,6 +328,7 @@ export function deployUnit(
     id: makeId(),
     unit_type: input.unit_type,
     side: 'attacker',
+    wall_dps: stats.dps * damageFactorVs(config, input.unit_type, 'wall'),
     x: input.x,
     y: input.y,
     hp: Math.round(stats.hp),
@@ -548,13 +550,13 @@ function attackMoveBuilding(
       u.y += ((ty - u.y) / (d || 1)) * step;
     }
   } else if (u.dps > 0) {
-    damageBuilding(target, u.dps * dt);
+    damageBuilding(target, u.dps * dt * damageFactorVs(config, u.unit_type, target.category));
     if (u.splash) {
       const r = config.combat.splash_radius_tiles;
       for (const b of state.buildings) {
         if (!b.alive || b.id === target.id) continue;
         if (distToBuilding(tx, ty, b) <= r) {
-          damageBuilding(b, u.dps * dt * 0.5);
+          damageBuilding(b, u.dps * dt * 0.5 * damageFactorVs(config, u.unit_type, b.category));
         }
       }
     }
@@ -623,12 +625,13 @@ export function stepBattle(config: GameConfig, state: BattleState, dt: number): 
       if (foe) {
         u.target_id = foe.id;
         if (moveAndStrike(u, foe.x, foe.y, dt)) {
-          damageUnit(foe, u.dps * dt);
+          const hit = u.dps * dt * damageFactorVs(config, u.unit_type, 'unit');
+          damageUnit(foe, hit);
           if (u.splash) {
             const r = config.combat.splash_radius_tiles;
             for (const o of state.defenders) {
               if (!o.alive || o.id === foe.id) continue;
-              if (dist(foe.x, foe.y, o.x, o.y) <= r) damageUnit(o, u.dps * dt * 0.5);
+              if (dist(foe.x, foe.y, o.x, o.y) <= r) damageUnit(o, hit * 0.5);
             }
           }
         }
@@ -682,12 +685,13 @@ export function stepBattle(config: GameConfig, state: BattleState, dt: number): 
     }
     d.target_id = foe.id;
     if (moveAndStrike(d, foe.x, foe.y, dt) && d.dps > 0) {
-      damageUnit(foe, d.dps * dt);
+      const hit = d.dps * dt * damageFactorVs(config, d.unit_type, 'unit');
+      damageUnit(foe, hit);
       if (d.splash) {
         const r = config.combat.splash_radius_tiles;
         for (const o of state.units) {
           if (!o.alive || o.id === foe.id) continue;
-          if (dist(foe.x, foe.y, o.x, o.y) <= r) damageUnit(o, d.dps * dt * 0.5);
+          if (dist(foe.x, foe.y, o.x, o.y) <= r) damageUnit(o, hit * 0.5);
         }
       }
     }
@@ -701,7 +705,7 @@ export function stepBattle(config: GameConfig, state: BattleState, dt: number): 
     const u = nearestUnitInBuildingRange(state, b, b.range + (c ? strongestAura(rangeAuras, c[0], c[1]) : 0));
     if (u) {
       b.target_id = u.id;
-      damageUnit(u, b.dps * dt);
+      damageUnit(u, b.dps * dt * damageFactorFrom(config, u.unit_type, b.building_type));
     } else delete b.target_id;
   }
 

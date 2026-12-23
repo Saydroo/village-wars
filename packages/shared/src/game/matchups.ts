@@ -1,0 +1,68 @@
+import type { BuildingCategory, FactionId, GameConfig } from '../types/gameConfig';
+import { findUnitDefinition } from './units';
+
+/**
+ * Vor- und Nachteile der Einheiten (Roadmap P11). Alle Werte stehen in
+ * `config.unit_matchups`: Prozent mehr oder weniger Schaden gegen eine Zielart und
+ * Prozent mehr oder weniger Schaden durch ein Verteidigungsgebäude. Ohne Eintrag (auch
+ * beim Helden) bleibt der Schaden unverändert.
+ */
+
+/** Zielart eines Angriffs: Gebäude-Kategorie oder gegnerische Einheit. */
+export type MatchupTarget = BuildingCategory | 'unit';
+
+const factor = (percent: number | undefined): number => 1 + (percent ?? 0) / 100;
+
+/** Faktor auf den Schaden, den eine Einheit einer Zielart zufügt. */
+export function damageFactorVs(config: GameConfig, unitType: string, target: MatchupTarget): number {
+  return factor(config.unit_matchups?.units[unitType]?.damage_vs_percent?.[target]);
+}
+
+/** Faktor auf den Schaden, den eine Einheit durch ein Verteidigungsgebäude erleidet. */
+export function damageFactorFrom(config: GameConfig, unitType: string, buildingType: string): number {
+  return factor(config.unit_matchups?.units[unitType]?.damage_from_percent?.[buildingType]);
+}
+
+/** Ein Vor- oder Nachteil als Text für Armee (`text`) und Kampfleiste (`short`). */
+export interface UnitTrait {
+  good: boolean;
+  text: string;
+  short: string;
+}
+
+const TARGET_NAMES: Record<MatchupTarget, { text: string; short: string }> = {
+  resource: { text: 'Lager und Rohstoffgebäude', short: 'Rohstoffe' },
+  defense: { text: 'Verteidigung', short: 'Verteidigung' },
+  wall: { text: 'Mauern', short: 'Mauern' },
+  unit: { text: 'Einheiten', short: 'Einheiten' },
+  other: { text: 'andere Gebäude', short: 'andere Gebäude' },
+};
+const SOURCE_NAMES: Record<string, string> = { watchtower: 'Wachtürme', cannon: 'Kanonen', canal_lock: 'Kanalschleusen' };
+
+/** Gleiche Prozentwerte gehören in eine Zeile. */
+function byPercent(values: Record<string, number> | undefined): Map<number, string[]> {
+  const out = new Map<number, string[]>();
+  for (const [key, percent] of Object.entries(values ?? {})) {
+    if (percent) out.set(percent, [...(out.get(percent) ?? []), key]);
+  }
+  return out;
+}
+
+const signed = (percent: number): string => `${percent > 0 ? '+' : '−'}${Math.abs(percent)} %`;
+
+/** Vor- und Nachteile einer Einheit in Worten (samt Reichweite der Schützen), Vorteile zuerst. */
+export function unitTraits(config: GameConfig, unitType: string, faction: FactionId): UnitTrait[] {
+  const m = config.unit_matchups?.units[unitType] ?? {};
+  const out: UnitTrait[] = [];
+  const range = findUnitDefinition(config, unitType, faction)?.range_tiles;
+  if (range) out.push({ good: true, text: `Trifft aus ${range} Feldern Entfernung`, short: 'Reichweite' });
+  for (const [percent, keys] of byPercent(m.damage_vs_percent)) {
+    const names = keys.map((k) => TARGET_NAMES[k as MatchupTarget]);
+    out.push({ good: percent > 0, text: `${signed(percent)} Schaden gegen ${names.map((n) => n.text).join(' und ')}`, short: names.map((n) => n.short).join(', ') });
+  }
+  for (const [percent, keys] of byPercent(m.damage_from_percent)) {
+    const names = keys.map((k) => SOURCE_NAMES[k] ?? k);
+    out.push({ good: percent < 0, text: `${signed(percent)} Schaden durch ${names.join(' und ')}`, short: names.join(', ') });
+  }
+  return [...out.filter((t) => t.good), ...out.filter((t) => !t.good)];
+}

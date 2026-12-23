@@ -15,6 +15,7 @@ export * from './dungeon';
 export * from './dailyRewards';
 export * from './achievements';
 export * from './research';
+export * from './matchups';
 export * from './quests';
 export * from './heroes';
 export * from './seasonPass';

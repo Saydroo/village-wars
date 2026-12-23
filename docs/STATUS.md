@@ -192,7 +192,10 @@ Gradle 9.4.1, NDK 27.1, compileSdk 37. Voller Neubau ~6 min. Das Config-Plugin
   (Entscheidung 2026-12-23): je Einheit eine Zeile in `unit_training_queue`, jede kommt einzeln an. `uiautomator dump` geht nicht, solange ein Countdown läuft.
 - **Gegnersuche:** höchstens 1 Rathausstufe Unterschied (nach 60 s: 2), dann nach Trophäen (`matchmakingService.ts`). Nach 90 s ein
   Bot-Dorf ähnlicher Stufe, sonst das Übungsdorf auf der eigenen Stufe. Testgegner `botfull` steht deshalb wie `emuclan` auf Rathaus 5.
-- **Dungeon-Balance:** Auf „Leicht" verlieren 27 Einheiten schon in Welle 2 gegen ein Katapult und einen Milizionär. Neue Werte mit Ufuk klären.
+- **Vor- und Nachteile der Einheiten:** `unit_matchups` in der Config, Faktoren und Texte in `game/matchups.ts` (shared), genutzt von
+  Kampf, Wegsuche, Dungeon, Armee und Kampfleiste. Fehlt ein Eintrag, bleibt der Schaden gleich. Werte nur nach Freigabe durch Ufuk ändern.
+- **Dungeon-Balance** (freigegeben 2026-12-23): Forschung zählt, Flächenschaden auf Umstehende 10 %. Simulation mit voller Armee, alle Wellen und
+  Boss: Leicht ab Rathaus 4 99 %, Normal ab 6 53 %, Schwer ab 8 43 %, Albtraum ab 10 33 %. Nachrechnen mit `dungeon_werte.ts`.
 - **Zerstörung ohne Mauern:** In die Prozente gehen nur die Lebenspunkte der Gebäude ein (Entscheidung 2026-12-23). Fällt das
   letzte Gebäude, endet der Kampf mit 100 %, auch wenn Mauern stehen.
 - **Nicht simuliert:** textuelle Einheiten-Spezialfähigkeiten (Regen, Dodge, Rage, Slow, Auren …),

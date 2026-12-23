@@ -43,6 +43,8 @@ export interface BattleUnit {
   max_hp: number;
   /** Schaden pro Sekunde (inkl. Fraktions-Modifikatoren). */
   dps: number;
+  /** Schaden pro Sekunde gegen Mauern (nur Angreifer; für die Wegsuche, siehe matchups.ts). */
+  wall_dps?: number;
   /** Heilung pro Sekunde (nur Support-Einheiten), sonst 0. */
   hps: number;
   /** Angriffs-/Heilreichweite in Tiles. */

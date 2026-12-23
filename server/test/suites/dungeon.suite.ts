@@ -1,6 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { api, registerPlayer, sql, getGameConfig } from '../harness';
+import { generateDungeonWave, resolveDifficulty, simulateDungeonWave } from '@village-wars/shared';
 import { isDungeonOpen } from '../../src/services/dungeonService';
 
 /** Schaltet das Dev-Zeitfenster (dev_always_open) im laufenden Config-Objekt um. */
@@ -88,6 +89,33 @@ test('Voller Durchlauf: starke Armee räumt alle Wellen + Boss → Belohnung + G
 
   const goldAfter = (await api('GET', '/api/player/me', { token: p.token })).body.player.gold;
   assert.ok(goldAfter >= goldBefore, 'Gold sollte gutgeschrieben sein (auf Cap geklemmt)');
+});
+
+test('Erforschte Truppen kämpfen auch im Dungeon mit ihrem Level', async () => {
+  setDungeonOpen(true);
+  const cfg = getGameConfig();
+  const seed = 7919;
+  const army = { militia: 12 };
+  const welle = (level: number) =>
+    simulateDungeonWave(cfg, {
+      playerArmy: army, playerFaction: 'humans', playerUnitLevels: { militia: level },
+      enemyGroups: generateDungeonWave(cfg, seed, 1, resolveDifficulty(cfg, 'hard')), enemyFaction: 'humans',
+    });
+  assert.notDeepEqual(welle(1).survivors, welle(10).survivors, 'der Seed muss einen Unterschied zeigen');
+
+  for (const level of [1, 10]) {
+    const p = await registerPlayer();
+    await giveArmy(p.id, 'militia', army.militia);
+    if (level > 1) await sql(`INSERT INTO unit_research (player_id, unit_type, level) VALUES ($1, 'militia', $2)`, [p.id, level]);
+    assert.equal((await api('POST', '/api/dungeon/start', { token: p.token, body: { difficulty: 'hard' } })).status, 201);
+    await sql(`UPDATE dungeon_runs SET seed = $2 WHERE player_id = $1`, [p.id, seed]);
+    const res = await api('POST', '/api/dungeon/wave/complete', { token: p.token });
+    assert.equal(res.status, 200);
+    const erwartet = welle(level);
+    assert.equal(res.body.cleared, erwartet.cleared);
+    assert.deepEqual(res.body.enemies_remaining, erwartet.enemiesRemaining);
+    if (erwartet.cleared) assert.deepEqual(res.body.army_remaining, erwartet.survivors);
+  }
 });
 
 test('one_run_per_week: erneuter Start nach Abschluss → 409', async () => {

@@ -232,7 +232,7 @@ export function planStep(
   if (!field) {
     // Die ganze Truppe schlägt gemeinsam zu: Je mehr Schaden auf dem Feld ist, desto schneller fällt eine Mauer.
     let force = 0;
-    for (const o of state.units) if (o.alive) force += o.dps;
+    for (const o of state.units) if (o.alive) force += o.wall_dps ?? o.dps;
     const perTile = (speed * state.wall_breach_weight) / Math.max(force, 0.1);
     field = buildField(nav, state, u.range, isGoal, (b) => b.hp * perTile);
     nav.fields.set(id, field);

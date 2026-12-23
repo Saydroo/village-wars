@@ -243,6 +243,20 @@ export interface UnitTargetPrioritiesConfig {
   unit_priorities: Record<string, TargetPriority | string>;
 }
 
+/** Vor- und Nachteile einer Einheit in Prozent (Roadmap P11). */
+export interface UnitMatchup {
+  /** Mehr/weniger Schaden gegen eine Gebäude-Kategorie oder gegen Einheiten ('unit'). */
+  damage_vs_percent?: Partial<Record<BuildingCategory | 'unit', number>>;
+  /** Mehr/weniger erlittener Schaden je Verteidigungsgebäude (building_type). */
+  damage_from_percent?: Record<string, number>;
+}
+
+/** Vor- und Nachteile aller Einheiten; ohne Eintrag gibt es keine. */
+export interface UnitMatchupsConfig {
+  description?: string;
+  units: Record<string, UnitMatchup>;
+}
+
 /** Quest-Typ (welche Spieler-Aktion wird gezählt). */
 export type QuestType = 'attacks' | 'upgrades' | 'troops_trained' | 'researches';
 
@@ -353,6 +367,7 @@ export interface GameConfig {
   achievements: AchievementsConfig;
   unit_research: UnitResearchConfig;
   unit_target_priorities: UnitTargetPrioritiesConfig;
+  unit_matchups: UnitMatchupsConfig;
   heroes: HeroesConfig;
   daily_quests: DailyQuestsConfig;
   onboarding: OnboardingConfig;
@@ -655,6 +670,9 @@ export interface DungeonConfig {
   npc_faction: string;
   npc_faction_note?: string;
   max_wave_seconds: number;
+  /** Flächenschaden auf umstehende Einheiten in Prozent des Treffers (nur Dungeon). */
+  splash_share_percent: number;
+  splash_share_note?: string;
   default_difficulty: string;
   difficulties: DungeonDifficulty[];
   difficulties_note?: string;

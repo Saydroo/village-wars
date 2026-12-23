@@ -25,6 +25,7 @@ import { logger } from '../logger';
 import { badRequest, conflict, notFound } from '../utils/httpError';
 import { getPlayerById } from './playerService';
 import { getReadyArmyMap } from './unitService';
+import { loadUnitLevels } from './researchService';
 import { addSeasonPassXp } from './seasonPassService';
 import { mapDungeonRun, mapArmyJson, mapPlayer, DUNGEON_RUN_COLUMNS, PLAYER_COLUMNS } from './mappers';
 
@@ -281,6 +282,9 @@ export async function completeDungeonWave(playerId: string): Promise<DungeonWave
   const config = getGameConfig();
   const faction = (await getPlayerById(playerId)).faction as FactionId;
 
+  // Erforschte Truppen-Level gelten auch im Dungeon.
+  const playerUnitLevels = await loadUnitLevels(playerId);
+
   // Lauf laden (mit Armee-Snapshots + Seed) und sperren.
   const result = await withTransaction(async (client) => {
     const cur = await client.query(
@@ -311,6 +315,7 @@ export async function completeDungeonWave(playerId: string): Promise<DungeonWave
     const sim = simulateDungeonWave(config, {
       playerArmy: remaining,
       playerFaction: faction,
+      playerUnitLevels,
       enemyGroups: groups,
       enemyFaction: config.dungeon.npc_faction as FactionId,
       captureReplay: true,
