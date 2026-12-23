@@ -10,7 +10,7 @@ import { ScreenFrame } from '../components/ui/ScreenFrame';
 import { Txt } from '../components/ui/Txt';
 import { formatMinutes } from '../components/ui/format';
 import { useAppStore } from '../store';
-import { colors, gradient, radius, space } from '../theme';
+import { colors, fonts, gradient, radius, space } from '../theme';
 
 /** Labor (Roadmap P3): Truppenstufen erforschen. Labor Stufe N erlaubt Truppenstufe N. */
 export function ResearchScreen(): React.ReactElement {
@@ -121,7 +121,7 @@ const styles = StyleSheet.create({
   flex: { flex: 1, gap: 2 },
   portrait: { width: 66, height: 70, borderRadius: radius.md, overflow: 'hidden', alignItems: 'center', justifyContent: 'flex-end', backgroundColor: '#8DB4EC', backgroundImage: gradient('#C6DCFA', '#7FA9E6'), borderWidth: 1.5, borderColor: '#4A76BC' },
   level: { marginTop: 2 },
-  time: { color: colors.warn, fontSize: 14, fontWeight: '900', fontVariant: ['tabular-nums'] },
+  time: { color: colors.warn, fontSize: 14, fontFamily: fonts.display, fontWeight: 'normal', fontVariant: ['tabular-nums'] },
   lock: { alignItems: 'center', gap: 2, width: 72 },
   price: { alignItems: 'center' },
 });

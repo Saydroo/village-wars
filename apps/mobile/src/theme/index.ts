@@ -54,12 +54,18 @@ export const space = { xs: 4, sm: 8, md: 12, lg: 16, xl: 24, xxl: 32 } as const;
 
 export const radius = { sm: 8, md: 12, lg: 16, xl: 22, full: 999 } as const;
 
+/** Spielschrift fuer Titel, Knoepfe und Zahlen; Fliesstext bleibt in der Systemschrift. Lizenz: assets/fonts/LilitaOne-OFL.txt */
+export const fonts = { display: 'LilitaOne' } as const;
+export const fontSources = { [fonts.display]: require('../assets/fonts/LilitaOne-Regular.ttf') as number };
+/** Die Spielschrift hat nur einen Schnitt: Mit `fontWeight` wuerde Android sie kuenstlich verdicken. */
+const game = { fontFamily: fonts.display, fontWeight: 'normal' } as const;
+
 export const text = {
-  display: { fontSize: 32, lineHeight: 38, fontWeight: '900' },
-  title: { fontSize: 20, lineHeight: 25, fontWeight: '900' },
-  heading: { fontSize: 16, lineHeight: 21, fontWeight: '900' },
+  display: { ...game, fontSize: 34, lineHeight: 41 },
+  title: { ...game, fontSize: 22, lineHeight: 27 },
+  heading: { ...game, fontSize: 17, lineHeight: 22 },
   body: { fontSize: 14, lineHeight: 19, fontWeight: '500' },
-  label: { fontSize: 13, lineHeight: 17, fontWeight: '800' },
+  label: { ...game, fontSize: 14, lineHeight: 18 },
   small: { fontSize: 12, lineHeight: 16, fontWeight: '600' },
   tiny: { fontSize: 10.5, lineHeight: 13, fontWeight: '800' },
 } as const satisfies Record<string, TextStyle>;

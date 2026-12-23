@@ -1,5 +1,6 @@
 import { useEffect } from 'react';
 import { StyleSheet, View } from 'react-native';
+import { useFonts } from 'expo-font';
 import { StatusBar } from 'expo-status-bar';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { useAppStore } from './src/store';
@@ -23,7 +24,7 @@ import { Icon } from './src/components/ui/Icon';
 import { Loading } from './src/components/ui/Panel';
 import { Txt } from './src/components/ui/Txt';
 import { freeMemory } from './src/rendering/freeMemory';
-import { colors, gradient } from './src/theme';
+import { colors, fontSources, gradient } from './src/theme';
 
 /**
  * App-Shell (Phase 2–4): lädt zuerst die game-config (GET /api/config), zeigt
@@ -34,6 +35,7 @@ import { colors, gradient } from './src/theme';
 export default function App() {
   const { config, configLoading, configError, token, authBootstrapping, battlePhase, activeScreen, reduceEffects, initConfig, tryAutoLogin } =
     useAppStore();
+  const [fontReady, fontError] = useFonts(fontSources);
 
   useEffect(() => {
     void (async () => {
@@ -104,6 +106,9 @@ export default function App() {
   ) : (
     <VillageScreen />
   );
+
+  // Erst zeichnen, wenn die Schrift da ist, sonst springen alle Texte; ohne sie geht es mit der Systemschrift weiter.
+  if (!fontReady && !fontError) return <View style={styles.safe} />;
 
   return (
     <SafeAreaProvider>

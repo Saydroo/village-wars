@@ -2,7 +2,7 @@ import React, { useMemo } from 'react';
 import { StyleSheet, View } from 'react-native';
 import type { ArmyResponse, Building, GameConfig, Player } from '@village-wars/shared';
 import { armyCapacity, getTrainCost, housingUsed, unitsForFaction } from '@village-wars/shared';
-import { colors, gradient, radius, space } from '../../theme';
+import { colors, fonts, gradient, radius, space } from '../../theme';
 import { AmountRow, Bar, Chip } from '../ui/Bits';
 import { Countdown, formatSeconds } from '../ui/Countdown';
 import { GameButton } from '../ui/GameButton';
@@ -143,14 +143,14 @@ const styles = StyleSheet.create({
   space: { backgroundColor: colors.navy, borderRadius: radius.lg, padding: space.md, gap: space.sm },
   spaceRow: { flexDirection: 'row', alignItems: 'center', gap: space.sm },
   have: { columnGap: space.lg },
-  timeOnBlue: { color: colors.gold, fontSize: 13, fontWeight: '800', fontVariant: ['tabular-nums'] },
+  timeOnBlue: { color: colors.gold, fontSize: 13, fontFamily: fonts.display, fontWeight: 'normal', fontVariant: ['tabular-nums'] },
   unit: { flexDirection: 'row', alignItems: 'center', padding: space.sm, gap: space.sm + 2 },
   portrait: { width: 74, height: 78, borderRadius: radius.md, alignItems: 'center', justifyContent: 'flex-end', overflow: 'hidden', backgroundColor: '#8DB4EC', backgroundImage: gradient('#C6DCFA', '#7FA9E6'), borderWidth: 1.5, borderColor: '#4A76BC' },
   ready: { position: 'absolute', right: 5, bottom: 1, fontSize: 15, lineHeight: 19 },
   info: { flex: 1, gap: 2 },
   meta: { flexDirection: 'row', alignItems: 'center', gap: space.sm },
   housing: { flexDirection: 'row', alignItems: 'center', gap: 2 },
-  time: { color: colors.warn, fontSize: 12, fontWeight: '800', fontVariant: ['tabular-nums'] },
+  time: { color: colors.warn, fontSize: 12, fontFamily: fonts.display, fontWeight: 'normal', fontVariant: ['tabular-nums'] },
   actions: { gap: 5 },
   trainRow: { flexDirection: 'row', gap: 6 },
   train: { width: 64 },

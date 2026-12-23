@@ -3,7 +3,7 @@ import { StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import type { ArmyResponse, Building, GameConfig, Player, ResourceCapacities } from '@village-wars/shared';
 import { armyCapacity, housingUsed } from '@village-wars/shared';
-import { buttonTones, colors, gradient, radius, resourceColors, shadows, space } from '../../theme';
+import { buttonTones, colors, fonts, gradient, radius, resourceColors, shadows, space } from '../../theme';
 import { Badge } from '../ui/Bits';
 import { Countdown } from '../ui/Countdown';
 import { Icon, type IconName } from '../ui/Icon';
@@ -208,7 +208,7 @@ const styles = StyleSheet.create({
   works: { flexDirection: 'row', flexWrap: 'wrap', gap: 6 },
   work: { flexDirection: 'row', alignItems: 'center', gap: 5, height: 28, paddingHorizontal: 9, borderRadius: radius.full, backgroundColor: colors.glass, borderWidth: 1.5, borderColor: '#4A76BC' },
   workName: { maxWidth: 96 },
-  workTime: { color: colors.gold, fontSize: 12, fontWeight: '900' },
+  workTime: { color: colors.gold, fontSize: 12, fontFamily: fonts.display, fontWeight: 'normal' },
   side: { position: 'absolute', left: space.sm, zIndex: 6, gap: space.sm },
   sideBtn: { width: 62, minHeight: 58, borderRadius: radius.lg, alignItems: 'center', justifyContent: 'center', paddingVertical: 4, backgroundColor: colors.glass, borderWidth: 1.5, borderColor: '#4A76BC' },
   corner: { position: 'absolute', top: -7, right: -6 },
@@ -222,5 +222,5 @@ const styles = StyleSheet.create({
   dockBtnBig: { height: 80, borderRadius: radius.xl },
   dockSub: { fontSize: 9.5, lineHeight: 11 },
   dockTop: { position: 'absolute', top: -13, backgroundColor: colors.navy, borderRadius: radius.full, borderWidth: 1.5, borderColor: colors.gold, paddingHorizontal: 7, paddingVertical: 1 },
-  dockTime: { color: colors.gold, fontSize: 10.5, fontWeight: '900' },
+  dockTime: { color: colors.gold, fontSize: 10.5, fontFamily: fonts.display, fontWeight: 'normal' },
 });

@@ -16,7 +16,7 @@ import { ScreenFrame } from '../components/ui/ScreenFrame';
 import { Txt } from '../components/ui/Txt';
 import { fmt } from '../components/ui/format';
 import { useAppStore } from '../store';
-import { colors, gradient, radius, space } from '../theme';
+import { colors, fonts, gradient, radius, space } from '../theme';
 
 type Tab = 'members' | 'castle' | 'war' | 'chat';
 
@@ -410,6 +410,6 @@ const styles = StyleSheet.create({
   messages: { padding: space.md, gap: space.sm },
   bubble: { alignSelf: 'flex-start', maxWidth: '82%', paddingHorizontal: space.md, paddingVertical: space.sm, borderRadius: radius.lg, borderBottomLeftRadius: 4, backgroundColor: colors.card },
   bubbleMine: { alignSelf: 'flex-end', borderBottomLeftRadius: radius.lg, borderBottomRightRadius: 4, backgroundColor: '#FFE39A' },
-  author: { color: colors.royal, fontWeight: '900' },
+  author: { color: colors.royal, fontFamily: fonts.display, fontWeight: 'normal' },
   write: { flexDirection: 'row', alignItems: 'center', gap: space.sm, padding: space.sm, backgroundColor: colors.navy },
 });

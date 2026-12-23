@@ -12,7 +12,7 @@ import {
   tierName,
   villageEffectPercent,
 } from '@village-wars/shared';
-import { colors, gradient, radius, space } from '../../theme';
+import { colors, fonts, gradient, radius, space } from '../../theme';
 import { AmountRow, Chip } from '../ui/Bits';
 import { Countdown } from '../ui/Countdown';
 import { GameButton } from '../ui/GameButton';
@@ -188,7 +188,7 @@ const styles = StyleSheet.create({
   lineText: { flex: 1 },
   build: { gap: space.sm },
   buildTime: { flexDirection: 'row', alignItems: 'center', gap: space.sm, backgroundColor: colors.card, borderRadius: radius.md, borderWidth: 1.5, borderColor: colors.line, padding: space.sm },
-  countdown: { color: colors.warn, fontSize: 18, fontWeight: '900', fontVariant: ['tabular-nums'] },
+  countdown: { color: colors.warn, fontSize: 18, fontFamily: fonts.display, fontWeight: 'normal', fontVariant: ['tabular-nums'] },
   costLine: { flexDirection: 'row', alignItems: 'center', gap: 5 },
   actions: { flexDirection: 'row', gap: space.sm },
   actionWrap: { flex: 1 },
