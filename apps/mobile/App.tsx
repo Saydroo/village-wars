@@ -19,6 +19,7 @@ import { OnboardingScreen } from './src/screens/OnboardingScreen';
 import { EventScreen } from './src/screens/EventScreen';
 import { ScreenFade } from './src/components/ui/ScreenFade';
 import { DailyRewardSheet } from './src/components/ui/DailyRewardSheet';
+import { freeMemory } from './src/rendering/freeMemory';
 
 /**
  * App-Shell (Phase 2–4): lädt zuerst die game-config (GET /api/config), zeigt
@@ -46,6 +47,12 @@ export default function App() {
       : battlePhase !== 'idle'
         ? 'battle'
         : activeScreen;
+
+  // Nach jedem Wechsel den alten Bildschirm freigeben — erst, wenn der neue steht und der Übergang vorbei ist.
+  useEffect(() => {
+    const id = setTimeout(freeMemory, 2_000);
+    return () => clearTimeout(id);
+  }, [screenKey]);
 
   const screen = !config ? (
     <View style={styles.center}>

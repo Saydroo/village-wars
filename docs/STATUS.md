@@ -135,6 +135,8 @@ Gradle 9.4.1, NDK 27.1, compileSdk 37. Voller Neubau ~6 min. Das Config-Plugin
     Ein Neuaufbau zeigt für ein Bild einen alten Stand.
   - Worklets merken sich ihre Helfer beim Anlegen: Ein Helfer muss in der Datei VOR allen Worklets stehen, die ihn nutzen,
     sonst „undefined is not a function" (der Typprüfer meldet das nicht).
+  - Nach jedem Bildschirmwechsel räumt `freeMemory.ts` auf (60 ms). Hermes sieht die Größe der Skia-Aufnahmen nicht; ohne
+    den Anstoß wuchs die App in vier Kämpfen auf 610 MB, jetzt bleibt sie bei 505 MB (`kampf_serie.sh`).
   - Messwerte Emulator (100 % = 1 Kern): Dorf 98 → 12–19, Kampf gegen 80 Gebäude 178 → 41–45 (mit allen Animationen),
     Hänger beim Kampfstart 4,4 → 0,1 s. Messskripte: `C:\Users\Ufuk\Claude Code\Werkzeuge\messung`.
 - **Einheiten im Anime-Look** (Regeln: ART_STYLE.md, Blender-Skripte unter `design/blender/_scripts/`):
