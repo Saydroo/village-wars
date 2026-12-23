@@ -19,6 +19,7 @@ import { Icon, roleIcon } from '../ui/Icon';
 import { ICONS } from '../ui/iconSources';
 import { Loading } from '../ui/Panel';
 import { Txt } from '../ui/Txt';
+import { useBack } from '../ui/useBack';
 import { ARENA } from './sceneSources';
 
 /**
@@ -144,6 +145,7 @@ export function DungeonBattleView({ width, height, replay, isBoss, waveLabel, un
     ended.current = true;
     done.current();
   };
+  useBack(finish);
 
   useEffect(() => {
     if (!ready) return undefined;

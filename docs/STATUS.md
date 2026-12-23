@@ -146,7 +146,15 @@ Gradle 9.4.1, NDK 27.1, compileSdk 37. Voller Neubau ~6 min. Das Config-Plugin
   `components/ui/` (`ScreenFrame` = Rahmen jedes Bildschirms, `Card`, `GameButton`, `Tabs`, `Bar`, `TaskCard`, `Field`, `Sheet`, `Txt`, `Icon`).
   Keine Emojis: 61 eigene Symbole aus `design/blender/_scripts/ui_symbole.py` → `tools/build_ui_icons.py`; Köpfe und Gebäudebilder → `tools/build_ui_portraits.py`
   (nach neuen Einheiten oder Gebäuden erneut ausführen). Der Kampfbildschirm hängt die Bedienung NICHT an `battleUpdate` (5/s), nur `LiveCanvas` tut das.
-  Schwerster Kampf (65 Einheiten, Stufe 10): 75 (vorher 65 bei näherem Blick). Der Dungeon-Kampf zeigt noch Punkte statt Figuren.
+  Schwerster Kampf (65 Einheiten, Stufe 10): 57 bei frisch gestartetem Emulator, Gegnersuche 24.
+  - Überschriften in Lilita One (`assets/fonts`, nur ein Schnitt → immer `fontWeight: 'normal'`), Logo und Titelbild in `TitleScene.tsx`.
+  - Kopfbilder je Bildschirm: `tools/build_ui_kopfbilder.py`; Bänder, Strahlen, Muster: `ui_schmuck.py`.
+  - Gegnersuche: `components/battle/MatchIntro.tsx` + `rendering/matchScene.ts` (Suche, Fund, Gegenüberstellung, Wolkenvorhang), Bilder aus
+    `suche_szene.py`/`suche_inseln.py` → `tools/build_ui_szenen.py`. Antippen überspringt die Gegenüberstellung.
+  - Dungeon-Kampf: `components/battle/DungeonBattleView.tsx` + `rendering/dungeonScene.ts`, Kampfplatz `dungeon_arena.py`. Dieselben Figuren
+    wie im Kampf, Gegner per Farbüberzug rot; Einheiten ohne eigene Bilder (Katapult) als Wappenscheibe.
+  - Rückfragen nur über `confirm()` aus `components/ui/ConfirmDialog.tsx`, Zurück-Taste nur über `components/ui/useBack.ts`.
+  - Prüfen: `anmelden.sh` (Login), `ui_schnell.py` (Bildschirme), `kampf_rundgang.sh`, `suche_pruefen.sh`, `zurueck_pruefen.sh`, `serie.sh`.
 - **Einheiten im Anime-Look** (Regeln: ART_STYLE.md, Blender-Skripte unter `design/blender/_scripts/`):
   - Milizionär: Sheet v09, Posen v01. Bogenschütze: Sheet v12, Posen v10. Ritter: Sheet v01, Posen v01.
   - Bewegungen v02 (alle drei): Stehen 8, Laufen 12, Angriff 30–32 (zwei Angriffe), Sieg 14, Umfallen 9 Bilder je Richtung.
@@ -179,6 +187,7 @@ Gradle 9.4.1, NDK 27.1, compileSdk 37. Voller Neubau ~6 min. Das Config-Plugin
   (Entscheidung 2026-12-23): je Einheit eine Zeile in `unit_training_queue`, jede kommt einzeln an. `uiautomator dump` geht nicht, solange ein Countdown läuft.
 - **Gegnersuche:** höchstens 1 Rathausstufe Unterschied (nach 60 s: 2), dann nach Trophäen (`matchmakingService.ts`). Nach 90 s ein
   Bot-Dorf ähnlicher Stufe, sonst das Übungsdorf auf der eigenen Stufe. Testgegner `botfull` steht deshalb wie `emuclan` auf Rathaus 5.
+- **Dungeon-Balance:** Auf „Leicht" verlieren 27 Einheiten schon in Welle 2 gegen ein Katapult und einen Milizionär. Neue Werte mit Ufuk klären.
 - **Zerstörung ohne Mauern:** In die Prozente gehen nur die Lebenspunkte der Gebäude ein (Entscheidung 2026-12-23). Fällt das
   letzte Gebäude, endet der Kampf mit 100 %, auch wenn Mauern stehen.
 - **Nicht simuliert:** textuelle Einheiten-Spezialfähigkeiten (Regen, Dodge, Rage, Slow, Auren …),

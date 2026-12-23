@@ -15,6 +15,7 @@ import { GameButton } from '../components/ui/GameButton';
 import { Icon, type IconName } from '../components/ui/Icon';
 import { ErrorBar } from '../components/ui/Panel';
 import { Txt } from '../components/ui/Txt';
+import { useBack } from '../components/ui/useBack';
 import { preloadUnitSheets } from '../rendering/unitSheets';
 
 function fmtTime(seconds: number): string {
@@ -142,6 +143,14 @@ export function BattleScreen(): React.ReactElement {
   const hudBottom = insets.bottom + (setup ? SETUP : DEPLOY_BAR);
   const hud = useMemo(() => ({ top: hudTop, bottom: hudBottom }), [hudTop, hudBottom]);
 
+  const askSurrender = () =>
+    confirm({
+      title: 'Kampf aufgeben?', icon: 'fahne', yes: 'Aufgeben', tone: 'red', no: 'Weiter', onYes: surrenderBattle,
+      text: 'Der Kampf endet sofort. Bis dahin läuft er weiter.',
+    });
+  // Zurück-Taste: vor dem Kampf ins Dorf, im Kampf erst nachfragen (Suche und Ergebnis regeln das selbst).
+  useBack(battlePhase === 'fighting' ? askSurrender : battlePhase === 'aborted' || (setup && intro === 'done') ? leaveBattle : undefined);
+
   if (!config || !player) return <View style={styles.center}><ActivityIndicator size="large" color={colors.gold} /></View>;
 
   const introLayer = early && intro !== 'done' ? (
@@ -166,11 +175,6 @@ export function BattleScreen(): React.ReactElement {
     return <Notice icon="fahne" title="Kampf nicht mehr aktiv" hint={battleError ?? 'Der Server kennt diesen Kampf nicht mehr.'} button="Zurück zum Dorf" onPress={leaveBattle} />;
   }
 
-  const askSurrender = () =>
-    confirm({
-      title: 'Kampf aufgeben?', icon: 'fahne', yes: 'Aufgeben', tone: 'red', no: 'Weiter', onYes: surrenderBattle,
-      text: 'Der Kampf endet sofort. Bis dahin läuft er weiter.',
-    });
   const maxLevelFor = (type: string) => getBuildingMaxLevel(config, type) ?? 10;
   const faction = config.factions[battleSetup.defender_faction as keyof typeof config.factions]?.display_name ?? battleSetup.defender_faction;
 
