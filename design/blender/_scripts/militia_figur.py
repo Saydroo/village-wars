@@ -57,7 +57,16 @@ ANIME = "anime" in argv[2:]
 # Posen (PROMPT_TEMPLATES 2 Schritt B): "pose=idle|walk|attack|victory".
 # Ohne Argument entsteht unveraendert die Referenz-Figur (Sheet v09).
 POSE = next((a.split("=", 1)[1] for a in argv[2:] if a.startswith("pose=")), "ref")
-assert POSE in ("ref", "idle", "walk", "attack", "victory"), f"unbekannte Pose {POSE}"
+# "rolle=bauarbeiter" (2026-12-23): dieselbe abgenommene Figur als Bauarbeiter der
+# Baustellen: Hammer statt Schwert, kein Schild, Strohhut statt Eisenhut, rotbraunes
+# Haar. Eigene Pose "hammer" mit key=0 (Ausholen) .. 4 (Schlag). Ohne das Argument
+# bleibt der Milizionaer unveraendert.
+BAU = "rolle=bauarbeiter" in argv[2:]
+def _arg(n, d):
+    return next((q.split("=", 1)[1] for q in argv[2:] if q.startswith(n + "=")), d)
+
+
+assert POSE in ("ref", "idle", "walk", "attack", "victory") or (BAU and POSE == "hammer"), f"unbekannte Pose {POSE}"
 # "soft": Posen-Kontaktpruefungen nur melden statt abbrechen (Vorschau beim
 # Iterieren). Ein Sprite gilt erst als fertig, wenn alles OHNE "soft" gruen ist.
 SOFT = "soft" in argv[2:]
@@ -70,7 +79,7 @@ KEY = next((int(a.split("=", 1)[1]) for a in argv[2:] if a.startswith("key=")), 
 RAHMEN = next((a.split("=", 1)[1] for a in argv[2:] if a.startswith("rahmen=")), None)
 RES = next((int(a.split("=", 1)[1]) for a in argv[2:] if a.startswith("res=")), 512)
 assert PHASE is None or POSE == "walk", "phase= nur mit pose=walk"
-assert KEY == 0 or POSE == "attack", "key= nur mit pose=attack"
+assert KEY == 0 or POSE in ("attack", "hammer"), "key= nur mit pose=attack/hammer"
 
 
 def must(cond, msg):
@@ -83,7 +92,11 @@ os.makedirs(OUT, exist_ok=True)
 
 bpy.ops.object.select_all(action='SELECT')
 bpy.ops.object.delete()
+if BAU:
+    cp.COL_HAIR = (0.33, 0.105, 0.022)           # rotbraun, damit er kein Zwilling des Milizionaers ist
 M = cp.make_materials()
+if BAU:
+    M["STROH"] = cp.mat("stroh", (0.80, 0.53, 0.17), rough=0.9)
 # Stahl #A9AEB6 (linear), matt — kein Chrom (ART_STYLE 2.3)
 # matt (ART_STYLE 2.3: kein Chrom) -> wenig Metallic, damit die weisse Welt
 # nicht als Chromspiegelung auf Kuppel/Klinge erscheint
@@ -190,7 +203,32 @@ if POSE != "ref":
                         pole={"R": (1.0, 0.0, -0.5), "L": (-1.0, -0.3, -0.6)},
                         sword=(-0.15, 0.03, 0.99), width=(0.0, 1.0, 0.0), palm=(-1.0, 0.0, 0.3),
                         shield=(-0.55, 0.65, 0.52), grip=(0.0, 0.0, 1.0), mouth=True),
-    }[POSE]
+    }
+    if POSE == "hammer":
+        # Hammerschlag: 0 Ausholen neben dem Kopf, 2 Hammer oben, 4 Schlag nach vorn
+        # unten; 1 und 3 sind Zwischenbilder. Der Hammer schwingt senkrecht vor der
+        # rechten Koerperseite, die linke Faust ruht an der Huefte. Handhaltung wie
+        # im abgenommenen Ausholen (Lage der Handflaeche zum Griff).
+        _A = P["attack"]
+        _D0 = Vector(_A["sword"]).normalized()
+        _W0 = Vector(_A["width"]); _W0 = (_W0 - _D0 * _W0.dot(_D0)).normalized()
+        _N0 = _D0.cross(_W0).normalized()
+        _pc = tuple(Vector(_A["palm"]).dot(a) for a in (_D0, _W0, _N0))
+        _K = (((0.72, 0.10, 1.84), (1.0, 0.2, -0.3), (0.10, -0.62, 0.78)),
+              ((0.74, 0.34, 1.68), (0.9, -0.6, 0.0), (0.06, 0.30, 0.95)),
+              ((0.52, 0.53, 1.16), (1.0, -0.3, 0.6), (-0.12, 0.97, -0.10)))
+        _i = min(1, KEY // 2); _f = KEY / 2 - _i
+        _mixv = lambda n: Vector(_K[_i][n]).lerp(Vector(_K[_i + 1][n]), _f)
+        _D = _mixv(2).normalized()
+        _W = Vector((-1.0, 0.0, 0.0)).cross(_D).normalized()
+        _N = _D.cross(_W).normalized()
+        P["hammer"] = dict(fist={"R": tuple(_mixv(0)), "L": (-0.66, 0.24, 0.90)},
+                           pole={"R": tuple(_mixv(1)), "L": (-1.0, -0.5, -0.2)},
+                           sword=tuple(_D), width=tuple(_W),
+                           palm=tuple(_D * _pc[0] + _W * _pc[1] + _N * _pc[2]),
+                           shield=(-0.25, 0.97, 0.0), grip=(0.0, 0.0, 1.0),
+                           stride={"R": -0.12, "L": 0.16}, spread=0.12, toe=16.0)
+    P = P[POSE]
     if POSE == "walk" and PHASE is not None:
         # Laufzyklus auf der Stelle (das Spiel bewegt die Einheit): t=0 = die
         # abgenommene Laufpose (rechter Fuss vorn). Das Schwungbein hebt ab,
@@ -739,7 +777,7 @@ if ANIME:
         for i in range(13):
             xn = -1 + 2 * i / 12
             x = sgn * (0.170 + 0.130 * xn)
-            z = 0.118 + 0.068 * xn - 0.010 * xn ** 2
+            z = 0.118 + (0.026 if BAU else 0.068) * xn - (0.022 if BAU else 0.010) * xn ** 2   # Bauarbeiter: freundlicher
             r = 0.030 * (1.0 - 0.80 * (xn + 1) / 2) + 0.004
             bpts.append((Vector((x, cp.yface(x, z) + 0.004, z)), r))
         head_objs.append(cp.tube(bpts, f"Braue_anime_{sd}", M["BROW"], bevres=6))
@@ -982,7 +1020,8 @@ if ANIME:
                                scale=(0.050, 0.060, 0.056)))
 
 # --- EISENHUT ------------------------------------------------------------------
-HAT_TILT = 11.0                    # Grad: Krempe vorne HOEHER (Augen frei)
+_HUT = M["STROH"] if BAU else M["STEEL"]
+HAT_TILT = 15.0 if BAU else 11.0                    # Grad: Krempe vorne HOEHER (Augen frei)
 HAT_C = Vector((0.0, -0.02, 0.21))  # Kuppel-Zentrum (kopf-lokal)
 HAT_RAD = (0.50, 0.49, 0.38)
 BRIM_Z = 0.335                      # Krempen-Mitte (seitlich)
@@ -990,13 +1029,15 @@ BRIM_MAJ, BRIM_MIN, BRIM_FLAT = 0.505, 0.052, 0.50
 _ta = math.radians(HAT_TILT)
 _bn = Vector((0.0, -math.sin(_ta), math.cos(_ta)))
 _bc = Vector((0.0, HAT_C.y, BRIM_Z))
-dome = uv_sphere("hut_kuppel", HAT_C, HAT_RAD, M["STEEL"])
+dome = uv_sphere("hut_kuppel", HAT_C, HAT_RAD, _HUT)
 bisect_keep(dome, _bc, _bn, keep_positive=True)
 _sd = dome.modifiers.new("s", 'SOLIDIFY'); _sd.thickness = 0.03; _sd.offset = -1
 
 # v02 Krempe: flaches, leicht abfallendes Blech (statt dickem Torus-Wulst) mit
 # gerolltem Rand — liest als geschmiedeter Eisenhut, nicht als Steckteil.
 BRIM_RIN, BRIM_ROUT, BRIM_DROP, BRIM_ROLL = 0.40, 0.535, 0.045, 0.026
+if BAU:                             # Strohhut: breite Krempe, seitlich und hinten haengend
+    BRIM_ROUT, BRIM_DROP = float(_arg("krempe", 0.70)), 0.13
 _BRIM_Y = HAT_RAD[1] / HAT_RAD[0]
 
 
@@ -1029,23 +1070,34 @@ _mb = bpy.data.meshes.new("hut_krempe"); _bmb.to_mesh(_mb); _bmb.free()
 brim = bpy.data.objects.new("hut_krempe", _mb); bpy.context.collection.objects.link(brim)
 for p_ in _mb.polygons:
     p_.use_smooth = True
-brim.data.materials.append(M["STEEL"])
+brim.data.materials.append(_HUT)
 _sbr = brim.modifiers.new("s", 'SOLIDIFY'); _sbr.thickness = 0.026; _sbr.offset = 0
 # gerollter Rand: Roehre entlang der Aussenkante
 _roll = [(brim_local_to_world(Vector((BRIM_ROUT * math.cos(2 * math.pi * k / 48),
                                      _BRIM_Y * BRIM_ROUT * math.sin(2 * math.pi * k / 48),
                                      -brim_drop(2 * math.pi * k / 48)))), BRIM_ROLL)
          for k in range(48)]
-roll = cp.tube(_roll, "hut_krempe_rand", M["STEEL"], bevres=8)
+roll = cp.tube(_roll, "hut_krempe_rand", _HUT, bevres=8)
 roll.data.splines[0].use_cyclic_u = True          # geschlossener Ring
 roll.data.use_fill_caps = False
+if BAU:       # Strohhut: blaues Band statt Kamm und Knauf
+    _bd = [(brim_local_to_world(Vector((0.462 * math.cos(2 * math.pi * k / 48),
+                                        _BRIM_Y * 0.462 * math.sin(2 * math.pi * k / 48), 0.060))), 0.040)
+           for k in range(48)]
+    band = cp.tube(_bd, "hut_band", M["BLUE"], bevres=8)
+    band.data.splines[0].use_cyclic_u = True
+    band.data.use_fill_caps = False
 # Kamm: schmaler Grat laengs ueber die Kuppel (Silhouetten-Akzent oben)
 kamm = uv_sphere("hut_kamm", HAT_C, (0.068, HAT_RAD[1] + 0.016, HAT_RAD[2] + 0.050),
-                 M["STEEL"], segs=40, rings=32)
+                 _HUT, segs=40, rings=32)
 bisect_keep(kamm, _bc, _bn, keep_positive=True)
 knob = uv_sphere("hut_knauf", (0.0, HAT_C.y, HAT_C.z + HAT_RAD[2] + 0.040), (0.052,) * 3,
                  M["GOLD"], segs=24, rings=16)
 head_objs += [dome, brim, roll, kamm, knob]
+if BAU:
+    for _o in (kamm, knob):
+        head_objs.remove(_o); bpy.data.objects.remove(_o)
+    head_objs.append(band)
 
 for o in list(head_objs):
     if o.type == 'MESH' and o.modifiers:
@@ -1207,7 +1259,8 @@ def build_guertelriemen():
     return out
 
 
-build_guertelriemen()
+if not BAU:                         # traegt das Schwert; ohne ihn bleibt das Hemd des Bauarbeiters EINE blaue Flaeche (2.2)
+    build_guertelriemen()
 
 # Klobige Stiefel: Schaft folgt der Beinachse, umgeschlagene Stulpe oben,
 # grosser runder Fuss, Fussspitzen 10 Grad nach aussen, Sohle auf z=0.
@@ -1297,14 +1350,15 @@ def sp(s):
     return SF + D_SW * s
 
 
-cp.tube([(sp(S_GRIP0), 0.040), (sp((S_GRIP0 + S_GRIP1) / 2), 0.042), (sp(S_GRIP1), 0.040)],
-        "schwert_griff", M["LEATH_D"], bevres=10)
-uv_sphere("schwert_knauf", sp(S_POMMEL), (0.072, 0.072, 0.072), M["GOLD"], segs=24, rings=16)
-_g0, _g1 = sp(S_GUARD) - W_SW * GUARD_HL, sp(S_GUARD) + W_SW * GUARD_HL
-cp.tube([(_g0, 0.040), (sp(S_GUARD), 0.047), (_g1, 0.040)], "schwert_parier",
-        M["GOLD"], bevres=10)
-for gp in (_g0, _g1):
-    uv_sphere("schwert_parier_end", gp, (0.053, 0.053, 0.053), M["GOLD"], segs=20, rings=12)
+if not BAU:
+    cp.tube([(sp(S_GRIP0), 0.040), (sp((S_GRIP0 + S_GRIP1) / 2), 0.042), (sp(S_GRIP1), 0.040)],
+            "schwert_griff", M["LEATH_D"], bevres=10)
+    uv_sphere("schwert_knauf", sp(S_POMMEL), (0.072, 0.072, 0.072), M["GOLD"], segs=24, rings=16)
+    _g0, _g1 = sp(S_GUARD) - W_SW * GUARD_HL, sp(S_GUARD) + W_SW * GUARD_HL
+    cp.tube([(_g0, 0.040), (sp(S_GUARD), 0.047), (_g1, 0.040)], "schwert_parier",
+            M["GOLD"], bevres=10)
+    for gp in (_g0, _g1):
+        uv_sphere("schwert_parier_end", gp, (0.053, 0.053, 0.053), M["GOLD"], segs=20, rings=12)
 
 
 def build_blade(name, base, axis, wdir, ndir, length, hw, ht, material):
@@ -1349,8 +1403,31 @@ def build_blade(name, base, axis, wdir, ndir, length, hw, ht, material):
     return o
 
 
-build_blade("schwert_klinge", sp(S_GUARD + 0.02), D_SW, W_SW, N_SW,
-            BLADE_L, BLADE_HW, BLADE_HT, M["STEEL"])
+
+
+def build_hammer():
+    """Grosser Hammer: Holzstiel, blaue Griffwicklung, Stahlkopf; geschlagen wird entlang W_SW."""
+    HL = float(_arg("stiel", 1.27))            # Faustmitte -> Mitte des Kopfes
+    cp.tube([(sp(-0.12), 0.044), (sp(0.24), 0.044)], "schwert_griff", M["BLUE"], bevres=10)
+    cp.tube([(sp(0.23), 0.040), (sp(HL + 0.19), 0.044)], "schwert_stiel", M["WOOD"], bevres=10)
+    R_ = Matrix((N_SW, D_SW, W_SW)).transposed().to_4x4()
+    for name, z, size in (("schwert_klinge", 0.0, (0.28, 0.30, 0.46)),
+                          ("schwert_klinge_bahn", 0.25, (0.33, 0.35, 0.12)),
+                          ("schwert_klinge_bahn2", -0.25, (0.33, 0.35, 0.12))):
+        bm = bmesh.new(); bmesh.ops.create_cube(bm, size=1.0)
+        bmesh.ops.scale(bm, vec=Vector(size), verts=bm.verts)
+        bmesh.ops.bevel(bm, geom=bm.verts[:] + bm.edges[:], offset=0.028, segments=3, affect='EDGES', profile=0.6)
+        me = bpy.data.meshes.new(name); bm.to_mesh(me); bm.free()
+        ob = bpy.data.objects.new(name, me); bpy.context.collection.objects.link(ob)
+        me.materials.append(M["STEEL"])
+        ob.matrix_world = Matrix.Translation(sp(HL) + W_SW * z) @ R_
+
+
+if BAU:
+    build_hammer()
+else:
+    build_blade("schwert_klinge", sp(S_GUARD + 0.02), D_SW, W_SW, N_SW,
+                BLADE_L, BLADE_HW, BLADE_HT, M["STEEL"])
 
 # === RUNDSCHILD (linke Faust, Mittelgriff) =====================================
 SH_R_, SH_T, SH_OFF = 0.42, 0.05, 0.150      # Radius, Brettstaerke, Abstand Faust->Brettmitte
@@ -1370,30 +1447,31 @@ def disc(name, radius, depth, z_off, material, verts=64):
     return o
 
 
-disc("schild_brett", SH_R_ - 0.02, SH_T * 0.70, 0.0, M["WOOD"])               # Holzkern
-# v02: GEWOELBTE blaue Front (flache Kugelkappe) statt flacher Scheibe
-SH_DOME = 0.075
-_front = uv_sphere("schild_front", (0, 0, 0), (SH_R_ - 0.035, SH_R_ - 0.035, SH_DOME), M["BLUE"],
-                   segs=64, rings=32)
-bisect_keep(_front, (0, 0, 0), (0, 0, 1), keep_positive=True)
-_front.matrix_world = Matrix.Translation(SC + N_SH * (SH_T * 0.35 - 0.004)) @ SHM
-bpy.ops.mesh.primitive_torus_add(major_radius=SH_R_ - 0.03, minor_radius=SH_T * 0.62,
-                                 major_segments=72, minor_segments=14)
-_rim = bpy.context.active_object; _rim.name = "schild_rand"
-bpy.ops.object.shade_smooth(); _rim.data.materials.append(M["WOOD"])
-_rim.matrix_world = Matrix.Translation(SC) @ SHM
-# EIN Goldbuckel mittig (Halbkugel, flach)
-_boss = uv_sphere("schild_buckel", (0, 0, 0), (0.105, 0.105, 0.072), M["GOLD"], segs=32, rings=16)
-bisect_keep(_boss, (0, 0, 0), (0, 0, 1), keep_positive=True)
-_boss.matrix_world = Matrix.Translation(SC + N_SH * (SH_T * 0.35 + SH_DOME - 0.030)) @ SHM
-# Griffstange (senkrecht, steckt in der Faust) + 2 Halteklotze zum Brett
-_gz = 0.20
-cp.tube([(FIST_C["L"] - _up * _gz, 0.030), (FIST_C["L"], 0.032), (FIST_C["L"] + _up * _gz, 0.030)],
-        "schild_griff", M["LEATH_D"], bevres=8)
-_back = SH_OFF - SH_T * 0.35
-for sgn in (1, -1):
-    a = FIST_C["L"] + _up * (sgn * _gz)
-    cp.rod(a - N_SH * 0.02, a + N_SH * (_back + 0.01), 0.032, M["WOOD"], "schild_halter", verts=12)
+if not BAU:
+    disc("schild_brett", SH_R_ - 0.02, SH_T * 0.70, 0.0, M["WOOD"])               # Holzkern
+    # v02: GEWOELBTE blaue Front (flache Kugelkappe) statt flacher Scheibe
+    SH_DOME = 0.075
+    _front = uv_sphere("schild_front", (0, 0, 0), (SH_R_ - 0.035, SH_R_ - 0.035, SH_DOME), M["BLUE"],
+                       segs=64, rings=32)
+    bisect_keep(_front, (0, 0, 0), (0, 0, 1), keep_positive=True)
+    _front.matrix_world = Matrix.Translation(SC + N_SH * (SH_T * 0.35 - 0.004)) @ SHM
+    bpy.ops.mesh.primitive_torus_add(major_radius=SH_R_ - 0.03, minor_radius=SH_T * 0.62,
+                                     major_segments=72, minor_segments=14)
+    _rim = bpy.context.active_object; _rim.name = "schild_rand"
+    bpy.ops.object.shade_smooth(); _rim.data.materials.append(M["WOOD"])
+    _rim.matrix_world = Matrix.Translation(SC) @ SHM
+    # EIN Goldbuckel mittig (Halbkugel, flach)
+    _boss = uv_sphere("schild_buckel", (0, 0, 0), (0.105, 0.105, 0.072), M["GOLD"], segs=32, rings=16)
+    bisect_keep(_boss, (0, 0, 0), (0, 0, 1), keep_positive=True)
+    _boss.matrix_world = Matrix.Translation(SC + N_SH * (SH_T * 0.35 + SH_DOME - 0.030)) @ SHM
+    # Griffstange (senkrecht, steckt in der Faust) + 2 Halteklotze zum Brett
+    _gz = 0.20
+    cp.tube([(FIST_C["L"] - _up * _gz, 0.030), (FIST_C["L"], 0.032), (FIST_C["L"] + _up * _gz, 0.030)],
+            "schild_griff", M["LEATH_D"], bevres=8)
+    _back = SH_OFF - SH_T * 0.35
+    for sgn in (1, -1):
+        a = FIST_C["L"] + _up * (sgn * _gz)
+        cp.rod(a - N_SH * 0.02, a + N_SH * (_back + 0.01), 0.032, M["WOOD"], "schild_halter", verts=12)
 
 # === MESSUNG + ASSERTS ========================================================
 dg = bpy.context.evaluated_depsgraph_get()
@@ -1527,7 +1605,7 @@ assert sw_len >= 0.60 * T, f"Schwert zu kurz ({100 * sw_len / T:.0f}% von T)"
 
 # --- SCHWERT-FREI: kein Teil des Schwerts (ausser dem Griff IN der Faust)
 # beruehrt Arm, Armschiene, Aermel, Koerper oder Kopf
-SW_PARTS = ("schwert_klinge", "schwert_parier", "schwert_knauf")
+SW_PARTS = ("schwert_klinge", "schwert_stiel") if BAU else ("schwert_klinge", "schwert_parier", "schwert_knauf")
 BODY_R = ("arm_R", "armschiene_R", "aermel_R", "aermel_kappe_R", "schulter_R",
           "rumpf", "tunika", "rock", "guertel", "kopf", "hut", "bart", "bein", "stiefel")
 # Posen: Schwert/Schild bewegen sich frei -> auch gegen die andere Koerperseite,
@@ -1649,7 +1727,7 @@ if POSE != "ref":
     # --- GESICHT-FREI (Posen): Schwert, Schild, Arme, Faeuste verdecken weder
     # Augen noch Brauen; den Mund hoechstens zu 20 % (Spielkamera + Front)
     OCC_GEAR = bvh_of(("schwert", "schild", "hand", "arm_", "armschiene", "aermel", "schulter"))
-    for az in (0, 45, 315):
+    for az in ((0, 315) if BAU else (0, 45, 315)):      # der Bauarbeiter ist nur aus az315 zu sehen
         c = cam_dir(az)
         gb, gv = blocked(brauen, OCC_GEAR, c)
         ga, gav = blocked(augen, OCC_GEAR, c)
@@ -1829,6 +1907,7 @@ if ANIME:
         "wood":  dict(tint=(0.56, 0.48, 0.56), hi=0.30, hi_thr=0.75, rim=0.0),
         "steel": dict(tint=(0.60, 0.64, 0.82), hi=0.90, hi_thr=0.50, rim=0.0),
         "gold":  dict(tint=(0.70, 0.46, 0.36), hi=1.10, hi_thr=0.45, rim=0.0),
+        "stroh": dict(tint=(0.72, 0.52, 0.44), hi=0.0, rim=0.12),
     }
 
     def cel(mat_, tint=(0.62, 0.58, 0.74), hi=0.0, hi_thr=0.6, rim=0.0, thr=CEL_THR, band=False,
@@ -1949,6 +2028,7 @@ if ANIME:
     # Flaechen umgedreht, Rueckseiten-Culling -> sichtbar nur als Rand um
     # Silhouette und vor anderen Teilen. Farbe = dunkler Ton der Lokalfarbe.
     OL_W = 0.016
+    OL_K = float(_arg("linie", 1.0))      # Bauarbeiter: kraeftigere Linien, passend zur Baustelle
     OL_SMALL = {"sklera": 0.006, "Braue": 0.007, "nase": 0.007, "schnauzer": 0.008,
                 "lippe": 0.005, "ohr": 0.007, "bart": 0.010, "haar": 0.010, "bueschel": 0.008,
                 "hut_knauf": 0.010, "hut_kamm": 0.008, "mund_hoehle": 0.005}
@@ -1985,7 +2065,7 @@ if ANIME:
         # Saegezahn-Kontur am Haaransatz (Pony/Koteletten haben eigene Konturen)
         if ob.name.startswith(OL_SKIP) or ob.name == "haar":
             continue
-        w = next((v for k_, v in OL_SMALL.items() if ob.name.startswith(k_)), OL_W)
+        w = next((v for k_, v in OL_SMALL.items() if ob.name.startswith(k_)), OL_W) * OL_K
         me = bpy.data.meshes.new_from_object(ob.evaluated_get(dg))
         if len(me.vertices) == 0:
             continue
@@ -2045,7 +2125,9 @@ def shoot(target, el_deg, az_deg, path):
 # Nach links schauend = Spiegelbild (wie beim Archer): so liegt das Schwert in
 # ALLEN vier Richtungen auf der Kameraseite (die Posen sind dafuer entworfen).
 GAME_VIEW = {45: (315, True), 135: (135, False), 225: (225, True), 315: (45, False)}
-FACINGS = (45, 135, 225, 315)
+if BAU:
+    GAME_VIEW = {45: (315, False)}       # blickt im Bild nach links unten, Hammer vor dem Koerper; nie gespiegelt
+FACINGS = (45,) if BAU else (45, 135, 225, 315)
 if stage in ("measure", "clip"):
     _root = bpy.data.objects.new("export_root", None)
     bpy.context.collection.objects.link(_root)

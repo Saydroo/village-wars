@@ -53,6 +53,9 @@ export interface EffectLayer {
   spin?: number;
   /** Pendeln (Amplitude in Grad) um `pivot`, Sinus über `period`. */
   swing?: number;
+  /** Bildfolge (Figuren): je Zeitschritt von `period` 1 = sichtbar; `rest` = Bild fürs Ruhebild. */
+  slots?: number[];
+  rest?: boolean;
   /** Glocke: pendelt nur alle `ring` Sekunden und schwingt aus. */
   ring?: number;
   pivot?: Vec2;
@@ -466,6 +469,8 @@ export function BuildingFxImage({ fx, frame, image, still }: FxImageProps): Reac
         spin: l.spin ?? 0,
         swing: l.swing ?? 0,
         ring: l.ring ?? 0,
+        slots: l.slots ?? [],
+        rest: l.rest ?? false,
         pivot: !!l.pivot,
         light: l.kind !== 'light' ? 0 : l.warm ? 1 : 2,
       })),

@@ -26,7 +26,7 @@ interface ManifestEffects {
   layers?: {
     file: string; box?: number[]; z?: string; move?: number[]; period?: number; phase?: number;
     spin?: number; swing?: number; ring?: number; pivot?: number[]; cloth?: string; amp?: number;
-    kind?: string; windows?: number[][]; warm?: boolean;
+    kind?: string; windows?: number[][]; warm?: boolean; slots?: number[]; rest?: boolean;
   }[];
   glows?: { at?: number[]; r?: number; color?: string }[];
   smoke?: number[][];
@@ -115,6 +115,7 @@ function parseEffects(fx: ManifestEffects | undefined): EffectsEntry | null | un
     if (l.move !== undefined && !isVec2(l.move)) return undefined;
     if (l.cloth !== undefined && !CLOTHS.includes(l.cloth)) return undefined;
     if (l.kind !== undefined && l.kind !== 'light' && l.kind !== 'shine') return undefined;
+    if (l.slots !== undefined && (!Array.isArray(l.slots) || l.slots.length === 0 || !isNum(l.period, ...l.slots))) return undefined;
     if (l.windows?.some((w) => w.length !== 3 || !isNum(...w))) return undefined;
     layers.push({
       file: l.file,
@@ -126,6 +127,8 @@ function parseEffects(fx: ManifestEffects | undefined): EffectsEntry | null | un
       spin: l.spin,
       swing: l.swing,
       ring: l.ring,
+      slots: l.slots,
+      rest: l.rest,
       pivot: l.pivot as Vec2 | undefined,
       cloth: l.cloth as EffectLayer['cloth'],
       amp: l.amp,

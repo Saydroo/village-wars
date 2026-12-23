@@ -74,6 +74,10 @@ export interface LayerSpec {
   ring: number;
   /** Ohne Drehpunkt dreht sich die Ebene nicht. */
   pivot: boolean;
+  /** Bildfolge: je Zeitschritt von `period` 1 = sichtbar, 0 = aus; leer = immer sichtbar. */
+  slots: number[];
+  /** Bildfolge: dieses Bild zeigt das Ruhebild. */
+  rest: boolean;
   /** 0 = keine Lichtebene, 1 = warmes Licht (flackert), 2 = Magie (pulsiert). */
   light: 0 | 1 | 2;
 }
@@ -149,8 +153,22 @@ export function windAt(t: number, x: number): number {
   return 0.62 + 0.14 * Math.sin(u * 0.9) + 0.6 * gust;
 }
 
+/** Gerade nicht gezeigte Bilder einer Bildfolge liegen weit außerhalb und werden nicht gezeichnet. */
+const HIDDEN = { dx: -1e5, dy: 0, deg: 0 };
+
+/** Ist die Ebene zur Zeit t zu sehen? Die halbe Schrittweite Vorlauf hält Rundungsfehler von den Grenzen fern. */
+function layerShown(l: LayerSpec, t: number | null): boolean {
+  'worklet';
+  const n = l.slots.length;
+  if (n === 0) return true;
+  if (t === null) return l.rest;
+  const k = Math.floor((t / l.period) * n + 0.5) + Math.round(l.phase * n);
+  return l.slots[((k % n) + n) % n] === 1;
+}
+
 function layerMotion(l: LayerSpec, t: number | null): { dx: number; dy: number; deg: number } {
   'worklet';
+  if (!layerShown(l, t)) return HIDDEN;
   if (t === null) return { dx: 0, dy: 0, deg: 0 };
   let s = Math.sin(2 * Math.PI * (t / l.period + l.phase));
   if (l.ring > 0) {

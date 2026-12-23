@@ -210,7 +210,7 @@ def export_level(src, tag, L):
             out.save(os.path.join(APP_DIR, fname), optimize=True)
         files.append(fname)
         e = {"file": fname, "box": [nx(lx0), ny(ly0), nx(lx1), ny(ly1)], "z": ly["z"]}
-        for k in ("move", "period", "phase", "spin", "swing", "ring", "cloth", "amp", "kind"):
+        for k in ("move", "period", "phase", "spin", "swing", "ring", "cloth", "amp", "kind", "slots", "rest"):
             if ly.get(k) is not None:
                 e[k] = list(ly[k]) if isinstance(ly[k], (list, tuple)) else ly[k]
         if ly.get("pivot") is not None:
@@ -262,7 +262,7 @@ def export_level(src, tag, L):
             rest.alpha_composite(im)
     rest.alpha_composite(base)
     for ly, im, bb in layers:
-        if ly["z"] != "back" and not ly.get("kind"):
+        if ly["z"] != "back" and not ly.get("kind") and (ly.get("rest") or not ly.get("slots")):
             rest.alpha_composite(im)
     for k in meta.get("clocks", []):               # Uhrzeiger zeichnet sonst die App (hier 10:10); doppelt gross -> glatt
         rk = math.hypot(*k["v"]) * OUT_RES         # Zeigerlaenge = Massstab fuer die Strichstaerke

@@ -87,7 +87,9 @@ Gradle 9.4.1, NDK 27.1, compileSdk 37. Voller Neubau ~6 min. Das Config-Plugin
   Bauteile wie Waffen, Statue und Glaskolben in `militaer_teile.py`), Clanburg (`clanburg_anime.py`), Goldmine und
   Steinbruch (`bergbau_anime.py`), Holzfällerlager und Holzlager (`holz_anime.py`), Steinlager (`steinlager_anime.py`), Handelsposten (`handelsposten_anime.py`;
   alle v01, gemeinsame Bauteile wie Fels, Stämme, Kräne und Loren in `wirtschaft_teile.py`).
-- **Baustelle (v01, `baustelle_anime.py`):** Neubauten (Stufe 0) zeigen je nach Bauzeit Baugrube, Rohbau oder Dachstuhl.
+- **Baustelle (v02, `baustelle_anime.py`):** Neubauten (Stufe 0) zeigen je nach Bauzeit Baugrube, Rohbau oder Dachstuhl,
+  jeweils mit einem Bauarbeiter, der hämmert (`bauarbeiter_export.py`, `CHECKLISTE_bauarbeiter.md`). Bildfolgen in
+  Gebäudeebenen: Manifest-Felder `slots` (sichtbar je Zeitschritt) und `rest` (Bild bei „Effekte reduzieren").
   Im Manifest Typ `site_2`/`site_3` (Grundfläche) mit den „Stufen" 1–3, Auswahl in `rendering/constructionSite.ts`.
 - **Boden (v01):** Insel mit Wald, Klippe, Steg und Meer, im Dorf und im Kampf. `boden_anime.py` rendert Deko, Küste und
   Karte, `boden_export.py` packt den Atlas und schreibt `groundLayout.ts`; Wiese und Meer zeichnet `groundShader.ts`

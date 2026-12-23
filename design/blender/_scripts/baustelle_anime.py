@@ -6,7 +6,7 @@ site_3 = Grundflaeche 3 x 3, site_2 = 2 x 2. Statt Stufen drei Bauabschnitte nac
 1 Baugrube, 2 Rohbau mit Kran und Geruest, 3 Dachstuhl mit Richtkranz. Gebaut wird immer Stufe 1, also
 Thema Holz (ART_STYLE 2.8). Kleiner als das Rathaus Stufe 1 (2.7).
 """
-import math, os, sys
+import json, math, os, sys
 
 sys.path.append(os.path.dirname(os.path.abspath(__file__)))
 import town_hall_anime as T
@@ -98,17 +98,50 @@ def geruest(name, face, plane, u0, u1, z0, decks, d=0.3, oben=0.34, felder=2):
     rod(name + "_dia", fp(face, plane, us[0], zs[0] + 0.05, d + 0.03), fp(face, plane, us[1], zs[1] - 0.06, d + 0.03), 0.02, "wood", n=6, olw=OLW_S * 0.9, shadow=False)
 
 
-def hammer(ziel, s=1.0):
-    """Klopfender Hammer, schlaegt auf ziel; Drehpunkt ist das Griffende links davon."""
-    w = math.radians(14); u, v = R_SCR * math.cos(w) + UP * math.sin(w), UP * math.cos(w) - R_SCR * math.sin(w)
-    k = Vector(ziel) + CAMD * 0.12 + v * 0.17 * s; p = k - u * 0.4 * s
-    f = lambda l, h, r0=0.0: [(r0 + (x * math.cos(w) - y * math.sin(w)) * s, (x * math.sin(w) + y * math.cos(w)) * s) for x, y in ((-l, -h), (l, -h), (l, h), (-l, h))]
-    with fx_layer("hammer", "front", swing=15.0, period=0.95, pivot=p):
-        rod("ham_stiel", p, k + u * 0.03, 0.03 * s, "wood", n=10, olw=OLW_S); rod("ham_griff", p, p + u * 0.13 * s, 0.036 * s, "flag", n=10, olw=OLW_S)
-        kam_prism("ham_kopf", k - CAMD * 0.05, f(0.062, 0.135), 0.1 * s, "steel", olw=OLW_S * 1.2)
-        for sg in (-1, 1):
-            q = k + v * 0.135 * s * sg; kam_prism(f"ham_bahn{sg}", q - CAMD * 0.055, f(0.078, 0.032), 0.11 * s, "iron", olw=OLW_S * 1.1)
-    twinkle(Vector(ziel) + CAMD * 0.3, 0.13, "#FFF3C4")
+def _bild_mat(pfad):
+    """Fertiges Figurenbild als ungeschattetes Material mit Transparenz."""
+    m = bpy.data.materials.new(os.path.basename(pfad)); m.use_nodes = True
+    nt = m.node_tree; N = nt.nodes; N.clear(); L_ = nt.links.new
+    t = N.new("ShaderNodeTexImage"); t.image = bpy.data.images.load(pfad); t.extension = 'CLIP'
+    e, d, x, a = (N.new("ShaderNode" + n) for n in ("Emission", "BsdfTransparent", "MixShader", "OutputMaterial"))
+    L_(t.outputs["Color"], e.inputs["Color"]); L_(t.outputs["Alpha"], x.inputs["Fac"]); L_(d.outputs[0], x.inputs[1]); L_(e.outputs[0], x.inputs[2]); L_(x.outputs[0], a.inputs["Surface"])
+    return m
+
+
+# Ein Schlag dauert 1,2 s, in Schritten von 0,05 s: ausholen und halten, zuschlagen, liegen lassen, anheben
+SCHLAG = [0] * 7 + [1, 2, 3] + [4] * 6 + [3, 3, 2, 2, 2, 1, 1, 1]
+BAUARBEITER = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "units", "bauarbeiter", "menschen_bauarbeiter_hammer_")
+ARM = Vector((0.62, -0.128, 0.255))                        # Trefferpunkt ab Fusspunkt bei Koerperhoehe 0,9
+
+
+def arbeiter(ziel, boden, phase=0.0, hoehe=0.9, tag="v01"):
+    """Bauarbeiter, der mit dem Hammer auf ziel schlaegt; blickt nach +X (im Bild links unten) und steht auf boden.
+    Die Bewegungsbilder stammen aus dem Figur-Skript (bauarbeiter_export.py). Jedes wird eine eigene Ebene, die App
+    zeigt sie nacheinander. Die Bildtafel folgt der Tiefe der Figur, damit Gelaender und Stangen richtig verdecken."""
+    phase = round(phase + (0.0 if GROSS else 0.42), 2)      # benachbarte Baustellen haemmern nicht im Gleichtakt
+    info = json.load(open(BAUARBEITER + tag + ".json")); k = hoehe / info["hoehe"]; B = info["ortho"] * k; ax, ay = info["anchor"]
+    ziel = Vector(ziel); r = ARM * (hoehe / 0.9); f = Vector((ziel.x - r.x, ziel.y - r.y, boden))
+    must(abs(ziel.z - boden - r.z) < 0.05, f"Ziel {ziel.z - boden:.3f} ueber dem Boden, der Hammer trifft bei {r.z:.3f}")
+    t30 = math.tan(math.radians(T.EL))
+    def punkt(u, v):                                       # Bildpunkt -> Welt; die Verschiebung zur Kamera sieht man nicht
+        q, w = (u - ax) * B, (ay - v) * B
+        return f + R_SCR * q + UP * w + CAMD * (0.17 + max(0.0, w) * t30 + 0.5 * max(0.0, -q))
+    for n in range(info["bilder"]):
+        with fx_layer(f"arbeiter{n}", "front_cut", period=len(SCHLAG) * 0.05, phase=phase, slots=[int(q == n) for q in SCHLAG], rest=(n == 4)):
+            bm = bmesh.new(); uv = bm.loops.layers.uv.new("bild"); us, vs = (0.0, ax, 1.0), (0.0, ay, 1.0)
+            g = [[(bm.verts.new(punkt(u, v)), (u, 1.0 - v)) for u in us] for v in vs]
+            for i in range(2):
+                for j in range(2):
+                    q = (g[i][j], g[i + 1][j], g[i + 1][j + 1], g[i][j + 1]); fl = bm.faces.new([p[0] for p in q]); lage = dict(q)
+                    for lp in fl.loops:
+                        lp[uv].uv = lage[lp.vert]
+            mk(f"arbeiter{n}", bm, _bild_mat(BAUARBEITER + f"f{n}_{tag}.png"), olw=0, smooth=False)
+    treff = [int(i in (10, 11)) for i in range(len(SCHLAG))]   # Schlagstern in den ersten 0,1 s des Treffers
+    with fx_layer("schlag", "front", period=len(SCHLAG) * 0.05, phase=phase, slots=treff, rest=False):
+        c = ziel + CAMD * 0.5; T.PAL["funke"] = ("#FFF8E0", (1, 1, 1), 0, True)
+        kam_prism("schlag_a", c, T.star_pts(0.17, 0.07, 6, 75.0), 0.01, "gold_l", olw=OLW_S); kam_prism("schlag_b", c + CAMD * 0.03, T.star_pts(0.10, 0.045, 6, 75.0), 0.01, "funke", olw=0)
+    for n, (z, rr, h) in enumerate(((0.0, 0.15, 0.55), (0.55, 0.2, 0.3))):      # unsichtbarer Koerper, wirft nur den Schatten
+        ob = cyl(f"arb_schatten{n}", (f.x, f.y, boden + z * hoehe), rr * hoehe, h * hoehe, "wood_d", n=12, olw=0); ob.visible_camera = False
 
 
 def pfosten(name, x, y, z0, h, w=0.1):
@@ -157,11 +190,13 @@ def abschnitt_1():
         rod(f"schnur{i}", (*e[i], P + 0.27), (*e[(i + 1) % 4], P + 0.27), 0.016, "seil", n=6, olw=OLW_S * 0.7, shadow=False)
     haufen("haufen", o(0.92, -0.86), 0.36 if GROSS else 0.27, 0.36 if GROSS else 0.28)
     if GROSS:
-        schubkarre("karre", o(0.92, 0.12), rz=100, s=0.95); stammstapel("staemme", o(-0.78, 0.92), rz=0, n=3, L=0.72, r=0.085); blockstapel("steine", o(0.12, 0.96), 2, 2, 2, (0.2, 0.2, 0.15), rz=6)
-        schild("schild", o(1.02, 0.98), 0.9); garden(P, [(-1.2, 1.18, 0.5, None)])
+        schubkarre("karre", o(0.88, -0.02), rz=100, s=0.95); stammstapel("staemme", o(-0.86, 0.92), rz=0, n=3, L=0.72, r=0.085)
+        schild("schild", o(1.16, 0.7), 0.85); garden(P, [(-1.2, 1.18, 0.5, None)])
     else:
-        blockstapel("steine", o(-0.55, 0.96), 2, 2, 2, (0.17, 0.17, 0.13), rz=6); stammstapel("staemme", o(0.2, 0.98), rz=0, n=2, L=0.42, r=0.07); schild("schild", o(1.0, 0.72), 0.78)
+        stammstapel("staemme", o(-0.86, 0.96), rz=0, n=2, L=0.42, r=0.07); schild("schild", o(1.0, 0.1), 0.78)
     spitzhacke("hacke", o(0.55, -0.35) if GROSS else o(0.98, -0.05), kipp=-24, s=0.9)
+    zx, zy = (0.6, 0.86) if GROSS else (0.52, 0.5)          # er schlaegt den naechsten Absteckpfahl ein
+    pfosten("pfahl", zx, zy, P - 0.02, 0.275, 0.09); arbeiter((zx, zy, P + 0.255), P)
     staub(o(0.9, -0.8, P + 0.3))
 
 
@@ -190,9 +225,12 @@ def abschnitt_2():
         kran("kran", (a + 0.3, a + 0.3, z), 2.4, (-0.3, 0.95), 1.0, blocklast(0.24), tief=0.42, r=0.055, steig=0.36)
         schubkarre("karre", o(0.98, 0.3), rz=95, s=0.9, inhalt="erde"); blockstapel("steine", o(1.0, -0.86), 2, 2, 2, (0.2, 0.2, 0.15), rz=-5); stammstapel("staemme", o(-0.2, 1.14), rz=0, n=2, L=0.7, r=0.075); schild("schild", o(1.04, 1.02), 0.85); barrel("fass", o(0.56, 1.1), 0.12, 0.27)
     else:
-        kran("kran", (a + 0.22, a + 0.22, z), 2.15, (-0.25, 0.95), 0.76, blocklast(0.19), tief=0.33, r=0.048, steig=0.36)
+        kran("kran", (a + 0.22, a + 0.22, z), 2.15, (0.95, -0.25), 0.76, blocklast(0.19), tief=0.33, r=0.048, steig=0.36)
         blockstapel("steine", o(1.02, 0.36), 2, 1, 2, (0.16, 0.16, 0.12), rz=90); schild("schild", o(1.04, 1.02), 0.7)
-    hammer((m, b - 0.05, z + H), 0.95 if GROSS else 0.8)
+    dk = z + (0.62 if GROSS else 0.5) + 0.022; tx = b - 0.32 * K   # Bruestungsriegel zwischen Mittel- und Eckpfosten
+    box("riegel", ((m + b) / 2, b - 0.05, dk + 0.12), ((b - a) / 2, 0.09, 0.09), "wood", bev=0.008, olw=OLW_S * 1.2)
+    pfosten("zapfen", tx, b, dk + 0.1, 0.155, 0.085)
+    arbeiter((tx, b, dk + 0.255), dk, phase=0.3)
     staub((b, m, z + hw + 0.1))
 
 
@@ -221,7 +259,7 @@ def abschnitt_3():
     for t in (0.36, 0.72):                                 # Latten auf der sichtbaren Dachseite
         x = xm + (L / 2 + ov) * (1 - t); rod(f"latte{t}", (x, y0 - 0.1, zt + rh * t + 0.03), (x, b + 0.12, zt + rh * t + 0.03), 0.024, "wood_d", n=6, olw=OLW_S * 0.9, shadow=False)
     rod("kehl", (xm - L * 0.27, b + 0.08, zt + rh * 0.45), (xm + L * 0.27, b + 0.08, zt + rh * 0.45), 0.036, "wood", n=6, olw=OLW_S)
-    richtkranz((xm, b + 0.04, zt + rh), 1.0 if GROSS else 0.85)
+    richtkranz((xm, a + L * 0.3, zt + rh), 1.0 if GROSS else 0.85)   # hinten, damit die Baender nicht vor dem Arbeiter haengen
     geruest("ger", 'y', b + 0.05, a + 0.02, b - 0.04, P, (z + 0.36, z + 0.84) if GROSS else (z + 0.72,), d=0.28 if GROSS else 0.22, oben=0.3)
     leiter("leiter", (b + 0.4 * K, a + 0.26 * K, P), (b + 0.06, a + 0.26 * K, zt + 0.18), 0.18 if GROSS else 0.15, 7)
     if GROSS:
@@ -234,7 +272,8 @@ def abschnitt_3():
             for i, (y, zz) in enumerate(((-0.11, 0), (0.11, 0), (0, 0.14))):
                 box(f"zg{i}", (0, y, zz + 0.07), (0.2, 0.2, 0.13), ("roof", "roof_l")[i % 2], bev=0.012, olw=OLW_S)
         schild("schild", o(1.04, 1.04), 0.68)
-    hammer((xm + (L / 2 + ov) * 0.5, b + 0.08, zt + rh * 0.5 + 0.04), 0.95 if GROSS else 0.8)
+    dk = z + (0.84 if GROSS else 0.72) + 0.022             # oberste Lage; er schlaegt den Sparrenfuss fest
+    arbeiter((xm + (L / 2 + ov) * (1 - (dk + 0.225 - zt) / rh), b + 0.08, dk + 0.255), dk, phase=0.6)
     staub((xm + 0.2, y0 + 0.2, zt + rh * 0.8), 0.8, 0.4)
 
 
