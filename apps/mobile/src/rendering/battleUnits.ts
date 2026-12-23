@@ -1,6 +1,7 @@
 import { FilterMode, MipmapMode, Skia, type SkCanvas, type SkPaint } from '@shopify/react-native-skia';
 import type { UnitFacing } from '@village-wars/shared';
 import { drawShot, type Gun, type SceneWeapon } from './battleWeapons';
+import type { Vec2 } from './buildingFxMath';
 import type { UnitClip, UnitSheets } from './unitSheets';
 import { rgba, type Rgba } from './effects/battleFx';
 
@@ -18,7 +19,8 @@ export interface SceneUnit {
   anim: string;
   /** Zuletzt gemeldeter Ort (Weltpixel). */
   x: number; y: number; depth: number; ratio: number; phase: number;
-  target: string;
+  /** Angriffspunkt (Weltpixel) auf einem Gebäude bzw. Kennung der angegriffenen Einheit. */
+  aim: Vec2 | null; foe: string;
   /** Zeitpunkt des Todes (ms der Kampf-Uhr), sonst null. */
   fell: number | null;
   bar: Rgba; body: Rgba; head: Rgba; outline: Rgba; defender: boolean;
@@ -41,6 +43,8 @@ const FADE_MS = 400;
 export const FALL_MS = LIE_MS + FADE_MS;
 const ARROW_SPEED = 0.5; // px/ms
 const BODY_Y = -16;
+/** So weit (Anteil der Strecke) trägt die Blickrichtung den Pfeil, bevor er zum Ziel zieht. */
+const LAUNCH = 0.4;
 /** Blickrichtung auf dem Schirm (Iso-Raster). */
 const LOOK: Record<UnitFacing, readonly [number, number]> = { az45: [-0.89, 0.45], az135: [0.89, -0.45], az225: [-0.89, -0.45], az315: [0.89, 0.45] };
 const SHADOW = rgba('#00000044');
@@ -53,8 +57,8 @@ function clipOf(sheets: UnitSheets, u: SceneUnit, anim: string): UnitClip | null
   return clips ? (clips[anim] ?? clips.idle!) : null;
 }
 
-/** Alle Einheiten einen Zeitschritt weiter: Weg, Bewegungswechsel, Treffer. `spot` = Ort eines Gebäudes. */
-export function stepUnits(units: SceneUnit[], walkers: Record<string, Walker>, sheets: UnitSheets, spot: (id: string) => { x: number; y: number } | null, t: number): void {
+/** Alle Einheiten einen Zeitschritt weiter: Weg, Bewegungswechsel, Treffer. */
+export function stepUnits(units: SceneUnit[], walkers: Record<string, Walker>, sheets: UnitSheets, t: number): void {
   'worklet';
   for (const u of units) {
     const w = (walkers[u.id] ??= {
@@ -84,15 +88,21 @@ export function stepUnits(units: SceneUnit[], walkers: Record<string, Walker>, s
       for (const hit of clip.hits) {
         if (Math.floor((now - hit) / length) <= Math.floor((before - hit) / length)) continue;
         const look = LOOK[u.facing];
-        const goal = u.target ? (spot(u.target) ?? walkers[u.target] ?? null) : null;
+        const foe = u.foe ? walkers[u.foe] : undefined;
+        const goal: Vec2 | null = u.aim ?? (foe ? [foe.x, foe.y] : null);
         const s = w.shot;
         s.t0 = t;
         s.from = [w.x + look[0] * 14, w.y + look[1] * 14 + BODY_Y - 6];
         // Pfeile fliegen bis zum Ziel, Hiebe treffen eine Armlänge weit.
         s.to = clip.arrow
-          ? goal ? [goal.x, goal.y + BODY_Y] : [w.x + look[0] * 110, w.y + look[1] * 110 + BODY_Y]
+          ? goal ? [goal[0], goal[1] + BODY_Y] : [w.x + look[0] * 110, w.y + look[1] * 110 + BODY_Y]
           : [w.x + look[0] * 24, w.y + look[1] * 24 + BODY_Y];
-        s.fly = clip.arrow ? Math.min(500, Math.max(110, Math.hypot(s.to[0] - s.from[0], s.to[1] - s.from[1]) / ARROW_SPEED)) : 0;
+        const dx = s.to[0] - s.from[0];
+        const dy = s.to[1] - s.from[1];
+        const far = Math.hypot(dx, dy);
+        s.fly = clip.arrow ? Math.min(500, Math.max(110, far / ARROW_SPEED)) : 0;
+        // Es gibt nur vier Blickrichtungen: Der Pfeil fliegt in Blickrichtung ab und zieht dann zum Ziel.
+        s.bend = [look[0] * far * LAUNCH - dx / 2, look[1] * far * LAUNCH - dy / 2];
         w.arrow = clip.arrow;
       }
     }

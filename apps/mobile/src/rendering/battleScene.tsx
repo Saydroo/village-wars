@@ -2,7 +2,7 @@ import React, { useEffect, useMemo, useRef } from 'react';
 import { Skia, createPicture, type SkCanvas, type SkPicture } from '@shopify/react-native-skia';
 import { useDerivedValue, useSharedValue, type SharedValue } from 'react-native-reanimated';
 import type { BattleBuilding, BattleSide, BattleStateUpdate, EffectsConfig } from '@village-wars/shared';
-import { footprintCenter, gridToScreen, lerpColor, wallConnectionAt, wallPiece, wallPredicate } from '@village-wars/shared';
+import { footprintAim, footprintCenter, gridToScreen, lerpColor, wallConnectionAt, wallPiece, wallPredicate } from '@village-wars/shared';
 import { BuildingSprite } from './buildingSprite';
 import { WallSprite } from './wallSprite';
 import { useBuildingLevelSprites } from './humanBuildingAssets';
@@ -279,6 +279,7 @@ export function useBattleScene({ buildings, update, fx, effects, sheets, maxLeve
   }, [sheets, sheetsSV]);
 
   // --- Live-Zustand je Server-Meldung ---
+  const spots = useMemo(() => new Map(buildings.map((b) => [b.id, b])), [buildings]);
   useEffect(() => {
     if (!update) return;
     const ratio: SceneLive['ratio'] = {};
@@ -290,6 +291,10 @@ export function useBattleScene({ buildings, update, fx, effects, sheets, maxLeve
       else if (b.hp < b.max_hp) ratio[b.id] = Math.max(0, b.hp / b.max_hp);
     }
     const units = update.units.map((u): SceneUnit => {
+      // Pfeile landen genau dort, wo der Server angreift: am nächsten Rand des Gebäudes.
+      const goal = u.target_id ? spots.get(u.target_id) : undefined;
+      const edge = goal && footprintAim(goal.building_type, goal.gx, goal.gy, u.x, u.y);
+      const aim = edge && gridToScreen(edge.x, edge.y);
       // Fuß exakt auf der Sim-Position, im selben Raster wie die Gebäude-Grundflächen.
       const p = gridToScreen(u.x, u.y);
       const r = Math.max(0, u.hp / u.max_hp);
@@ -297,7 +302,7 @@ export function useBattleScene({ buildings, update, fx, effects, sheets, maxLeve
       const cheers = over && u.side === winner;
       const body = defender ? '#e84545' : (unitSkins?.[u.unit_type]?.primary ?? unitColor(u.unit_type));
       return {
-        id: u.id, type: u.unit_type, x: p.x, y: p.y, depth: u.x + u.y, ratio: r, target: u.target_id ?? '', fell: null,
+        id: u.id, type: u.unit_type, x: p.x, y: p.y, depth: u.x + u.y, ratio: r, aim: aim ? [aim.x, aim.y] : null, foe: aim ? '' : (u.target_id ?? ''), fell: null,
         phase: (u.id.charCodeAt(0) + u.id.charCodeAt(u.id.length - 1)) % 10,
         // Zustand + Blickrichtung kommen vom Server; nach dem Kampf jubelt der Sieger.
         anim: !over ? u.state : cheers ? 'victory' : 'idle',
@@ -312,12 +317,12 @@ export function useBattleScene({ buildings, update, fx, effects, sheets, maxLeve
     const alive = new Set(units.map((u) => u.id));
     for (const u of seen.current) {
       if (alive.has(u.id) || (u.fell !== null && now - u.fell > FALL_MS)) continue;
-      units.push(u.fell !== null ? u : { ...u, anim: 'death', fell: now, target: '' });
+      units.push(u.fell !== null ? u : { ...u, anim: 'death', fell: now, aim: null, foe: '' });
     }
     units.sort((a, z) => a.depth - z.depth);
     seen.current = units;
     live.value = { ratio, dead, units, targets };
-  }, [update, unitSkins, live, over, winner, epoch]);
+  }, [update, spots, unitSkins, live, over, winner, epoch]);
 
   const { spawn_start_scale: spawnFrom, spawn_overshoot_scale: spawnOver } = effects.squash;
   const ambientClock = anim?.clock;
@@ -340,11 +345,7 @@ export function useBattleScene({ buildings, update, fx, effects, sheets, maxLeve
       }
       ambient = now / 1000;
     }
-    const spot = (id: string) => {
-      for (const b of scene.buildings) if (b.id === id) return b;
-      return null;
-    };
-    stepUnits(l.units, mem.walkers, s, spot, t);
+    stepUnits(l.units, mem.walkers, s, t);
     stepGuns(scene.buildings, l, mem, t, ambient);
     return createPicture((canvas) => drawScene(canvas, scene, l, mem, ambient, s, m, t, spawnFrom, spawnOver), WORLD);
   });

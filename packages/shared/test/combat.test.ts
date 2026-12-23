@@ -384,6 +384,21 @@ test('toStateUpdate: angreifende Einheit meldet ihr Ziel, laufende nicht', () =>
   assert.equal(toStateUpdate(state).units[0]!.target_id, b.id);
 });
 
+test('toStateUpdate: Ziel zerstört → gemeldet wird das Gebäude, zu dem die Einheit schaut, nicht die Ruine', () => {
+  const state = initState({ defenderBuildings: [townHall(), { id: 'w1', building_type: 'wall', level: 1, grid_x: 15, grid_y: 24 }] });
+  const wall = state.buildings.find((b) => b.id === 'w1')!;
+  const u = deployUnit(cfg, state, { unit_type: 'militia', x: 15, y: 26 }).unit!;
+  u.x = wall.gx + 0.5;
+  u.y = wall.gy + 0.5 + u.range * 0.5;
+  u.target_id = 'th';
+  const th = state.buildings.find((b) => b.id === 'th')!;
+  th.alive = false;
+  th.hp = 0;
+  const s = toStateUpdate(state).units[0]!;
+  assert.equal(s.state, 'attack');
+  assert.equal(s.target_id, 'w1');
+});
+
 // --- Bresche-Ansteuern (Option A) ---
 
 /** Horizontale Mauerlinie y=wy über x=[x0..x1] als einzelne 1×1-Segmente. */

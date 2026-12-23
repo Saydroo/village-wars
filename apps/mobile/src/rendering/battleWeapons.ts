@@ -40,6 +40,8 @@ export interface Gun {
   target: string;
   from: Vec2;
   to: Vec2;
+  /** Biegt die Bahn seitlich aus, damit ein Pfeil in Blickrichtung abfliegt (0,0 = gerade). */
+  bend?: Vec2;
 }
 
 /** Schusstakt, Fluggeschwindigkeit (px/ms, 0 = trifft sofort) und Rückstoß (px) je Waffenart. */
@@ -261,9 +263,11 @@ export function drawShot(canvas: SkCanvas, w: SceneWeapon, g: Gun, x: number, y:
     // --- Geschoss im Flug: Kugeln im Bogen, Bolzen fast gerade ---
     const len = Math.hypot(x1 - x0, y1 - y0);
     const lift = kind === 'ball' ? len * 0.17 : kind === 'bolt' ? len * 0.05 : len * 0.08;
+    const [cx, cy] = g.bend ?? [0, 0];
     const at = (q: number): Vec2 => {
       const p = Math.min(1, Math.max(0, q));
-      return [x0 + (x1 - x0) * p, y0 + (y1 - y0) * p - 4 * lift * p * (1 - p)];
+      const arc = 2 * p * (1 - p);
+      return [x0 + (x1 - x0) * p + cx * arc, y0 + (y1 - y0) * p + (cy - 2 * lift) * arc];
     };
     const p = dt / g.fly;
     const [bx, by] = at(p);

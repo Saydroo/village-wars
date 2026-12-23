@@ -11,7 +11,7 @@ import type {
 } from '../types/combat';
 import { effectValue, exclusiveBuilding } from './buildingEffects';
 import { mod } from './factions';
-import { footprintCenter, footprintTiles } from './footprints';
+import { footprintAim, footprintCenter } from './footprints';
 import { getUnitCombatStats } from './units';
 
 /**
@@ -37,10 +37,6 @@ function dist(ax: number, ay: number, bx: number, by: number): number {
   return Math.sqrt(dx * dx + dy * dy);
 }
 
-function clamp(v: number, lo: number, hi: number): number {
-  return v < lo ? lo : v > hi ? hi : v;
-}
-
 /**
  * Zielpunkt einer Einheit an (x,y) auf einem Gebäude: der nächste Punkt des
  * Rechtecks der Kachelmitten seiner Grundfläche (footprints.ts). Ein Gebäude ist
@@ -51,11 +47,7 @@ function clamp(v: number, lo: number, hi: number): number {
  * Verhalten unverändert. Deterministisch, rein geometrisch.
  */
 function buildingAimPoint(b: BattleBuilding, x: number, y: number): { x: number; y: number } {
-  const [fw, fh] = footprintTiles(b.building_type);
-  return {
-    x: clamp(x, b.gx + 0.5, b.gx + fw - 0.5),
-    y: clamp(y, b.gy + 0.5, b.gy + fh - 0.5),
-  };
+  return footprintAim(b.building_type, b.gx, b.gy, x, y);
 }
 
 /** Abstand (Tiles) von (x,y) zur Grundfläche eines Gebäudes (siehe buildingAimPoint). */
@@ -1009,14 +1001,14 @@ function targetPos(state: BattleState, u: BattleUnit): { x: number; y: number } 
 export function deriveUnitVisual(
   state: BattleState,
   u: BattleUnit,
-): { state: UnitVisualState; facing: UnitFacing } {
+): { state: UnitVisualState; facing: UnitFacing; target_id?: string } {
   const tp = targetPos(state, u);
   if (tp) {
     const dx = tp.x - u.x;
     const dy = tp.y - u.y;
     const d = Math.sqrt(dx * dx + dy * dy);
     const facing = d > EPS ? quantizeFacing(dx, dy) : DEFAULT_FACING;
-    return { state: d <= u.range + EPS ? 'attack' : 'walk', facing };
+    return d <= u.range + EPS ? { state: 'attack', facing, target_id: u.target_id! } : { state: 'walk', facing };
   }
   // Kein aktives Ziel, aber auf dem Weg durch eine committete (offene) Bresche →
   // die Einheit läuft (moveThroughGap setzt target_id=null, hält aber breach_id).
@@ -1046,7 +1038,8 @@ export function deriveUnitVisual(
     const dy = aim.y - u.y;
     const d = Math.sqrt(dx * dx + dy * dy);
     const facing = d > EPS ? quantizeFacing(dx, dy) : DEFAULT_FACING;
-    return { state: d <= u.range + EPS ? 'attack' : 'walk', facing };
+    // Ziel mitmelden: Sonst flöge der Pfeil noch zur Ruine, während der Schütze schon weiterschaut.
+    return d <= u.range + EPS ? { state: 'attack', facing, target_id: nb.id } : { state: 'walk', facing };
   }
   // Wirklich nichts mehr anzusteuern (keine lebenden Gebäude) → Ruhehaltung.
   return { state: 'idle', facing: DEFAULT_FACING };
@@ -1068,7 +1061,7 @@ export function toStateUpdate(state: BattleState): BattleStateUpdate {
       max_hp: u.max_hp,
       state: vis.state,
       facing: vis.facing,
-      ...(vis.state === 'attack' && u.target_id ? { target_id: u.target_id } : {}),
+      ...(vis.target_id ? { target_id: vis.target_id } : {}),
     };
   };
   return {

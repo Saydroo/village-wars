@@ -66,6 +66,19 @@ export function footprintCenter(type: string, bx: number, by: number): [number, 
   return [bx + fw / 2, by + fh / 2];
 }
 
+/**
+ * Angriffspunkt auf einem Gebäude von (x,y) aus: der nächste Punkt des Rechtecks der
+ * Kachelmitten seiner Grundfläche. Simulation (Reichweite, Blick) und App (Pfeilflug)
+ * teilen ihn, damit ein Pfeil genau dort landet, wo die Einheit angreift.
+ */
+export function footprintAim(type: string, bx: number, by: number, x: number, y: number): { x: number; y: number } {
+  const [fw, fh] = footprintTiles(type);
+  return {
+    x: Math.min(Math.max(x, bx + 0.5), bx + fw - 0.5),
+    y: Math.min(Math.max(y, by + 0.5), by + fh - 0.5),
+  };
+}
+
 /** Bounding-Box der Grundfläche in Grid-Koordinaten (halb-offen: [minX,maxX) × [minY,maxY)). */
 export function footprintBounds(
   type: string,
