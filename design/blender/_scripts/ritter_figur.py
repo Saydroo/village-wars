@@ -15,7 +15,7 @@ Aufruf:
   stage: check | asserts | gesicht | spiel | sheet (4 Ansichten + Gesicht)
 """
 import bpy, bmesh, math, sys, os
-from mathutils import Vector, Matrix, Euler
+from mathutils import Vector, Matrix, Euler, Quaternion
 from mathutils.bvhtree import BVHTree
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
@@ -27,13 +27,12 @@ OUT = argv[0]
 stage = argv[1] if len(argv) >= 2 else "check"
 ANIME = True                               # den Ritter gibt es nur im Anime-Look
 # Posen (PROMPT_TEMPLATES 2 Schritt B): "pose=idle|walk|attack|victory".
-# Ohne Argument entsteht unveraendert die Referenz-Figur (Sheet v09).
+# Ohne Argument entsteht unveraendert die Referenz-Figur (Sheet v01).
 POSE = next((a.split("=", 1)[1] for a in argv[2:] if a.startswith("pose=")), "ref")
 def _arg(n, d):
     return next((q.split("=", 1)[1] for q in argv[2:] if q.startswith(n + "=")), d)
 
 
-assert POSE == "ref", "Posen erst nach Abnahme des Referenz-Sheets (ART_STYLE 4)"
 # "soft": Posen-Kontaktpruefungen nur melden statt abbrechen (Vorschau beim
 # Iterieren). Ein Sprite gilt erst als fertig, wenn alles OHNE "soft" gruen ist.
 SOFT = "soft" in argv[2:]
@@ -135,6 +134,57 @@ DZ = 0.0
 WALK_LIFT, WALK_BOB = 0.10, 0.03
 POLE = {}
 PALM_R = None
+# Umhang in Posen: WEHEN = Versatz des Saums (x, y, z), nimmt von den Schultern nach unten
+# zu; WELLE = Phase der Falten (Bildfolgen lassen sie wandern)
+WEHEN, WELLE = Vector((0.0, 0.0, 0.0)), 0.0
+if POSE != "ref":
+    P = {
+        # Alle Klingen: Flachseite nach +x, so liegt sie in BEIDEN Spielansichten (az45, az135) zu
+        # rund 60 % zur Kamera und nie auf der Kante. Knauf/Unterarm mindestens 58 Grad, sonst stoesst
+        # der Knauf an die breite Stulpe. Schild weit links, damit er auch von hinten zu sehen ist.
+        # Wache: Schwert aufrecht neben dem Koerper, nach aussen geneigt (der Milizionaer legt es
+        # auf die Schulter), Schild seitlich.
+        "idle": dict(fist={"R": (0.94, 0.16, 1.03), "L": (-0.90, 0.14, 0.96)},
+                     pole={"R": (0.2, -1.0, -0.3), "L": (-0.5, -1.0, -0.4)},
+                     sword=(0.32, -0.02, 0.95), width=(0.0, 1.0, 0.0), palm=(-1.0, 0.0, 0.3),
+                     shield=(-0.32, 0.95, 0.0), grip=(0.0, 0.0, 1.0), wehen=(0.0, 0.0, 0.0)),
+        # Marsch: rechtes Bein vor, Schwert waagrecht zur Seite (quer im Bild in beiden Spielansichten
+        # und ueber der Fusslinie, wie beim Milizionaer), Schild vorn, Umhang weht nach hinten
+        "walk": dict(fist={"R": (0.84, 0.26, 1.06), "L": (-0.90, 0.24, 1.04)},
+                     pole={"R": (0.2, -1.0, -0.3), "L": (-0.6, -0.8, -0.6)},
+                     sword=(1.0, 0.0, 0.04), width=(0.0, 0.3, 1.0), palm=(0.0, 0.0, 1.0),
+                     shield=(-0.30, 0.95, 0.0), grip=(0.0, 0.0, 1.0),
+                     stride={"R": 0.30, "L": -0.30}, wehen=(0.04, -0.20, 0.07)),
+        # Angriff: Schwert steil neben dem Kopf ausgeholt (flacher laege es von hinten vor dem
+        # Stahlhelm und waere nicht zu erkennen), Schild vorn, breiter Stand, Kampfschrei
+        "attack": dict(fist={"R": (0.86, 0.32, 1.76), "L": (-0.84, 0.34, 1.12)},
+                       pole={"R": (0.2, -1.0, -0.6), "L": (-0.6, -0.7, -0.7)},
+                       sword=(0.24, -0.28, 0.93), width=(0.0, 0.95, 0.3), palm=(-1.0, 0.0, 0.0),
+                       shield=(-0.32, 0.94, 0.08), grip=(0.0, 0.0, 1.0),
+                       stride={"R": -0.14, "L": 0.20}, spread=0.20, toe=20.0, mouth=True, wehen=(-0.05, -0.10, 0.03)),
+        # Sieg: Schwert senkrecht in den Himmel, Schild erhoben und zur Kamera gedreht
+        "victory": dict(fist={"R": (1.045, 0.04, 1.655), "L": (-1.00, 0.10, 1.68)},
+                        pole={"R": (0.3, -0.3, -1.0), "L": (-0.3, -0.3, -1.0)},
+                        sword=(-0.05, -0.10, 0.99), width=(0.0, 1.0, 0.0), palm=(-1.0, 0.0, 0.0),
+                        shield=(-0.20, 0.90, 0.38), grip=(0.0, 0.0, 1.0), mouth=True, wehen=(0.0, -0.05, 0.0)),
+    }[POSE]
+    FIST_C = {k: Vector(v) for k, v in P["fist"].items()}
+    POLE = {k: Vector(v) for k, v in P["pole"].items()}
+    D_SW = Vector(P["sword"]).normalized()
+    _w0 = Vector(P["width"])
+    W_SW = (_w0 - D_SW * _w0.dot(D_SW)).normalized()
+    N_SW = D_SW.cross(W_SW).normalized()
+    N_SH = Vector(P["shield"]).normalized()
+    G_SH = Vector(P["grip"])
+    G_SH = (G_SH - N_SH * G_SH.dot(N_SH)).normalized()
+    PALM_R = Vector(P["palm"])
+    ROT = {"R": cp.orient_matrix(-D_SW, PALM_R, mirror=True),
+           "L": cp.orient_matrix(-G_SH, -N_SH)}
+    STRIDE = P.get("stride", STRIDE)
+    SPREAD = P.get("spread", 0.0)
+    TOE_OUT_P = P.get("toe")
+    MOUTH_OPEN = P.get("mouth", False)
+    WEHEN = Vector(P["wehen"])
 
 
 def line_pt(side, t):
@@ -989,8 +1039,13 @@ if True:
         cp.rod(a - N_SH * 0.02, a + N_SH * (_back + 0.01), 0.032, M["WOOD"], "schild_halter", verts=12)
 
 # === SCHULTERPLATTEN: zwei gestufte Stahlschalen mit Goldrand ===============
+PLATTE_MIT = 0.55                                    # so weit dreht die Platte mit dem Oberarm mit
 for side, sx in (("R", 1), ("L", -1)):
-    ax_ = Vector((sx * 0.62, 0.0, 0.78)).normalized(); R_ = Vector((0, 0, 1)).rotation_difference(ax_).to_matrix().to_4x4()
+    ax_ = Vector((sx * 0.62, 0.0, 0.78)).normalized()
+    if POSE != "ref":
+        _ruhe = Vector((sx * 0.556, 0.0, -0.831)); _arm = (ELBOW[side] - SH[side]).normalized()
+        ax_ = Quaternion().slerp(_ruhe.rotation_difference(_arm), PLATTE_MIT) @ ax_
+    R_ = Vector((0, 0, 1)).rotation_difference(ax_).to_matrix().to_4x4()
     for j, (c_, r_, zc) in enumerate((((sx * 0.475, 0.0, 1.335), 0.232, 0.020), ((sx * 0.430, 0.0, 1.405), 0.226, 0.052))):
         o = uv_sphere(f"platte_{side}_{j}", (0, 0, 0), (r_, r_, r_ * 0.92), M["STEEL"], segs=56, rings=36)
         bisect_keep(o, (0, 0, zc), (0, 0, 1), keep_positive=True); o.data.transform(Matrix.Translation(c_) @ R_)
@@ -1017,8 +1072,8 @@ UM_O, UM_U = 1.475, 0.300
 def umhang_pt(a, t):
     """a -1..1 quer, t 0 oben .. 1 Saum."""
     hb = 0.335 + 0.235 * t ** 0.8; z = UM_O + (UM_U - UM_O) * t - 0.030 * math.cos(3 * math.pi * a) * t ** 3
-    y = -(0.300 + 0.150 * min(1.0, t * 3.0) + 0.165 * t) + 0.16 * a * a * (0.6 + 0.4 * t) + 0.034 * math.cos(5 * math.pi * a) * t ** 0.8
-    return Vector((a * hb, y, z))
+    y = -(0.300 + 0.150 * min(1.0, t * 3.0) + 0.165 * t) + 0.16 * a * a * (0.6 + 0.4 * t) + 0.034 * math.cos(5 * math.pi * a + WELLE) * t ** 0.8
+    return Vector((a * hb, y, z)) + WEHEN * t ** 1.6
 
 
 _NQ, _NL = 60, 40

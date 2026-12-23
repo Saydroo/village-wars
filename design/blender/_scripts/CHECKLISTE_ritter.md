@@ -5,7 +5,7 @@ Kopf, Fausthaltung, Cel-Shader, Konturen, Prüfungen). Bilder: `design/blender/u
 Vorgabe: BRIEFING (Nahkampf-Tank, ab Rathaus 4, langsam), Fraktionsblatt Menschen (Plattenrüstung,
 Schwert, blauer Schild mit Goldkreuz).
 
-## v01 — Referenz-Sheet (2026-12-23), wartet auf Abnahme
+## v01 — Referenz-Sheet (abgenommen 2026-12-23)
 
 Ausrüstung (jede Pose und jeder Skin muss sie zeigen):
 
@@ -33,7 +33,34 @@ AUGEN-FREI und PONY-FREI in 0/315/45 je 0 verdeckt; sprite_qa 4/4 OK.
 
 Offen:
 
-- [ ] Abnahme des Sheets durch Ufuk.
-- [ ] Danach: Posen (Stehen, Laufen, Angriff, Sieg), Bildfolgen in 4 Richtungen, App-Einbau.
-      In den Posen den Schild seitlicher halten, damit er den Körper in 3/4 nicht verdeckt.
+- [x] Abnahme des Sheets durch Ufuk (2026-12-23).
+- [x] Posen v01 (Stehen, Laufen, Angriff, Sieg) gebaut, siehe unten.
+- [ ] Abnahme der Posen durch Ufuk.
+- [ ] Danach: Bildfolgen in 4 Richtungen, App-Einbau.
 - [ ] Stufen-Skins nach ART_STYLE 2.8 (Namen im BRIEFING: Knappe bis Legendärer Champion).
+
+## Posen v01 (2026-12-23), warten auf Abnahme
+
+`ritter_figur.py -- <out> pose pose=idle|walk|attack|victory` → `menschen_knight_<pose>-az45/az135_v01.png`,
+Übersicht `menschen_knight_posen_v01.png`. Ohne `pose=` bleibt das Referenz-Sheet pixelgleich (geprüft).
+
+- [x] **Stehen:** Schwert aufrecht neben dem Körper, nach außen geneigt; Schild seitlich.
+- [x] **Laufen:** Schwert waagrecht zur Seite, Schild vorn, Umhang weht nach hinten.
+- [x] **Angriff:** Schwert steil neben dem Kopf ausgeholt, breiter Stand, Kampfschrei.
+- [x] **Sieg:** Schwert senkrecht in den Himmel, Schild erhoben.
+
+Regeln für jede weitere Pose und die Bildfolgen:
+
+- Klingen-Flachseite nach +x: so steht sie in az45 UND az135 nie auf der Kante.
+- Winkel Knauf/Unterarm mindestens 58 Grad, sonst stößt der Knauf an die breite Stulpe.
+- Schild weit links (Faust x ≤ -0,84), sonst ist er von hinten nicht zu sehen.
+- Schulterplatten drehen zu 55 % mit dem Oberarm mit (`PLATTE_MIT`), der Umhang weht über `wehen`.
+
+Prüfungen streng, ohne `soft`; Augen, Brauen und Mund überall 0 verdeckt; sprite_qa 8/8 OK.
+
+| Pose | Schwert frei | Schild frei | Größte Fläche Blau az45 / az135 | Größte Fläche Stahl az45 / az135 |
+|---|---|---|---|---|
+| Stehen | +0,094 | +0,138 | 19 % / 33 % | 9 % / 5 % |
+| Laufen | +0,018 | +0,200 | 17 % / 32 % | 6 % / 7 % |
+| Angriff | +0,025 | +0,206 | 23 % / 34 % | 5 % / 6 % |
+| Sieg | +0,013 | +0,082 | 21 % / 32 % | 7 % / 6 % |
