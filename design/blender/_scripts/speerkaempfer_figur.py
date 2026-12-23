@@ -44,7 +44,6 @@ PHASE = next((float(a.split("=", 1)[1]) for a in argv[2:] if a.startswith("phase
 KEY = next((int(a.split("=", 1)[1]) for a in argv[2:] if a.startswith("key=")), 0)
 RAHMEN = next((a.split("=", 1)[1] for a in argv[2:] if a.startswith("rahmen=")), None)
 RES = next((int(a.split("=", 1)[1]) for a in argv[2:] if a.startswith("res=")), 512)
-assert POSE == "ref", "Posen erst nach Abnahme des Referenz-Sheets (ART_STYLE 4)"
 assert PHASE is None or POSE == "walk", "phase= nur mit pose=walk"
 assert KEY == 0 or POSE == "attack", "key= nur mit pose=attack"
 
@@ -134,9 +133,41 @@ DZ = 0.0
 WALK_LIFT, WALK_BOB = 0.10, 0.03
 POLE = {}
 PALM_R = None
+# GRIFF = Verschiebung der Faust am Schaft (0 = Referenz, + = weiter oben Richtung Blatt);
+# WIMPEL = Wehrichtung des Wimpels; WEHEN = Versatz der Kopftuch-Baender am Ende (x, y, z)
+GRIFF = 0.0
+WIMPEL = (0.95, 0.12, 0.0)
+WEHEN = Vector((0.0, 0.0, 0.0))
 if POSE != "ref":
     P = {
+        # Blatt-Breitseite nach +x (wie beim Ritter): in az45 UND az135 nie auf der Kante.
+        # Der Speer liegt immer rechts (+x) = in beiden Spielansichten auf der Kameraseite.
+        # Wache: Speer steht neben ihm auf dem Boden, Schild seitlich.
+        "idle": dict(fist={"R": (0.95, 0.16, 1.04), "L": (-0.90, 0.14, 0.98)},
+                     pole={"R": (0.2, -1.0, -0.3), "L": (-0.5, -1.0, -0.4)},
+                     sword=(0.20, -0.02, 0.98), width=(0.0, 1.0, 0.0), palm=(-1.0, 0.0, 0.3), griff=0.32,
+                     shield=(-0.32, 0.95, 0.0), grip=(0.0, 0.0, 1.0), wimpel=(1.0, 0.0, 0.0)),
+        # Marsch: Speer schraeg vor dem Koerper, Blatt aussen oben (so kreuzt er in keiner Spielansicht
+        # Gesicht oder Ruecken), Schild vorn, Baender wehen nach hinten
+        "walk": dict(fist={"R": (0.84, 0.42, 1.06), "L": (-0.90, 0.24, 1.06)},
+                     pole={"R": (0.2, -1.0, -0.3), "L": (-0.6, -0.8, -0.6)},
+                     sword=(0.55, -0.08, 0.83), width=(0.83, 0.0, -0.55), palm=(-0.8, 0.0, 0.5), griff=0.15,
+                     shield=(-0.30, 0.95, 0.0), grip=(0.0, 0.0, 1.0), wimpel=(0.8, -0.3, -0.5),
+                     stride={"R": 0.30, "L": -0.30}, wehen=(0.02, -0.34, 0.30)),
+        # Angriff: Ausfallschritt, der Speer stoesst waagrecht nach vorn, Schild deckt, Kampfschrei
+        "attack": dict(fist={"R": (0.74, 0.44, 0.95), "L": (-0.86, 0.32, 1.14)},
+                       pole={"R": (0.5, -0.2, 1.0), "L": (-0.6, -0.7, -0.7)},
+                       sword=(0.02, 0.985, 0.17), width=(0.0, 0.0, 1.0), palm=(-1.0, 0.0, 0.0), griff=0.20,
+                       shield=(-0.32, 0.94, 0.08), grip=(0.0, 0.0, 1.0), wimpel=(0.15, -0.6, -0.8),
+                       stride={"R": -0.26, "L": 0.30}, spread=0.16, toe=18.0, mouth=True, wehen=(0.0, -0.30, 0.34)),
+        # Sieg: Speer senkrecht in den Himmel gereckt, Schild erhoben
+        "victory": dict(fist={"R": (1.045, 0.04, 1.655), "L": (-1.00, 0.10, 1.66)},
+                        pole={"R": (0.3, -0.3, -1.0), "L": (-0.3, -0.3, -1.0)},
+                        sword=(0.02, -0.05, 1.0), width=(0.0, 1.0, 0.0), palm=(-1.0, 0.0, 0.0), griff=0.45,
+                        shield=(-0.20, 0.90, 0.38), grip=(0.0, 0.0, 1.0), wimpel=(1.0, 0.0, 0.0),
+                        mouth=True, wehen=(0.0, -0.08, 0.10)),
     }[POSE]
+    GRIFF, WIMPEL, WEHEN = P["griff"], P["wimpel"], Vector(P.get("wehen", (0.0, 0.0, 0.0)))
     FIST_C = {k: Vector(v) for k, v in P["fist"].items()}
     POLE = {k: Vector(v) for k, v in P["pole"].items()}
     D_SW = Vector(P["sword"]).normalized()
@@ -575,7 +606,7 @@ knoten = uv_sphere("hut_knoten", KNOTEN, (0.082, 0.062, 0.070), M["BLUE"], segs=
 def band(name, pts, b0, b1, dreh):
     """Tuchband entlang einer Kurve, wird breiter, Ende als Schwalbenschwanz mit Goldkante."""
     def b3(t):
-        a, b, c, d_ = (Vector(p) for p in pts); u = 1 - t
+        a, b, c, d_ = (Vector(p) + WEHEN * (k / 3) for k, p in enumerate(pts)); u = 1 - t
         return a * u ** 3 + b * (3 * u * u * t) + c * (3 * u * t * t) + d_ * t ** 3
     rows = []
     for i in range(41):
@@ -827,12 +858,12 @@ S_SCHUH, S_SCHAFT0, S_SCHAFT1 = -0.735, -0.660, 1.800
 S_WIMPEL0, S_WIMPEL1, S_FLUEGEL = 1.200, 1.600, 1.730
 BLADE_L, BLADE_HW, BLADE_HT = 0.640, 0.150, 0.034
 SCHAFT_R = 0.042
-D_WIMPEL = Vector((0.95, 0.12, 0.0))                 # Wehrichtung des Wimpels
+D_WIMPEL = Vector(WIMPEL)                 # Wehrichtung des Wimpels
 SF = FIST_C["R"]
 
 
 def sp(s):
-    return SF + D_SW * s
+    return SF + D_SW * (s - GRIFF)
 
 
 cp.tube([(sp(S_SCHAFT0), SCHAFT_R), (sp(0.0), SCHAFT_R), (sp(S_SCHAFT1), SCHAFT_R)], "speer_schaft", M["WOOD"], bevres=10)

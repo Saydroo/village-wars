@@ -4,7 +4,7 @@ Skript: `speerkaempfer_figur.py` (abgeleitet aus `ritter_figur.py`: gleicher Kö
 Fausthaltung, Cel-Shader, Konturen, Prüfungen). Bilder: `design/blender/units/spearman/`.
 Vorgabe: Spielwerte (Nahkampf, ab Rathaus 2, Bonus gegen Reiter), Fraktionsblatt Menschen (langer Speer).
 
-## v01 — Referenz-Sheet (2026-12-23), wartet auf Abnahme
+## v01 — Referenz-Sheet (abgenommen 2026-12-23)
 
 Ausrüstung (jede Pose und jeder Skin muss sie zeigen):
 
@@ -31,6 +31,34 @@ AUGEN-FREI und PONY-FREI in 0/315/45 je 0 verdeckt; sprite_qa 4/4 OK.
 
 Offen:
 
-- [ ] Abnahme des Sheets durch Ufuk.
-- [ ] Danach Posen und Bewegungen (von vorn UND hinten ansehen), dann App-Einbau.
+- [x] Abnahme des Sheets durch Ufuk (2026-12-23).
+- [x] Posen v01 gebaut, siehe unten.
+- [ ] Bewegungen, App-Einbau.
 - [ ] Stufen-Skins nach ART_STYLE 2.8.
+
+## Posen v01 (2026-12-23), warten auf Abnahme
+
+`speerkaempfer_figur.py -- <out> pose pose=idle|walk|attack|victory` → `menschen_spearman_<pose>-az45/az135_v01.png`,
+Übersicht `menschen_spearman_posen_v01.png`. Ohne `pose=` bleibt das Referenz-Sheet gleich (geprüft, höchstens 1/255 Rauschen).
+
+- [x] **Stehen:** Speer steht neben ihm auf dem Boden, Schild seitlich.
+- [x] **Laufen:** Speer schräg vor dem Körper, Blatt außen oben, Schild vorn, Bänder wehen nach hinten.
+- [x] **Angriff:** Ausfallschritt, der Speer stößt nach vorn, Schild deckt, Kampfschrei.
+- [x] **Sieg:** Speer senkrecht in den Himmel gereckt, Schild erhoben.
+
+Regeln für jede weitere Pose und die Bildfolgen:
+
+- Der Speer bleibt gleich lang, nur die Griffstelle wandert (`GRIFF`: + = näher am Blatt).
+- Flachseite des Blatts so drehen, dass sie in az45 UND az135 zu sehen ist (nie auf der Kante).
+- Winkel Schaft/Unterarm mindestens 55 Grad, sonst läuft der Schaft durch die Armschiene.
+- Speer immer auf der rechten Seite (+x) = in beiden Spielansichten vorn; nie quer vor Gesicht oder Rücken.
+- Wimpel zur Seite (+x) wehen lassen, nach hinten steht er in az135 auf der Kante.
+
+Prüfungen streng, ohne `soft`; Augen, Brauen und Mund überall 0 verdeckt; sprite_qa 8/8 OK.
+
+| Pose | Schaft frei | Schild frei | Größte Fläche Blau az45 / az135 | Nächstgrößte (Braun) az45 / az135 |
+|---|---|---|---|---|
+| Stehen | +0,069 | +0,157 | 21 % / 46 % | 13 % / 10 % |
+| Laufen | +0,097 | +0,229 | 18 % / 47 % | 13 % / 10 % |
+| Angriff | +0,053 | +0,234 | 17 % / 45 % | 13 % / 10 % |
+| Sieg | +0,018 | +0,128 | 20 % / 45 % | 12 % / 10 % |
