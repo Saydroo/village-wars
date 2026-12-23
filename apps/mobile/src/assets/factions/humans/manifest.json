@@ -20,7 +20,7 @@
   "_building_levels_note": "Pro-Level-Sprites, selbst in Blender gebaut (design/blender/_scripts/town_hall_anime.py und gebaeude_anime.py), geschrieben von town_hall_export.py --typ=<typ>. Themen je Stufe: ART_STYLE.md 2.8. Alle Stufen aus derselben Kamera (ORTHO 10,7 Kacheln = 484 Weltpixel), Bilder zugeschnitten; anchor = Bodenmitte, weil der Renderer auf die GRUNDRISSMITTE ankert (footprintCenter). display_width = Anzeigebreite in Weltpixeln bei Zoom 1 und ersetzt buildingDisplayWidth * BUILDING_DISPLAY_SCALE. content_box = sichtbare Flaeche [l, t, r, b] in 0..1 inkl. Bewegung (Kamera-Klemmung). Keine Struktur groesser als das Rathaus derselben Stufe (tools/size_check.py).",
   "building_levels": {
     "town_hall": {
-      "1": { "file": "town_hall_l01_v03.png", "theme": "Holz", "anchor": [0.5, 0.74], "display_width": 216.29, "content_box": [0.0105, 0.0106, 0.9895, 0.9894],
+      "1": { "file": "town_hall_l01_v04.png", "theme": "Holz", "anchor": [0.5, 0.74], "display_width": 216.29, "content_box": [0.0105, 0.0106, 0.9895, 0.9894],
         "effects": {
           "layers": [
             {"file": "town_hall_l01_fx_glocke_x_v03.png", "box": [0.4388, 0.2165, 0.5087, 0.2975], "z": "front", "period": 1.1, "swing": 13.0, "ring": 9.0, "pivot": [0.4771, 0.2244]},
@@ -36,7 +36,7 @@
           "twinkles": [{"at": [0.52, 0.024], "r": 6.8, "color": "#FFFFFF"}]
         }
       },
-      "2": { "file": "town_hall_l02_v03.png", "theme": "Stein", "anchor": [0.5, 0.7641], "display_width": 223.09, "content_box": [0.0102, 0.0093, 0.9898, 0.9907],
+      "2": { "file": "town_hall_l02_v04.png", "theme": "Stein", "anchor": [0.5, 0.7641], "display_width": 223.09, "content_box": [0.0102, 0.0093, 0.9898, 0.9907],
         "effects": {
           "layers": [
             {"file": "town_hall_l02_fx_fahne_tuch_v03.png", "box": [0.2339, 0.0202, 0.4136, 0.112], "z": "front", "cloth": "flag", "amp": 3.2066666666666666},
@@ -51,7 +51,7 @@
           "twinkles": [{"at": [0.2391, 0.0827], "r": 5.9, "color": "#FFFFFF"}, {"at": [0.2391, 0.0202], "r": 6.8, "color": "#FFFFFF"}]
         }
       },
-      "3": { "file": "town_hall_l03_v03.png", "theme": "Metall", "anchor": [0.5, 0.7724], "display_width": 229.14, "content_box": [0.0099, 0.0088, 0.9901, 0.9912],
+      "3": { "file": "town_hall_l03_v04.png", "theme": "Metall", "anchor": [0.5, 0.7724], "display_width": 229.14, "content_box": [0.0099, 0.0088, 0.9901, 0.9912],
         "effects": {
           "layers": [
             {"file": "town_hall_l03_fx_ban3_v03.png", "box": [0.6188, 0.6067, 0.7079, 0.7675], "z": "front", "cloth": "banner", "amp": 1.7},
@@ -70,7 +70,7 @@
           ]
         }
       },
-      "4": { "file": "town_hall_l04_v03.png", "theme": "Magie", "anchor": [0.4678, 0.7906], "display_width": 240.87, "content_box": [0.0094, 0.0083, 0.9905, 0.9918],
+      "4": { "file": "town_hall_l04_v04.png", "theme": "Magie", "anchor": [0.4678, 0.7906], "display_width": 240.87, "content_box": [0.0094, 0.0083, 0.9905, 0.9918],
         "effects": {
           "layers": [
             {"file": "town_hall_l04_fx_ban1_v03.png", "box": [0.584, 0.6199, 0.6688, 0.7643], "z": "front", "cloth": "banner", "amp": 1.7},
@@ -95,7 +95,7 @@
           ]
         }
       },
-      "5": { "file": "town_hall_l05_v03.png", "theme": "Legendär", "anchor": [0.4743, 0.7937], "display_width": 242.38, "content_box": [0.0094, 0.0081, 0.9901, 0.9919],
+      "5": { "file": "town_hall_l05_v04.png", "theme": "Legendär", "anchor": [0.4743, 0.7937], "display_width": 242.38, "content_box": [0.0094, 0.0081, 0.9901, 0.9919],
         "effects": {
           "layers": [
             {"file": "town_hall_l05_fx_ban2_v03.png", "box": [0.5881, 0.6268, 0.6693, 0.7664], "z": "front", "cloth": "banner", "amp": 1.7},
@@ -113,7 +113,7 @@
           ]
         }
       },
-      "6": { "file": "town_hall_l06_v03.png", "theme": "Himmel", "anchor": [0.5, 0.8072], "display_width": 230.66, "content_box": [0.0098, 0.0076, 0.9902, 0.9925],
+      "6": { "file": "town_hall_l06_v04.png", "theme": "Himmel", "anchor": [0.5, 0.8072], "display_width": 230.66, "content_box": [0.0098, 0.0076, 0.9902, 0.9925],
         "effects": {
           "layers": [
             {"file": "town_hall_l06_fx_ban1_v03.png", "box": [0.6164, 0.6562, 0.7082, 0.7892], "z": "front", "cloth": "banner", "amp": 1.7},
@@ -159,7 +159,7 @@
           "arcs": [{"at": [0.5, 0.0867], "r": 15.4, "color": "#C9F6FF"}]
         }
       },
-      "8": { "file": "town_hall_l08_v03.png", "theme": "Sonne", "anchor": [0.4728, 0.838], "display_width": 243.13, "content_box": [0.0093, 0.0073, 0.9906, 0.9937],
+      "8": { "file": "town_hall_l08_v04.png", "theme": "Sonne", "anchor": [0.4728, 0.838], "display_width": 243.13, "content_box": [0.0093, 0.0073, 0.9906, 0.9937],
         "effects": {
           "layers": [
             {"file": "town_hall_l08_fx_ban1_v03.png", "box": [0.5832, 0.7071, 0.6703, 0.8188], "z": "front", "cloth": "banner", "amp": 1.7},
@@ -179,7 +179,7 @@
           ]
         }
       },
-      "9": { "file": "town_hall_l09_v03.png", "theme": "Kosmos", "anchor": [0.5, 0.83], "display_width": 229.9, "content_box": [0.0099, 0.0071, 0.9901, 0.9934],
+      "9": { "file": "town_hall_l09_v04.png", "theme": "Kosmos", "anchor": [0.5, 0.83], "display_width": 229.9, "content_box": [0.0099, 0.0071, 0.9901, 0.9934],
         "effects": {
           "layers": [
             {"file": "town_hall_l09_fx_ban1_v03.png", "box": [0.6168, 0.6969, 0.7089, 0.8142], "z": "front", "cloth": "banner", "amp": 1.7},
@@ -202,7 +202,7 @@
           ]
         }
       },
-      "10": { "file": "town_hall_l10_v03.png", "theme": "Göttlich", "anchor": [0.5, 0.8283], "display_width": 245.78, "content_box": [0.0101, 0.0067, 0.9899, 0.9933],
+      "10": { "file": "town_hall_l10_v04.png", "theme": "Göttlich", "anchor": [0.5, 0.8283], "display_width": 245.78, "content_box": [0.0101, 0.0067, 0.9899, 0.9933],
         "effects": {
           "layers": [
             {"file": "town_hall_l10_fx_ban1_v03.png", "box": [0.6031, 0.6872, 0.6892, 0.8056], "z": "front", "cloth": "banner", "amp": 1.7},
@@ -231,7 +231,7 @@
       }
     },
     "storage_gold": {
-      "1": { "file": "storage_gold_l01_v01.png", "theme": "Holz", "anchor": [0.5, 0.72], "display_width": 175.45, "content_box": [0.0129, 0.0139, 0.9871, 0.9861],
+      "1": { "file": "storage_gold_l01_v02.png", "theme": "Holz", "anchor": [0.5, 0.72], "display_width": 175.45, "content_box": [0.0129, 0.0139, 0.9871, 0.9861],
         "effects": {
           "layers": [
             {"file": "storage_gold_l01_fx_fahne_tuch_v01.png", "box": [0.3685, 0.0325, 0.5409, 0.1485], "z": "front", "cloth": "flag", "amp": 2.166666666666667},
@@ -243,7 +243,7 @@
           "twinkles": [{"at": [0.471, 0.7695], "r": 6.8, "color": "#FFF3C4"}, {"at": [0.3806, 0.032], "r": 6.8, "color": "#FFFFFF"}]
         }
       },
-      "2": { "file": "storage_gold_l02_v01.png", "theme": "Stein", "anchor": [0.5, 0.7253], "display_width": 178.47, "content_box": [0.0127, 0.0135, 0.9873, 0.9865],
+      "2": { "file": "storage_gold_l02_v02.png", "theme": "Stein", "anchor": [0.5, 0.7253], "display_width": 178.47, "content_box": [0.0127, 0.0135, 0.9873, 0.9865],
         "effects": {
           "layers": [
             {"file": "storage_gold_l02_fx_fahne_tuch_v01.png", "box": [0.2352, 0.1309, 0.4025, 0.2506], "z": "front", "cloth": "flag", "amp": 2.166666666666667},
@@ -257,7 +257,7 @@
           "twinkles": [{"at": [0.3012, 0.5548], "r": 7.2, "color": "#FFFFFF"}, {"at": [0.6434, 0.7225], "r": 6.3, "color": "#FFF3C4"}, {"at": [0.4426, 0.7914], "r": 5.9, "color": "#FFF3C4"}, {"at": [0.2455, 0.1356], "r": 6.8, "color": "#FFFFFF"}]
         }
       },
-      "3": { "file": "storage_gold_l03_v01.png", "theme": "Metall", "anchor": [0.5, 0.7199], "display_width": 179.23, "content_box": [0.0127, 0.0137, 0.9873, 0.9863],
+      "3": { "file": "storage_gold_l03_v02.png", "theme": "Metall", "anchor": [0.5, 0.7199], "display_width": 179.23, "content_box": [0.0127, 0.0137, 0.9873, 0.9863],
         "effects": {
           "layers": [
             {"file": "storage_gold_l03_fx_busch0_v01.png", "box": [0.7004, 0.6781, 0.8122, 0.7785], "z": "front", "cloth": "bush", "amp": 1.3},
@@ -271,7 +271,7 @@
           ]
         }
       },
-      "4": { "file": "storage_gold_l04_v01.png", "theme": "Magie", "anchor": [0.5, 0.7296], "display_width": 178.47, "content_box": [0.0127, 0.0143, 0.9873, 0.9867],
+      "4": { "file": "storage_gold_l04_v02.png", "theme": "Magie", "anchor": [0.5, 0.7296], "display_width": 178.47, "content_box": [0.0127, 0.0143, 0.9873, 0.9867],
         "effects": {
           "layers": [
             {"file": "storage_gold_l04_fx_busch0_v01.png", "box": [0.7225, 0.6489, 0.8284, 0.7422], "z": "front", "cloth": "bush", "amp": 1.3},
@@ -292,7 +292,7 @@
           ]
         }
       },
-      "5": { "file": "storage_gold_l05_v01.png", "theme": "Legendär", "anchor": [0.5, 0.739], "display_width": 184.53, "content_box": [0.0123, 0.0127, 0.9877, 0.9873],
+      "5": { "file": "storage_gold_l05_v02.png", "theme": "Legendär", "anchor": [0.5, 0.739], "display_width": 184.53, "content_box": [0.0123, 0.0127, 0.9877, 0.9873],
         "effects": {
           "layers": [
             {"file": "storage_gold_l05_fx_ban1_v01.png", "box": [0.6475, 0.5021, 0.752, 0.6983], "z": "front", "cloth": "banner", "amp": 1.7},
@@ -306,7 +306,7 @@
           ]
         }
       },
-      "6": { "file": "storage_gold_l06_v01.png", "theme": "Himmel", "anchor": [0.5, 0.7575], "display_width": 184.53, "content_box": [0.0123, 0.0118, 0.9877, 0.9882],
+      "6": { "file": "storage_gold_l06_v02.png", "theme": "Himmel", "anchor": [0.5, 0.7575], "display_width": 184.53, "content_box": [0.0123, 0.0118, 0.9877, 0.9882],
         "effects": {
           "layers": [
             {"file": "storage_gold_l06_fx_fahne_tuch_v01.png", "box": [0.1332, 0.4863, 0.2766, 0.5843], "z": "front", "cloth": "flag", "amp": 1.9933333333333336},
@@ -347,7 +347,7 @@
           "arcs": [{"at": [0.5, 0.2207], "r": 11.9, "color": "#C9F6FF"}, {"at": [0.1408, 0.4246], "r": 14.9, "color": "#C9F6FF"}, {"at": [0.8592, 0.4246], "r": 14.9, "color": "#C9F6FF"}]
         }
       },
-      "8": { "file": "storage_gold_l08_v01.png", "theme": "Sonne", "anchor": [0.5, 0.7966], "display_width": 184.53, "content_box": [0.0123, 0.0113, 0.9877, 0.9901],
+      "8": { "file": "storage_gold_l08_v02.png", "theme": "Sonne", "anchor": [0.5, 0.7966], "display_width": 184.53, "content_box": [0.0123, 0.0113, 0.9877, 0.9901],
         "effects": {
           "layers": [
             {"file": "storage_gold_l08_fx_ban1_v01.png", "box": [0.6107, 0.6102, 0.7152, 0.7632], "z": "front", "cloth": "banner", "amp": 1.7},
@@ -363,7 +363,7 @@
           ]
         }
       },
-      "9": { "file": "storage_gold_l09_v01.png", "theme": "Kosmos", "anchor": [0.5, 0.7841], "display_width": 184.53, "content_box": [0.0123, 0.0112, 0.9877, 0.9895],
+      "9": { "file": "storage_gold_l09_v02.png", "theme": "Kosmos", "anchor": [0.5, 0.7841], "display_width": 184.53, "content_box": [0.0123, 0.0112, 0.9877, 0.9895],
         "effects": {
           "layers": [
             {"file": "storage_gold_l09_fx_ban1_v01.png", "box": [0.6107, 0.5829, 0.7152, 0.7452], "z": "front", "cloth": "banner", "amp": 1.7},
@@ -385,7 +385,7 @@
           ]
         }
       },
-      "10": { "file": "storage_gold_l10_v01.png", "theme": "Göttlich", "anchor": [0.5, 0.7722], "display_width": 184.53, "content_box": [0.0123, 0.011, 0.9877, 0.989],
+      "10": { "file": "storage_gold_l10_v02.png", "theme": "Göttlich", "anchor": [0.5, 0.7722], "display_width": 184.53, "content_box": [0.0123, 0.011, 0.9877, 0.989],
         "effects": {
           "layers": [
             {"file": "storage_gold_l10_fx_ban1_v01.png", "box": [0.6107, 0.5635, 0.7152, 0.7348], "z": "front", "cloth": "banner", "amp": 1.7},
@@ -410,7 +410,7 @@
       }
     },
     "watchtower": {
-      "1": { "file": "watchtower_l01_v01.png", "theme": "Holz", "anchor": [0.5016, 0.8401], "display_width": 117.6, "content_box": [0.0195, 0.0117, 0.9807, 0.9883],
+      "1": { "file": "watchtower_l01_v02.png", "theme": "Holz", "anchor": [0.5016, 0.8401], "display_width": 117.6, "content_box": [0.0195, 0.0117, 0.9807, 0.9883],
         "effects": {
           "layers": [
             {"file": "watchtower_l01_fx_glocke_v01.png", "box": [0.4309, 0.3562, 0.5723, 0.4344], "z": "front", "period": 0.9, "swing": 11, "ring": 9.0, "pivot": [0.5016, 0.3609]},
@@ -424,7 +424,7 @@
           "twinkles": [{"at": [0.5016, 0.1103], "r": 5.9, "color": "#FFFFFF"}, {"at": [0.3253, 0.4365], "r": 5.9, "color": "#FFFFFF"}, {"at": [0.5016, 0.0272], "r": 6.8, "color": "#FFFFFF"}]
         }
       },
-      "2": { "file": "watchtower_l02_v01.png", "theme": "Stein", "anchor": [0.5, 0.8447], "display_width": 117.97, "content_box": [0.0192, 0.0114, 0.9808, 0.9886],
+      "2": { "file": "watchtower_l02_v02.png", "theme": "Stein", "anchor": [0.5, 0.8447], "display_width": 117.97, "content_box": [0.0192, 0.0114, 0.9808, 0.9886],
         "effects": {
           "layers": [
             {"file": "watchtower_l02_fx_fahne_tuch_v01.png", "box": [0.484, 0.0266, 0.7372, 0.1255], "z": "front", "cloth": "flag", "amp": 2.166666666666667},
@@ -442,7 +442,7 @@
           ]
         }
       },
-      "3": { "file": "watchtower_l03_v01.png", "theme": "Metall", "anchor": [0.5, 0.8485], "display_width": 119.49, "content_box": [0.019, 0.011, 0.981, 0.989],
+      "3": { "file": "watchtower_l03_v02.png", "theme": "Metall", "anchor": [0.5, 0.8485], "display_width": 119.49, "content_box": [0.019, 0.011, 0.981, 0.989],
         "effects": {
           "layers": [
             {"file": "watchtower_l03_fx_busch0_v01.png", "box": [0.7373, 0.7802, 0.8892, 0.8553], "z": "front", "cloth": "bush", "amp": 1.3},
@@ -457,7 +457,7 @@
           ]
         }
       },
-      "4": { "file": "watchtower_l04_v01.png", "theme": "Magie", "anchor": [0.5, 0.8491], "display_width": 119.49, "content_box": [0.019, 0.0117, 0.981, 0.9891],
+      "4": { "file": "watchtower_l04_v02.png", "theme": "Magie", "anchor": [0.5, 0.8491], "display_width": 119.49, "content_box": [0.019, 0.0117, 0.981, 0.9891],
         "effects": {
           "layers": [
             {"file": "watchtower_l04_fx_busch0_v01.png", "box": [0.7215, 0.7682, 0.8671, 0.8394], "z": "front", "cloth": "bush", "amp": 1.3},
@@ -478,7 +478,7 @@
           ]
         }
       },
-      "5": { "file": "watchtower_l05_v01.png", "theme": "Legendär", "anchor": [0.5, 0.8557], "display_width": 124.78, "content_box": [0.0182, 0.0103, 0.9818, 0.9897],
+      "5": { "file": "watchtower_l05_v02.png", "theme": "Legendär", "anchor": [0.5, 0.8557], "display_width": 124.78, "content_box": [0.0182, 0.0103, 0.9818, 0.9897],
         "effects": {
           "layers": [
             {"file": "watchtower_l05_fx_ban1_v01.png", "box": [0.5485, 0.4586, 0.7182, 0.6586], "z": "front", "cloth": "banner", "amp": 1.7},
@@ -494,7 +494,7 @@
           ]
         }
       },
-      "6": { "file": "watchtower_l06_v01.png", "theme": "Himmel", "anchor": [0.5, 0.8574], "display_width": 124.78, "content_box": [0.0182, 0.0103, 0.9818, 0.9898],
+      "6": { "file": "watchtower_l06_v02.png", "theme": "Himmel", "anchor": [0.5, 0.8574], "display_width": 124.78, "content_box": [0.0182, 0.0103, 0.9818, 0.9898],
         "effects": {
           "layers": [
             {"file": "watchtower_l06_fx_fahne_tuch_v01.png", "box": [0.1242, 0.6252, 0.3364, 0.7087], "z": "front", "cloth": "flag", "amp": 1.8200000000000003},
@@ -535,7 +535,7 @@
           "arcs": [{"at": [0.5, 0.199], "r": 23.5, "color": "#C9F6FF"}, {"at": [0.5, 0.308], "r": 18.1, "color": "#C9F6FF"}]
         }
       },
-      "8": { "file": "watchtower_l08_v01.png", "theme": "Sonne", "anchor": [0.5, 0.8747], "display_width": 124.78, "content_box": [0.0182, 0.0096, 0.9818, 0.991],
+      "8": { "file": "watchtower_l08_v02.png", "theme": "Sonne", "anchor": [0.5, 0.8747], "display_width": 124.78, "content_box": [0.0182, 0.0096, 0.9818, 0.991],
         "effects": {
           "layers": [
             {"file": "watchtower_l08_fx_fahne_tuch_v01.png", "box": [0.1242, 0.6677, 0.3364, 0.741], "z": "front", "cloth": "flag", "amp": 1.8200000000000003},
@@ -553,7 +553,7 @@
           ]
         }
       },
-      "9": { "file": "watchtower_l09_v01.png", "theme": "Kosmos", "anchor": [0.5, 0.8678], "display_width": 124.78, "content_box": [0.0182, 0.0101, 0.9818, 0.9905],
+      "9": { "file": "watchtower_l09_v02.png", "theme": "Kosmos", "anchor": [0.5, 0.8678], "display_width": 124.78, "content_box": [0.0182, 0.0101, 0.9818, 0.9905],
         "effects": {
           "layers": [
             {"file": "watchtower_l09_fx_fahne_tuch_v01.png", "box": [0.1242, 0.6493, 0.3364, 0.7267], "z": "front", "cloth": "flag", "amp": 1.8200000000000003},
@@ -576,7 +576,7 @@
           ]
         }
       },
-      "10": { "file": "watchtower_l10_v01.png", "theme": "Göttlich", "anchor": [0.5, 0.8704], "display_width": 155.03, "content_box": [0.0159, 0.0093, 0.9841, 0.9907],
+      "10": { "file": "watchtower_l10_v02.png", "theme": "Göttlich", "anchor": [0.5, 0.8704], "display_width": 155.03, "content_box": [0.0159, 0.0093, 0.9841, 0.9907],
         "effects": {
           "layers": [
             {"file": "watchtower_l10_fx_ban1_v01.png", "box": [0.539, 0.5186, 0.6634, 0.6734], "z": "front", "cloth": "banner", "amp": 1.7},
@@ -604,7 +604,7 @@
       }
     },
     "cannon": {
-      "1": { "file": "cannon_l01_v01.png", "theme": "Holz", "anchor": [0.5, 0.7807], "display_width": 125.54, "content_box": [0.0181, 0.0163, 0.9819, 0.9837],
+      "1": { "file": "cannon_l01_v02.png", "theme": "Holz", "anchor": [0.5, 0.7807], "display_width": 125.54, "content_box": [0.0181, 0.0163, 0.9819, 0.9837],
         "effects": {
           "layers": [
             {"file": "cannon_l01_fx_fahne_tuch_v01.png", "box": [0.4849, 0.0353, 0.7319, 0.1793], "z": "front", "cloth": "flag", "amp": 2.2533333333333334},
@@ -615,7 +615,7 @@
           "twinkles": [{"at": [0.4407, 0.5356], "r": 6.3, "color": "#FFFFFF"}, {"at": [0.6223, 0.7387], "r": 5.0, "color": "#FFFFFF"}, {"at": [0.5, 0.0366], "r": 6.8, "color": "#FFFFFF"}]
         }
       },
-      "2": { "file": "cannon_l02_v01.png", "theme": "Stein", "anchor": [0.5, 0.778], "display_width": 121.0, "content_box": [0.0187, 0.0159, 0.9812, 0.9841],
+      "2": { "file": "cannon_l02_v02.png", "theme": "Stein", "anchor": [0.5, 0.778], "display_width": 121.0, "content_box": [0.0187, 0.0159, 0.9812, 0.9841],
         "effects": {
           "layers": [
             {"file": "cannon_l02_fx_fahne_tuch_v01.png", "box": [0.3094, 0.0345, 0.5563, 0.1724], "z": "front", "cloth": "flag", "amp": 2.166666666666667},
@@ -663,7 +663,7 @@
           ]
         }
       },
-      "5": { "file": "cannon_l05_v01.png", "theme": "Legendär", "anchor": [0.4409, 0.7613], "display_width": 144.07, "content_box": [0.0157, 0.0167, 0.984, 0.9833],
+      "5": { "file": "cannon_l05_v02.png", "theme": "Legendär", "anchor": [0.4409, 0.7613], "display_width": 144.07, "content_box": [0.0157, 0.0167, 0.984, 0.9833],
         "effects": {
           "layers": [
             {"file": "cannon_l05_fx_fahne_tuch_v01.png", "box": [0.7822, 0.2201, 0.979, 0.3621], "z": "front", "cloth": "flag", "amp": 1.9933333333333336},
@@ -676,7 +676,7 @@
           ]
         }
       },
-      "6": { "file": "cannon_l06_v01.png", "theme": "Himmel", "anchor": [0.5168, 0.7909], "display_width": 135.37, "content_box": [0.0171, 0.0159, 0.9829, 0.9852],
+      "6": { "file": "cannon_l06_v02.png", "theme": "Himmel", "anchor": [0.5168, 0.7909], "display_width": 135.37, "content_box": [0.0171, 0.0159, 0.9829, 0.9852],
         "effects": {
           "layers": [
             {"file": "cannon_l06_fx_fahne_tuch_v01.png", "box": [0.5782, 0.0617, 0.8073, 0.1926], "z": "front", "cloth": "flag", "amp": 2.2533333333333334},
@@ -726,7 +726,7 @@
           ]
         }
       },
-      "9": { "file": "cannon_l09_v01.png", "theme": "Kosmos", "anchor": [0.4501, 0.7939], "display_width": 140.28, "content_box": [0.0162, 0.0156, 0.9827, 0.9854],
+      "9": { "file": "cannon_l09_v02.png", "theme": "Kosmos", "anchor": [0.4501, 0.7939], "display_width": 140.28, "content_box": [0.0162, 0.0156, 0.9827, 0.9854],
         "effects": {
           "layers": [
             {"file": "cannon_l09_fx_fahne_tuch_v01.png", "box": [0.7817, 0.4112, 0.9784, 0.5328], "z": "front", "cloth": "flag", "amp": 1.906666666666667},
@@ -748,7 +748,7 @@
           ]
         }
       },
-      "10": { "file": "cannon_l10_v01.png", "theme": "Göttlich", "anchor": [0.4752, 0.79], "display_width": 152.76, "content_box": [0.016, 0.0149, 0.984, 0.9853],
+      "10": { "file": "cannon_l10_v02.png", "theme": "Göttlich", "anchor": [0.4752, 0.79], "display_width": 152.76, "content_box": [0.016, 0.0149, 0.984, 0.9853],
         "effects": {
           "layers": [
             {"file": "cannon_l10_fx_busch0_v01.png", "box": [0.0891, 0.6789, 0.1881, 0.7696], "z": "front", "cloth": "bush", "amp": 1.3},
@@ -1367,7 +1367,7 @@
           ]
         }
       },
-      "2": { "file": "barracks_l02_v01.png", "theme": "Stein", "anchor": [0.5, 0.7618], "display_width": 179.23, "content_box": [0.0127, 0.0117, 0.9873, 0.9883],
+      "2": { "file": "barracks_l02_v02.png", "theme": "Stein", "anchor": [0.5, 0.7618], "display_width": 179.23, "content_box": [0.0127, 0.0117, 0.9873, 0.9883],
         "effects": {
           "layers": [
             {"file": "barracks_l02_fx_fahne_tuch_v01.png", "box": [0.3059, 0.0252, 0.4852, 0.132], "z": "front", "cloth": "flag", "amp": 2.3400000000000003},
@@ -1382,7 +1382,7 @@
           "twinkles": [{"at": [0.3214, 0.5216], "r": 5.4, "color": "#FFFFFF"}, {"at": [0.7784, 0.2568], "r": 5.9, "color": "#FFFFFF"}, {"at": [0.318, 0.0262], "r": 6.8, "color": "#FFFFFF"}]
         }
       },
-      "3": { "file": "barracks_l03_v01.png", "theme": "Metall", "anchor": [0.5, 0.746], "display_width": 180.74, "content_box": [0.0126, 0.0137, 0.9874, 0.9877],
+      "3": { "file": "barracks_l03_v02.png", "theme": "Metall", "anchor": [0.5, 0.746], "display_width": 180.74, "content_box": [0.0126, 0.0137, 0.9874, 0.9877],
         "effects": {
           "layers": [
             {"file": "barracks_l03_fx_busch_v01.png", "box": [0.4665, 0.0144, 0.7657, 0.2197], "z": "front", "cloth": "bush", "amp": 1.6},
@@ -1401,7 +1401,7 @@
           ]
         }
       },
-      "4": { "file": "barracks_l04_v01.png", "theme": "Magie", "anchor": [0.5, 0.7594], "display_width": 179.23, "content_box": [0.0127, 0.0119, 0.9873, 0.9882],
+      "4": { "file": "barracks_l04_v02.png", "theme": "Magie", "anchor": [0.5, 0.7594], "display_width": 179.23, "content_box": [0.0127, 0.0119, 0.9873, 0.9882],
         "effects": {
           "layers": [
             {"file": "barracks_l04_fx_fahne_tuch_v01.png", "box": [0.6709, 0.1804, 0.8376, 0.2843], "z": "front", "cloth": "flag", "amp": 2.166666666666667},
@@ -1424,7 +1424,7 @@
           ]
         }
       },
-      "5": { "file": "barracks_l05_v01.png", "theme": "Legendär", "anchor": [0.5, 0.7555], "display_width": 184.52, "content_box": [0.0123, 0.0119, 0.9877, 0.9881],
+      "5": { "file": "barracks_l05_v02.png", "theme": "Legendär", "anchor": [0.5, 0.7555], "display_width": 184.52, "content_box": [0.0123, 0.0119, 0.9877, 0.9881],
         "effects": {
           "layers": [
             {"file": "barracks_l05_fx_ban0_v01.png", "box": [0.6455, 0.4763, 0.7398, 0.664], "z": "front", "cloth": "banner", "amp": 1.7},
@@ -1439,7 +1439,7 @@
           ]
         }
       },
-      "6": { "file": "barracks_l06_v01.png", "theme": "Himmel", "anchor": [0.5, 0.7648], "display_width": 184.52, "content_box": [0.0123, 0.0122, 0.9877, 0.9886],
+      "6": { "file": "barracks_l06_v02.png", "theme": "Himmel", "anchor": [0.5, 0.7648], "display_width": 184.52, "content_box": [0.0123, 0.0122, 0.9877, 0.9886],
         "effects": {
           "layers": [
             {"file": "barracks_l06_fx_ban0_v01.png", "box": [0.6578, 0.5589, 0.748, 0.7281], "z": "front", "cloth": "banner", "amp": 1.7},
@@ -1480,7 +1480,7 @@
           "arcs": [{"at": [0.5336, 0.2042], "r": 13.6, "color": "#C9F6FF"}, {"at": [0.139, 0.5658], "r": 13.9, "color": "#C9F6FF"}, {"at": [0.861, 0.5658], "r": 13.9, "color": "#C9F6FF"}]
         }
       },
-      "8": { "file": "barracks_l08_v01.png", "theme": "Sonne", "anchor": [0.5, 0.7995], "display_width": 184.52, "content_box": [0.0123, 0.0103, 0.9877, 0.9903],
+      "8": { "file": "barracks_l08_v02.png", "theme": "Sonne", "anchor": [0.5, 0.7995], "display_width": 184.52, "content_box": [0.0123, 0.0103, 0.9877, 0.9903],
         "effects": {
           "layers": [
             {"file": "barracks_l08_fx_ban0_v01.png", "box": [0.6373, 0.5673, 0.7336, 0.718], "z": "front", "cloth": "banner", "amp": 1.7},
@@ -1499,7 +1499,7 @@
           ]
         }
       },
-      "9": { "file": "barracks_l09_v01.png", "theme": "Kosmos", "anchor": [0.5, 0.7928], "display_width": 184.52, "content_box": [0.0123, 0.0108, 0.9877, 0.9899],
+      "9": { "file": "barracks_l09_v02.png", "theme": "Kosmos", "anchor": [0.5, 0.7928], "display_width": 184.52, "content_box": [0.0123, 0.0108, 0.9877, 0.9899],
         "effects": {
           "layers": [
             {"file": "barracks_l09_fx_ban0_v01.png", "box": [0.6393, 0.5494, 0.7316, 0.7052], "z": "front", "cloth": "banner", "amp": 1.7},
@@ -1522,7 +1522,7 @@
           ]
         }
       },
-      "10": { "file": "barracks_l10_v01.png", "theme": "Göttlich", "anchor": [0.5, 0.7882], "display_width": 184.52, "content_box": [0.0123, 0.0114, 0.9877, 0.9897],
+      "10": { "file": "barracks_l10_v02.png", "theme": "Göttlich", "anchor": [0.5, 0.7882], "display_width": 184.52, "content_box": [0.0123, 0.0114, 0.9877, 0.9897],
         "effects": {
           "layers": [
             {"file": "barracks_l10_fx_ban0_v01.png", "box": [0.6393, 0.5531, 0.7316, 0.7106], "z": "front", "cloth": "banner", "amp": 1.7},
@@ -1549,7 +1549,7 @@
       }
     },
     "research_lab": {
-      "1": { "file": "research_lab_l01_v01.png", "theme": "Holz", "anchor": [0.4405, 0.7868], "display_width": 139.91, "content_box": [0.0162, 0.0149, 0.9826, 0.9851],
+      "1": { "file": "research_lab_l01_v02.png", "theme": "Holz", "anchor": [0.4405, 0.7868], "display_width": 139.91, "content_box": [0.0162, 0.0149, 0.9826, 0.9851],
         "effects": {
           "layers": [
             {"file": "research_lab_l01_fx_fahne_tuch_v01.png", "box": [0.7838, 0.2512, 0.9784, 0.3706], "z": "front", "cloth": "flag", "amp": 1.906666666666667},
@@ -1565,7 +1565,7 @@
           ]
         }
       },
-      "2": { "file": "research_lab_l02_v01.png", "theme": "Stein", "anchor": [0.5, 0.7974], "display_width": 123.27, "content_box": [0.0184, 0.0142, 0.9816, 0.9858],
+      "2": { "file": "research_lab_l02_v02.png", "theme": "Stein", "anchor": [0.5, 0.7974], "display_width": 123.27, "content_box": [0.0184, 0.0142, 0.9816, 0.9858],
         "effects": {
           "layers": [
             {"file": "research_lab_l02_fx_busch0_v01.png", "box": [0.7301, 0.7518, 0.8405, 0.8416], "z": "front", "cloth": "bush", "amp": 1.3},
@@ -1621,7 +1621,7 @@
           ]
         }
       },
-      "5": { "file": "research_lab_l05_v01.png", "theme": "Legendär", "anchor": [0.5, 0.806], "display_width": 130.07, "content_box": [0.0174, 0.0133, 0.9826, 0.9867],
+      "5": { "file": "research_lab_l05_v02.png", "theme": "Legendär", "anchor": [0.5, 0.806], "display_width": 130.07, "content_box": [0.0174, 0.0133, 0.9826, 0.9867],
         "effects": {
           "layers": [
             {"file": "research_lab_l05_fx_ban0_v01.png", "box": [0.5669, 0.469, 0.7035, 0.6659], "z": "front", "cloth": "banner", "amp": 1.7},
@@ -1639,7 +1639,7 @@
           ]
         }
       },
-      "6": { "file": "research_lab_l06_v01.png", "theme": "Himmel", "anchor": [0.5, 0.8257], "display_width": 130.07, "content_box": [0.0174, 0.0119, 0.9826, 0.9881],
+      "6": { "file": "research_lab_l06_v02.png", "theme": "Himmel", "anchor": [0.5, 0.8257], "display_width": 130.07, "content_box": [0.0174, 0.0119, 0.9826, 0.9881],
         "effects": {
           "layers": [
             {"file": "research_lab_l06_fx_busch0_v01.png", "box": [0.0698, 0.7157, 0.1919, 0.7913], "z": "front", "cloth": "bush", "amp": 1.3},
@@ -1681,7 +1681,7 @@
           "arcs": [{"at": [0.5, 0.2019], "r": 11.9, "color": "#C9F6FF"}, {"at": [0.5, 0.4073], "r": 22.6, "color": "#E2FBFF"}, {"at": [0.1433, 0.4168], "r": 15.9, "color": "#C9F6FF"}, {"at": [0.8567, 0.4168], "r": 15.9, "color": "#C9F6FF"}]
         }
       },
-      "8": { "file": "research_lab_l08_v01.png", "theme": "Sonne", "anchor": [0.5, 0.8348], "display_width": 130.07, "content_box": [0.0174, 0.0128, 0.9826, 0.9887],
+      "8": { "file": "research_lab_l08_v02.png", "theme": "Sonne", "anchor": [0.5, 0.8348], "display_width": 130.07, "content_box": [0.0174, 0.0128, 0.9826, 0.9887],
         "effects": {
           "layers": [
             {"file": "research_lab_l08_fx_busch0_v01.png", "box": [0.0727, 0.7326, 0.1977, 0.8023], "z": "front", "cloth": "bush", "amp": 1.3},
@@ -1700,7 +1700,7 @@
           ]
         }
       },
-      "9": { "file": "research_lab_l09_v01.png", "theme": "Kosmos", "anchor": [0.5, 0.8177], "display_width": 130.07, "content_box": [0.0174, 0.0134, 0.9826, 0.9875],
+      "9": { "file": "research_lab_l09_v02.png", "theme": "Kosmos", "anchor": [0.5, 0.8177], "display_width": 130.07, "content_box": [0.0174, 0.0134, 0.9826, 0.9875],
         "effects": {
           "layers": [
             {"file": "research_lab_l09_fx_busch0_v01.png", "box": [0.0727, 0.7048, 0.1977, 0.7817], "z": "front", "cloth": "bush", "amp": 1.3},
@@ -1749,7 +1749,7 @@
       }
     },
     "hero_hall": {
-      "1": { "file": "hero_hall_l01_v01.png", "theme": "Holz", "anchor": [0.5, 0.717], "display_width": 178.47, "content_box": [0.0127, 0.014, 0.9873, 0.986],
+      "1": { "file": "hero_hall_l01_v02.png", "theme": "Holz", "anchor": [0.5, 0.717], "display_width": 178.47, "content_box": [0.0127, 0.014, 0.9873, 0.986],
         "effects": {
           "layers": [
             {"file": "hero_hall_l01_fx_held_umhang_v01.png", "box": [0.286, 0.4535, 0.4958, 0.6558], "z": "front", "cloth": "banner", "amp": 1.5},
@@ -1768,7 +1768,7 @@
           ]
         }
       },
-      "2": { "file": "hero_hall_l02_v01.png", "theme": "Stein", "anchor": [0.5, 0.7253], "display_width": 178.47, "content_box": [0.0127, 0.0135, 0.9873, 0.9865],
+      "2": { "file": "hero_hall_l02_v02.png", "theme": "Stein", "anchor": [0.5, 0.7253], "display_width": 178.47, "content_box": [0.0127, 0.0135, 0.9873, 0.9865],
         "effects": {
           "layers": [
             {"file": "hero_hall_l02_fx_held_umhang_v01.png", "box": [0.3072, 0.4605, 0.5169, 0.6569], "z": "front", "cloth": "banner", "amp": 1.5},
@@ -1804,7 +1804,7 @@
           ]
         }
       },
-      "4": { "file": "hero_hall_l04_v01.png", "theme": "Magie", "anchor": [0.5, 0.746], "display_width": 179.23, "content_box": [0.0127, 0.014, 0.9873, 0.9876],
+      "4": { "file": "hero_hall_l04_v02.png", "theme": "Magie", "anchor": [0.5, 0.746], "display_width": 179.23, "content_box": [0.0127, 0.014, 0.9873, 0.9876],
         "effects": {
           "layers": [
             {"file": "hero_hall_l04_fx_held_umhang_v01.png", "box": [0.384, 0.499, 0.597, 0.6812], "z": "front", "cloth": "banner", "amp": 1.5},
@@ -1827,7 +1827,7 @@
           ]
         }
       },
-      "5": { "file": "hero_hall_l05_v01.png", "theme": "Legendär", "anchor": [0.5, 0.7455], "display_width": 184.52, "content_box": [0.0123, 0.0123, 0.9877, 0.9877],
+      "5": { "file": "hero_hall_l05_v02.png", "theme": "Legendär", "anchor": [0.5, 0.7455], "display_width": 184.52, "content_box": [0.0123, 0.0123, 0.9877, 0.9877],
         "effects": {
           "layers": [
             {"file": "hero_hall_l05_fx_banx_v01.png", "box": [0.2643, 0.3683, 0.3525, 0.5658], "z": "front", "cloth": "banner", "amp": 1.7},
@@ -1849,7 +1849,7 @@
           ]
         }
       },
-      "6": { "file": "hero_hall_l06_v01.png", "theme": "Himmel", "anchor": [0.5, 0.7612], "display_width": 184.52, "content_box": [0.0123, 0.0116, 0.9877, 0.9884],
+      "6": { "file": "hero_hall_l06_v02.png", "theme": "Himmel", "anchor": [0.5, 0.7612], "display_width": 184.52, "content_box": [0.0123, 0.0116, 0.9877, 0.9884],
         "effects": {
           "layers": [
             {"file": "hero_hall_l06_fx_held_umhang_v01.png", "box": [0.3852, 0.5097, 0.5943, 0.6834], "z": "front", "cloth": "banner", "amp": 1.5},
@@ -1892,7 +1892,7 @@
           "arcs": [{"at": [0.3544, 0.2006], "r": 19.0, "color": "#C9F6FF"}, {"at": [0.139, 0.5217], "r": 17.9, "color": "#C9F6FF"}, {"at": [0.861, 0.5217], "r": 17.9, "color": "#C9F6FF"}]
         }
       },
-      "8": { "file": "hero_hall_l08_v01.png", "theme": "Sonne", "anchor": [0.5, 0.8129], "display_width": 184.52, "content_box": [0.0123, 0.01, 0.9877, 0.9909],
+      "8": { "file": "hero_hall_l08_v02.png", "theme": "Sonne", "anchor": [0.5, 0.8129], "display_width": 184.52, "content_box": [0.0123, 0.01, 0.9877, 0.9909],
         "effects": {
           "layers": [
             {"file": "hero_hall_l08_fx_held_umhang_v01.png", "box": [0.3873, 0.3132, 0.5943, 0.4463], "z": "front", "cloth": "banner", "amp": 1.5},
@@ -1914,7 +1914,7 @@
           ]
         }
       },
-      "9": { "file": "hero_hall_l09_v01.png", "theme": "Kosmos", "anchor": [0.5, 0.7679], "display_width": 184.52, "content_box": [0.0123, 0.012, 0.9877, 0.9887],
+      "9": { "file": "hero_hall_l09_v02.png", "theme": "Kosmos", "anchor": [0.5, 0.7679], "display_width": 184.52, "content_box": [0.0123, 0.012, 0.9877, 0.9887],
         "effects": {
           "layers": [
             {"file": "hero_hall_l09_fx_held_umhang_v01.png", "box": [0.3832, 0.5347, 0.5984, 0.7092], "z": "front", "cloth": "banner", "amp": 1.5},
@@ -1935,7 +1935,7 @@
           ]
         }
       },
-      "10": { "file": "hero_hall_l10_v01.png", "theme": "Göttlich", "anchor": [0.5, 0.7942], "display_width": 184.52, "content_box": [0.0123, 0.01, 0.9877, 0.99],
+      "10": { "file": "hero_hall_l10_v02.png", "theme": "Göttlich", "anchor": [0.5, 0.7942], "display_width": 184.52, "content_box": [0.0123, 0.01, 0.9877, 0.99],
         "effects": {
           "layers": [
             {"file": "hero_hall_l10_fx_held_umhang_v01.png", "box": [0.3832, 0.2063, 0.5963, 0.3577], "z": "front", "cloth": "banner", "amp": 1.5},
@@ -1961,7 +1961,7 @@
       }
     },
     "clan_castle": {
-      "1": { "file": "clan_castle_l01_v01.png", "theme": "Holz", "anchor": [0.5, 0.813], "display_width": 125.54, "content_box": [0.0181, 0.0128, 0.9819, 0.9872],
+      "1": { "file": "clan_castle_l01_v02.png", "theme": "Holz", "anchor": [0.5, 0.813], "display_width": 125.54, "content_box": [0.0181, 0.0128, 0.9819, 0.9872],
         "effects": {
           "layers": [
             {"file": "clan_castle_l01_fx_fahne_tuch_v01.png", "box": [0.4849, 0.0299, 0.6898, 0.1279], "z": "front", "cloth": "flag", "amp": 1.7333333333333334},
@@ -1973,7 +1973,7 @@
           "twinkles": [{"at": [0.5, 0.2929], "r": 5.9, "color": "#FFFFFF"}, {"at": [0.1739, 0.4084], "r": 5.9, "color": "#FFFFFF"}, {"at": [0.8261, 0.4084], "r": 5.9, "color": "#FFFFFF"}, {"at": [0.5, 0.59], "r": 5.9, "color": "#FFFFFF"}, {"at": [0.4651, 0.5179], "r": 5.4, "color": "#FFFFFF"}, {"at": [0.5, 0.17], "r": 5.9, "color": "#FFFFFF"}, {"at": [0.5, 0.0293], "r": 6.8, "color": "#FFFFFF"}]
         }
       },
-      "2": { "file": "clan_castle_l02_v01.png", "theme": "Stein", "anchor": [0.4897, 0.7984], "display_width": 128.18, "content_box": [0.0177, 0.0138, 0.9799, 0.9862],
+      "2": { "file": "clan_castle_l02_v02.png", "theme": "Stein", "anchor": [0.4897, 0.7984], "display_width": 128.18, "content_box": [0.0177, 0.0138, 0.9799, 0.9862],
         "effects": {
           "layers": [
             {"file": "clan_castle_l02_fx_fahne_tuch_v01.png", "box": [0.7935, 0.2437, 0.9794, 0.3471], "z": "front", "cloth": "flag", "amp": 1.56},
@@ -2003,7 +2003,7 @@
           ]
         }
       },
-      "4": { "file": "clan_castle_l04_v01.png", "theme": "Magie", "anchor": [0.5, 0.827], "display_width": 125.54, "content_box": [0.0181, 0.0127, 0.9819, 0.9882],
+      "4": { "file": "clan_castle_l04_v02.png", "theme": "Magie", "anchor": [0.5, 0.827], "display_width": 125.54, "content_box": [0.0181, 0.0127, 0.9819, 0.9882],
         "effects": {
           "layers": [
             {"file": "clan_castle_l04_fx_busch0_v01.png", "box": [0.7169, 0.7594, 0.8614, 0.8402], "z": "front", "cloth": "bush", "amp": 1.3},
@@ -2026,7 +2026,7 @@
           ]
         }
       },
-      "5": { "file": "clan_castle_l05_v01.png", "theme": "Legendär", "anchor": [0.4986, 0.821], "display_width": 130.45, "content_box": [0.0174, 0.0122, 0.9803, 0.9878],
+      "5": { "file": "clan_castle_l05_v02.png", "theme": "Legendär", "anchor": [0.4986, 0.821], "display_width": 130.45, "content_box": [0.0174, 0.0122, 0.9803, 0.9878],
         "effects": {
           "layers": [
             {"file": "clan_castle_l05_fx_fahne-1_tuch_v01.png", "box": [0.1681, 0.302, 0.3536, 0.398], "z": "front", "cloth": "flag", "amp": 1.56},
@@ -2043,7 +2043,7 @@
           ]
         }
       },
-      "6": { "file": "clan_castle_l06_v01.png", "theme": "Himmel", "anchor": [0.5, 0.8403], "display_width": 130.07, "content_box": [0.0174, 0.0123, 0.9826, 0.9891],
+      "6": { "file": "clan_castle_l06_v02.png", "theme": "Himmel", "anchor": [0.5, 0.8403], "display_width": 130.07, "content_box": [0.0174, 0.0123, 0.9826, 0.9891],
         "effects": {
           "layers": [
             {"file": "clan_castle_l06_fx_busch0_v01.png", "box": [0.3547, 0.8342, 0.4826, 0.9089], "z": "front", "cloth": "bush", "amp": 1.3},
@@ -2083,7 +2083,7 @@
           "arcs": [{"at": [0.5, 0.4044], "r": 12.9, "color": "#C9F6FF"}, {"at": [0.1739, 0.4965], "r": 12.9, "color": "#C9F6FF"}, {"at": [0.8261, 0.4965], "r": 12.9, "color": "#C9F6FF"}, {"at": [0.5, 0.6414], "r": 12.9, "color": "#C9F6FF"}, {"at": [0.5, 0.1681], "r": 13.9, "color": "#C9F6FF"}]
         }
       },
-      "8": { "file": "clan_castle_l08_v01.png", "theme": "Sonne", "anchor": [0.5, 0.8601], "display_width": 130.07, "content_box": [0.0174, 0.0104, 0.9826, 0.9904],
+      "8": { "file": "clan_castle_l08_v02.png", "theme": "Sonne", "anchor": [0.5, 0.8601], "display_width": 130.07, "content_box": [0.0174, 0.0104, 0.9826, 0.9904],
         "effects": {
           "layers": [
             {"file": "clan_castle_l08_fx_busch0_v01.png", "box": [0.7151, 0.8022, 0.8547, 0.866], "z": "front", "cloth": "bush", "amp": 1.3},
@@ -2101,7 +2101,7 @@
           ]
         }
       },
-      "9": { "file": "clan_castle_l09_v01.png", "theme": "Kosmos", "anchor": [0.5, 0.8623], "display_width": 130.07, "content_box": [0.0174, 0.0101, 0.9826, 0.9906],
+      "9": { "file": "clan_castle_l09_v02.png", "theme": "Kosmos", "anchor": [0.5, 0.8623], "display_width": 130.07, "content_box": [0.0174, 0.0101, 0.9826, 0.9906],
         "effects": {
           "layers": [
             {"file": "clan_castle_l09_fx_busch0_v01.png", "box": [0.3547, 0.8571, 0.4826, 0.9215], "z": "front", "cloth": "bush", "amp": 1.3},
@@ -2123,7 +2123,7 @@
           ]
         }
       },
-      "10": { "file": "clan_castle_l10_v01.png", "theme": "Göttlich", "anchor": [0.5, 0.8385], "display_width": 142.93, "content_box": [0.0166, 0.0112, 0.9834, 0.989],
+      "10": { "file": "clan_castle_l10_v02.png", "theme": "Göttlich", "anchor": [0.5, 0.8385], "display_width": 142.93, "content_box": [0.0166, 0.0112, 0.9834, 0.989],
         "effects": {
           "layers": [
             {"file": "clan_castle_l10_fx_busch0_v01.png", "box": [0.3677, 0.8287, 0.4841, 0.9042], "z": "front", "cloth": "bush", "amp": 1.3},
@@ -2148,7 +2148,7 @@
       }
     },
     "gold_mine": {
-      "1": { "file": "gold_mine_l01_v01.png", "theme": "Holz", "anchor": [0.5, 0.7113], "display_width": 179.23, "content_box": [0.0127, 0.0141, 0.9873, 0.9859],
+      "1": { "file": "gold_mine_l01_v02.png", "theme": "Holz", "anchor": [0.5, 0.7113], "display_width": 179.23, "content_box": [0.0127, 0.0141, 0.9873, 0.9859],
         "effects": {
           "layers": [
             {"file": "gold_mine_l01_fx_busch0_v01.png", "box": [0.0591, 0.6094, 0.1624, 0.7082], "z": "front", "cloth": "bush", "amp": 1.3},
@@ -2160,7 +2160,7 @@
           "twinkles": [{"at": [0.3425, 0.4908], "r": 5.9, "color": "#FFF3C4"}, {"at": [0.6224, 0.4433], "r": 5.9, "color": "#FFF3C4"}, {"at": [0.2631, 0.6146], "r": 5.9, "color": "#FFF3C4"}, {"at": [0.2866, 0.6415], "r": 6.8, "color": "#FFF3C4"}, {"at": [0.6784, 0.2246], "r": 5.9, "color": "#FFFFFF"}, {"at": [0.5724, 0.7761], "r": 6.8, "color": "#FFF3C4"}, {"at": [0.6117, 0.7979], "r": 6.8, "color": "#FFF3C4"}]
         }
       },
-      "2": { "file": "gold_mine_l02_v01.png", "theme": "Stein", "anchor": [0.5, 0.7255], "display_width": 179.23, "content_box": [0.0127, 0.0134, 0.9873, 0.9866],
+      "2": { "file": "gold_mine_l02_v02.png", "theme": "Stein", "anchor": [0.5, 0.7255], "display_width": 179.23, "content_box": [0.0127, 0.0134, 0.9873, 0.9866],
         "effects": {
           "layers": [
             {"file": "gold_mine_l02_fx_busch0_v01.png", "box": [0.0591, 0.6219, 0.1624, 0.7159], "z": "front", "cloth": "bush", "amp": 1.3},
@@ -2175,7 +2175,7 @@
           "twinkles": [{"at": [0.3425, 0.508], "r": 5.9, "color": "#FFF3C4"}, {"at": [0.6224, 0.4615], "r": 5.9, "color": "#FFF3C4"}, {"at": [0.2631, 0.6296], "r": 5.9, "color": "#FFF3C4"}, {"at": [0.2866, 0.6522], "r": 6.8, "color": "#FFF3C4"}, {"at": [0.5928, 0.0254], "r": 5.9, "color": "#FFFFFF"}, {"at": [0.5367, 0.784], "r": 6.8, "color": "#FFF3C4"}, {"at": [0.576, 0.8047], "r": 6.8, "color": "#FFF3C4"}]
         }
       },
-      "3": { "file": "gold_mine_l03_v01.png", "theme": "Metall", "anchor": [0.5, 0.7243], "display_width": 179.23, "content_box": [0.0127, 0.0135, 0.9873, 0.9865],
+      "3": { "file": "gold_mine_l03_v02.png", "theme": "Metall", "anchor": [0.5, 0.7243], "display_width": 179.23, "content_box": [0.0127, 0.0135, 0.9873, 0.9865],
         "effects": {
           "layers": [
             {"file": "gold_mine_l03_fx_busch0_v01.png", "box": [0.0591, 0.618, 0.1624, 0.7101], "z": "front", "cloth": "bush", "amp": 1.3},
@@ -2192,7 +2192,7 @@
           ]
         }
       },
-      "4": { "file": "gold_mine_l04_v01.png", "theme": "Magie", "anchor": [0.5, 0.7801], "display_width": 179.23, "content_box": [0.0127, 0.0115, 0.9873, 0.9892],
+      "4": { "file": "gold_mine_l04_v02.png", "theme": "Magie", "anchor": [0.5, 0.7801], "display_width": 179.23, "content_box": [0.0127, 0.0115, 0.9873, 0.9892],
         "effects": {
           "layers": [
             {"file": "gold_mine_l04_fx_busch0_v01.png", "box": [0.8143, 0.6918, 0.9198, 0.7652], "z": "front", "cloth": "bush", "amp": 1.3},
@@ -2216,7 +2216,7 @@
           ]
         }
       },
-      "5": { "file": "gold_mine_l05_v01.png", "theme": "Legendär", "anchor": [0.5, 0.7702], "display_width": 183.77, "content_box": [0.0123, 0.0112, 0.9877, 0.9888],
+      "5": { "file": "gold_mine_l05_v02.png", "theme": "Legendär", "anchor": [0.5, 0.7702], "display_width": 183.77, "content_box": [0.0123, 0.0112, 0.9877, 0.9888],
         "effects": {
           "layers": [
             {"file": "gold_mine_l05_fx_fahne_tuch_v01.png", "box": [0.1337, 0.4288, 0.284, 0.5206], "z": "front", "cloth": "flag", "amp": 1.906666666666667},
@@ -2232,7 +2232,7 @@
           ]
         }
       },
-      "6": { "file": "gold_mine_l06_v01.png", "theme": "Himmel", "anchor": [0.5, 0.8008], "display_width": 183.77, "content_box": [0.0123, 0.0097, 0.9877, 0.9903],
+      "6": { "file": "gold_mine_l06_v02.png", "theme": "Himmel", "anchor": [0.5, 0.8008], "display_width": 183.77, "content_box": [0.0123, 0.0097, 0.9877, 0.9903],
         "effects": {
           "layers": [
             {"file": "gold_mine_l06_fx_busch0_v01.png", "box": [0.8107, 0.7159, 0.9115, 0.7825], "z": "front", "cloth": "bush", "amp": 1.3},
@@ -2275,7 +2275,7 @@
           "arcs": [{"at": [0.5036, 0.1677], "r": 17.9, "color": "#C9F6FF"}, {"at": [0.682, 0.444], "r": 11.9, "color": "#C9F6FF"}, {"at": [0.1645, 0.5559], "r": 15.9, "color": "#C9F6FF"}]
         }
       },
-      "8": { "file": "gold_mine_l08_v01.png", "theme": "Sonne", "anchor": [0.5, 0.8077], "display_width": 183.77, "content_box": [0.0123, 0.0105, 0.9877, 0.9906],
+      "8": { "file": "gold_mine_l08_v02.png", "theme": "Sonne", "anchor": [0.5, 0.8077], "display_width": 183.77, "content_box": [0.0123, 0.0105, 0.9877, 0.9906],
         "effects": {
           "layers": [
             {"file": "gold_mine_l08_fx_busch0_v01.png", "box": [0.8107, 0.7257, 0.9115, 0.79], "z": "front", "cloth": "bush", "amp": 1.3},
@@ -2293,7 +2293,7 @@
           ]
         }
       },
-      "9": { "file": "gold_mine_l09_v01.png", "theme": "Kosmos", "anchor": [0.5, 0.7859], "display_width": 183.77, "content_box": [0.0123, 0.0112, 0.9877, 0.9895],
+      "9": { "file": "gold_mine_l09_v02.png", "theme": "Kosmos", "anchor": [0.5, 0.7859], "display_width": 183.77, "content_box": [0.0123, 0.0112, 0.9877, 0.9895],
         "effects": {
           "layers": [
             {"file": "gold_mine_l09_fx_busch0_v01.png", "box": [0.8107, 0.6946, 0.9115, 0.7661], "z": "front", "cloth": "bush", "amp": 1.3},
@@ -2318,7 +2318,7 @@
           ]
         }
       },
-      "10": { "file": "gold_mine_l10_v01.png", "theme": "Göttlich", "anchor": [0.5, 0.7938], "display_width": 183.77, "content_box": [0.0123, 0.0114, 0.9877, 0.9899],
+      "10": { "file": "gold_mine_l10_v02.png", "theme": "Göttlich", "anchor": [0.5, 0.7938], "display_width": 183.77, "content_box": [0.0123, 0.0114, 0.9877, 0.9899],
         "effects": {
           "layers": [
             {"file": "gold_mine_l10_fx_busch0_v01.png", "box": [0.8128, 0.7025, 0.9115, 0.7714], "z": "front", "cloth": "bush", "amp": 1.3},
@@ -2343,7 +2343,7 @@
       }
     },
     "quarry": {
-      "1": { "file": "quarry_l01_v01.png", "theme": "Holz", "anchor": [0.5, 0.7291], "display_width": 179.23, "content_box": [0.0127, 0.0132, 0.9873, 0.9868],
+      "1": { "file": "quarry_l01_v02.png", "theme": "Holz", "anchor": [0.5, 0.7291], "display_width": 179.23, "content_box": [0.0127, 0.0132, 0.9873, 0.9868],
         "effects": {
           "layers": [
             {"file": "quarry_l01_fx_busch0_v01.png", "box": [0.0549, 0.6402, 0.1519, 0.7285], "z": "front", "cloth": "bush", "amp": 1.3},
@@ -2354,7 +2354,7 @@
           "glows": [{"at": [0.5107, 0.651], "r": 10.0, "color": "#FFD36E"}]
         }
       },
-      "2": { "file": "quarry_l02_v01.png", "theme": "Stein", "anchor": [0.5, 0.7438], "display_width": 179.23, "content_box": [0.0127, 0.0125, 0.9873, 0.9875],
+      "2": { "file": "quarry_l02_v02.png", "theme": "Stein", "anchor": [0.5, 0.7438], "display_width": 179.23, "content_box": [0.0127, 0.0125, 0.9873, 0.9875],
         "effects": {
           "layers": [
             {"file": "quarry_l02_fx_busch0_v01.png", "box": [0.0549, 0.6534, 0.1519, 0.737], "z": "front", "cloth": "bush", "amp": 1.3},
@@ -2385,7 +2385,7 @@
           ]
         }
       },
-      "4": { "file": "quarry_l04_v01.png", "theme": "Magie", "anchor": [0.5, 0.7631], "display_width": 179.23, "content_box": [0.0127, 0.0131, 0.9873, 0.9884],
+      "4": { "file": "quarry_l04_v02.png", "theme": "Magie", "anchor": [0.5, 0.7631], "display_width": 179.23, "content_box": [0.0127, 0.0131, 0.9873, 0.9884],
         "effects": {
           "layers": [
             {"file": "quarry_l04_fx_busch0_v01.png", "box": [0.443, 0.8263, 0.5485, 0.9073], "z": "front", "cloth": "bush", "amp": 1.3},
@@ -2413,7 +2413,7 @@
           ]
         }
       },
-      "5": { "file": "quarry_l05_v01.png", "theme": "Legendär", "anchor": [0.5, 0.7781], "display_width": 183.77, "content_box": [0.0123, 0.0108, 0.9877, 0.9892],
+      "5": { "file": "quarry_l05_v02.png", "theme": "Legendär", "anchor": [0.5, 0.7781], "display_width": 183.77, "content_box": [0.0123, 0.0108, 0.9877, 0.9892],
         "effects": {
           "layers": [
             {"file": "quarry_l05_fx_ban0_v01.png", "box": [0.3457, 0.4955, 0.4383, 0.6094], "z": "front", "cloth": "banner", "amp": 1.7},
@@ -2430,7 +2430,7 @@
           ]
         }
       },
-      "6": { "file": "quarry_l06_v01.png", "theme": "Himmel", "anchor": [0.5, 0.8052], "display_width": 183.77, "content_box": [0.0123, 0.0108, 0.9877, 0.9905],
+      "6": { "file": "quarry_l06_v02.png", "theme": "Himmel", "anchor": [0.5, 0.8052], "display_width": 183.77, "content_box": [0.0123, 0.0108, 0.9877, 0.9905],
         "effects": {
           "layers": [
             {"file": "quarry_l06_fx_busch0_v01.png", "box": [0.751, 0.7476, 0.8539, 0.8127], "z": "front", "cloth": "bush", "amp": 1.3},
@@ -2468,7 +2468,7 @@
           "arcs": [{"at": [0.5464, 0.5977], "r": 19.0, "color": "#E2FBFF"}, {"at": [0.5, 0.1295], "r": 17.9, "color": "#C9F6FF"}, {"at": [0.7784, 0.391], "r": 13.9, "color": "#C9F6FF"}, {"at": [0.193, 0.4495], "r": 13.9, "color": "#C9F6FF"}]
         }
       },
-      "8": { "file": "quarry_l08_v01.png", "theme": "Sonne", "anchor": [0.5, 0.8109], "display_width": 183.77, "content_box": [0.0123, 0.0102, 0.9877, 0.9908],
+      "8": { "file": "quarry_l08_v02.png", "theme": "Sonne", "anchor": [0.5, 0.8109], "display_width": 183.77, "content_box": [0.0123, 0.0102, 0.9877, 0.9908],
         "effects": {
           "layers": [
             {"file": "quarry_l08_fx_busch0_v01.png", "box": [0.7613, 0.7504, 0.8642, 0.8151], "z": "front", "cloth": "bush", "amp": 1.3},
@@ -2486,7 +2486,7 @@
           ]
         }
       },
-      "9": { "file": "quarry_l09_v01.png", "theme": "Kosmos", "anchor": [0.5, 0.7917], "display_width": 183.77, "content_box": [0.0123, 0.0109, 0.9877, 0.9898],
+      "9": { "file": "quarry_l09_v02.png", "theme": "Kosmos", "anchor": [0.5, 0.7917], "display_width": 183.77, "content_box": [0.0123, 0.0109, 0.9877, 0.9898],
         "effects": {
           "layers": [
             {"file": "quarry_l09_fx_busch0_v01.png", "box": [0.4444, 0.854, 0.5412, 0.9219], "z": "front", "cloth": "bush", "amp": 1.3},
@@ -2508,7 +2508,7 @@
           ]
         }
       },
-      "10": { "file": "quarry_l10_v01.png", "theme": "Göttlich", "anchor": [0.5, 0.7941], "display_width": 183.77, "content_box": [0.0123, 0.0108, 0.9877, 0.9899],
+      "10": { "file": "quarry_l10_v02.png", "theme": "Göttlich", "anchor": [0.5, 0.7941], "display_width": 183.77, "content_box": [0.0123, 0.0108, 0.9877, 0.9899],
         "effects": {
           "layers": [
             {"file": "quarry_l10_fx_busch0_v01.png", "box": [0.4218, 0.8389, 0.5226, 0.9077], "z": "front", "cloth": "bush", "amp": 1.3},
@@ -2533,7 +2533,7 @@
       }
     },
     "lumber_camp": {
-      "1": { "file": "lumber_camp_l01_v01.png", "theme": "Holz", "anchor": [0.5, 0.6878], "display_width": 179.23, "content_box": [0.0127, 0.0153, 0.9873, 0.9847],
+      "1": { "file": "lumber_camp_l01_v02.png", "theme": "Holz", "anchor": [0.5, 0.6878], "display_width": 179.23, "content_box": [0.0127, 0.0153, 0.9873, 0.9847],
         "effects": {
           "layers": [
             {"file": "lumber_camp_l01_fx_tanne0_v01.png", "box": [0.0316, 0.285, 0.2447, 0.6743], "z": "front", "cloth": "bush", "amp": 1.4},
@@ -2548,7 +2548,7 @@
           ]
         }
       },
-      "2": { "file": "lumber_camp_l02_v01.png", "theme": "Stein", "anchor": [0.5, 0.723], "display_width": 179.23, "content_box": [0.0127, 0.0135, 0.9873, 0.9865],
+      "2": { "file": "lumber_camp_l02_v02.png", "theme": "Stein", "anchor": [0.5, 0.723], "display_width": 179.23, "content_box": [0.0127, 0.0135, 0.9873, 0.9865],
         "effects": {
           "layers": [
             {"file": "lumber_camp_l02_fx_tanne0_v01.png", "box": [0.0274, 0.3431, 0.2489, 0.7043], "z": "front", "cloth": "bush", "amp": 1.4},
@@ -2566,7 +2566,7 @@
           ]
         }
       },
-      "3": { "file": "lumber_camp_l03_v01.png", "theme": "Metall", "anchor": [0.5, 0.6978], "display_width": 179.23, "content_box": [0.0127, 0.0148, 0.9873, 0.9852],
+      "3": { "file": "lumber_camp_l03_v02.png", "theme": "Metall", "anchor": [0.5, 0.6978], "display_width": 179.23, "content_box": [0.0127, 0.0148, 0.9873, 0.9852],
         "effects": {
           "layers": [
             {"file": "lumber_camp_l03_fx_tanne0_v01.png", "box": [0.0232, 0.2635, 0.2532, 0.6749], "z": "front", "cloth": "bush", "amp": 1.4},
@@ -2607,7 +2607,7 @@
           ]
         }
       },
-      "5": { "file": "lumber_camp_l05_v01.png", "theme": "Legendär", "anchor": [0.5, 0.735], "display_width": 183.77, "content_box": [0.0123, 0.013, 0.9877, 0.987],
+      "5": { "file": "lumber_camp_l05_v02.png", "theme": "Legendär", "anchor": [0.5, 0.735], "display_width": 183.77, "content_box": [0.0123, 0.013, 0.9877, 0.987],
         "effects": {
           "layers": [
             {"file": "lumber_camp_l05_fx_baum_v01.png", "box": [0.6276, 0.2592, 0.9671, 0.527], "z": "front", "cloth": "bush", "amp": 1.6},
@@ -2624,7 +2624,7 @@
           ]
         }
       },
-      "6": { "file": "lumber_camp_l06_v01.png", "theme": "Himmel", "anchor": [0.5, 0.8068], "display_width": 183.77, "content_box": [0.0123, 0.0094, 0.9877, 0.9906],
+      "6": { "file": "lumber_camp_l06_v02.png", "theme": "Himmel", "anchor": [0.5, 0.8068], "display_width": 183.77, "content_box": [0.0123, 0.0094, 0.9877, 0.9906],
         "effects": {
           "layers": [
             {"file": "lumber_camp_l06_fx_tanne0_v01.png", "box": [0.0494, 0.5654, 0.2305, 0.7732], "z": "front", "cloth": "bush", "amp": 1.4},
@@ -2669,7 +2669,7 @@
           "arcs": [{"at": [0.5285, 0.1819], "r": 16.9, "color": "#C9F6FF"}, {"at": [0.8034, 0.4814], "r": 16.9, "color": "#C9F6FF"}, {"at": [0.1288, 0.5254], "r": 15.9, "color": "#C9F6FF"}, {"at": [0.475, 0.7201], "r": 20.8, "color": "#C9F6FF"}]
         }
       },
-      "8": { "file": "lumber_camp_l08_v01.png", "theme": "Sonne", "anchor": [0.5, 0.7989], "display_width": 183.77, "content_box": [0.0123, 0.0101, 0.9877, 0.9902],
+      "8": { "file": "lumber_camp_l08_v02.png", "theme": "Sonne", "anchor": [0.5, 0.7989], "display_width": 183.77, "content_box": [0.0123, 0.0101, 0.9877, 0.9902],
         "effects": {
           "layers": [
             {"file": "lumber_camp_l08_fx_baum_v01.png", "box": [0.6379, 0.4475, 0.965, 0.6443], "z": "front", "cloth": "bush", "amp": 1.6},
@@ -2690,7 +2690,7 @@
           ]
         }
       },
-      "9": { "file": "lumber_camp_l09_v01.png", "theme": "Kosmos", "anchor": [0.4959, 0.7702], "display_width": 185.28, "content_box": [0.0122, 0.012, 0.9878, 0.9888],
+      "9": { "file": "lumber_camp_l09_v02.png", "theme": "Kosmos", "anchor": [0.4959, 0.7702], "display_width": 185.28, "content_box": [0.0122, 0.012, 0.9878, 0.9888],
         "effects": {
           "layers": [
             {"file": "lumber_camp_l09_fx_baum_v01.png", "box": [0.5959, 0.279, 0.9714, 0.5393], "z": "front", "cloth": "bush", "amp": 1.6},
@@ -2714,7 +2714,7 @@
           ]
         }
       },
-      "10": { "file": "lumber_camp_l10_v01.png", "theme": "Göttlich", "anchor": [0.5, 0.7888], "display_width": 183.77, "content_box": [0.0123, 0.0116, 0.9877, 0.9897],
+      "10": { "file": "lumber_camp_l10_v02.png", "theme": "Göttlich", "anchor": [0.5, 0.7888], "display_width": 183.77, "content_box": [0.0123, 0.0116, 0.9877, 0.9897],
         "effects": {
           "layers": [
             {"file": "lumber_camp_l10_fx_weltenbaum_v01.png", "box": [0.3333, 0.0757, 0.6831, 0.2926], "z": "front", "cloth": "bush", "amp": 1.6},
@@ -2741,7 +2741,7 @@
       }
     },
     "storage_wood": {
-      "1": { "file": "storage_wood_l01_v01.png", "theme": "Holz", "anchor": [0.5, 0.7043], "display_width": 179.23, "content_box": [0.0127, 0.0145, 0.9873, 0.9855],
+      "1": { "file": "storage_wood_l01_v02.png", "theme": "Holz", "anchor": [0.5, 0.7043], "display_width": 179.23, "content_box": [0.0127, 0.0145, 0.9873, 0.9855],
         "effects": {
           "layers": [
             {"file": "storage_wood_l01_fx_busch0_v01.png", "box": [0.4494, 0.8361, 0.5485, 0.9349], "z": "front", "cloth": "bush", "amp": 1.3},
@@ -2751,7 +2751,7 @@
           "glows": [{"at": [0.6285, 0.6961], "r": 10.0, "color": "#FFD36E"}]
         }
       },
-      "2": { "file": "storage_wood_l02_v01.png", "theme": "Stein", "anchor": [0.5, 0.723], "display_width": 179.23, "content_box": [0.0127, 0.0135, 0.9873, 0.9865],
+      "2": { "file": "storage_wood_l02_v02.png", "theme": "Stein", "anchor": [0.5, 0.723], "display_width": 179.23, "content_box": [0.0127, 0.0135, 0.9873, 0.9865],
         "effects": {
           "layers": [
             {"file": "storage_wood_l02_fx_busch0_v01.png", "box": [0.7257, 0.6975, 0.8228, 0.7878], "z": "front", "cloth": "bush", "amp": 1.3},
@@ -2764,7 +2764,7 @@
           "clocks": [{"c": [0.3822, 0.3065], "u": [3.26, 1.63], "v": [0.0, -4.0]}]
         }
       },
-      "3": { "file": "storage_wood_l03_v01.png", "theme": "Metall", "anchor": [0.5, 0.7166], "display_width": 179.23, "content_box": [0.0127, 0.0139, 0.9873, 0.9861],
+      "3": { "file": "storage_wood_l03_v02.png", "theme": "Metall", "anchor": [0.5, 0.7166], "display_width": 179.23, "content_box": [0.0127, 0.0139, 0.9873, 0.9861],
         "effects": {
           "layers": [
             {"file": "storage_wood_l03_fx_busch0_v01.png", "box": [0.4536, 0.8383, 0.5527, 0.9284], "z": "front", "cloth": "bush", "amp": 1.3},
@@ -2778,7 +2778,7 @@
           ]
         }
       },
-      "4": { "file": "storage_wood_l04_v01.png", "theme": "Magie", "anchor": [0.5, 0.7378], "display_width": 179.23, "content_box": [0.0127, 0.0145, 0.9873, 0.9872],
+      "4": { "file": "storage_wood_l04_v02.png", "theme": "Magie", "anchor": [0.5, 0.7378], "display_width": 179.23, "content_box": [0.0127, 0.0145, 0.9873, 0.9872],
         "effects": {
           "layers": [
             {"file": "storage_wood_l04_fx_busch0_v01.png", "box": [0.4536, 0.8291, 0.5527, 0.9145], "z": "front", "cloth": "bush", "amp": 1.3},
@@ -2801,7 +2801,7 @@
           ]
         }
       },
-      "5": { "file": "storage_wood_l05_v01.png", "theme": "Legendär", "anchor": [0.5, 0.746], "display_width": 183.77, "content_box": [0.0123, 0.0124, 0.9877, 0.9876],
+      "5": { "file": "storage_wood_l05_v02.png", "theme": "Legendär", "anchor": [0.5, 0.746], "display_width": 183.77, "content_box": [0.0123, 0.0124, 0.9877, 0.9876],
         "effects": {
           "layers": [
             {"file": "storage_wood_l05_fx_ban0_v01.png", "box": [0.7325, 0.412, 0.8333, 0.6253], "z": "front", "cloth": "banner", "amp": 1.7},
@@ -2818,7 +2818,7 @@
           ]
         }
       },
-      "6": { "file": "storage_wood_l06_v01.png", "theme": "Himmel", "anchor": [0.5, 0.7941], "display_width": 183.77, "content_box": [0.0123, 0.0101, 0.9877, 0.9899],
+      "6": { "file": "storage_wood_l06_v02.png", "theme": "Himmel", "anchor": [0.5, 0.7941], "display_width": 183.77, "content_box": [0.0123, 0.0101, 0.9877, 0.9899],
         "effects": {
           "layers": [
             {"file": "storage_wood_l06_fx_busch0_v01.png", "box": [0.6152, 0.7903, 0.7181, 0.8607], "z": "front", "cloth": "bush", "amp": 1.3},
@@ -2855,7 +2855,7 @@
           "arcs": [{"at": [0.5464, 0.1993], "r": 18.9, "color": "#C9F6FF"}, {"at": [0.8284, 0.3052], "r": 12.9, "color": "#C9F6FF"}, {"at": [0.2644, 0.2726], "r": 12.9, "color": "#C9F6FF"}]
         }
       },
-      "8": { "file": "storage_wood_l08_v01.png", "theme": "Sonne", "anchor": [0.5, 0.8031], "display_width": 183.77, "content_box": [0.0123, 0.0109, 0.9877, 0.9904],
+      "8": { "file": "storage_wood_l08_v02.png", "theme": "Sonne", "anchor": [0.5, 0.8031], "display_width": 183.77, "content_box": [0.0123, 0.0109, 0.9877, 0.9904],
         "effects": {
           "layers": [
             {"file": "storage_wood_l08_fx_ban0_v01.png", "box": [0.7325, 0.5441, 0.8333, 0.7095], "z": "front", "cloth": "banner", "amp": 1.7},
@@ -2875,7 +2875,7 @@
           ]
         }
       },
-      "9": { "file": "storage_wood_l09_v01.png", "theme": "Kosmos", "anchor": [0.5, 0.7828], "display_width": 183.77, "content_box": [0.0123, 0.0114, 0.9877, 0.9894],
+      "9": { "file": "storage_wood_l09_v02.png", "theme": "Kosmos", "anchor": [0.5, 0.7828], "display_width": 183.77, "content_box": [0.0123, 0.0114, 0.9877, 0.9894],
         "effects": {
           "layers": [
             {"file": "storage_wood_l09_fx_busch0_v01.png", "box": [0.6152, 0.7788, 0.7181, 0.8531], "z": "front", "cloth": "bush", "amp": 1.3},
@@ -2897,7 +2897,7 @@
           ]
         }
       },
-      "10": { "file": "storage_wood_l10_v01.png", "theme": "Göttlich", "anchor": [0.5, 0.7685], "display_width": 183.77, "content_box": [0.0123, 0.0125, 0.9877, 0.9887],
+      "10": { "file": "storage_wood_l10_v02.png", "theme": "Göttlich", "anchor": [0.5, 0.7685], "display_width": 183.77, "content_box": [0.0123, 0.0125, 0.9877, 0.9887],
         "effects": {
           "layers": [
             {"file": "storage_wood_l10_fx_busch0_v01.png", "box": [0.7901, 0.6811, 0.8909, 0.7585], "z": "front", "cloth": "bush", "amp": 1.3},
@@ -2922,7 +2922,7 @@
       }
     },
     "storage_stone": {
-      "1": { "file": "storage_stone_l01_v01.png", "theme": "Holz", "anchor": [0.5, 0.7], "display_width": 179.23, "content_box": [0.0127, 0.0147, 0.9873, 0.9853],
+      "1": { "file": "storage_stone_l01_v02.png", "theme": "Holz", "anchor": [0.5, 0.7], "display_width": 179.23, "content_box": [0.0127, 0.0147, 0.9873, 0.9853],
         "effects": {
           "layers": [
             {"file": "storage_stone_l01_fx_busch0_v01.png", "box": [0.4473, 0.8386, 0.5443, 0.9364], "z": "front", "cloth": "bush", "amp": 1.3},
@@ -2932,7 +2932,7 @@
           "glows": [{"at": [0.6321, 0.6918], "r": 10.0, "color": "#FFD36E"}]
         }
       },
-      "2": { "file": "storage_stone_l02_v01.png", "theme": "Stein", "anchor": [0.5, 0.7315], "display_width": 179.23, "content_box": [0.0127, 0.0131, 0.9873, 0.9869],
+      "2": { "file": "storage_stone_l02_v02.png", "theme": "Stein", "anchor": [0.5, 0.7315], "display_width": 179.23, "content_box": [0.0127, 0.0131, 0.9873, 0.9869],
         "effects": {
           "layers": [
             {"file": "storage_stone_l02_fx_busch0_v01.png", "box": [0.4473, 0.849, 0.5443, 0.9344], "z": "front", "cloth": "bush", "amp": 1.3},
@@ -2946,7 +2946,7 @@
           "clocks": [{"c": [0.8376, 0.4568], "u": [3.07, -1.53], "v": [0.0, -3.76]}]
         }
       },
-      "3": { "file": "storage_stone_l03_v01.png", "theme": "Metall", "anchor": [0.5, 0.7291], "display_width": 179.23, "content_box": [0.0127, 0.0132, 0.9873, 0.9868],
+      "3": { "file": "storage_stone_l03_v02.png", "theme": "Metall", "anchor": [0.5, 0.7291], "display_width": 179.23, "content_box": [0.0127, 0.0132, 0.9873, 0.9868],
         "effects": {
           "layers": [
             {"file": "storage_stone_l03_fx_busch0_v01.png", "box": [0.4473, 0.8455, 0.5443, 0.9316], "z": "front", "cloth": "bush", "amp": 1.3},
@@ -2962,7 +2962,7 @@
           ]
         }
       },
-      "4": { "file": "storage_stone_l04_v01.png", "theme": "Magie", "anchor": [0.5, 0.7249], "display_width": 179.23, "content_box": [0.0127, 0.0137, 0.9873, 0.9865],
+      "4": { "file": "storage_stone_l04_v02.png", "theme": "Magie", "anchor": [0.5, 0.7249], "display_width": 179.23, "content_box": [0.0127, 0.0137, 0.9873, 0.9865],
         "effects": {
           "layers": [
             {"file": "storage_stone_l04_fx_busch0_v01.png", "box": [0.7975, 0.6435, 0.8945, 0.7332], "z": "front", "cloth": "bush", "amp": 1.3},
@@ -2990,7 +2990,7 @@
           ]
         }
       },
-      "5": { "file": "storage_stone_l05_v01.png", "theme": "Legendär", "anchor": [0.5, 0.7113], "display_width": 183.77, "content_box": [0.0123, 0.0141, 0.9877, 0.9859],
+      "5": { "file": "storage_stone_l05_v02.png", "theme": "Legendär", "anchor": [0.5, 0.7113], "display_width": 183.77, "content_box": [0.0123, 0.0141, 0.9877, 0.9859],
         "effects": {
           "layers": [
             {"file": "storage_stone_l05_fx_banx1_v01.png", "box": [0.1337, 0.3176, 0.2243, 0.5576], "z": "front", "cloth": "banner", "amp": 1.7},
@@ -3007,7 +3007,7 @@
           ]
         }
       },
-      "6": { "file": "storage_stone_l06_v01.png", "theme": "Himmel", "anchor": [0.5, 0.7715], "display_width": 183.77, "content_box": [0.0123, 0.0112, 0.9877, 0.9888],
+      "6": { "file": "storage_stone_l06_v02.png", "theme": "Himmel", "anchor": [0.5, 0.7715], "display_width": 183.77, "content_box": [0.0123, 0.0112, 0.9877, 0.9888],
         "effects": {
           "layers": [
             {"file": "storage_stone_l06_fx_busch0_v01.png", "box": [0.714, 0.73, 0.8148, 0.8082], "z": "front", "cloth": "bush", "amp": 1.3},
@@ -3044,7 +3044,7 @@
           "arcs": [{"at": [0.2073, 0.3235], "r": 13.9, "color": "#C9F6FF"}, {"at": [0.5857, 0.4895], "r": 13.9, "color": "#C9F6FF"}, {"at": [0.8783, 0.3611], "r": 13.9, "color": "#C9F6FF"}, {"at": [0.525, 0.2116], "r": 15.9, "color": "#C9F6FF"}, {"at": [0.525, 0.3935], "r": 22.6, "color": "#C9F6FF"}]
         }
       },
-      "8": { "file": "storage_stone_l08_v01.png", "theme": "Sonne", "anchor": [0.5, 0.7773], "display_width": 183.77, "content_box": [0.0123, 0.0116, 0.9877, 0.9891],
+      "8": { "file": "storage_stone_l08_v02.png", "theme": "Sonne", "anchor": [0.5, 0.7773], "display_width": 183.77, "content_box": [0.0123, 0.0116, 0.9877, 0.9891],
         "effects": {
           "layers": [
             {"file": "storage_stone_l08_fx_busch0_v01.png", "box": [0.4486, 0.8512, 0.5432, 0.9238], "z": "front", "cloth": "bush", "amp": 1.3},
@@ -3061,7 +3061,7 @@
           ]
         }
       },
-      "9": { "file": "storage_stone_l09_v01.png", "theme": "Kosmos", "anchor": [0.5, 0.7516], "display_width": 183.77, "content_box": [0.0123, 0.013, 0.9877, 0.9879],
+      "9": { "file": "storage_stone_l09_v02.png", "theme": "Kosmos", "anchor": [0.5, 0.7516], "display_width": 183.77, "content_box": [0.0123, 0.013, 0.9877, 0.9879],
         "effects": {
           "layers": [
             {"file": "storage_stone_l09_fx_busch0_v01.png", "box": [0.4486, 0.834, 0.5432, 0.915], "z": "front", "cloth": "bush", "amp": 1.3},
@@ -3083,7 +3083,7 @@
           ]
         }
       },
-      "10": { "file": "storage_stone_l10_v01.png", "theme": "Göttlich", "anchor": [0.5, 0.7672], "display_width": 183.77, "content_box": [0.0123, 0.0126, 0.9877, 0.9886],
+      "10": { "file": "storage_stone_l10_v02.png", "theme": "Göttlich", "anchor": [0.5, 0.7672], "display_width": 183.77, "content_box": [0.0123, 0.0126, 0.9877, 0.9886],
         "effects": {
           "layers": [
             {"file": "storage_stone_l10_fx_busch0_v01.png", "box": [0.7407, 0.723, 0.8313, 0.797], "z": "front", "cloth": "bush", "amp": 1.3},

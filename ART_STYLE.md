@@ -80,7 +80,7 @@ Blitzspulen an der Kanone, Mauer aus dunklem Schiefer, Funken am Bogen).
 | 9     | Kosmos    | Flieder #ECE7F6, Violett #4B3FA8    | Sterne, Mond, Planetenringe              |
 | 10    | Göttlich  | Marmor, Gold, Eiskristall #BFF4FF   | Flügel, Heiligenschein, Kristallkrone    |
 
-- Vorbild: `design/blender/buildings/town_hall_anime/menschen_town-hall_stufen_v03.png`.
+- Vorbild: `design/blender/buildings/town_hall_anime/menschen_town-hall_stufen_v04.png`.
 - Die Fraktionsfarbe bleibt nach 2.2 die größte Fläche der Einheiten; das Thema
   bestimmt ihren Ton, die Nebenfarben und die Akzente.
 
