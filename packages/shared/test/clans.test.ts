@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import {
   clanCastleHousing,
   unitHousing,
-  defendersHousingUsed,
+  housingUsed,
   validateBanner,
   type ClanBanner,
 } from '../src/index';
@@ -42,15 +42,15 @@ test('unitHousing: gemeinsame + exklusive Einheiten, unbekannt = 0', () => {
   assert.equal(unitHousing(cfg, 'nichtexistent'), 0);
 });
 
-test('defendersHousingUsed: Summe über gemischte Einheiten', () => {
+test('housingUsed: Summe über gemischte Einheiten', () => {
   const militiaH = unitHousing(cfg, 'militia');
   const knightH = unitHousing(cfg, 'knight');
-  const used = defendersHousingUsed(cfg, [
+  const used = housingUsed(cfg, [
     { unit_type: 'militia', quantity: 5 },
     { unit_type: 'knight', quantity: 2 },
   ]);
   assert.equal(used, militiaH * 5 + knightH * 2);
-  assert.equal(defendersHousingUsed(cfg, []), 0);
+  assert.equal(housingUsed(cfg, []), 0);
 });
 
 function validBanner(): ClanBanner {

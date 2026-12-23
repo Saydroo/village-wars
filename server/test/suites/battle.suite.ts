@@ -1,15 +1,18 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { DEPLOY_OUTSIDE_RADIUS } from '@village-wars/shared';
+import { DEPLOY_OUTSIDE_RADIUS, armyCapacity } from '@village-wars/shared';
 import {
   registerPlayer,
   connectSocket,
   waitEvent,
+  getGameConfig,
   giveUnits,
+  setTownHallLevel,
   sql,
   type ClientSocket,
 } from '../harness';
 import { pool } from '../../src/db/pool';
+import { prepareBattle, retreatBattle } from '../../src/services/battleService';
 
 /**
  * Live-Kampf über Socket.io (Phase 3) — die einzige Schicht, die das REST-E2E nicht
@@ -748,3 +751,43 @@ for (const abort of ['battle:retreat', 'matchmaking:cancel'] as const) {
     }
   });
 }
+
+test('Gegnersuche: ähnliche Rathausstufe geht vor, viel höhere Dörfer kommen nicht infrage', async () => {
+  const strong = await registerPlayer();
+  await setTownHallLevel(strong.id, 4);
+  const near = await registerPlayer();
+  await setTownHallLevel(near.id, 2);
+  const attacker = await registerPlayer(); // Rathaus 1, alle mit gleich vielen Trophäen
+  const sockets = [await connectSocket(strong.token), await connectSocket(near.token)];
+  const sAtk = await connectSocket(attacker.token);
+  try {
+    const setupP = waitEvent(sAtk, 'battle:setup', 15000);
+    sAtk.emit('matchmaking:join');
+    assert.equal((await setupP).defender_username, near.username);
+  } finally {
+    for (const s of [sAtk, ...sockets]) s.disconnect();
+  }
+});
+
+test('Bot-Dorf: Layout eines ähnlich hohen Dorfs, sonst Übungsdorf auf der eigenen Stufe', async () => {
+  const attacker = await registerPlayer();
+  await setTownHallLevel(attacker.id, 10);
+  await sql(`UPDATE players SET village_level = 1 WHERE id <> $1`, [attacker.id]);
+  const armySize = armyCapacity(getGameConfig(), 10);
+  await giveUnits(attacker.id, 'militia', armySize + 30);
+  const bot = async () => {
+    const { battleId, setup } = await prepareBattle(attacker.id, { defenderId: null, isBot: true }, () => undefined);
+    retreatBattle(battleId);
+    return setup;
+  };
+  const training = await bot();
+  assert.ok(training.buildings.every((b) => b.level === 10));
+  for (const type of ['town_hall', 'cannon', 'watchtower', 'wall']) {
+    assert.ok(training.buildings.some((b) => b.building_type === type), type);
+  }
+  assert.equal(training.army.militia, armySize, 'nur so viele Einheiten, wie Platz haben');
+
+  const peer = await registerPlayer();
+  await setTownHallLevel(peer.id, 9);
+  assert.equal((await bot()).defender_username, peer.username);
+});

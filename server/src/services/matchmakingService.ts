@@ -3,9 +3,9 @@ import { logger } from '../logger';
 
 /**
  * Matchmaking (Phase 3). In-Memory-Queue mit Online-Tracking und zeitbasierter
- * Toleranz-Erweiterung (Abschnitt 8 / config.pvp.matchmaking). Es werden nur
- * aktuell verbundene (Online-)Gegner gematcht; nach bot_after_seconds wird ein
- * Bot mit gespeichertem Layout erstellt.
+ * Toleranz-Erweiterung (Abschnitt 8 / config.pvp.matchmaking): Gegner müssen eine
+ * ähnliche Rathausstufe UND ähnlich viele Trophäen haben. Es werden nur aktuell
+ * verbundene (Online-)Gegner gematcht; nach bot_after_seconds kommt ein Bot-Dorf.
  *
  * Bewusst in-process gehalten (ein Server-Prozess = autoritativ), damit Phase 3
  * lokal ohne Redis testbar bleibt. Das Redis-Schlüsselschema aus der Spec
@@ -18,36 +18,35 @@ export interface MatchOutcome {
   isBot: boolean;
 }
 
+interface Rating {
+  trophies: number;
+  /** Rathausstufe; null, bis sie nach dem Verbinden geladen ist (so lange kein Gegner). */
+  townHall: number | null;
+}
+
 interface QueueEntry {
   playerId: string;
-  trophies: number;
   joinedAt: number;
   onMatched: (outcome: MatchOutcome) => void;
   /** Verbindung (Socket-ID), die die Suche gestartet hat. */
   ownerId: string | null;
 }
 
-const online = new Map<string, { trophies: number; sockets: number }>();
+const online = new Map<string, Rating & { sockets: number }>();
 const queue = new Map<string, QueueEntry>();
 const attacking = new Set<string>(); // Spieler, die gerade aktiv angreifen
 let loopHandle: ReturnType<typeof setInterval> | null = null;
 
-export function setPlayerOnline(playerId: string, trophies: number): void {
+export function setPlayerOnline(playerId: string): void {
   const cur = online.get(playerId);
-  if (cur) {
-    cur.sockets += 1;
-    cur.trophies = trophies;
-  } else {
-    online.set(playerId, { trophies, sockets: 1 });
-  }
+  if (cur) cur.sockets += 1;
+  else online.set(playerId, { trophies: 0, townHall: null, sockets: 1 });
 }
 
-/** Aktualisiert die Trophäen eines Online-Spielers, ohne den Socket-Zähler zu ändern. */
-export function setOnlineTrophies(playerId: string, trophies: number): void {
+/** Aktualisiert Trophäen und/oder Rathausstufe, falls der Spieler online ist. */
+export function setOnlineRating(playerId: string, rating: Partial<Rating>): void {
   const cur = online.get(playerId);
-  if (cur) cur.trophies = trophies;
-  const q = queue.get(playerId);
-  if (q) q.trophies = trophies;
+  if (cur) Object.assign(cur, rating);
 }
 
 export function setPlayerOffline(playerId: string): void {
@@ -69,11 +68,10 @@ export function markAttackEnd(playerId: string): void {
 
 export function joinQueue(
   playerId: string,
-  trophies: number,
   onMatched: (outcome: MatchOutcome) => void,
   ownerId: string | null = null,
 ): void {
-  queue.set(playerId, { playerId, trophies, joinedAt: Date.now(), onMatched, ownerId });
+  queue.set(playerId, { playerId, joinedAt: Date.now(), onMatched, ownerId });
 }
 
 /**
@@ -94,25 +92,36 @@ export function isQueued(playerId: string): boolean {
 }
 
 /** Aktuelle Toleranz für einen Wartenden anhand der verstrichenen Wartezeit. */
-function currentTolerance(config: GameConfig, waitedSeconds: number): number {
+function currentTolerance(config: GameConfig, waitedSeconds: number): { trophies: number; townHall: number } {
   const mm = config.pvp.matchmaking;
-  let tol = mm.base_tolerance_trophies;
+  let tol = { trophies: mm.base_tolerance_trophies, townHall: mm.base_tolerance_town_hall };
   for (const e of mm.expansions) {
-    if (waitedSeconds >= e.after_seconds) tol = e.tolerance_trophies;
+    if (waitedSeconds >= e.after_seconds) tol = { trophies: e.tolerance_trophies, townHall: e.tolerance_town_hall };
   }
   return tol;
 }
 
-/** Sucht einen Online-Gegner innerhalb der Toleranz (nächster Trophäenwert zuerst). */
-function findOpponent(entry: QueueEntry, tolerance: number): string | null {
+/** Größter Stufenunterschied, den die Suche am Ende zulässt; gilt auch für Bot-Dörfer. */
+export function widestTownHallTolerance(config: GameConfig): number {
+  return currentTolerance(config, Infinity).townHall;
+}
+
+/** Sucht einen Online-Gegner innerhalb der Toleranz: nächste Rathausstufe zuerst, dann nächster Trophäenwert. */
+function findOpponent(playerId: string, tolerance: { trophies: number; townHall: number }): string | null {
+  const own = online.get(playerId);
+  if (!own || own.townHall === null) return null;
   let best: string | null = null;
-  let bestDiff = Infinity;
+  let bestLevels = Infinity;
+  let bestTrophies = Infinity;
   for (const [pid, info] of online) {
-    if (pid === entry.playerId) continue;
+    if (pid === playerId || info.townHall === null) continue;
     if (attacking.has(pid)) continue; // greift selbst gerade an
-    const diff = Math.abs(info.trophies - entry.trophies);
-    if (diff <= tolerance && diff < bestDiff) {
-      bestDiff = diff;
+    const levels = Math.abs(info.townHall - own.townHall);
+    const trophies = Math.abs(info.trophies - own.trophies);
+    if (levels > tolerance.townHall || trophies > tolerance.trophies) continue;
+    if (levels < bestLevels || (levels === bestLevels && trophies < bestTrophies)) {
+      bestLevels = levels;
+      bestTrophies = trophies;
       best = pid;
     }
   }
@@ -126,7 +135,7 @@ function tick(config: GameConfig): void {
   for (const entry of [...queue.values()]) {
     const waitedSeconds = (now - entry.joinedAt) / 1000;
     const tol = currentTolerance(config, waitedSeconds);
-    const opponent = findOpponent(entry, tol);
+    const opponent = findOpponent(entry.playerId, tol);
 
     if (opponent) {
       queue.delete(entry.playerId);

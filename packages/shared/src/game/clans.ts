@@ -37,13 +37,13 @@ export function unitHousing(config: GameConfig, unitType: string): number {
   return 0;
 }
 
-/** Summe der Stellplätze einer Menge stationierter Einheiten. */
-export function defendersHousingUsed(
+/** Belegte Stellplätze einer Menge Einheiten (Clan-Burg oder Armee). */
+export function housingUsed(
   config: GameConfig,
-  defenders: Array<{ unit_type: string; quantity: number }>,
+  units: ReadonlyArray<{ unit_type: string; quantity: number }>,
 ): number {
   let sum = 0;
-  for (const d of defenders) sum += unitHousing(config, d.unit_type) * d.quantity;
+  for (const u of units) sum += unitHousing(config, u.unit_type) * u.quantity;
   return sum;
 }
 

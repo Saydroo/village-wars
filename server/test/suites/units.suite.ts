@@ -1,6 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { api, registerPlayer, grant, sql, getGameConfig } from '../harness';
+import { armyCapacity } from '@village-wars/shared';
+import { api, registerPlayer, giveUnits, grant, sql, getGameConfig } from '../harness';
 
 /** Macht alle laufenden Trainings eines Spielers sofort fällig (statt echtem Warten). */
 async function finishTraining(playerId: string): Promise<void> {
@@ -104,4 +105,17 @@ test('Kaserne Stufe 5: Ausbildung dauert 20 % kürzer', async () => {
     [p.id],
   );
   assert.equal(await seconds(), Math.ceil(normal * 0.8));
+});
+
+test('Armee-Limit: fertige und laufende Einheiten zählen, darüber → 400', async () => {
+  const p = await registerPlayer();
+  await grant(p.id, { wood: 1000 });
+  await giveUnits(p.id, 'militia', armyCapacity(getGameConfig(), 1) - 2);
+  const train = (quantity: number) =>
+    api('POST', '/api/units/train', { token: p.token, body: { unit_type: 'militia', quantity } });
+  const tooMany = await train(3);
+  assert.equal(tooMany.status, 400);
+  assert.match(JSON.stringify(tooMany.body), /Kein Platz in der Armee/);
+  assert.equal((await train(2)).status, 201);
+  assert.equal((await train(1)).status, 400);
 });

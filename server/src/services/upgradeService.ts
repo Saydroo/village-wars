@@ -5,6 +5,7 @@ import { getGameConfig } from '../gameConfig';
 import { badRequest, conflict, notFound } from '../utils/httpError';
 import { mapBuilding, mapPlayer, BUILDING_COLUMNS, PLAYER_COLUMNS } from './mappers';
 import { loadOwnedBuildings, settleResourcesTx } from './resourceService';
+import { setOnlineRating } from './matchmakingService';
 import { incrementQuestProgress } from './questService';
 
 export interface UpgradeResult {
@@ -169,7 +170,7 @@ export async function upgradeWalls(playerId: string, level: number): Promise<Upg
 export async function skipUpgrade(playerId: string, buildingId: string): Promise<UpgradeResult> {
   const config = getGameConfig();
 
-  return withTransaction(async (client) => {
+  const result = await withTransaction(async (client) => {
     const br = await client.query(
       `SELECT ${BUILDING_COLUMNS} FROM buildings WHERE id = $1 AND player_id = $2 FOR UPDATE`,
       [buildingId, playerId],
@@ -216,6 +217,8 @@ export async function skipUpgrade(playerId: string, buildingId: string): Promise
       player: mapPlayer(pupd.rows[0] as Record<string, unknown>),
     };
   });
+  if (result.building.building_type === 'town_hall') setOnlineRating(playerId, { townHall: result.building.level });
+  return result;
 }
 
 /**
@@ -237,8 +240,11 @@ export async function finishDueUpgrades(playerId?: string): Promise<number> {
          FROM fertig f
         WHERE f.building_type = 'town_hall' AND p.id = f.player_id
      )
-     SELECT COUNT(*)::int AS n FROM fertig`,
+     SELECT player_id, building_type, level FROM fertig`,
     [playerId ?? null],
   );
-  return Number(res.rows[0]?.n ?? 0);
+  for (const r of res.rows as Array<{ player_id: string; building_type: string; level: number }>) {
+    if (r.building_type === 'town_hall') setOnlineRating(r.player_id, { townHall: Number(r.level) });
+  }
+  return res.rows.length;
 }

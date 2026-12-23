@@ -16,7 +16,7 @@ export interface BuildingProduction {
   gold: number;
 }
 
-function commonBuilding(config: GameConfig, type: string): CommonBuildingConfig | null {
+export function commonBuilding(config: GameConfig, type: string): CommonBuildingConfig | null {
   const def = config.buildings_common[type];
   return def && typeof def === 'object' ? (def as CommonBuildingConfig) : null;
 }

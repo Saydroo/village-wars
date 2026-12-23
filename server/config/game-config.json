@@ -170,19 +170,19 @@
   },
 
   "town_hall_levels": {
-    "description": "Dorf-Level 1-10. Schaltet Gebäude/Einheiten progressiv frei (siehe unlock_town_hall_level in buildings/units). Level 5 schaltet Clans frei.",
+    "description": "Dorf-Level 1-10. Schaltet Gebäude/Einheiten progressiv frei (siehe unlock_town_hall_level in buildings/units). Level 5 schaltet Clans frei. army_housing = Stellplätze der Armee: So viel darf ein Spieler insgesamt ausbilden und in Kampf oder Dungeon mitnehmen (Platz je Einheit: housing_space). Der Held zählt nicht mit.",
     "max_level": 10,
     "upgrade_requirements": [
-      { "level": 1, "wood": 0, "stone": 0, "build_time_minutes": 0 },
-      { "level": 2, "wood": 500, "stone": 300, "build_time_minutes": 15 },
-      { "level": 3, "wood": 1500, "stone": 1000, "build_time_minutes": 60 },
-      { "level": 4, "wood": 4000, "stone": 2800, "build_time_minutes": 240 },
-      { "level": 5, "wood": 9000, "stone": 6500, "build_time_minutes": 720 },
-      { "level": 6, "wood": 18000, "stone": 13000, "gold": 1000, "build_time_minutes": 1440 },
-      { "level": 7, "wood": 32000, "stone": 24000, "gold": 3000, "build_time_minutes": 2880 },
-      { "level": 8, "wood": 55000, "stone": 42000, "gold": 7000, "build_time_minutes": 4320 },
-      { "level": 9, "wood": 90000, "stone": 70000, "gold": 14000, "build_time_minutes": 7200 },
-      { "level": 10, "wood": 140000, "stone": 110000, "gold": 25000, "gems": 200, "build_time_minutes": 10080 }
+      { "level": 1, "wood": 0, "stone": 0, "build_time_minutes": 0, "army_housing": 20 },
+      { "level": 2, "wood": 500, "stone": 300, "build_time_minutes": 15, "army_housing": 25 },
+      { "level": 3, "wood": 1500, "stone": 1000, "build_time_minutes": 60, "army_housing": 30 },
+      { "level": 4, "wood": 4000, "stone": 2800, "build_time_minutes": 240, "army_housing": 35 },
+      { "level": 5, "wood": 9000, "stone": 6500, "build_time_minutes": 720, "army_housing": 40 },
+      { "level": 6, "wood": 18000, "stone": 13000, "gold": 1000, "build_time_minutes": 1440, "army_housing": 45 },
+      { "level": 7, "wood": 32000, "stone": 24000, "gold": 3000, "build_time_minutes": 2880, "army_housing": 50 },
+      { "level": 8, "wood": 55000, "stone": 42000, "gold": 7000, "build_time_minutes": 4320, "army_housing": 55 },
+      { "level": 9, "wood": 90000, "stone": 70000, "gold": 14000, "build_time_minutes": 7200, "army_housing": 60 },
+      { "level": 10, "wood": 140000, "stone": 110000, "gold": 25000, "gems": 200, "build_time_minutes": 10080, "army_housing": 65 }
     ]
   },
 
@@ -545,13 +545,14 @@
     "matchmaking": {
       "online_only": true,
       "base_tolerance_trophies": 100,
+      "base_tolerance_town_hall": 1,
       "expansions": [
-        { "after_seconds": 30, "tolerance_trophies": 200 },
-        { "after_seconds": 60, "tolerance_trophies": 500 }
+        { "after_seconds": 30, "tolerance_trophies": 200, "tolerance_town_hall": 1 },
+        { "after_seconds": 60, "tolerance_trophies": 500, "tolerance_town_hall": 2 }
       ],
       "bot_after_seconds": 90,
       "tick_seconds": 1,
-      "note": "Toleranz startet bei ±100 Trophäen, erweitert sich nach 30s auf ±200 und nach 60s auf ±500. Es werden ausschließlich aktuell verbundene (Online-)Gegner gematcht. Findet sich nach 90s keiner, wird ein Bot mit gespeichertem Layout erstellt (Abschnitt 8)."
+      "note": "Gegner haben höchstens eine Rathausstufe Unterschied (nach 60s zwei), die nächste Stufe zuerst. Trophäen: ±100, nach 30s ±200, nach 60s ±500. Es werden ausschließlich aktuell verbundene (Online-)Gegner gematcht. Findet sich nach 90s keiner, wird ein Bot mit dem Layout eines ähnlich hohen Dorfs erstellt, sonst ein Übungsdorf auf der eigenen Rathausstufe (Abschnitt 8)."
     },
     "modes": ["solo_1v1", "clan_vs_clan"]
   },

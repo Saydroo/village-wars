@@ -298,7 +298,7 @@ interface AppState {
   // Armee & Kampf (Phase 3)
   refreshArmy: () => Promise<void>;
   trainUnit: (unitType: string, quantity: number) => Promise<void>;
-  disbandUnit: (id: string) => Promise<void>;
+  disbandUnit: (id: string, quantity: number) => Promise<void>;
   startMatchmaking: () => void;
   startClanWarBattle: () => void;
   startFriendlyBattle: (targetPlayerId: string) => void;
@@ -854,9 +854,9 @@ export const useAppStore = create<AppState>((set, get) => ({
     }
   },
 
-  disbandUnit: async (id) => {
+  disbandUnit: async (id, quantity) => {
     try {
-      set({ army: await apiClient.disbandUnits(id) });
+      set({ army: await apiClient.disbandUnits(id, quantity) });
     } catch (e) {
       set({ error: errMsg(e) });
     }

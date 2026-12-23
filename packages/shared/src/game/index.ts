@@ -9,6 +9,7 @@ export * from './wallConnect';
 export * from './footprints';
 export * from './deployZone';
 export * from './tierNames';
+export * from './army';
 export * from './clans';
 export * from './dungeon';
 export * from './dailyRewards';

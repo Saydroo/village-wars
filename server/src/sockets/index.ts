@@ -12,7 +12,7 @@ import {
   leaveQueue,
   markAttackEnd,
   markAttackStart,
-  setOnlineTrophies,
+  setOnlineRating,
   setPlayerOffline,
   setPlayerOnline,
   type MatchOutcome,
@@ -111,14 +111,15 @@ function onConnection(socket: Socket): void {
   // matchmaking:join) verloren (Socket.io puffert eingehende Events nicht).
   data.trophies = 0;
   data.matchEpoch = 0;
-  setPlayerOnline(playerId, 0);
+  setPlayerOnline(playerId);
 
-  // Trophäen asynchron nachladen (Matchmaking-Toleranz nutzt sie).
-  void query('SELECT trophies FROM players WHERE id = $1', [playerId])
+  // Trophäen und Rathausstufe asynchron nachladen (danach richtet sich die Gegnersuche).
+  void query('SELECT trophies, village_level FROM players WHERE id = $1', [playerId])
     .then((pr) => {
-      const t = pr.rows[0] ? Number((pr.rows[0] as { trophies: number }).trophies) : 0;
-      data.trophies = t;
-      setOnlineTrophies(playerId, t);
+      const row = pr.rows[0] as { trophies: number; village_level: number } | undefined;
+      if (!row) return;
+      data.trophies = Number(row.trophies);
+      setOnlineRating(playerId, { trophies: data.trophies, townHall: Number(row.village_level) });
     })
     .catch(() => undefined);
 
@@ -153,7 +154,6 @@ function onConnection(socket: Socket): void {
     const epoch = data.matchEpoch;
     joinQueue(
       playerId,
-      data.trophies,
       (outcome) => void onMatched(socket, playerId, outcome, { epoch }),
       socket.id,
     );

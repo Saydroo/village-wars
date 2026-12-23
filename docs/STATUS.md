@@ -137,7 +137,7 @@ Gradle 9.4.1, NDK 27.1, compileSdk 37. Voller Neubau ~6 min. Das Config-Plugin
     sonst „undefined is not a function" (der Typprüfer meldet das nicht).
   - Nach jedem Bildschirmwechsel und im Kampf alle 8 s räumt `freeMemory.ts` auf (JS 45 ms, UI-Thread 5 ms). Hermes sieht die
     Größe der Skia-Aufnahmen nicht; ohne den Anstoß im Kampf wuchs die App in großen Kämpfen (36 Einheiten) auf 780 MB,
-    jetzt bleibt sie bei 505 MB (`GROSS=1 kampf_serie.sh`; `LAST=1` misst zusätzlich die Auslastung).
+    jetzt bleibt sie bei 505 MB (`GROSS=1 kampf_serie.sh`; `VOLL=1` mit 65 Einheiten auf Stufe 10; `LAST=1` misst zusätzlich die Auslastung).
   - Messwerte Emulator (100 % = 1 Kern): Dorf 98 → 15–24 je nach Stufe (`last_dorf.sh`), Kampf gegen 80 Gebäude 178 → 43 (5 Einheiten)
     bzw. 65–72 (36 Einheiten),
     Hänger beim Kampfstart 4,4 → 0,1 s. Messskripte: `C:\Users\Ufuk\Claude Code\Werkzeuge\messung`.
@@ -165,6 +165,11 @@ Gradle 9.4.1, NDK 27.1, compileSdk 37. Voller Neubau ~6 min. Das Config-Plugin
 - **Bauen:** `placeBuilding` prüft nur die Ursprungskachel, nicht den Footprint — nötig, sobald Spieler frei bauen.
 - **Config-Lücken:** keine mehr, jedes Gebäude hat Ausbaukosten bis Stufe 10. Neue Werte nie erfinden, mit Ufuk klären.
   `defense_building_cost_multiplier` (Orks) und `attack_speed_multiplier` (Elfen) stehen in der Config, wirken aber noch nicht.
+- **Größe der Armee:** Das Rathaus bestimmt die Stellplätze (`army_housing`: 20 auf Stufe 1, je Stufe 5 mehr, 65 auf Stufe 10;
+  `game/army.ts` in shared). Ausbildung stoppt bei voller Armee, in Kampf und Dungeon kommt höchstens diese Größe mit, der Held
+  zählt nicht. Simulation gegen ein gleich hohes Dorf: mit erforschten Truppen 78–100 % Zerstörung, unerforscht ab Stufe 4 nur 39–71 %.
+- **Gegnersuche:** höchstens 1 Rathausstufe Unterschied (nach 60 s: 2), dann nach Trophäen (`matchmakingService.ts`). Nach 90 s ein
+  Bot-Dorf ähnlicher Stufe, sonst das Übungsdorf auf der eigenen Stufe. Testgegner `botfull` steht deshalb wie `emuclan` auf Rathaus 5.
 - **Zerstörung ohne Mauern:** In die Prozente gehen nur die Lebenspunkte der Gebäude ein (Entscheidung 2026-12-23). Fällt das
   letzte Gebäude, endet der Kampf mit 100 %, auch wenn Mauern stehen.
 - **Nicht simuliert:** textuelle Einheiten-Spezialfähigkeiten (Regen, Dodge, Rage, Slow, Auren …),

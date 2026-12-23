@@ -10,7 +10,7 @@ import type {
   FactionId,
   Player,
 } from '@village-wars/shared';
-import { clanCastleHousing, defendersHousingUsed, unitHousing, validateBanner } from '@village-wars/shared';
+import { clanCastleHousing, housingUsed, unitHousing, validateBanner } from '@village-wars/shared';
 import { query, withTransaction } from '../db/pool';
 import { getGameConfig } from '../gameConfig';
 import { badRequest, conflict, forbidden, notFound } from '../utils/httpError';
@@ -412,7 +412,7 @@ async function loadCastle(playerId: string, client?: PoolClient): Promise<Castle
   return {
     castle_level: lvl,
     housing_capacity: clanCastleHousing(config, lvl),
-    housing_used: defendersHousingUsed(config, defenders),
+    housing_used: housingUsed(config, defenders),
     defenders,
   };
 }
@@ -463,7 +463,7 @@ export async function donateToCastle(
       `SELECT unit_type, quantity FROM clan_castle_defenders WHERE player_id = $1`,
       [targetId],
     );
-    const used = defendersHousingUsed(
+    const used = housingUsed(
       config,
       cur.rows.map((r) => ({ unit_type: r.unit_type as string, quantity: Number(r.quantity) })),
     );

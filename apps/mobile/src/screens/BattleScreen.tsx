@@ -67,7 +67,7 @@ export function BattleScreen(): React.ReactElement {
       <View style={styles.center}>
         <ActivityIndicator size="large" color="#f0c040" />
         <Text style={styles.title}>Suche Gegner …</Text>
-        <Text style={styles.muted}>Online-Gegner in deiner Trophäen-Spanne · Bot nach 90s</Text>
+        <Text style={styles.muted}>Online-Gegner auf ähnlicher Rathausstufe · Bot nach {config.pvp.matchmaking.bot_after_seconds} s</Text>
         {battleError ? <Text style={styles.err}>{battleError}</Text> : null}
         <Pressable style={styles.btnGhost} onPress={cancelMatchmaking}>
           <Text style={styles.btnGhostText}>Abbrechen</Text>

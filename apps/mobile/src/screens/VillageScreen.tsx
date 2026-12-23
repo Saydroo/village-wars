@@ -58,6 +58,7 @@ export function VillageScreen(): React.ReactElement {
     beginInventoryPlace,
     commitInventoryPlaceAt,
     trainUnit,
+    disbandUnit,
     startMatchmaking,
     setScreen,
     dungeonStatus,
@@ -255,6 +256,7 @@ export function VillageScreen(): React.ReactElement {
           army={army}
           buildings={buildings}
           onTrain={(type, qty) => void trainUnit(type, qty)}
+          onDisband={(id) => void disbandUnit(id, 1)}
           onClose={() => setArmyOpen(false)}
         />
       ) : null}

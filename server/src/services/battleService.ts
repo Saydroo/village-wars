@@ -5,8 +5,10 @@ import type {
   BattleState,
   DefenderBuildingInput,
   FactionId,
+  GameConfig,
 } from '@village-wars/shared';
 import {
+  commonBuilding,
   computeLoot,
   computeTrophyDelta,
   defenderTrophyDelta,
@@ -16,6 +18,7 @@ import {
   initBattleState,
   resourceCap,
   stepBattle,
+  storageCapacity,
   toStateUpdate,
   type OwnedBuilding,
 } from '@village-wars/shared';
@@ -30,7 +33,7 @@ import { conflict, notFound } from '../utils/httpError';
 import { mapBattle, BATTLE_COLUMNS } from './mappers';
 import { getReadyArmyMap, consumeUnits } from './unitService';
 import { settlePlayerResources } from './resourceService';
-import { markAttackEnd, setOnlineTrophies } from './matchmakingService';
+import { markAttackEnd, setOnlineRating, widestTownHallTolerance } from './matchmakingService';
 import { recordClanWarAttack, type WarContext } from './clanWarService';
 
 /**
@@ -45,6 +48,7 @@ type Emit = (event: string, payload: unknown) => void;
 
 interface PlayerCombatProfile {
   faction: FactionId;
+  town_hall_level: number;
   trophies: number;
   wood: number;
   stone: number;
@@ -96,13 +100,14 @@ async function loadCombatProfile(playerId: string): Promise<PlayerCombatProfile 
   await settlePlayerResources(playerId).catch(() => undefined);
 
   const pr = await query(
-    `SELECT p.faction, p.trophies, p.wood, p.stone, p.username, v.grid_width, v.grid_height
+    `SELECT p.faction, p.village_level, p.trophies, p.wood, p.stone, p.username, v.grid_width, v.grid_height
        FROM players p JOIN villages v ON v.player_id = p.id WHERE p.id = $1`,
     [playerId],
   );
   const p = pr.rows[0] as
     | {
         faction: FactionId;
+        village_level: number;
         trophies: number;
         wood: string;
         stone: string;
@@ -119,6 +124,7 @@ async function loadCombatProfile(playerId: string): Promise<PlayerCombatProfile 
   );
   return {
     faction: p.faction,
+    town_hall_level: Number(p.village_level),
     trophies: Number(p.trophies),
     wood: Number(p.wood),
     stone: Number(p.stone),
@@ -148,34 +154,50 @@ async function loadCastleDefenders(playerId: string): Promise<Record<string, num
   return out;
 }
 
-/** Synthetisches Bot-Dorf, falls (noch) kein anderer Spieler existiert. */
-function defaultBotProfile(gridW = 30, gridH = 30): PlayerCombatProfile {
-  const cx = Math.floor(gridW / 2);
-  const cy = Math.floor(gridH / 2);
-  const mk = (t: string, lvl: number, dx: number, dy: number): DefenderBuildingInput => ({
-    id: `bot-${t}-${dx}-${dy}`,
-    building_type: t,
-    level: lvl,
-    grid_x: cx + dx,
-    grid_y: cy + dy,
-  });
+/** Übungsdorf: Gebäude um das Rathaus (Ecke der Grundfläche auf einem Raster von 30 × 30). */
+const BOT_VILLAGE: ReadonlyArray<readonly [string, number, number]> = [
+  ['town_hall', 13, 13],
+  ['storage_wood', 9, 9],
+  ['storage_stone', 18, 9],
+  ['storage_gold', 9, 18],
+  ['hero_hall', 18, 18],
+  ['watchtower', 14, 9],
+  ['watchtower', 14, 19],
+  ['cannon', 9, 14],
+  ['cannon', 19, 14],
+  ['barracks', 3, 13],
+  ['lumber_camp', 13, 3],
+  ['quarry', 24, 13],
+  ['gold_mine', 13, 24],
+  ['research_lab', 4, 5],
+  ['clan_castle', 24, 24],
+];
+/** Mauerring des Übungsdorfs: erste und letzte Kachel. */
+const BOT_WALL: readonly [number, number] = [8, 21];
+
+/** Übungsdorf auf der Rathausstufe des Angreifers, falls es kein ähnlich hohes Dorf gibt. */
+function defaultBotProfile(config: GameConfig, level: number): PlayerCombatProfile {
+  const [from, to] = BOT_WALL;
+  const ring: Array<readonly [string, number, number]> = [];
+  for (let i = from; i < to; i++) {
+    ring.push(['wall', i, from], ['wall', to, i], ['wall', i + 1, to], ['wall', from, i + 1]);
+  }
+  const buildings = [...BOT_VILLAGE, ...ring]
+    .filter(([type]) => commonBuilding(config, type)!.unlock_town_hall_level <= level)
+    .map(([building_type, grid_x, grid_y]): DefenderBuildingInput => ({
+      id: `bot-${building_type}-${grid_x}-${grid_y}`, building_type, level, grid_x, grid_y,
+    }));
   return {
     faction: 'humans',
+    town_hall_level: level,
     trophies: 0,
-    wood: 1000,
-    stone: 800,
+    // Halb volle Lager, damit sich die Beute auf jeder Stufe lohnt.
+    wood: Math.floor(storageCapacity(config, buildings, 'wood') / 2),
+    stone: Math.floor(storageCapacity(config, buildings, 'stone') / 2),
     username: 'Übungsdorf (Bot)',
-    grid_width: gridW,
-    grid_height: gridH,
-    buildings: [
-      mk('town_hall', 3, 0, 0),
-      mk('watchtower', 2, 2, 0),
-      mk('watchtower', 2, -2, 0),
-      mk('lumber_camp', 3, 0, 2),
-      mk('quarry', 3, 0, -2),
-      mk('wall', 2, 1, 1),
-      mk('wall', 2, -1, -1),
-    ],
+    grid_width: 30,
+    grid_height: 30,
+    buildings,
   };
 }
 
@@ -216,17 +238,17 @@ export async function prepareBattle(
     }
   }
   if (isBot) {
-    // Bot: zufälliges echtes Dorf als Layout, sonst synthetisches Standard-Dorf.
+    // Bot: Layout eines echten Dorfs mit möglichst gleicher Rathausstufe, sonst das Übungsdorf.
     const rnd = await query(
-      `SELECT id FROM players WHERE id <> $1 ORDER BY random() LIMIT 1`,
-      [attackerId],
+      `SELECT id FROM players WHERE id <> $1 AND ABS(village_level - $2) <= $3
+        ORDER BY ABS(village_level - $2), random() LIMIT 1`,
+      [attackerId, attacker.town_hall_level, widestTownHallTolerance(config)],
     );
     const src = rnd.rows[0] as { id: string } | undefined;
     defender = src ? await loadCombatProfile(src.id) : null;
-    defender = defender ?? defaultBotProfile();
     defenderId = null; // Bot: kein echter Verteidiger wird bestraft/beloht
   }
-  if (!defender) defender = defaultBotProfile();
+  if (!defender) defender = defaultBotProfile(config, attacker.town_hall_level);
 
   const army = await getReadyArmyMap(attackerId);
   // Clan-Burg-Verteidiger nur für echte (nicht-Bot) Verteidiger — Verluste werden
@@ -703,9 +725,9 @@ async function persistOutcome(
 
   // Online-Trophäen für künftiges Matchmaking aktualisieren (sonst bleiben sie auf
   // dem Stand vom Verbindungszeitpunkt und driften über die Session hinweg).
-  setOnlineTrophies(session.attackerId, Math.max(0, session.attackerTrophies + attackerDelta));
+  setOnlineRating(session.attackerId, { trophies: Math.max(0, session.attackerTrophies + attackerDelta) });
   if (session.defenderId) {
-    setOnlineTrophies(session.defenderId, Math.max(0, session.defenderTrophies + defenderDelta));
+    setOnlineRating(session.defenderId, { trophies: Math.max(0, session.defenderTrophies + defenderDelta) });
   }
 
   // Verbrauchte Einheiten von der Armee abziehen.

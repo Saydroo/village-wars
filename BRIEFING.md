@@ -581,7 +581,9 @@ CREATE INDEX idx_leaderboard_clan_season ON leaderboard_clan(season_number, seas
 
 ## 7. EINHEITEN-ROSTER
 
-**Housing Space:** Stellplatz-Verbrauch in Clan-Burg und Armeelager. Schwache Einheiten = 1–2, starke = 4–8.
+**Housing Space:** Stellplatz-Verbrauch in Clan-Burg und Armee. Schwache Einheiten = 1–2, starke = 4–8.
+
+**Größe der Armee:** Die Rathausstufe bestimmt die Stellplätze (`town_hall_levels`, `army_housing`): 20 auf Stufe 1, je Stufe 5 mehr, 65 auf Stufe 10. Einheiten in Ausbildung zählen mit, der Held nicht. In Kampf und Dungeon kommt höchstens diese Armee mit.
 
 ### Gemeinsame Einheiten (alle Fraktionen)
 
@@ -671,8 +673,9 @@ base_loss = -22
 
 ### Matchmaking
 - Matchmaking-Queue via Redis
+- Gegner haben eine ähnliche Rathausstufe: höchstens 1 Stufe Unterschied, nach 60s höchstens 2. Die nächste Stufe geht vor.
 - Toleranz: ±100 Trophäen (expandiert nach 30s auf ±200, nach 60s auf ±500)
-- Kein Match nach 90s: Bot-Gegner mit gespeichertem Layout
+- Kein Match nach 90s: Bot-Gegner mit dem Layout eines ähnlich hohen Dorfs, sonst ein Übungsdorf auf der eigenen Rathausstufe
 
 ### Modi
 1. **Solo 1v1:** Einzelner Spieler greift gegnerisches Dorf an
@@ -1542,16 +1545,16 @@ Diese Effekte werden NACH der funktionalen Implementierung (Master-Briefing Phas
     "description": "Dorf-Level 1-10. Schaltet Gebäude/Einheiten progressiv frei (siehe unlock_town_hall_level in buildings/units). Level 5 schaltet Clans frei.",
     "max_level": 10,
     "upgrade_requirements": [
-      { "level": 1, "wood": 0, "stone": 0, "build_time_minutes": 0 },
-      { "level": 2, "wood": 500, "stone": 300, "build_time_minutes": 15 },
-      { "level": 3, "wood": 1500, "stone": 1000, "build_time_minutes": 60 },
-      { "level": 4, "wood": 4000, "stone": 2800, "build_time_minutes": 240 },
-      { "level": 5, "wood": 9000, "stone": 6500, "build_time_minutes": 720 },
-      { "level": 6, "wood": 18000, "stone": 13000, "gold": 1000, "build_time_minutes": 1440 },
-      { "level": 7, "wood": 32000, "stone": 24000, "gold": 3000, "build_time_minutes": 2880 },
-      { "level": 8, "wood": 55000, "stone": 42000, "gold": 7000, "build_time_minutes": 4320 },
-      { "level": 9, "wood": 90000, "stone": 70000, "gold": 14000, "build_time_minutes": 7200 },
-      { "level": 10, "wood": 140000, "stone": 110000, "gold": 25000, "gems": 200, "build_time_minutes": 10080 }
+      { "level": 1, "wood": 0, "stone": 0, "build_time_minutes": 0, "army_housing": 20 },
+      { "level": 2, "wood": 500, "stone": 300, "build_time_minutes": 15, "army_housing": 25 },
+      { "level": 3, "wood": 1500, "stone": 1000, "build_time_minutes": 60, "army_housing": 30 },
+      { "level": 4, "wood": 4000, "stone": 2800, "build_time_minutes": 240, "army_housing": 35 },
+      { "level": 5, "wood": 9000, "stone": 6500, "build_time_minutes": 720, "army_housing": 40 },
+      { "level": 6, "wood": 18000, "stone": 13000, "gold": 1000, "build_time_minutes": 1440, "army_housing": 45 },
+      { "level": 7, "wood": 32000, "stone": 24000, "gold": 3000, "build_time_minutes": 2880, "army_housing": 50 },
+      { "level": 8, "wood": 55000, "stone": 42000, "gold": 7000, "build_time_minutes": 4320, "army_housing": 55 },
+      { "level": 9, "wood": 90000, "stone": 70000, "gold": 14000, "build_time_minutes": 7200, "army_housing": 60 },
+      { "level": 10, "wood": 140000, "stone": 110000, "gold": 25000, "gems": 200, "build_time_minutes": 10080, "army_housing": 65 }
     ]
   },
 

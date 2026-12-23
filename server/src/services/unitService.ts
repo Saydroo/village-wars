@@ -1,6 +1,6 @@
 import type { PoolClient } from 'pg';
 import type { FactionId, Player, Unit, UnitTrainingItem } from '@village-wars/shared';
-import { findUnitDefinition, getTrainCost } from '@village-wars/shared';
+import { armyCapacity, findUnitDefinition, fitArmy, getTrainCost, housingUsed } from '@village-wars/shared';
 import { query, withTransaction } from '../db/pool';
 import { getGameConfig } from '../gameConfig';
 import { badRequest, notFound } from '../utils/httpError';
@@ -74,7 +74,7 @@ export interface TrainResult extends ArmyState {
 }
 
 /**
- * Reiht ein Einheiten-Training ein: prüft Freischaltung (Rathaus-Level), zieht
+ * Reiht ein Einheiten-Training ein: prüft Freischaltung (Rathaus-Level) und Armee-Platz, zieht
  * Ressourcen ab (inkl. Fraktions-Rabatt) und setzt finish_at.
  */
 export async function trainUnits(
@@ -102,6 +102,13 @@ export async function trainUnits(
       throw badRequest(
         `Einheit erst ab Rathaus-Level ${def.unlock_town_hall_level} freigeschaltet (aktuell ${p.village_level})`,
       );
+    }
+
+    const before = await loadArmyTx(client, playerId);
+    const used = housingUsed(config, [...before.units, ...before.training]);
+    const capacity = armyCapacity(config, Number(p.village_level));
+    if (used + def.housing_space * quantity > capacity) {
+      throw badRequest(`Kein Platz in der Armee (${used} von ${capacity} Stellplätzen belegt)`);
     }
 
     const cost = getTrainCost(
@@ -186,12 +193,15 @@ export async function finishDueTraining(): Promise<number> {
   return count;
 }
 
-/** Liest die fertige Armee als Record<unit_type, quantity> (für den Battle-Start). */
+/** Fertige Armee (unit_type → Anzahl) für Kampf und Dungeon, höchstens so groß wie erlaubt. */
 export async function getReadyArmyMap(playerId: string): Promise<Record<string, number>> {
   const army = await getArmy(playerId);
   const map: Record<string, number> = {};
   for (const u of army.units) map[u.unit_type] = u.quantity;
-  return map;
+  const res = await query(`SELECT village_level FROM players WHERE id = $1`, [playerId]);
+  const level = Number((res.rows[0] as { village_level: number } | undefined)?.village_level ?? 1);
+  const config = getGameConfig();
+  return fitArmy(config, map, armyCapacity(config, level));
 }
 
 /** Zieht die im Kampf verbrauchten Einheiten von der Armee ab. */

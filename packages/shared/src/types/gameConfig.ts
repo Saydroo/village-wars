@@ -76,6 +76,8 @@ export interface TownHallLevelRequirement {
   gold?: number;
   gems?: number;
   build_time_minutes: number;
+  /** Stellplätze der Armee auf dieser Rathausstufe. */
+  army_housing: number;
 }
 
 export interface BuildingLevelEntry {
@@ -380,7 +382,9 @@ export interface GameConfig {
     matchmaking: {
       online_only: boolean;
       base_tolerance_trophies: number;
-      expansions: Array<{ after_seconds: number; tolerance_trophies: number }>;
+      /** Erlaubter Unterschied der Rathausstufen. */
+      base_tolerance_town_hall: number;
+      expansions: Array<{ after_seconds: number; tolerance_trophies: number; tolerance_town_hall: number }>;
       bot_after_seconds: number;
       tick_seconds: number;
       note?: string;
