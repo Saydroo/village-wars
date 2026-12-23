@@ -654,6 +654,10 @@ gold: NICHT plünderbar
 gems: NICHT plünderbar
 ```
 
+### Zerstörung
+- Es zählen nur Gebäude, **Mauern nicht** (Entscheidung 2026-12-23)
+- Sind alle Gebäude zerstört, endet der Kampf mit 100 %, auch wenn noch Mauern stehen
+
 ### Trophäen
 ```
 base_win = +28

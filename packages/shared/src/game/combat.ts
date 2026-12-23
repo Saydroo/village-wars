@@ -253,7 +253,8 @@ export function initBattleState(config: GameConfig, p: InitBattleParams): Battle
     });
   }
 
-  const totalHp = buildings.reduce((s, b) => s + b.max_hp, 0);
+  // Mauern zählen nicht zur Zerstörung (Entscheidung 2026-12-23).
+  const totalHp = buildings.reduce((s, b) => (isNoWall(b) ? s + b.max_hp : s), 0);
   const defenders = p.defenderUnits
     ? spawnDefenders(config, p.defenderUnits, p.defenderFaction, defenderSpawnCenter(buildings))
     : [];
@@ -497,8 +498,8 @@ const isNoWall = (b: BattleBuilding): boolean => b.category !== 'wall';
 /**
  * Nächster Schritt eines Angreifers: Gebäude angreifen/ansteuern oder zu einem Wegpunkt
  * laufen. Bevorzugt die Zielart der Einheit (P5), sonst jedes Gebäude außer Mauern.
- * Mauern sind nur dann selbst Ziel, wenn die Einheit darauf aus ist (Rammbock) oder
- * nichts anderes mehr steht (sonst könnte der Kampf nicht enden).
+ * Mauern sind nur dann selbst Ziel, wenn die Einheit darauf aus ist (Rammbock). Stehen
+ * nur noch Mauern, ist der Kampf vorbei.
  */
 function nextStep(state: BattleState, nav: Nav, u: BattleUnit, speed: number): PathStep | null {
   const want = u.target_priority;
@@ -512,9 +513,7 @@ function nextStep(state: BattleState, nav: Nav, u: BattleUnit, speed: number): P
     if (near) return planStep(state, nav, u, near, want, wanted, speed) ?? { target: near };
   }
   const near = nearestWhere(state, u.x, u.y, isNoWall);
-  if (near) return planStep(state, nav, u, near, 'any', isNoWall, speed) ?? { target: near };
-  const last = nearestBuilding(state, u.x, u.y);
-  return last && { target: last };
+  return near && (planStep(state, nav, u, near, 'any', isNoWall, speed) ?? { target: near });
 }
 
 /**
@@ -710,8 +709,9 @@ export function stepBattle(config: GameConfig, state: BattleState, dt: number): 
   //    aus einem Schadens-Akkumulator (der durch Float-Summierung minimal driftet und
   //    eine volle Zerstörung als 99 % statt 100 % anzeigte): zerstörte Gebäude haben
   //    hp=0 und tragen damit exakt ihre max_hp bei → komplette Zerstörung = genau 100 %.
+  //    Mauern zählen nicht mit.
   let destroyed = 0;
-  for (const b of state.buildings) destroyed += b.max_hp - b.hp;
+  for (const b of state.buildings) if (isNoWall(b)) destroyed += b.max_hp - b.hp;
   state.destroyed_building_hp = destroyed;
   state.destruction_pct =
     state.total_building_hp > 0
@@ -727,8 +727,9 @@ function townHallDestroyed(state: BattleState): boolean {
   return th ? !th.alive : false;
 }
 
+/** Alle Gebäude gefallen? Stehende Mauern halten den Kampf nicht auf. */
 function allBuildingsDestroyed(state: BattleState): boolean {
-  return state.buildings.every((b) => !b.alive);
+  return state.buildings.every((b) => !b.alive || !isNoWall(b));
 }
 
 function noOffenseLeft(state: BattleState): boolean {

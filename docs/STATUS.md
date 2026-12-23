@@ -7,7 +7,7 @@
 
 **Stand 2026-12-23:** Alle 6 Briefing-Phasen und das Programm „CoC-Level" (P1–P9) fertig.
 Grafik im Anime-Look: alle 15 Menschen-Gebäude mit je 10 Stufen, Baustelle, Ruinen, Boden (Insel), Milizionär, Bogenschütze und Ritter fertig; als Nächstes weitere Menschen-Einheiten.
-Tests: Shared 277, Server 191 (`npm test`, `npm run test:server`, `npm run test:types`). DB-Migration 021.
+Tests: Shared 279, Server 191 (`npm test`, `npm run test:server`, `npm run test:types`). DB-Migration 021.
 
 ---
 
@@ -161,8 +161,8 @@ Gradle 9.4.1, NDK 27.1, compileSdk 37. Voller Neubau ~6 min. Das Config-Plugin
 - **Bauen:** `placeBuilding` prüft nur die Ursprungskachel, nicht den Footprint — nötig, sobald Spieler frei bauen.
 - **Config-Lücken:** keine mehr, jedes Gebäude hat Ausbaukosten bis Stufe 10. Neue Werte nie erfinden, mit Ufuk klären.
   `defense_building_cost_multiplier` (Orks) und `attack_speed_multiplier` (Elfen) stehen in der Config, wirken aber noch nicht.
-- **Mauern zählen zur Zerstörung:** Ihre Lebenspunkte stecken in den Prozenten. Stehen nur noch Mauern, schlagen die Truppen
-  sie bis zum Kampfende ein. Vorschlag an Ufuk (2026-12-23): Mauern nicht mitzählen, Kampf endet mit dem letzten Gebäude.
+- **Zerstörung ohne Mauern:** In die Prozente gehen nur die Lebenspunkte der Gebäude ein (Entscheidung 2026-12-23). Fällt das
+  letzte Gebäude, endet der Kampf mit 100 %, auch wenn Mauern stehen.
 - **Nicht simuliert:** textuelle Einheiten-Spezialfähigkeiten (Regen, Dodge, Rage, Slow, Auren …),
   Fishfolk-Wasserbonus (kein Wasser-Tile), Clan-Krieg-Bot-Fallback.
 - **Vor einem Release:** echte IAP-Prüfung (`services/iap/verify.ts`, `IAP_ALLOW_SANDBOX=false`),

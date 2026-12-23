@@ -100,6 +100,26 @@ test('initBattleState: total_building_hp = Summe der Gebäude-HP, reserve = Arme
   assert.equal(state.destruction_pct, 0);
 });
 
+test('Mauern zählen nicht: weder zur Gesamt-HP noch zu den Zerstörungs-Prozenten', () => {
+  const mauer: DefenderBuildingInput = { id: 'w1', building_type: 'wall', level: 5, grid_x: 2, grid_y: 2 };
+  const state = initState({ defenderBuildings: [townHall(15, 15), mauer] });
+  assert.equal(state.total_building_hp, state.buildings.find((b) => b.id !== 'w1')!.max_hp);
+  Object.assign(state.buildings.find((b) => b.id === 'w1')!, { hp: 0, alive: false });
+  stepBattle(cfg, state, 0.2);
+  assert.equal(state.destruction_pct, 0);
+  assert.equal(state.finished, false);
+});
+
+test('Fällt das letzte Gebäude, endet der Kampf mit 100 %, auch wenn Mauern stehen', () => {
+  const state = initState({ army: { militia: 30 }, defenderBuildings: [townHall(15, 15), ...wallRing(12, 21)] });
+  for (let i = 0; i < 30; i++) deployUnit(cfg, state, { unit_type: 'militia', x: 16, y: 25 });
+  runBattle(state);
+  assert.equal(state.destruction_pct, 100);
+  assert.equal(state.result, 'attacker_win');
+  assert.ok(state.elapsed_seconds < state.duration_seconds, 'endete erst per Timeout');
+  assert.ok(state.buildings.some((b) => b.building_type === 'wall' && b.alive), 'es stehen noch Mauern');
+});
+
 test('initBattleState: Clan-Burg-Verteidiger werden gespawnt', () => {
   const state = initState({ defenderUnits: { militia: 3, archer: 2 } });
   assert.equal(state.defenders.length, 5);
@@ -385,18 +405,18 @@ test('toStateUpdate: angreifende Einheit meldet ihr Ziel, laufende nicht', () =>
 });
 
 test('toStateUpdate: Ziel zerstört → gemeldet wird das Gebäude, zu dem die Einheit schaut, nicht die Ruine', () => {
-  const state = initState({ defenderBuildings: [townHall(), { id: 'w1', building_type: 'wall', level: 1, grid_x: 15, grid_y: 24 }] });
-  const wall = state.buildings.find((b) => b.id === 'w1')!;
-  const u = deployUnit(cfg, state, { unit_type: 'militia', x: 15, y: 26 }).unit!;
-  u.x = wall.gx + 0.5;
-  u.y = wall.gy + 0.5 + u.range * 0.5;
+  const state = initState({ defenderBuildings: [townHall(), { id: 'k1', building_type: 'barracks', level: 1, grid_x: 15, grid_y: 24 }] });
+  const naechstes = state.buildings.find((b) => b.id === 'k1')!;
+  const u = deployUnit(cfg, state, { unit_type: 'militia', x: 15, y: 23 }).unit!;
+  u.x = naechstes.gx + 0.5;
+  u.y = naechstes.gy - u.range * 0.5;
   u.target_id = 'th';
   const th = state.buildings.find((b) => b.id === 'th')!;
   th.alive = false;
   th.hp = 0;
   const s = toStateUpdate(state).units[0]!;
   assert.equal(s.state, 'attack');
-  assert.equal(s.target_id, 'w1');
+  assert.equal(s.target_id, 'k1');
 });
 
 // --- Wegsuche: Mauern sind Hindernis, kein Ziel (pathing.ts) ---
