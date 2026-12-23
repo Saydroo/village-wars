@@ -1,0 +1,381 @@
+"""Boden der Dorf- und Kampfkarte im Anime-Look (ART_STYLE.md §4.6): eine Insel mit Klippe, Wald und Meer.
+
+  blender -b --factory-startup --python boden_anime.py -- boden <teil> <out_dir>      teil = deko | kueste:<k> (0-4) | karte
+
+deko    Einzelbilder (Baeume, Buesche, Felsen, Blumen ...), <out>/deko_<name>.png + deko.json (Fusspunkt)
+kueste  Klippe mit Graskante, Steg und Boot in fuenf Ausschnitten, <out>/kueste_<k>.png
+karte   Landkarte fuer den Shader (groundShader.ts): <out>/karte.png
+          r = Abstand zur Graskante (0,5 = Kante, innen groesser, 1 Stufe = 0,25 px)
+          g = Abstand zur Wasserlinie auf der Wasserflaeche (1 Stufe = 1 px)
+          b = Wiesenflecken, gleichverteilt 0..1 (Schwellwert = Flaechenanteil)
+Danach: python boden_export.py <out_dir> <tag>
+
+Koordinaten: 1 Blender-Einheit = 1 Kachel; Kartenfeld (gx, gy) = Blender (gy - 22, gx - 22).
+"""
+import json, math, os, random, sys
+
+sys.path.append(os.path.dirname(os.path.abspath(__file__)))
+from wirtschaft_teile import *
+import town_hall_anime as T
+import numpy as np
+
+OUT_DIR = T.OUT
+GRID = 44
+PX = 45.2548                 # Weltpixel je Kachel in Bildebene (64 px Kachelbreite)
+HK = 1.35                    # Klippenhoehe ueber Wasser (Kacheln)
+# Bildausschnitte der Kueste: Mitte x, Mitte y, Hoehe (Weltpixel), je 920 breit; sie folgen der Raute
+SCHNITTE = ((-1380, 1010, 900), (-460, 1330, 900), (460, 1330, 900), (1380, 1010, 900), (-1380, 330, 460))
+KX0, KY0, KW, KH = -1840, -240, 3680, 2020      # Weltpixel-Ausschnitt der Landkarte
+KQ = 4                       # Weltpixel je Kartenpunkt
+
+BASE_PAL.update({
+    "wiese_k":  ("#5E9F3E", (0.66, 0.76, 0.84), 0, False),
+    "wiese_s":  ("#2C5A2C", None, 0, True),
+    "klippe":   ("#BF9C78", (0.62, 0.54, 0.76), 0, False),
+    "klippe_l": ("#DABF9A", (0.64, 0.56, 0.78), 0, False),
+    "klippe_d": ("#9C7C62", (0.62, 0.54, 0.76), 0, False),
+    "fels":     ("#A9A5A8", (0.60, 0.58, 0.82), 0, False),
+    "fels_l":   ("#C9C6C6", (0.62, 0.60, 0.84), 0, False),
+    "fels_d":   ("#8B8790", (0.60, 0.58, 0.82), 0, False),
+    "gelb_d":   ("#4C8F3C", (0.62, 0.74, 0.82), 0, False),
+    "gelb":     ("#7DBD49", (0.62, 0.74, 0.80), 0, False),
+    "gelb_l":   ("#C0E26C", (0.68, 0.78, 0.76), 0, False),
+    "kirsch_d": ("#CF6A90", (0.66, 0.56, 0.84), 0, False),
+    "kirsch":   ("#F296B3", (0.70, 0.58, 0.84), 0, False),
+    "kirsch_l": ("#FFD0DC", (0.78, 0.66, 0.88), 0, False),
+    "nadel_d":  ("#23694F", (0.64, 0.76, 0.90), 0, False),
+    "nadel":    ("#35895A", (0.62, 0.74, 0.86), 0, False),
+    "nadel_l":  ("#63B46B", (0.64, 0.76, 0.80), 0, False),
+    "pilz":     ("#E4534A", (0.66, 0.48, 0.70), 0, False),
+    "sand":     ("#EBD6A2", (0.72, 0.62, 0.78), 0, False),
+    "blau":     ("#6F9BF2", (0.60, 0.60, 0.90), 0, False),
+    "gelbbl":   ("#FFD24A", (0.84, 0.64, 0.52), 0, False),
+})
+TOENE = {"laub": ("leaf_d", "leaf", "leaf_l"), "gelb": ("gelb_d", "gelb", "gelb_l"), "kirsch": ("kirsch_d", "kirsch", "kirsch_l")}
+
+
+# ---------------------------------------------------------------- Pflanzen und Kleinteile
+def krone(name, c, R, ton, seed, n=24):
+    """Laubballen: dunkler Kern, darauf Blattbueschel-Kugeln (oben hell)."""
+    rnd = random.Random(seed); c = Vector(c)
+    sphere(name + "_kern", c, R, ton[0], sz=0.9, seg=18, olw=OLW)
+    for i in range(n):
+        z = 1 - 1.35 * (i + 0.5) / n; a = i * 2.39996 + rnd.uniform(-0.25, 0.25); q = math.sqrt(max(0.0, 1 - z * z))
+        d = Vector((q * math.cos(a), q * math.sin(a), z))
+        hell = z * 0.75 + d.dot(CAMD) * 0.3 - d.dot(R_SCR) * 0.22 + rnd.uniform(-0.12, 0.12)
+        sphere(f"{name}_{i}", c + Vector((d.x, d.y, d.z * 0.9)) * R, rnd.uniform(0.27, 0.36) * R,
+               ton[2] if hell > 0.66 else (ton[1] if hell > 0.1 else ton[0]), sz=0.9, seg=12, olw=OLW_S, shadow=False)
+
+
+def laub(name, s=1.0, ton="laub", seed=1, form=0):
+    ton = TOENE[ton]
+    lathe(name + "_stamm", (0, 0, 0), [(0.2 * s, 0), (0.12 * s, 0.16 * s), (0.1 * s, 0.9 * s)], "rinde", n=12, olw=OLW)
+    for k in range(4):
+        a = math.radians(30 + 90 * k)
+        rod(f"{name}_wurzel{k}", (0, 0, 0.1 * s), (0.27 * s * math.cos(a), 0.27 * s * math.sin(a), 0.0), 0.05 * s, "rinde", n=8, olw=OLW_S)
+    for i, sg in enumerate((-1, 1)):
+        rod(f"{name}_ast{i}", (0, 0, 0.55 * s), R_SCR * 0.34 * sg * s + Vector((0, 0, 1.0 * s)), 0.055 * s, "rinde", n=8, olw=OLW_S)
+    B = (((0, 0, 1.42, 0.5), (-0.42, 0.05, 1.12, 0.36), (0.43, 0.0, 1.08, 0.36), (0.02, 0.26, 1.0, 0.34)),
+         ((-0.12, 0, 1.55, 0.44), (0.3, 0.02, 1.25, 0.42), (-0.36, 0.1, 1.08, 0.36), (0.02, 0.28, 0.98, 0.3)),
+         ((0.0, 0, 1.2, 0.52), (-0.34, 0.12, 0.96, 0.32), (0.36, 0.1, 0.98, 0.32)))[form]
+    for i, (du, dv, z, R) in enumerate(B):
+        krone(f"{name}_b{i}", R_SCR * du * s + TO_CAM * dv * s + Vector((0, 0, z * s)), R * s, ton, seed * 10 + i)
+
+
+def tannenbaum(name, s=1.0, lagen=4, seed=1):
+    """Nadelbaum: gezackte Kegel, oben heller."""
+    rnd = random.Random(seed)
+    lathe(name + "_stamm", (0, 0, 0), [(0.13 * s, 0), (0.09 * s, 0.4 * s)], "rinde", n=10, olw=OLW)
+    for k in range(lagen):
+        q = k / (lagen - 1); r = (0.56 - 0.33 * q) * s; z = (0.24 + 1.12 * q * 0.86) * s; h = (0.62 - 0.08 * q) * s; n = 11 - k
+        bm = bmesh.new(); u = []
+        for i in range(2 * n):
+            a = math.pi * i / n + 0.35 * k + rnd.uniform(-0.05, 0.05); spitz = i % 2 == 0
+            rr = r * (1.0 if spitz else 0.74); zz = z - (0.07 * s if spitz else 0.0)
+            u.append(bm.verts.new((rr * math.cos(a), rr * math.sin(a), zz)))
+        o = [bm.verts.new((r * 0.42 * math.cos(math.pi * i / n + 0.35 * k), r * 0.42 * math.sin(math.pi * i / n + 0.35 * k), z + h * 0.5)) for i in range(2 * n)]
+        sp = bm.verts.new((0, 0, z + h)); m_ = bm.verts.new((0, 0, z + 0.05 * s))
+        for i in range(2 * n):
+            j = (i + 1) % (2 * n)
+            bm.faces.new((u[i], u[j], o[j], o[i])); bm.faces.new((o[i], o[j], sp)); bm.faces.new((u[j], u[i], m_))
+        mk(f"{name}_{k}", bm, "nadel_l" if k == lagen - 1 else ("nadel" if k % 2 else "nadel_d"), smooth=True, sharp=30, olw=OLW)
+
+
+def bluete(name, p, r, m, mitte="gelbbl"):
+    for j in range(5):
+        t = 2 * math.pi * j / 5 + 0.3
+        cam_prism(f"{name}_{j}", p, circle(r * 1.05 * math.cos(t), r * 1.05 * math.sin(t), r * 0.95, 9), 0.012, m, olw=OLW_S * 0.8, shadow=False)
+    cam_prism(f"{name}_m", Vector(p) + CAMD * 0.014, circle(0, 0, r * 0.72, 9), 0.012, mitte, olw=0, shadow=False)
+
+
+def halm(name, x, y, h, neig, m, b=0.05):
+    """Ein breiter Grashalm in Bildebene."""
+    p = Vector((x, y, 0.0))
+    cam_prism(name, p, [(-b, 0), (b, 0), (b * 0.75 + neig * 0.45, h * 0.55), (neig, h), (-b * 0.75 + neig * 0.35, h * 0.5)], 0.012, m, olw=OLW_S * 0.8, shadow=False)
+
+
+def grasbueschel(name, s=1.0, seed=0, c=(0, 0)):
+    rnd = random.Random(seed); n = 5
+    for i in sorted(range(n), key=lambda i: -abs(i - 2)):
+        t = i - 2; q = R_SCR * 0.062 * t * s
+        halm(f"{name}_{i}", c[0] + q.x, c[1] + q.y, (0.34 - 0.05 * abs(t) + rnd.uniform(-0.03, 0.03)) * s, 0.075 * t * s, ("gelb", "leaf", "gelb_l", "leaf", "gelb")[i], 0.05 * s)
+
+
+def blumen(name, farbe_, seed, n=5, mitte="gelbbl"):
+    rnd = random.Random(seed)
+    for i in range(n):
+        a = 2 * math.pi * i / n + rnd.uniform(-0.4, 0.4); q = 0.0 if i == 0 else rnd.uniform(0.2, 0.33)
+        x, y = q * math.cos(a), q * math.sin(a)
+        for sg in (-1, 1):
+            o = R_SCR * 0.05 * sg
+            halm(f"{name}_h{i}{sg}", x + o.x, y + o.y, 0.13, 0.07 * sg, "leaf" if sg > 0 else "gelb", 0.036)
+        bluete(f"{name}_{i}", (x, y, rnd.uniform(0.14, 0.2)), 0.045, farbe_, mitte)
+
+
+def fliegenpilz(name, c, s):
+    lathe(name + "_stiel", c, [(0.075 * s, 0), (0.05 * s, 0.1 * s), (0.055 * s, 0.2 * s)], "white", n=10, olw=OLW_S)
+    lathe(name + "_hut", (c[0], c[1], c[2] + 0.16 * s), [(0.17 * s, 0), (0.17 * s, 0.04 * s), (0.11 * s, 0.13 * s), (0, 0.17 * s)], "pilz", n=16, olw=OLW_S)
+    for i, (du, dz) in enumerate(((-0.07, 0.10), (0.05, 0.13), (0.09, 0.05))):
+        cam_prism(f"{name}_p{i}", Vector((c[0], c[1], c[2] + 0.16 * s)) + R_SCR * du * s + Vector((0, 0, dz * s)) + CAMD * 0.17 * s, circle(0, 0, 0.026 * s, 8), 0.01, "white", olw=0, shadow=False)
+
+
+def stumpf(name, s=1.0):
+    lathe(name, (0, 0, 0), [(0.3 * s, 0), (0.22 * s, 0.1 * s), (0.21 * s, 0.3 * s)], "rinde", n=14, olw=OLW)
+    cyl(name + "_s", (0, 0, 0.3 * s), 0.19 * s, 0.014, "schnitt", n=16, olw=0, shadow=False)
+    cyl(name + "_k", (0, 0, 0.314 * s), 0.1 * s, 0.01, "kern", n=14, olw=0, shadow=False)
+
+
+DEKO = {
+    "baum_a": lambda: laub("b", 1.12, "laub", 1, 0), "baum_b": lambda: laub("b", 1.18, "gelb", 2, 1), "baum_c": lambda: laub("b", 0.95, "laub", 3, 2),
+    "kirsche": lambda: laub("b", 1.08, "kirsch", 4, 1),
+    "tanne_a": lambda: tannenbaum("t", 1.45, 4, 1), "tanne_b": lambda: tannenbaum("t", 1.15, 4, 2), "tanne_c": lambda: tannenbaum("t", 0.85, 3, 3),
+    "busch_a": lambda: bush("b", (0, 0, 0), 2.1, 7), "busch_b": lambda: bush("b", (0, 0, 0), 1.7, 9, "white"), "busch_c": lambda: bush("b", (0, 0, 0), 1.7, 11, "flower"),
+    "fels_a": lambda: fels("f", (0, 0, 0), 0.5, 0.62, 3), "fels_b": lambda: (fels("f", (0, 0, 0), 0.34, 0.34, 5), fels("g", R_SCR * 0.42 + TO_CAM * 0.12, 0.2, 0.18, 8)),
+    "fels_c": lambda: (fels("f", (0, 0, 0), 0.44, 0.92, 12, oben=0.5), fels("g", R_SCR * -0.45 + TO_CAM * 0.2, 0.26, 0.3, 14), fels("h", R_SCR * 0.42 + TO_CAM * 0.22, 0.22, 0.2, 15)),
+    "kiesel": lambda: (fels("f", (0, 0, 0), 0.13, 0.1, 21, olw=OLW_S), fels("g", R_SCR * 0.22 + TO_CAM * 0.06, 0.09, 0.07, 22, olw=OLW_S), fels("h", R_SCR * 0.02 + TO_CAM * 0.2, 0.07, 0.05, 23, olw=OLW_S)),
+    "gras_a": lambda: grasbueschel("g", 1.0, 1), "gras_b": lambda: (grasbueschel("g", 0.8, 2, tuple((R_SCR * -0.14)[:2])), grasbueschel("h", 0.62, 3, tuple((R_SCR * 0.2 + TO_CAM * 0.1)[:2]))),
+    "blumen_w": lambda: blumen("b", "white", 1), "blumen_r": lambda: blumen("b", "flower", 2), "blumen_b": lambda: blumen("b", "blau", 3), "blumen_g": lambda: blumen("b", "gelbbl", 4, mitte="gold"),
+    "pilze": lambda: (fliegenpilz("p", (0, 0, 0), 1.15), fliegenpilz("q", tuple(R_SCR * 0.24 + TO_CAM * 0.06), 0.75)),
+    "stumpf": lambda: (stumpf("s", 1.05), grasbueschel("g", 0.7, 5, tuple((R_SCR * 0.3 + TO_CAM * 0.12)[:2]))),
+    "stamm": lambda: (stamm("s", R_SCR * -0.55 + Vector((0, 0, 0.17)), R_SCR * 0.4 + TO_CAM * 0.2 + Vector((0, 0, 0.17)), 0.17, enden=(-1, 1)), fliegenpilz("p", tuple(R_SCR * 0.05 + TO_CAM * 0.33), 0.6)),
+}
+
+
+def szene(ortho, res, tz, hoehe=3.0, res_y=None):
+    T.ORTHO, T.RES, T.TZ = ortho, res, tz
+    sc = setup_scene(); sc.eevee.taa_render_samples = 32
+    if res_y:
+        sc.render.resolution_y = res_y
+    PAL.clear(); PAL.update(BASE_PAL); reset_registers(); FELSEN.clear(); CUR_H[0] = hoehe
+    return sc
+
+
+def deko():
+    meta = {}
+    for name, fn in DEKO.items():
+        sc = szene(4.4, 1056, 1.05)                       # 240 px je Kachel, die Ausgabe wird halbiert
+        fn(); add_outlines(); bpy.context.view_layer.update()
+        sc.render.filepath = f"{OUT_DIR}/deko_{name}.png"; bpy.ops.render.render(write_still=True)
+        meta[name] = [0.5, 0.5 + 1.05 * math.cos(math.radians(EL)) / 4.4]
+        print("DEKO", name)
+    json.dump(dict(px_je_kachel=240, fuss=meta), open(f"{OUT_DIR}/deko.json", "w"), indent=1)
+
+
+# ---------------------------------------------------------------- Kuestenlinie (Kartenfeld-Koordinaten)
+def wellen(seed, lagen, amp):
+    rnd = random.Random(seed); w = [(k, rnd.uniform(0, 2 * math.pi), rnd.uniform(0.6, 1.0)) for k in lagen]
+    s = sum(a for _, _, a in w)
+    return lambda t: amp * sum(a * math.sin(2 * math.pi * k * t + p) for k, p, a in w) / s * 1.6
+
+
+def rund_eck(x0, y0, x1, y1, r, step=0.25):
+    """Rechteck mit runden Ecken, gleichmaessig abgetastet, im Uhrzeigersinn auf dem Bildschirm."""
+    L = []
+    for cx, cy, a0 in ((x1 - r, y1 - r, 0), (x0 + r, y1 - r, 90), (x0 + r, y0 + r, 180), (x1 - r, y0 + r, 270)):
+        for k in range(41):
+            a = math.radians(a0 + 90 * k / 40); L.append((cx + r * math.cos(a), cy + r * math.sin(a)))
+    return abtasten(L, step)
+
+
+def abtasten(L, step):
+    L = L + L[:1]; seg = [math.dist(a, b) for a, b in zip(L, L[1:])]; ges = sum(seg); n = round(ges / step); out = []; i = 0; weg = 0.0
+    for k in range(n):
+        z = ges * k / n
+        while weg + seg[i] < z:
+            weg += seg[i]; i += 1
+        q = (z - weg) / seg[i]; out.append((L[i][0] + (L[i + 1][0] - L[i][0]) * q, L[i][1] + (L[i + 1][1] - L[i][1]) * q))
+    return out
+
+
+def normale(P, i):
+    a, b = P[i - 1], P[(i + 1) % len(P)]; dx, dy = b[0] - a[0], b[1] - a[1]; l = math.hypot(dx, dy)
+    return dy / l, -dx / l                            # nach aussen (Umlauf x -> y)
+
+
+def verbeult(P, seed, lagen, amp):
+    w = wellen(seed, lagen, amp); N = [normale(P, i) for i in range(len(P))]
+    return abtasten([(x + n[0] * w(i / len(P)), y + n[1] * w(i / len(P))) for i, ((x, y), n) in enumerate(zip(P, N))], 0.25)
+
+
+def insel(cx, cy, r, seed):
+    P = [(cx + r * math.cos(2 * math.pi * k / 60), cy + r * math.sin(2 * math.pi * k / 60)) for k in range(60)]
+    return verbeult(P, seed, (2, 3, 5), r * 0.14)
+
+
+HAUPT = verbeult(rund_eck(-4.2, -4.2, GRID + 2.9, GRID + 2.9, 6.5), 5, (5, 7, 11, 17, 23, 31), 0.62)
+INSELN = [HAUPT, insel(GRID + 7.2, 11.0, 1.7, 3), insel(3.0, GRID + 7.6, 2.0, 8), insel(-8.6, 27.0, 1.6, 12)]
+SEEFELSEN = [(GRID + 5.6, 30.5, 0.62, 0.95, 4), (GRID + 6.6, 31.6, 0.42, 0.5, 6), (19.5, GRID + 5.9, 0.55, 0.8, 9), (18.4, GRID + 6.4, 0.34, 0.4, 10),
+             (GRID + 4.9, GRID - 4.0, 0.5, 0.7, 13), (GRID - 7.5, GRID + 5.2, 0.45, 0.62, 17), (GRID + 5.4, 3.5, 0.5, 0.75, 19), (36.0, GRID + 6.4, 0.36, 0.42, 23)]
+STEG = 27.0                  # gx des Stegs an der vorderen linken Kueste
+
+
+def b3(p, z=0.0):
+    return Vector((p[1] - GRID / 2, p[0] - GRID / 2, z))   # Bild-rechts ist +gx, im Baukasten +y
+
+
+def klippe(P, k0, seed):
+    """Felsblock-Reihe unter der Graskante, nur an den sichtbaren Seiten."""
+    rnd = random.Random(seed); n = len(P); vorn = lambda i: sum(normale(P, i % n)) / math.sqrt(2)
+    bm = bmesh.new(); bs = bmesh.new()
+    def rand(bm, i, z, aus):
+        p = P[i % n]; nx, ny = normale(P, i % n); return bm.verts.new(b3((p[0] + nx * aus, p[1] + ny * aus), z))
+    zack = [rnd.uniform(0.5, 1.0) for _ in range(997)]
+    def tief(q):                                       # Tiefe der Graskante: Bueschel aus spitzen Halmen
+        u = q * 1.15; f = u % 1.0; return 0.13 + 0.07 * (0.5 + 0.5 * math.sin(q * 0.55)) + 0.17 * zack[int(u) % 997] * (1 - abs(2 * f - 1))
+    M = 5                                              # Graskante: herabhaengende Bueschel, fein abgetastet
+    def auf(i, m):
+        a, b = P[i % n], P[(i + 1) % n]; t = m / M; na, nb = normale(P, i % n), normale(P, (i + 1) % n)
+        return (a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t), (na[0] + (nb[0] - na[0]) * t, na[1] + (nb[1] - na[1]) * t)
+    for i in range(n):
+        if vorn(i) < -0.25:
+            continue
+        for m in range(M):
+            for b, dz, aus in ((bm, 0.0, 0.05), (bs, 0.045, 0.03)):
+                v = []
+                for mm in (m, m + 1):
+                    (x, y), nn = auf(i, mm); t = tief(i + mm / M)
+                    v.append((b.verts.new(b3((x, y), 0.0)), b.verts.new(b3((x + nn[0] * aus, y + nn[1] * aus), -t - dz))))
+                b.faces.new((v[0][1], v[1][1], v[1][0], v[0][0]))
+    mk(f"k{k0}_gras", bm, "wiese_k", smooth=False, olw=0); mk(f"k{k0}_grasrand", bs, "wiese_s", smooth=False, olw=0, shadow=False)
+    i = 0; j = 0
+    while i < n:                                       # hintere, hohe Bloecke
+        br = rnd.choice((2, 3, 3, 4)); p = P[i % n]
+        if vorn(i) > -0.02:
+            nx, ny = normale(P, i); r = br * 0.25 * 0.5 + 0.2
+            fels(f"k{k0}_{j}", b3((p[0] - nx * (r * 0.55), p[1] - ny * (r * 0.55)), -HK - 0.2), r, HK + 0.16, seed * 1000 + j, oben=rnd.uniform(1.0, 1.25), ton="klippe", unten=rnd.uniform(1.0, 1.18))
+        i += br; j += 1
+    i = 1
+    while i < n:                                       # davor kleinere Bloecke am Fuss
+        if vorn(i) > 0.05 and rnd.random() < 0.72:
+            p = P[i % n]; nx, ny = normale(P, i); r = rnd.uniform(0.2, 0.36); h = rnd.uniform(0.35, 0.95)
+            fels(f"k{k0}_v{i}", b3((p[0] + nx * 0.2, p[1] + ny * 0.2), -HK - 0.15), r, h, seed * 2000 + i, oben=0.75, ton="klippe")
+        i += rnd.choice((2, 3, 4, 5))
+    # Wiese: ausgestanzt, die malt der Shader
+    top = bmesh.new(); top.faces.new([top.verts.new(b3(p, 0.0)) for p in P])
+    ob = mk(f"k{k0}_wiese", top, "wiese_k", smooth=False, olw=0, shadow=False); ob.data.materials[0] = T._holdout(False)
+
+
+def steg():
+    """Holztreppe an der Klippe, Steg und Ruderboot."""
+    y = max(p[1] for p in HAUPT if abs(p[0] - STEG) < 0.4); o = b3((STEG, y)); zs = -HK + 0.42
+    for i in range(6):
+        t = i / 5; box(f"stufe{i}", o + Vector((0.12 + 0.62 * t, 0, -0.02 + (zs + 0.02) * t)), (0.2, 0.86, 0.07), "wood", olw=OLW_S)
+    for sg in (-1, 1):
+        rod(f"wange{sg}", o + Vector((0.0, 0.45 * sg, -0.05)), o + Vector((0.8, 0.45 * sg, zs - 0.03)), 0.045, "wood_d", olw=OLW_S)
+    for i in range(11):
+        box(f"diele{i}", o + Vector((0.98 + 0.25 * i, 0, zs)), (0.215, 1.02, 0.075), "wood", olw=OLW_S, rz=(-1) ** i * 0.6)
+    for i in range(4):
+        for sg in (-1, 1):
+            p = o + Vector((0.95 + 0.83 * i, 0.5 * sg, 0)); rod(f"pfahl{i}{sg}", p + Vector((0, 0, -HK - 0.3)), p + Vector((0, 0, zs + (0.34 if i in (0, 3) else 0.12))), 0.07, "wood_d", n=10, olw=OLW_S)
+    with placed(o + Vector((3.35, 0.0, zs + 0.03)), s=0.9):
+        lantern("steglampe", (0, 0.3, 0), 0.8)
+    c = o + Vector((2.2, 1.25, -HK - 0.02)); bm = bmesh.new(); ringe = []      # Boot: Rumpf aus vier Ringen
+    for z, br, la, inn in ((0.0, 0.2, 0.62, 0), (0.3, 0.34, 0.86, 0), (0.3, 0.27, 0.77, 1), (0.1, 0.19, 0.6, 1)):
+        R = []
+        for k in range(20):
+            a = 2 * math.pi * k / 20; q = math.cos(a); y = br * math.sin(a) * (1 - 0.28 * abs(q) ** 3)
+            R.append(bm.verts.new(c + Vector((la * q, y, z + 0.13 * abs(q) ** 4 * (z > 0.2)))))
+        ringe.append(R)
+    for A, B in zip(ringe, ringe[1:]):
+        for k in range(20):
+            j = (k + 1) % 20; bm.faces.new((A[k], A[j], B[j], B[k]))
+    bm.faces.new(ringe[-1]); bm.faces.new(ringe[0][::-1])
+    mk("boot", bm, "wood", smooth=True, sharp=40, olw=OLW)
+    for i, dx in enumerate((-0.3, 0.28)):
+        box(f"bank{i}", c + Vector((dx, 0, 0.24)), (0.14, 0.56, 0.05), "wood_d", olw=OLW_S)
+    rod("ruder", c + Vector((-0.6, 0.1, 0.36)), c + Vector((0.62, -0.08, 0.37)), 0.024, "schnitt", olw=OLW_S); box("blatt", c + Vector((0.72, -0.1, 0.38)), (0.24, 0.12, 0.03), "schnitt", olw=OLW_S)
+
+
+def kueste(k):
+    mx, my, hoch = SCHNITTE[k]; B = 920; res = 2.0        # 2 px je Weltpixel (doppelt gerendert); die laengere Bildseite bestimmt den Massstab der Kamera
+    sc = szene(max(B, hoch) / PX, round(B * res * 2), 0.0, hoehe=14.0, res_y=round(hoch * res * 2))
+    sc.eevee.taa_render_samples = 16                       # wird halbiert, bleibt glatt
+    for i, P in enumerate(INSELN):
+        klippe(P, i, 40 + i)
+    for i, (x, y, r, h, s) in enumerate(SEEFELSEN):
+        fels(f"see{i}", b3((x, y), -HK - 0.1), r, h + 0.1, s, oben=0.6, ton="klippe")
+    steg()
+    bm = bmesh.new()                                      # Wasserflaeche: ausgestanzt, malt der Shader
+    bm.faces.new([bm.verts.new(b3((x, y), -HK)) for x, y in ((-60, -60), (110, -60), (110, 110), (-60, 110))])
+    w = mk("wasser", bm, "wiese_k", smooth=False, olw=0, shadow=False); w.data.materials[0] = T._holdout(False)
+    add_outlines()
+    cam = sc.camera; cam.location = cam.location + R_SCR * (mx / PX) - UP * ((my - 704) / PX)
+    sc.render.filepath = f"{OUT_DIR}/kueste_{k}.png"; bpy.context.view_layer.update(); bpy.ops.render.render(write_still=True)
+    json.dump(dict(x0=mx - B / 2, y0=my - hoch / 2, px=res * 2), open(f"{OUT_DIR}/kueste_{k}.json", "w"))
+    print("KUESTE", k)
+
+
+# ---------------------------------------------------------------- Landkarte fuer den Shader
+def bild(P, z=0.0):
+    """Kartenfeld -> Weltpixel (wie gridToScreen)."""
+    A = np.asarray(P, float); return np.stack([(A[:, 0] - A[:, 1]) * 32, (A[:, 0] + A[:, 1]) * 16 - z * PX * math.cos(math.radians(EL))], 1)
+
+
+def abstand(X, Y, Q, innen=True):
+    """Abstand der Punkte zum Polygon Q; innen negativ."""
+    A, B = Q, np.roll(Q, -1, 0); out = np.empty(X.size); x, y = X.ravel(), Y.ravel()
+    for s in range(0, x.size, 20000):
+        px, py = x[s:s + 20000, None], y[s:s + 20000, None]; dx, dy = B[:, 0] - A[:, 0], B[:, 1] - A[:, 1]
+        t = np.clip(((px - A[:, 0]) * dx + (py - A[:, 1]) * dy) / (dx * dx + dy * dy + 1e-9), 0, 1)
+        d = np.sqrt(((px - A[:, 0] - t * dx) ** 2 + (py - A[:, 1] - t * dy) ** 2).min(1))
+        kreuz = ((A[:, 1] > py) != (B[:, 1] > py)) & (px < (dx * (py - A[:, 1]) / np.where(dy == 0, 1e-9, dy) + A[:, 0]))
+        out[s:s + 20000] = np.where(kreuz.sum(1) % 2 == 1, -d, d)
+    return out.reshape(X.shape)
+
+
+def rauschen(w, h, groesse, seed):
+    """Weiches Zufallsfeld (nahtlos), Fleckengroesse in Weltpixeln auf der Bodenebene (Bild-y zaehlt doppelt)."""
+    rng = np.random.default_rng(seed); f = np.fft.rfft2(rng.standard_normal((h, w)))
+    ky = np.fft.fftfreq(h)[:, None] / (KQ * 2); kx = np.fft.rfftfreq(w)[None] / KQ
+    f *= np.exp(-(kx ** 2 + ky ** 2) * (groesse * 1.6) ** 2); n = np.fft.irfft2(f, (h, w)); return (n - n.mean()) / n.std()
+
+
+def karte():
+    w, h = KW // KQ, KH // KQ
+    X, Y = np.meshgrid(KX0 + (np.arange(w) + 0.5) * KQ, KY0 + (np.arange(h) + 0.5) * KQ)
+    land = np.full(X.shape, 1e9); see = np.full(X.shape, 1e9)
+    for P in INSELN:
+        Q = bild(P[::2]); land = np.minimum(land, abstand(X, Y, Q))
+        for k in range(5):
+            S = bild(P[::2], -HK * k / 4); see = np.minimum(see, abstand(X, Y * 2, S * [1, 2]))
+    for x, y, r, *_ in SEEFELSEN:
+        K = [(x + r * math.cos(a), y + r * math.sin(a)) for a in np.linspace(0, 2 * math.pi, 24, endpoint=False)]
+        see = np.minimum(see, abstand(X, Y * 2, bild(K, -HK) * [1, 2]))
+    n = rauschen(w, h, 150, 11) + 0.55 * rauschen(w, h, 62, 12)
+    rang = np.empty(n.size); rang[np.argsort(n, axis=None)] = np.arange(n.size) / (n.size - 1)
+    rgb = np.stack([np.clip(0.5 - land / 64, 0, 1), np.clip(see / 255, 0, 1), rang.reshape(n.shape)], 2)
+    px = np.ones((h, w, 4), np.float32); px[..., :3] = rgb[::-1]
+    im = bpy.data.images.new("karte", w, h, alpha=False, float_buffer=False); im.colorspace_settings.name = "Non-Color"
+    im.pixels.foreach_set(px.ravel()); im.file_format = "PNG"; im.filepath_raw = f"{OUT_DIR}/karte.png"; im.save()
+    json.dump(dict(x0=KX0, y0=KY0, q=KQ, w=w, h=h, hk=HK, grid=GRID, kuesten=[[list(p) for p in P] for P in INSELN], seefelsen=[list(s) for s in SEEFELSEN], steg=STEG), open(f"{OUT_DIR}/karte.json", "w"))
+    print("KARTE", w, h)
+
+
+if __name__ == "__main__":
+    os.makedirs(OUT_DIR, exist_ok=True); teil = ARGV[1]
+    if teil == "deko":
+        deko()
+    elif teil == "karte":
+        karte()
+    else:
+        kueste(int(teil.split(":")[1]))

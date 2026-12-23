@@ -1,6 +1,6 @@
 import React, { useEffect, useMemo, useRef } from 'react';
 import { View } from 'react-native';
-import { Canvas, Fill, Group, Path, Picture, type SkPicture } from '@shopify/react-native-skia';
+import { Canvas, Group, Path, Picture, type SkPicture } from '@shopify/react-native-skia';
 import { useDerivedValue, type SharedValue } from 'react-native-reanimated';
 import type { BattleBuilding, BattleStateUpdate, EffectsConfig, DeployZoneBuilding } from '@village-wars/shared';
 import { gridToScreen, screenToGrid, footprintCenter, isDeployBlocked, deployBlockedTiles } from '@village-wars/shared';
@@ -8,6 +8,7 @@ import { useBattleScene } from '../../rendering/battleScene';
 import { useHumanUnitSprites, selectUnitClip } from '../../rendering/humanUnitAssets';
 import { useWorldCamera } from '../../rendering/useWorldCamera';
 import { Terrain } from '../../rendering/terrain';
+import { GROUND_VIEW } from '../../rendering/groundLayout';
 import { playCue } from '../../rendering/effects';
 import { shakeOffset, useBattleFx } from '../../rendering/effects/battleFx';
 
@@ -60,18 +61,17 @@ const BattleView = React.memo(function BattleView({
   scene: SharedValue<SkPicture>; sparks: SharedValue<SkPicture>; texts: SharedValue<SkPicture>;
 }): React.ReactElement {
   return (
-    // opaque + deckende Fläche: direkter Anzeigeweg wie im Dorf (siehe VillageCanvas).
+    // opaque (das Meer deckt alles): direkter Anzeigeweg wie im Dorf (siehe VillageCanvas).
     <Canvas style={{ width, height }} opaque>
-      <Fill color="#0d1117" />
       <Group transform={camera}>
-        <Terrain gridWidth={gridWidth} gridHeight={gridHeight} variant="battle" />
+        <Terrain variant="battle" />
         {/* Rote Deploy-Sperrzone auf dem Boden (unter Gebäuden/Einheiten).
             Dieselbe geteilte Logik, die der Server autoritativ durchsetzt.
-            Füllung + heller Kachel-Rand je Kachel → deutlich sichtbar auf dem
-            rotbraunen Schlachtfeld UND zeigt die kachelgenaue Auflösung. */}
+            Füllung + heller Kachel-Rand je Kachel → deutlich sichtbar auf der
+            Wiese UND zeigt die kachelgenaue Auflösung. */}
         {zonePath ? (
           <Group>
-            <Path path={zonePath} color="#ff2012" opacity={0.42} />
+            <Path path={zonePath} color="#d8142e" opacity={0.56} />
             <Path path={zonePath} style="stroke" strokeWidth={1} color="#ffcaa0" opacity={0.55} />
           </Group>
         ) : null}
@@ -133,7 +133,7 @@ export function BattleCanvas({
   };
   // renderOnMove=false: Ziehen/Zoomen rendert NICHT neu, die Kamera-Group hängt am
   // UI-Thread-Wert (transformSV). Taps/Schadenszahlen lesen die Kamera live (toWorld/worldToScreen).
-  const camera = useWorldCamera({ base, onTap: handleTap, renderOnMove: false });
+  const camera = useWorldCamera({ base, onTap: handleTap, renderOnMove: false, viewport: { width, height }, world: GROUND_VIEW });
   camApi.current = camera;
 
   const hpById = useMemo(() => {

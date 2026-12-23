@@ -1,6 +1,6 @@
 import React, { useEffect, useMemo, useRef } from 'react';
 import { View } from 'react-native';
-import { Canvas, Group, Rect, Circle, RadialGradient, Fill, ImageShader, Picture, Shader, vec, type Transforms3d } from '@shopify/react-native-skia';
+import { Canvas, Group, Circle, Picture, vec, type Transforms3d } from '@shopify/react-native-skia';
 import type { Building, EffectsConfig } from '@village-wars/shared';
 import { gridToScreen, screenToGrid, wallPredicate, wallConnectionAt, wallPiece, footprintCenter, footprintContains, footprintTiles, fitZoom, VILLAGE_ZOOM_MAX, ZOOM_DEFAULT, ZOOM_MIN } from '@village-wars/shared';
 import { BuildingSprite } from '../../rendering/buildingSprite';
@@ -11,7 +11,7 @@ import { ZoomControls } from './ZoomControls';
 import { useDerivedValue, useSharedValue } from 'react-native-reanimated';
 import { VillageAnimContext, useAnimClock, useGlobalAnim, sel, type AnimValues, type VillageAnim } from '../../rendering/villageAnim';
 import { Terrain } from '../../rendering/terrain';
-import { backdropEffect, noiseImage } from '../../rendering/shaders';
+import { GROUND_VIEW } from '../../rendering/groundLayout';
 import { PortalArt, PORTAL_TOP, PORTAL_W } from './DungeonPortal';
 import type { ActiveSkins } from '../../rendering/skins';
 import { playCue } from '../../rendering/effects';
@@ -236,11 +236,10 @@ export function VillageCanvas({
     smooth: !reduceEffects,
     onTap: handleTap,
     viewport: { width, height },
-    world: worldBounds,
-    // „Contain"-Klemmung: die bebaute Sprite-Box füllt den Viewport. Kein
-    // Scrollen ins Leere; town_hall bleibt am oberen Rand komplett (Turmspitzen
-    // inklusive). Etwas Rand-Luft, damit Gebäude nicht am Bildrand kleben.
-    containMargin: 48,
+    // Ziehen lässt sich die ganze Insel mit Wald, Klippe und etwas Meer; die
+    // Übersicht (overviewZoom) rahmt weiterhin nur das bebaute Dorf.
+    world: GROUND_VIEW,
+    containMargin: 0,
     // Pan/Zoom rendern das Dorf NICHT neu: die Kamera-Group hängt am
     // UI-Thread-Wert (camTransform). Vorher baute jede Fingerbewegung die
     // ganze Szene über React neu auf — das Ziehen kam Sekunden zu spät an.
@@ -255,7 +254,7 @@ export function VillageCanvas({
     camera.lookAt(gridToScreen(gx, gy), Math.max(ZOOM_DEFAULT, overviewZoom));
   };
 
-  // --- UI-Thread-Animation (Uhr, dorfweite Werte, Kamera, Hintergrund, Motes) ---
+  // --- UI-Thread-Animation (Uhr, dorfweite Werte, Kamera, Motes) ---
   const clockUI = useAnimClock(!reduceEffects, paused);
   const globalAnim = useGlobalAnim(clockUI, effects.idle);
   const animCtx = useMemo<VillageAnim>(() => ({ clock: clockUI, g: globalAnim }), [clockUI, globalAnim]);
@@ -265,7 +264,6 @@ export function VillageCanvas({
     { translateY: camSV.value.ty },
     { scale: camSV.value.zoom },
   ]);
-  const backdropUniforms = useDerivedValue(() => ({ u_res: [width, height], u_time: clockUI.value / 1000 }));
   const moteCount = motes.current.length;
   const moteSeeds = useMemo(
     () => motes.current.map((m) => [m.x, m.y, m.vx, m.vy, m.ph] as [number, number, number, number, number]),
@@ -347,29 +345,13 @@ export function VillageCanvas({
       style={{ width, height }}
     >
       {/* opaque: Android zeigt die Karte direkt an (SurfaceView) statt sie bei jedem Bild ein
-          zweites Mal mit der Oberfläche zu verrechnen. Der Hintergrund deckt jeden Bildpunkt. */}
+          zweites Mal mit der Oberfläche zu verrechnen. Das Meer deckt jeden Bildpunkt. */}
       <Canvas style={{ width, height }} opaque>
        <VillageAnimContext.Provider value={reduceEffects ? null : animCtx}>
-        {/* Animierter atmosphärischer Hintergrund (Shader, Bildschirmraum) — Fallback: Vignette. */}
-        {backdropEffect && !reduceEffects ? (
-          <Fill>
-            <Shader source={backdropEffect} uniforms={batched(backdropUniforms)}>
-              <ImageShader image={noiseImage} tx="repeat" ty="repeat" />
-            </Shader>
-          </Fill>
-        ) : (
-          <Rect x={0} y={0} width={width} height={height}>
-            <RadialGradient
-              c={vec(width / 2, height * 0.42)}
-              r={Math.max(width, height) * 0.75}
-              colors={['#1b3a30', '#122620', '#0a1411']}
-            />
-          </Rect>
-        )}
         {/* Kamera-Group: erst Pan (translate), dann Zoom (scale) — der Zoom
             skaliert die ganze Welt-Group, die Sprites laden nicht neu. */}
         <Group transform={batched(camTransform)}>
-          <Terrain gridWidth={gridWidth} gridHeight={gridHeight} variant="grass" tint={activeSkins.villageTheme?.ground} />
+          <Terrain variant="grass" tint={activeSkins.villageTheme?.ground} />
           {sorted.map((b) => {
             // Footprint-bewusst am ZENTRUM der Grundfläche verankert: der Master-
             // Fußpunkt-Anker (bleibt unverändert) sitzt auf der Mitte der belegten
