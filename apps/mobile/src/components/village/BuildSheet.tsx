@@ -2,7 +2,7 @@ import React, { useMemo, useState } from 'react';
 import { ScrollView, StyleSheet, View } from 'react-native';
 import type { Building, FactionId, GameConfig, InventoryItem, Player, UpgradeCost } from '@village-wars/shared';
 import { getPlacementCost } from '@village-wars/shared';
-import { colors, radius, space } from '../../theme';
+import { colors, gradient, radius, space } from '../../theme';
 import { AmountRow, Chip, Tabs } from '../ui/Bits';
 import { BuildingPicture, type IconName } from '../ui/Icon';
 import { JuicyButton } from '../ui/JuicyButton';
@@ -115,7 +115,7 @@ function Tile({ name, type, level, locked, count, onPress, children }: {
       accessibilityLabel={name}
       accessibilityState={{ disabled: !!locked }}
     >
-      <View style={styles.picture}><BuildingPicture type={type} level={level} size={88} dim={locked} /></View>
+      <View style={[styles.picture, locked && styles.pictureLocked]}><BuildingPicture type={type} level={level} size={88} dim={locked} /></View>
       {count ? <Txt v="tiny" tone="white" style={styles.count}>×{count}</Txt> : null}
       <Txt v="label" center numberOfLines={1} adjustsFontSizeToFit>{name}</Txt>
       <View style={styles.info}>{children}</View>
@@ -127,9 +127,10 @@ const styles = StyleSheet.create({
   tabs: { margin: space.md, marginBottom: 0 },
   grid: { flexDirection: 'row', flexWrap: 'wrap', gap: space.sm, padding: space.md },
   tileWrap: { width: '31.7%' },
-  tile: { alignItems: 'center', borderRadius: radius.lg, borderWidth: 1.5, borderBottomWidth: 4, borderColor: colors.line, backgroundColor: colors.card, paddingHorizontal: 5, paddingTop: 5, paddingBottom: space.sm, minHeight: 168 },
-  tileLocked: { backgroundColor: colors.cardDim },
-  picture: { height: 90, justifyContent: 'center' },
+  tile: { alignItems: 'center', borderRadius: radius.lg, borderWidth: 2, borderBottomWidth: 5, borderColor: '#CDAE6E', backgroundColor: colors.card, backgroundImage: gradient('#FFFDF5', '#F6E6C0'), paddingHorizontal: 5, paddingTop: 5, paddingBottom: space.sm, minHeight: 168 },
+  tileLocked: { backgroundColor: colors.cardDim, backgroundImage: gradient('#EFE2C4', '#DFCDA4') },
+  picture: { alignSelf: 'stretch', height: 92, alignItems: 'center', justifyContent: 'center', marginBottom: 4, borderRadius: radius.md, backgroundColor: '#A9CBF4', backgroundImage: gradient('#D5E7FC', '#8DB8EE') },
+  pictureLocked: { backgroundColor: '#C9BFA4', backgroundImage: gradient('#DDD3B8', '#BDB08E') },
   count: { position: 'absolute', top: 6, right: 6, backgroundColor: colors.royal, borderRadius: radius.sm, paddingHorizontal: 6, paddingVertical: 1, overflow: 'hidden' },
   info: { alignItems: 'center', gap: 1, marginTop: 3 },
   cost: { justifyContent: 'center', columnGap: 6 },

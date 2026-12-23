@@ -34,3 +34,4 @@ export const DECOR = {
 } as const;
 
 export const PATTERN = require('../../assets/ui/kopf/muster.webp') as number;
+export const TITLE_ART = require('../../assets/ui/kopf/titel.webp') as number;

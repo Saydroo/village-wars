@@ -12,6 +12,7 @@ import { DungeonPortal } from '../components/village/DungeonPortal';
 import { Dock, HUD_BOTTOM, HUD_TOP, SideButtons, TopHud, type SideItem } from '../components/village/VillageHud';
 import { buildingName } from '../components/village/buildingNames';
 import { ArmyPanel } from '../components/units/ArmyPanel';
+import { confirm } from '../components/ui/ConfirmDialog';
 import { GameButton } from '../components/ui/GameButton';
 import { Icon, type IconName } from '../components/ui/Icon';
 import { MenuSheet } from '../components/ui/MenuSheet';
@@ -242,7 +243,12 @@ export function VillageScreen(): React.ReactElement {
           onSkip={() => void skipUpgrade(selected.id)}
           onMove={() => beginMove(selected.id)}
           onStore={() => void storeToInventory(selected.id)}
-          onDelete={() => void removeBuilding(selected.id)}
+          onDelete={() =>
+            confirm({
+              title: 'Gebäude abreißen?', icon: 'abriss', yes: 'Abreißen', tone: 'red', no: 'Behalten', onYes: () => void removeBuilding(selected.id),
+              text: `${buildingName(config, selected.building_type, player.faction)} (Stufe ${selected.level}) ist danach weg. Die Baukosten bekommst du nicht zurück. „Einlagern“ hebt es stattdessen auf.`,
+            })
+          }
           onClose={() => selectBuilding(null)}
           onHeight={setPanel}
         />

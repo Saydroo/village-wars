@@ -1,5 +1,5 @@
 import React from 'react';
-import { StyleSheet, View, type LayoutChangeEvent } from 'react-native';
+import { Image, StyleSheet, View, type LayoutChangeEvent } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import type { Building, GameConfig, Player, ResourceCapacities } from '@village-wars/shared';
 import {
@@ -16,6 +16,7 @@ import { colors, fonts, gradient, radius, space } from '../../theme';
 import { AmountRow, Chip } from '../ui/Bits';
 import { Countdown } from '../ui/Countdown';
 import { GameButton } from '../ui/GameButton';
+import { DECOR } from '../ui/headerSources';
 import { BuildingPicture, Icon, type IconName } from '../ui/Icon';
 import { JuicyButton } from '../ui/JuicyButton';
 import { CloseButton } from '../ui/Panel';
@@ -114,6 +115,8 @@ export function BuildingInfoSheet({
         ) : lockedByTownHall ? (
           <Line icon="schloss">Stufe {next} geht erst ab Rathaus Stufe {next}. Baue zuerst dein Rathaus aus.</Line>
         ) : nextCost ? (
+          <>
+          <NextLevel type={type} level={building.level} />
           <GameButton onPress={onUpgrade} label={`${name} auf Stufe ${next} ausbauen`} size="lg">
             <Icon name="bauen" size={36} />
             <View>
@@ -125,6 +128,7 @@ export function BuildingInfoSheet({
               </View>
             </View>
           </GameButton>
+          </>
         ) : (
           <Line icon="schloss">Dieses Gebäude lässt sich noch nicht ausbauen.</Line>
         )}
@@ -154,6 +158,24 @@ export function BuildingInfoSheet({
   );
 }
 
+/** So sieht das Gebaeude jetzt aus und so nach dem Ausbau. */
+function NextLevel({ type, level }: { type: string; level: number }): React.ReactElement {
+  return (
+    <View style={styles.next} accessible accessibilityLabel={`Vorschau auf Stufe ${level + 1}`}>
+      <View style={styles.nextSide}>
+        <BuildingPicture type={type} level={level} size={76} />
+        <Txt v="tiny" tone="soft">Stufe {level}</Txt>
+      </View>
+      <Icon name="hoch" size={34} style={styles.nextArrow} />
+      <View style={styles.nextSide}>
+        <Image source={DECOR.strahlen.src} style={styles.nextRays} fadeDuration={0} accessible={false} />
+        <BuildingPicture type={type} level={level + 1} size={96} />
+        <Txt v="label" tone="good">Stufe {level + 1}</Txt>
+      </View>
+    </View>
+  );
+}
+
 function Line({ icon, soft, children }: { icon: IconName; soft?: boolean; children: React.ReactNode }): React.ReactElement {
   return (
     <View style={styles.line}>
@@ -173,7 +195,11 @@ function Action({ icon, label, onPress }: { icon: IconName; label: string; onPre
 }
 
 const styles = StyleSheet.create({
-  sheet: { position: 'absolute', left: 0, right: 0, bottom: 0, zIndex: 10, backgroundColor: colors.paper, borderTopLeftRadius: radius.xl, borderTopRightRadius: radius.xl },
+  sheet: { position: 'absolute', left: 0, right: 0, bottom: 0, zIndex: 10, backgroundColor: colors.paper, borderTopLeftRadius: radius.xl, borderTopRightRadius: radius.xl, borderWidth: 3, borderBottomWidth: 0, borderColor: colors.gold },
+  next: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: space.lg, borderRadius: radius.lg, borderWidth: 2, borderColor: '#4A76BC', backgroundColor: '#A9CBF4', backgroundImage: gradient('#D5E7FC', '#8DB8EE'), paddingVertical: 4, overflow: 'hidden' },
+  nextSide: { width: 116, alignItems: 'center', justifyContent: 'flex-end' },
+  nextArrow: { transform: [{ rotate: '90deg' }] },
+  nextRays: { position: 'absolute', width: 210, height: 210, top: -58, alignSelf: 'center', opacity: 0.75 },
   head: {
     flexDirection: 'row', alignItems: 'center', gap: space.md, paddingRight: space.md, paddingLeft: 108, height: 66,
     borderTopLeftRadius: radius.xl, borderTopRightRadius: radius.xl, borderBottomWidth: 3, borderBottomColor: colors.gold,
@@ -194,6 +220,6 @@ const styles = StyleSheet.create({
   actionWrap: { flex: 1 },
   action: {
     flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 5, minHeight: 44, borderRadius: radius.md,
-    backgroundColor: colors.card, borderWidth: 1.5, borderBottomWidth: 4, borderColor: colors.line, paddingHorizontal: 4,
+    backgroundColor: colors.card, backgroundImage: gradient('#FFFDF5', '#F1DFB6'), borderWidth: 1.5, borderBottomWidth: 4, borderColor: '#CDAE6E', paddingHorizontal: 4,
   },
 });

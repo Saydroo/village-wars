@@ -1,8 +1,9 @@
 import React, { useEffect, useState } from 'react';
-import { Alert, StyleSheet, View } from 'react-native';
+import { StyleSheet, View } from 'react-native';
 import { highestLevel } from '@village-wars/shared';
 import { AmountRow, Bar, Chip } from '../components/ui/Bits';
 import { formatSeconds } from '../components/ui/Countdown';
+import { confirm } from '../components/ui/ConfirmDialog';
 import { GameButton } from '../components/ui/GameButton';
 import { Icon, type IconName } from '../components/ui/Icon';
 import { Card, Loading, SectionTitle } from '../components/ui/Panel';
@@ -53,16 +54,16 @@ export function HeroScreen(): React.ReactElement {
 
   const levelUp = () => {
     if (!cost) return;
-    Alert.alert('Held aufwerten?', `Stufe ${hero.level + 1} kostet ${fmt(cost.gold)} Gold und dauert ${formatMinutes(cost.minutes)}.`, [
-      { text: 'Abbrechen', style: 'cancel' },
-      { text: 'Aufwerten', onPress: () => void startLevelUp() },
-    ]);
+    confirm({
+      title: 'Held aufwerten?', icon: 'held', yes: 'Aufwerten', cost: { gold: cost.gold }, onYes: () => void startLevelUp(),
+      text: `Die Aufwertung auf Stufe ${hero.level + 1} dauert ${formatMinutes(cost.minutes)}.`,
+    });
   };
   const cancel = () =>
-    Alert.alert('Aufwertung abbrechen?', 'Das bezahlte Gold bekommst du nicht zurück.', [
-      { text: 'Weiter aufwerten', style: 'cancel' },
-      { text: 'Abbrechen', style: 'destructive', onPress: () => void cancelLevelUp() },
-    ]);
+    confirm({
+      title: 'Aufwertung abbrechen?', icon: 'zeit', yes: 'Abbrechen', tone: 'red', no: 'Weiter', onYes: () => void cancelLevelUp(),
+      text: 'Das bezahlte Gold bekommst du nicht zurück.',
+    });
 
   return (
     <ScreenFrame title="Held" icon="held" art="held" right={<AmountRow amounts={{ gold: player.gold }} tone="white" size="md" free="0" />}>

@@ -19,12 +19,14 @@ import { SeasonPassScreen } from './src/screens/SeasonPassScreen';
 import { OnboardingScreen } from './src/screens/OnboardingScreen';
 import { EventScreen } from './src/screens/EventScreen';
 import { ScreenFade } from './src/components/ui/ScreenFade';
+import { ConfirmDialog } from './src/components/ui/ConfirmDialog';
 import { DailyRewardSheet } from './src/components/ui/DailyRewardSheet';
 import { Icon } from './src/components/ui/Icon';
-import { Loading } from './src/components/ui/Panel';
+import { Card, Loading } from './src/components/ui/Panel';
+import { Logo, TitleScene } from './src/components/ui/TitleScene';
 import { Txt } from './src/components/ui/Txt';
 import { freeMemory } from './src/rendering/freeMemory';
-import { colors, fontSources, gradient } from './src/theme';
+import { colors, fontSources } from './src/theme';
 
 /**
  * App-Shell (Phase 2–4): lädt zuerst die game-config (GET /api/config), zeigt
@@ -61,22 +63,22 @@ export default function App() {
   }, [screenKey]);
 
   const screen = !config ? (
-    <View style={styles.center}>
+    <Start>
       {configError ? (
-        <>
-          <Icon name="schloss" size={72} />
-          <Txt v="title" tone="white" edge center>Keine Verbindung zum Server</Txt>
-          <Txt tone="blueSoft" center>{configError}</Txt>
-          <Txt v="small" tone="blueSoft" center>Läuft das Backend? EXPO_PUBLIC_API_URL prüfen.</Txt>
-        </>
+        <Card style={styles.offline}>
+          <Icon name="schloss" size={64} />
+          <Txt v="title" center>Keine Verbindung zum Server</Txt>
+          <Txt tone="soft" center>{configError}</Txt>
+          <Txt v="small" tone="soft" center>Läuft das Backend? EXPO_PUBLIC_API_URL prüfen.</Txt>
+        </Card>
       ) : (
         <Loading>{configLoading ? 'Dein Dorf wird geladen …' : 'Starte …'}</Loading>
       )}
-    </View>
+    </Start>
   ) : authBootstrapping ? (
-    <View style={styles.center}>
+    <Start>
       <Loading>Anmeldung wird geprüft …</Loading>
-    </View>
+    </Start>
   ) : !token ? (
     <AuthScreen />
   ) : battlePhase !== 'idle' ? (
@@ -123,12 +125,25 @@ export default function App() {
           {screen}
         </ScreenFade>
         {token ? <DailyRewardSheet /> : null}
+        <ConfirmDialog />
       </View>
     </SafeAreaProvider>
   );
 }
 
+/** Startbild mit Schriftzug; der Hinweis steht im unteren Drittel auf dem Meer. */
+function Start({ children }: { children: React.ReactNode }) {
+  return (
+    <TitleScene>
+      <View style={styles.logo}><Logo still /></View>
+      <View style={styles.start}>{children}</View>
+    </TitleScene>
+  );
+}
+
 const styles = StyleSheet.create({
   safe: { flex: 1, backgroundColor: colors.night },
-  center: { flex: 1, alignItems: 'center', justifyContent: 'center', gap: 12, padding: 24, backgroundColor: colors.navy, backgroundImage: gradient('#2E65B4', '#173768') },
+  logo: { position: 'absolute', top: '6.5%', alignSelf: 'center' },
+  start: { position: 'absolute', top: '56%', left: 24, right: 24 },
+  offline: { alignItems: 'center' },
 });

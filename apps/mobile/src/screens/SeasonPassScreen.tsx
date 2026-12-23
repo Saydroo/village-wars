@@ -1,7 +1,8 @@
 import React, { useEffect } from 'react';
-import { Alert, StyleSheet, View } from 'react-native';
+import { StyleSheet, View } from 'react-native';
 import type { SeasonPassReward, SeasonPassTierView } from '@village-wars/shared';
 import { AmountRow, Bar, Chip } from '../components/ui/Bits';
+import { confirm } from '../components/ui/ConfirmDialog';
 import { GameButton } from '../components/ui/GameButton';
 import { Icon } from '../components/ui/Icon';
 import { Loading } from '../components/ui/Panel';
@@ -26,10 +27,10 @@ export function SeasonPassScreen(): React.ReactElement {
   if (!pass) return <ScreenFrame title="Season-Pass" icon="season" art="pass"><Loading /></ScreenFrame>;
 
   const askUnlock = () =>
-    Alert.alert('Premium-Pass freischalten?', `Du bekommst alle Premium-Belohnungen dieser Saison. Das kostet ${pass.premium_cost_gems} Diamanten.`, [
-      { text: 'Abbrechen', style: 'cancel' },
-      { text: 'Freischalten', onPress: () => void unlock() },
-    ]);
+    confirm({
+      title: 'Premium freischalten?', icon: 'krone', yes: 'Freischalten', tone: 'purple', cost: { gems: pass.premium_cost_gems }, onYes: () => void unlock(),
+      text: 'Du bekommst alle Premium-Belohnungen dieser Saison.',
+    });
 
   return (
     <ScreenFrame

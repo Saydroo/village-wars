@@ -5,12 +5,12 @@ import type { FactionId } from '@village-wars/shared';
 import { Tabs } from '../components/ui/Bits';
 import { Field } from '../components/ui/Field';
 import { GameButton } from '../components/ui/GameButton';
-import { BuildingPicture } from '../components/ui/Icon';
 import { JuicyButton } from '../components/ui/JuicyButton';
 import { ErrorBar } from '../components/ui/Panel';
+import { Logo, TitleScene } from '../components/ui/TitleScene';
 import { Txt } from '../components/ui/Txt';
 import { useAppStore } from '../store';
-import { colors, gradient, radius, space } from '../theme';
+import { colors, gradient, radius, shadows, space } from '../theme';
 
 /** Anmelden und Konto erstellen. */
 export function AuthScreen(): React.ReactElement {
@@ -45,13 +45,14 @@ export function AuthScreen(): React.ReactElement {
   };
 
   return (
-    <View style={styles.page}>
+    <TitleScene>
     <ScrollView
       keyboardShouldPersistTaps="handled"
-      contentContainerStyle={[styles.wrap, { paddingTop: insets.top + space.lg, paddingBottom: insets.bottom + space.xl }]}
+      contentContainerStyle={[styles.wrap, { paddingTop: insets.top + (register ? space.md : space.xl + space.md), paddingBottom: insets.bottom + space.xl }]}
     >
-      <BuildingPicture type="town_hall" level={5} size={register ? 108 : 190} />
-      <Txt v="display" tone="white" edge center style={styles.title}>Village Wars</Txt>
+      <Logo size={register ? 0.72 : 1} />
+      {/* Anmelden: Das Fenster steht unten, die Insel bleibt frei. */}
+      <View style={register ? styles.gap : styles.fill} />
       <View style={styles.card}>
         <Tabs tabs={[{ id: 'register', title: 'Neues Konto' }, { id: 'login', title: 'Anmelden' }]} active={mode} onChange={setMode} />
         <Field label={register ? 'Spielername' : 'Spielername oder E-Mail'} autoCapitalize="none" autoCorrect={false} value={username} onChangeText={setUsername} />
@@ -79,15 +80,15 @@ export function AuthScreen(): React.ReactElement {
         <GameButton title={register ? 'Los geht’s' : 'Anmelden'} size="lg" loading={busy} onPress={() => void submit()} />
       </View>
     </ScrollView>
-    </View>
+    </TitleScene>
   );
 }
 
 const styles = StyleSheet.create({
-  page: { flex: 1, backgroundColor: colors.navy, backgroundImage: gradient('#5B93E6', '#173768') },
-  wrap: { flexGrow: 1, alignItems: 'center', justifyContent: 'center', paddingHorizontal: space.lg },
-  title: { marginTop: -space.sm, marginBottom: space.sm },
-  card: { width: '100%', maxWidth: 440, gap: space.sm, padding: space.md, borderRadius: radius.xl, backgroundColor: colors.paper, borderWidth: 3, borderColor: colors.gold },
+  wrap: { flexGrow: 1, alignItems: 'center', paddingHorizontal: space.lg },
+  fill: { flexGrow: 1, minHeight: 250 },
+  gap: { height: space.md },
+  card: { width: '100%', maxWidth: 440, gap: space.sm, padding: space.md, borderRadius: radius.xl, backgroundColor: colors.paper, backgroundImage: gradient('#FFFAEC', '#F1DFB6'), borderWidth: 3, borderColor: colors.gold, boxShadow: shadows.float },
   block: { gap: 5 },
   factions: { flexDirection: 'row', flexWrap: 'wrap', gap: 6 },
   factionWrap: { width: '48.8%' },

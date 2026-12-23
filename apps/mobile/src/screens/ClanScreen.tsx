@@ -1,5 +1,5 @@
 import React, { useEffect, useMemo, useState } from 'react';
-import { Alert, FlatList, KeyboardAvoidingView, StyleSheet, View } from 'react-native';
+import { FlatList, KeyboardAvoidingView, StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import type { CastleResponse, ClanBanner, ClanChatMessage, ClanDetailResponse, ClanSummary, ClanWarResponse, GameConfig, Player } from '@village-wars/shared';
 import { findUnitDefinition } from '@village-wars/shared';
@@ -8,6 +8,7 @@ import { BannerEditor } from '../components/clan/BannerEditor';
 import { ClanBannerView } from '../components/clan/ClanBannerView';
 import { Bar, Chip, Tabs } from '../components/ui/Bits';
 import { Field } from '../components/ui/Field';
+import { confirm } from '../components/ui/ConfirmDialog';
 import { GameButton } from '../components/ui/GameButton';
 import { Icon, UnitPicture } from '../components/ui/Icon';
 import { JuicyButton } from '../components/ui/JuicyButton';
@@ -167,10 +168,7 @@ function MembersTab({ config, player, detail }: { config: GameConfig; player: Pl
   const { clan, members } = detail;
   const myRole = members.find((m) => m.player_id === player.id)?.role ?? 'member';
   const leave = () =>
-    Alert.alert('Clan verlassen?', `Du verlässt ${clan.name}.`, [
-      { text: 'Bleiben', style: 'cancel' },
-      { text: 'Verlassen', style: 'destructive', onPress: () => void leaveClanAction() },
-    ]);
+    confirm({ title: 'Clan verlassen?', icon: 'clan', yes: 'Verlassen', tone: 'red', no: 'Bleiben', text: `Du verlässt ${clan.name}.`, onYes: () => void leaveClanAction() });
   return (
     <>
       {members.map((m) => {

@@ -1,10 +1,11 @@
 import React from 'react';
 import { ScrollView, StyleSheet, View } from 'react-native';
-import { colors, radius, space } from '../../theme';
+import { colors, gradient, radius, shadows, space } from '../../theme';
 import { Badge } from './Bits';
+import { Gloss, Nudge } from './Gloss';
 import { Icon, type IconName } from './Icon';
 import { JuicyButton } from './JuicyButton';
-import { Sheet } from './Panel';
+import { SectionTitle, Sheet } from './Panel';
 import { Txt } from './Txt';
 
 export interface MenuItem {
@@ -27,7 +28,7 @@ export function MenuSheet({ groups, onClose }: { groups: MenuGroup[]; onClose: (
       <ScrollView contentContainerStyle={styles.body} showsVerticalScrollIndicator={false}>
         {groups.filter((g) => g.items.length > 0).map((g) => (
           <View key={g.title} style={styles.group}>
-            <Txt v="label" tone="soft">{g.title}</Txt>
+            <SectionTitle tone="ink">{g.title}</SectionTitle>
             <View style={styles.grid}>
               {g.items.map((it) => (
                 <JuicyButton
@@ -41,8 +42,9 @@ export function MenuSheet({ groups, onClose }: { groups: MenuGroup[]; onClose: (
                     onClose();
                   }}
                 >
-                  <Icon name={it.icon} size={46} />
-                  <Txt v="small" center numberOfLines={1} adjustsFontSizeToFit style={styles.label}>{it.label}</Txt>
+                  <Gloss r={13} />
+                  <Nudge on={!!it.badge}><Icon name={it.icon} size={50} /></Nudge>
+                  <Txt v="label" tone="white" edge center numberOfLines={1} adjustsFontSizeToFit style={styles.label}>{it.label}</Txt>
                   <Badge count={it.badge} style={styles.badge} />
                 </JuicyButton>
               ))}
@@ -60,9 +62,9 @@ const styles = StyleSheet.create({
   grid: { flexDirection: 'row', flexWrap: 'wrap', gap: space.sm },
   tileWrap: { width: '23.4%' },
   tile: {
-    alignItems: 'center', justifyContent: 'center', gap: 4, minHeight: 86, borderRadius: radius.lg, paddingHorizontal: 3,
-    backgroundColor: colors.card, borderWidth: 1.5, borderBottomWidth: 4, borderColor: colors.line,
+    alignItems: 'center', justifyContent: 'center', gap: 4, minHeight: 92, borderRadius: radius.lg, paddingHorizontal: 3,
+    backgroundColor: '#4A82D6', backgroundImage: gradient('#79ABF0', '#2F68BE'), borderWidth: 1.5, borderBottomWidth: 5, borderColor: '#1B3F7C', boxShadow: shadows.float,
   },
-  label: { fontWeight: '800' },
+  label: { fontSize: 13, lineHeight: 16 },
   badge: { position: 'absolute', top: -6, right: -4 },
 });

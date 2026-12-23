@@ -1,8 +1,9 @@
 import React, { useEffect, useState } from 'react';
-import { Alert, StyleSheet, View } from 'react-native';
+import { StyleSheet, View } from 'react-native';
 import { getResearchCost, highestLevel, researchDpsMultiplier, researchHpMultiplier, unitsForFaction } from '@village-wars/shared';
 import { AmountRow, Chip } from '../components/ui/Bits';
 import { Countdown } from '../components/ui/Countdown';
+import { confirm } from '../components/ui/ConfirmDialog';
 import { GameButton } from '../components/ui/GameButton';
 import { Icon, UnitPicture, roleLabel } from '../components/ui/Icon';
 import { Card, Loading } from '../components/ui/Panel';
@@ -38,17 +39,14 @@ export function ResearchScreen(): React.ReactElement {
     void startResearch(unitType).finally(() => setBusy(false));
   };
   const cancel = () =>
-    Alert.alert('Forschung abbrechen?', 'Das bezahlte Gold bekommst du nicht zurück.', [
-      { text: 'Weiter forschen', style: 'cancel' },
-      {
-        text: 'Abbrechen',
-        style: 'destructive',
-        onPress: () => {
-          setBusy(true);
-          void cancelResearch().finally(() => setBusy(false));
-        },
+    confirm({
+      title: 'Forschung abbrechen?', icon: 'labor', yes: 'Abbrechen', tone: 'red', no: 'Weiter',
+      text: 'Das bezahlte Gold bekommst du nicht zurück.',
+      onYes: () => {
+        setBusy(true);
+        void cancelResearch().finally(() => setBusy(false));
       },
-    ]);
+    });
 
   return (
     <ScreenFrame
