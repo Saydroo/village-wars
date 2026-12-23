@@ -271,6 +271,24 @@ function spriteFromCache(entry: LevelEntry): LevelBuildingSprite | null {
  */
 export type LevelSpriteLookup = (type: string, level: number) => LevelBuildingSprite | null | undefined;
 
+/** Bilder der Auswahl („typ|stufe,…") laden; ein defektes Bild hält die anderen nicht auf. */
+function loadLevels(wanted: string): Promise<unknown> {
+  const files = wanted.split(',').flatMap((key) => {
+    const [type = '', level] = key.split('|');
+    const entry = LEVEL_TABLE.get(type)?.get(Number(level));
+    return entry ? filesOf(entry).filter((file) => !levelImageCache.has(file)) : [];
+  });
+  return Promise.allSettled(files.map(async (file) => {
+    const img = await loadImage(LEVEL_SOURCES[file]!);
+    if (img) levelImageCache.set(file, img);
+  }));
+}
+
+/** Stufenbilder vorab laden (Gegnersuche), damit die Kampfkarte sofort vollständig ist. */
+export function preloadBuildingLevels(buildings: readonly { type: string; level: number }[]): void {
+  void loadLevels([...new Set(buildings.map((b) => `${b.type}|${b.level}`))].join(','));
+}
+
 /**
  * Stufenbilder für alle Gebäude der Liste; geladen werden nur die vorkommenden
  * Kombinationen aus Typ und Level (Grundbild + Effekt-Ebenen).
@@ -287,19 +305,9 @@ export function useBuildingLevelSprites(buildings: readonly { building_type: str
   /** Die Auswahl, deren Bilder zuletzt fertig wurden (auch wenn einzelne defekt sind). */
   const [ready, setReady] = useState('');
   useEffect(() => {
-    const files = wanted.split(',').flatMap((key) => {
-      const [type = '', level] = key.split('|');
-      const entry = LEVEL_TABLE.get(type)?.get(Number(level));
-      return entry ? filesOf(entry).filter((file) => !levelImageCache.has(file)) : [];
-    });
     let alive = true;
-    const load = async (file: string) => {
-      const img = await loadImage(LEVEL_SOURCES[file]!);
-      if (img) levelImageCache.set(file, img);
-    };
-    // Erst melden, wenn alles da ist: ein Neuaufbau statt einer je Bild. Ein defektes
-    // Bild hält die anderen Gebäude nicht auf.
-    void Promise.allSettled(files.map(load)).then(() => {
+    // Erst melden, wenn alles da ist: ein Neuaufbau statt einer je Bild.
+    void loadLevels(wanted).then(() => {
       if (alive) setReady(wanted);
     });
     return () => {

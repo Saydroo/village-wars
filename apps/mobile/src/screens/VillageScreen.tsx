@@ -4,6 +4,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { getBuildingMaxLevel } from '@village-wars/shared';
 import { useAppStore } from '../store';
 import { colors, radius, space } from '../theme';
+import { preloadMatchIntro } from '../components/battle/MatchIntro';
 import { VillageCanvas } from '../components/village/VillageCanvas';
 import { BuildSheet } from '../components/village/BuildSheet';
 import { BuildingInfoSheet } from '../components/village/BuildingInfoSheet';
@@ -114,6 +115,13 @@ export function VillageScreen(): React.ReactElement {
     () => refreshWhenDue(buildings.map((b) => (b.is_upgrading ? b.upgrade_finish_at : null)), refreshAll),
     [buildings, refreshAll],
   );
+  // Sobald das Dorf steht, die Bilder der Gegnersuche holen.
+  const hall = player?.village_level;
+  useEffect(() => {
+    if (!config || !hall) return undefined;
+    const id = setTimeout(() => preloadMatchIntro(config, hall), 2_500);
+    return () => clearTimeout(id);
+  }, [config, hall]);
   useEffect(() => refreshWhenDue((army?.training ?? []).map((t) => t.finish_at), refreshArmy), [army, refreshArmy]);
 
   const placing = Boolean(placementType || moveBuildingId || inventoryPlaceId);

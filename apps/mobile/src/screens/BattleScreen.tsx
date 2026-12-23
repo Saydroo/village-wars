@@ -8,6 +8,7 @@ import { colors, gradient, radius, space } from '../theme';
 import { BattleCanvas, type BattleCanvasProps } from '../components/battle/BattleCanvas';
 import { BattleResultOverlay } from '../components/battle/BattleResultOverlay';
 import { DEPLOY_BAR, DeployBar } from '../components/battle/DeployBar';
+import { MatchIntro } from '../components/battle/MatchIntro';
 import { Bar, Chip } from '../components/ui/Bits';
 import { GameButton } from '../components/ui/GameButton';
 import { Icon, type IconName } from '../components/ui/Icon';
@@ -61,7 +62,7 @@ const BattleTop = React.memo(function BattleTop({ name, info, duration, fighting
 const TOP = 92;
 const SETUP = 170;
 
-/** Warten, Suchen und Abbrechen: ein Symbol, ein Satz, ein Knopf. */
+/** Warten und Abbrechen: ein Symbol, ein Satz, ein Knopf. */
 function Notice({ icon, title, hint, error, busy, button, onPress }: {
   icon: IconName; title: string; hint?: string; error?: string | null; busy?: boolean; button: string; onPress: () => void;
 }): React.ReactElement {
@@ -84,6 +85,7 @@ export function BattleScreen(): React.ReactElement {
     army,
     battlePhase,
     battleSetup,
+    battleMode,
     battleEnded,
     deployReserve,
     selectedDeployType,
@@ -103,6 +105,7 @@ export function BattleScreen(): React.ReactElement {
       army: s.army,
       battlePhase: s.battlePhase,
       battleSetup: s.battleSetup,
+      battleMode: s.battleMode,
       battleEnded: s.battleEnded,
       deployReserve: s.deployReserve,
       selectedDeployType: s.selectedDeployType,
@@ -122,6 +125,10 @@ export function BattleScreen(): React.ReactElement {
   const armyTypes = army?.units.map((u) => u.unit_type).join('|') ?? '';
   useEffect(() => preloadUnitSheets(armyTypes.split('|')), [armyTypes]);
 
+  // Suche und Gegenüberstellung liegen über allem; die Karte entsteht erst hinter dem Wolkenvorhang.
+  const [intro, setIntro] = useState<'full' | 'covered' | 'done'>(battlePhase === 'searching' ? 'full' : 'done');
+  const early = battlePhase === 'searching' || battlePhase === 'setup';
+
   const [size, setSize] = useState<{ w: number; h: number } | null>(null);
   const onLayout = (e: LayoutChangeEvent) => {
     const { width, height } = e.nativeEvent.layout;
@@ -136,19 +143,19 @@ export function BattleScreen(): React.ReactElement {
 
   if (!config || !player) return <View style={styles.center}><ActivityIndicator size="large" color={colors.gold} /></View>;
 
-  if (battlePhase === 'searching') {
-    return (
-      <Notice
-        icon="suche"
-        title="Suche Gegner …"
-        hint={`Spieler mit ähnlicher Rathausstufe. Nach ${config.pvp.matchmaking.bot_after_seconds} Sekunden kommt ein Übungsgegner.`}
-        error={battleError}
-        busy
-        button="Abbrechen"
-        onPress={cancelMatchmaking}
-      />
-    );
-  }
+  const introLayer = early && intro !== 'done' ? (
+    <MatchIntro
+      key="intro"
+      config={config}
+      setup={battleSetup}
+      mode={battleMode}
+      reduceEffects={reduceEffects}
+      onCancel={battlePhase === 'searching' ? cancelMatchmaking : leaveBattle}
+      onCovered={() => setIntro('covered')}
+      onDone={() => setIntro('done')}
+    />
+  ) : null;
+  if (introLayer && intro === 'full') return <View style={styles.container} onLayout={onLayout}>{introLayer}</View>;
   if (!battleSetup) {
     return <Notice icon="angriff" title="Bereite Kampf vor …" error={battleError} busy button="Zurück" onPress={leaveBattle} />;
   }
@@ -217,6 +224,7 @@ export function BattleScreen(): React.ReactElement {
       {battlePhase === 'ended' && battleEnded ? (
         <BattleResultOverlay ended={battleEnded} reduceEffects={reduceEffects} onClose={leaveBattle} />
       ) : null}
+      {introLayer}
     </View>
   );
 }
