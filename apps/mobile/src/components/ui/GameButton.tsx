@@ -49,6 +49,7 @@ export function GameButton({ title, tone = 'green', size = 'md', icon, children,
       ]}
       wrapStyle={style}
     >
+      <View style={styles.gloss} />
       {loading ? (
         <ActivityIndicator color={dark ? colors.ink : colors.white} />
       ) : (
@@ -77,7 +78,10 @@ const styles = StyleSheet.create({
     borderCurve: 'continuous',
     borderWidth: 1.5,
     borderBottomWidth: 5,
+    boxShadow: '0 2px 3px rgba(20,14,4,0.28)',
   },
+  /** Heller Glanz auf der oberen Haelfte. */
+  gloss: { position: 'absolute', top: 2, left: 3, right: 3, height: '44%', borderRadius: 8, backgroundColor: 'rgba(255,255,255,0.24)' },
   title: { flexShrink: 1 },
   extra: { flexDirection: 'row', alignItems: 'center', gap: space.sm },
   off: { opacity: 0.45 },

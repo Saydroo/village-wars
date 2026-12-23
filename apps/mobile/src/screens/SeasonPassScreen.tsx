@@ -23,7 +23,7 @@ export function SeasonPassScreen(): React.ReactElement {
     void loadSeasonPass();
   }, [loadSeasonPass]);
 
-  if (!pass) return <ScreenFrame title="Season-Pass" icon="season"><Loading /></ScreenFrame>;
+  if (!pass) return <ScreenFrame title="Season-Pass" icon="season" art="pass"><Loading /></ScreenFrame>;
 
   const askUnlock = () =>
     Alert.alert('Premium-Pass freischalten?', `Du bekommst alle Premium-Belohnungen dieser Saison. Das kostet ${pass.premium_cost_gems} Diamanten.`, [
@@ -34,7 +34,7 @@ export function SeasonPassScreen(): React.ReactElement {
   return (
     <ScreenFrame
       title="Season-Pass"
-      icon="season"
+      icon="season" art="pass"
       subtitle={`Saison ${pass.season_number}`}
       right={<AmountRow amounts={{ gems }} tone="white" size="md" free="0" />}
       top={

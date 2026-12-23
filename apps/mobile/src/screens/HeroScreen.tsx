@@ -29,11 +29,11 @@ export function HeroScreen(): React.ReactElement {
     return () => clearInterval(t);
   }, [loadHero]);
 
-  if (!hero || !config || !player) return <ScreenFrame title="Held" icon="held"><Loading /></ScreenFrame>;
+  if (!hero || !config || !player) return <ScreenFrame title="Held" icon="held" art="held"><Loading /></ScreenFrame>;
 
   if (hero.no_hall) {
     return (
-      <ScreenFrame title="Held" icon="held">
+      <ScreenFrame title="Held" icon="held" art="held">
         <Card tone="gold" style={styles.center}>
           <Icon name="held" size={96} />
           <Txt v="title" center>Dein Held wartet auf dich</Txt>
@@ -65,7 +65,7 @@ export function HeroScreen(): React.ReactElement {
     ]);
 
   return (
-    <ScreenFrame title="Held" icon="held" right={<AmountRow amounts={{ gold: player.gold }} tone="white" size="md" free="0" />}>
+    <ScreenFrame title="Held" icon="held" art="held" right={<AmountRow amounts={{ gold: player.gold }} tone="white" size="md" free="0" />}>
       <Card style={styles.hero}>
         <View style={styles.stage}><Icon name="held" size={130} /></View>
         <View style={styles.name}>

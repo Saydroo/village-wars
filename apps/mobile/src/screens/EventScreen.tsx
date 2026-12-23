@@ -34,7 +34,7 @@ export function EventScreen(): React.ReactElement {
 
   const ev = event?.event;
   return (
-    <ScreenFrame title="Event" icon="event">
+    <ScreenFrame title="Event" icon="event" art="event">
       {!event ? <Loading /> : !ev ? (
         <Empty icon="event" dark>Gerade läuft kein Event. Schau bald wieder vorbei!</Empty>
       ) : (

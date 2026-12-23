@@ -20,7 +20,7 @@ export function AchievementsScreen(): React.ReactElement {
   const ready = achievements.filter((a) => a.claimable);
   const rest = achievements.filter((a) => !a.claimable);
   return (
-    <ScreenFrame title="Erfolge" icon="erfolge" subtitle={ready.length > 0 ? `${ready.length} zum Abholen bereit` : 'Belohnungen für große Taten'}>
+    <ScreenFrame title="Erfolge" icon="erfolge" art="erfolge" subtitle={ready.length > 0 ? `${ready.length} zum Abholen bereit` : 'Belohnungen für große Taten'}>
       {achievements.length === 0 ? <Loading>Lade Erfolge …</Loading> : null}
       {[...ready, ...rest].map((a) => <Achievement key={a.id} a={a} onClaim={() => void claim(a.id)} />)}
     </ScreenFrame>

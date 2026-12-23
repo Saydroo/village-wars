@@ -75,7 +75,7 @@ export type TextVariant = keyof typeof text;
 export const textEdge: TextStyle = { textShadowColor: colors.shadow, textShadowOffset: { width: 0, height: 1.5 }, textShadowRadius: 1.5 };
 
 export const shadows = {
-  card: '0 2px 0 rgba(60,38,12,0.18)',
+  card: 'inset 0 2px 0 rgba(255,255,255,0.9), inset 0 -3px 0 rgba(168,122,48,0.20), 0 3px 0 rgba(8,20,48,0.30)',
   float: '0 3px 8px rgba(5,12,30,0.38)',
 } as const;
 

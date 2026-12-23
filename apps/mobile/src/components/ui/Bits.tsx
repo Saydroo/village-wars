@@ -77,7 +77,7 @@ export function Bar({ value, max, color = colors.good, label, height = label ? 2
   return (
     <View style={[styles.bar, { height, borderRadius: height / 2 }, style]} accessibilityRole="progressbar" accessibilityValue={{ min: 0, max: 100, now: Math.round(pct) }}>
       {pct > 0 ? <View style={[styles.fill, { width: `${pct}%`, borderRadius: height / 2, backgroundColor: color }]} /> : null}
-      {label ? <Txt v="tiny" tone="white" edge center style={{ lineHeight: height }}>{label}</Txt> : null}
+      {label ? <Txt v="tiny" tone="white" edge center style={{ lineHeight: height - 3 }}>{label}</Txt> : null}
     </View>
   );
 }
@@ -147,14 +147,14 @@ const styles = StyleSheet.create({
     borderWidth: 1.5,
     borderColor: colors.white,
   },
-  bar: { backgroundColor: 'rgba(40,24,8,0.28)', overflow: 'hidden', justifyContent: 'center' },
-  fill: { position: 'absolute', left: 0, top: 0, bottom: 0, borderTopWidth: 2, borderTopColor: 'rgba(255,255,255,0.35)' },
+  bar: { backgroundColor: '#4A3A28', borderWidth: 1.5, borderColor: '#2E2114', overflow: 'hidden', justifyContent: 'center', boxShadow: '0 1px 0 rgba(255,255,255,0.55)' },
+  fill: { position: 'absolute', left: 0, top: 0, bottom: 0, backgroundImage: 'linear-gradient(180deg, rgba(255,255,255,0.55) 0%, rgba(255,255,255,0.10) 46%, rgba(0,0,0,0.10) 54%, rgba(0,0,0,0.18) 100%)' },
   chip: { flexDirection: 'row', alignItems: 'center', alignSelf: 'flex-start', gap: 4, borderRadius: radius.sm, paddingHorizontal: 7, paddingVertical: 3 },
   chipText: { ...text.small, fontWeight: '800' },
-  tabs: { flexDirection: 'row', gap: 6, padding: 5, borderRadius: radius.lg, backgroundColor: colors.navy },
+  tabs: { flexDirection: 'row', gap: 6, padding: 5, borderRadius: radius.lg, backgroundColor: colors.navy, borderWidth: 1.5, borderColor: '#0B1938', boxShadow: 'inset 0 2px 3px rgba(0,0,0,0.35), 0 1px 0 rgba(255,255,255,0.22)' },
   tabWrap: { flex: 1 },
   tab: { minHeight: 40, borderRadius: radius.md, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 5, paddingHorizontal: 4 },
-  tabOn: { backgroundColor: colors.gold, backgroundImage: gradient('#FFD766', '#F0AC2A') },
+  tabOn: { backgroundColor: colors.gold, backgroundImage: gradient('#FFE07F', '#EFA526'), boxShadow: 'inset 0 2px 0 rgba(255,255,255,0.6), 0 2px 0 rgba(0,0,0,0.35)' },
   tabText: { flexShrink: 1 },
   tabBadge: { position: 'absolute', top: -5, right: -2 },
 });

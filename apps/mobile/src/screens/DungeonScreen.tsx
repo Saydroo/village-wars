@@ -64,7 +64,7 @@ export function DungeonScreen(): React.ReactElement {
     void loadDungeon();
   }, [loadDungeon]);
 
-  if (!config || !player) return <ScreenFrame title="Dungeon" icon="dungeon"><Loading /></ScreenFrame>;
+  if (!config || !player) return <ScreenFrame title="Dungeon" icon="dungeon" art="dungeon"><Loading /></ScreenFrame>;
 
   const faction = player.faction;
   const run = dungeonStatus?.run ?? null;
@@ -99,7 +99,7 @@ export function DungeonScreen(): React.ReactElement {
   return (
     <ScreenFrame
       title="Dungeon"
-      icon="dungeon"
+      icon="dungeon" art="dungeon"
       subtitle={open ? `Offen bis ${fmtDate(dungeonStatus?.closes_at ?? null)}` : `Öffnet ${fmtDate(dungeonStatus?.opens_at ?? null)}`}
       right={<Chip tone={open ? 'green' : 'red'} style={styles.chip}>{open ? 'Offen' : 'Geschlossen'}</Chip>}
       top={p5Error ? <ErrorBar message={p5Error} onClose={() => useAppStore.setState({ p5Error: null })} /> : undefined}

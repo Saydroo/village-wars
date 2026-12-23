@@ -32,7 +32,7 @@ export function ClanScreen(): React.ReactElement {
 
   const errorBar = <ErrorBar message={clanError} onClose={() => useAppStore.setState({ clanError: null })} />;
   if (!config || !player || (clanLoading && !clanDetail && clanList.length === 0)) {
-    return <ScreenFrame title="Clan" icon="clan" top={errorBar}><Loading /></ScreenFrame>;
+    return <ScreenFrame title="Clan" icon="clan" art="clan" top={errorBar}><Loading /></ScreenFrame>;
   }
 
   if (clanDetail) {
@@ -42,7 +42,7 @@ export function ClanScreen(): React.ReactElement {
     return (
       <ScreenFrame
         title="Clan"
-        icon="clan"
+        icon="clan" art="clan"
         fixed={tab === 'chat'}
         top={
           <View style={styles.top}>
@@ -77,7 +77,7 @@ export function ClanScreen(): React.ReactElement {
   const unlock = config.clan.unlock_town_hall_level;
   if (player.village_level < unlock) {
     return (
-      <ScreenFrame title="Clan" icon="clan" top={errorBar}>
+      <ScreenFrame title="Clan" icon="clan" art="clan" top={errorBar}>
         <Card style={styles.center}>
           <Icon name="schloss" size={72} />
           <Txt v="title" center>Clans gibt es ab Rathaus Stufe {unlock}</Txt>
@@ -91,7 +91,7 @@ export function ClanScreen(): React.ReactElement {
   return (
     <ScreenFrame
       title="Clan"
-      icon="clan"
+      icon="clan" art="clan"
       top={
         <View style={styles.top}>
           <Tabs tabs={[{ id: 'browse', title: 'Beitreten', icon: 'suche' }, { id: 'create', title: 'Gründen', icon: 'fahne' }]} active={mode} onChange={setMode} />

@@ -42,6 +42,7 @@ export function ArmyPanel({ config, player, army, buildings, onTrain, onDisband,
       <ScreenFrame
         title="Armee"
         icon="armee"
+        art="armee"
         onBack={onClose}
         top={
           <View style={styles.space}>

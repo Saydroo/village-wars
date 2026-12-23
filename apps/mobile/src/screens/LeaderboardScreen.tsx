@@ -33,7 +33,7 @@ export function LeaderboardScreen(): React.ReactElement {
   return (
     <ScreenFrame
       title="Rangliste"
-      icon="rangliste"
+      icon="rangliste" art="rangliste"
       top={
         <View style={styles.top}>
           <Tabs

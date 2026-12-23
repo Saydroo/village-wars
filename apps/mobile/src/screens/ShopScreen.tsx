@@ -32,7 +32,7 @@ export function ShopScreen(): React.ReactElement {
   return (
     <ScreenFrame
       title="Shop"
-      icon="shop"
+      icon="shop" art="shop"
       right={<AmountRow amounts={{ gold_bars: bars }} tone="white" size="md" free="0" />}
       top={
         <View style={styles.top}>

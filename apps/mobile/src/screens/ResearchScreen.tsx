@@ -27,7 +27,7 @@ export function ResearchScreen(): React.ReactElement {
     void loadResearch();
   }, [loadResearch]);
 
-  if (!config || !player) return <ScreenFrame title="Labor" icon="labor"><Loading /></ScreenFrame>;
+  if (!config || !player) return <ScreenFrame title="Labor" icon="labor" art="labor"><Loading /></ScreenFrame>;
 
   const units = unitsForFaction(config, player.faction);
   const active = research?.active ?? null;
@@ -53,7 +53,7 @@ export function ResearchScreen(): React.ReactElement {
   return (
     <ScreenFrame
       title="Labor"
-      icon="labor"
+      icon="labor" art="labor"
       subtitle={labLevel > 0 ? `Stufe ${labLevel} · Truppen bis Stufe ${Math.min(labLevel, maxLevel)}` : 'Noch nicht gebaut'}
       right={<AmountRow amounts={{ gold: player.gold }} tone="white" size="md" free="0" />}
     >

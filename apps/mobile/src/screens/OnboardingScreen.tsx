@@ -19,14 +19,14 @@ export function OnboardingScreen(): React.ReactElement {
     void loadOnboarding();
   }, [loadOnboarding]);
 
-  if (!onboarding) return <ScreenFrame title="Erste Schritte" icon="schritte"><Loading /></ScreenFrame>;
+  if (!onboarding) return <ScreenFrame title="Erste Schritte" icon="schritte" art="quests"><Loading /></ScreenFrame>;
 
   const total = onboarding.steps.length;
   const done = onboarding.claimed_steps;
   return (
     <ScreenFrame
       title="Erste Schritte"
-      icon="schritte"
+      icon="schritte" art="quests"
       top={<View style={styles.progress}><Bar value={done} max={total} height={22} color="#4DB53A" label={`${done} von ${total} geschafft`} /></View>}
     >
       {onboarding.all_complete ? (

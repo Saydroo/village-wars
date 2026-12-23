@@ -1,10 +1,12 @@
 import React, { useEffect, useRef } from 'react';
-import { ActivityIndicator, Animated, Easing, Pressable, StyleSheet, View, useWindowDimensions, type StyleProp, type ViewStyle } from 'react-native';
+import { ActivityIndicator, Animated, Easing, Image, Pressable, StyleSheet, View, useWindowDimensions, type StyleProp, type ViewStyle } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useAppStore } from '../../store';
 import { colors, gradient, motion, radius, shadows, space } from '../../theme';
+import { PATTERN } from './headerSources';
 import { Icon, type IconName } from './Icon';
 import { JuicyButton } from './JuicyButton';
+import { Ribbon } from './Ribbon';
 import { Txt } from './Txt';
 import { useBack } from './useBack';
 
@@ -17,8 +19,10 @@ export function Card({ children, style, tone = 'plain' }: { children: React.Reac
 export function SectionTitle({ children, icon, tone = 'white' }: { children: React.ReactNode; icon?: IconName; tone?: 'white' | 'ink' }): React.ReactElement {
   return (
     <View style={styles.section}>
-      {icon ? <Icon name={icon} size={24} /> : null}
-      <Txt v="heading" tone={tone} edge={tone === 'white'}>{children}</Txt>
+      <View style={styles.rule} />
+      {icon ? <Icon name={icon} size={26} /> : null}
+      <Txt v="heading" tone={tone} edge={tone === 'white'} style={styles.sectionText}>{children}</Txt>
+      <View style={styles.rule} />
     </View>
   );
 }
@@ -57,6 +61,7 @@ export function ErrorBar({ message, onClose, style }: { message: string | null |
 export function CloseButton({ onPress }: { onPress: () => void }): React.ReactElement {
   return (
     <JuicyButton onPress={onPress} hitSlop={10} accessibilityRole="button" accessibilityLabel="Schließen" style={styles.close}>
+      <View style={styles.gloss} />
       <Icon name="kreuz" size={22} />
     </JuicyButton>
   );
@@ -73,7 +78,7 @@ interface SheetProps {
   children: React.ReactNode;
 }
 
-/** Fenster von unten ueber der Karte: blaue Kopfzeile, Inhalt auf Pergament. */
+/** Fenster von unten ueber der Karte: Schriftband ueber der Oberkante, Inhalt auf Pergament. */
 export function Sheet({ title, icon, right, onClose, maxHeight = 0.82, children }: SheetProps): React.ReactElement {
   const reduce = useAppStore((s) => s.reduceEffects);
   const insets = useSafeAreaInsets();
@@ -86,14 +91,19 @@ export function Sheet({ title, icon, right, onClose, maxHeight = 0.82, children 
   return (
     <View style={styles.backdrop}>
       <Pressable style={StyleSheet.absoluteFill} onPress={onClose} accessibilityLabel="Fenster schließen" />
-      <Animated.View style={[styles.sheet, { maxHeight: height * maxHeight, transform: [{ translateY: Animated.multiply(y, 420) }] }]}>
-        <View style={styles.sheetHead}>
-          {icon ? <Icon name={icon} size={34} /> : null}
-          <Txt v="title" tone="white" edge numberOfLines={1} style={styles.sheetTitle}>{title}</Txt>
-          {right}
-          <CloseButton onPress={onClose} />
+      <Animated.View style={[styles.sheetWrap, { maxHeight: height * maxHeight, transform: [{ translateY: Animated.multiply(y, 420) }] }]}>
+        <View style={styles.sheet}>
+          <View style={styles.sheetHead}>
+            <Image source={PATTERN} resizeMode="repeat" style={StyleSheet.absoluteFill} fadeDuration={0} accessible={false} />
+            <View style={styles.sheetSide}>{icon ? <Icon name={icon} size={38} /> : null}</View>
+            <View style={[styles.sheetSide, styles.sheetRight]}>
+              {right}
+              <CloseButton onPress={onClose} />
+            </View>
+          </View>
+          <View style={[styles.sheetBody, { paddingBottom: insets.bottom }]}>{children}</View>
         </View>
-        <View style={[styles.sheetBody, { paddingBottom: insets.bottom }]}>{children}</View>
+        <Ribbon title={title} width={250} style={styles.sheetRibbon} />
       </Animated.View>
     </View>
   );
@@ -102,17 +112,21 @@ export function Sheet({ title, icon, right, onClose, maxHeight = 0.82, children 
 const styles = StyleSheet.create({
   card: {
     backgroundColor: colors.card,
+    backgroundImage: gradient('#FFFCF1', '#F8EAC8'),
     borderRadius: radius.lg,
     borderCurve: 'continuous',
-    borderWidth: 1.5,
-    borderColor: colors.line,
+    borderWidth: 2,
+    borderColor: '#CDAE6E',
     padding: space.md,
     gap: space.sm,
     boxShadow: shadows.card,
   },
-  cardGold: { borderColor: colors.gold, borderWidth: 2.5, backgroundColor: '#FFF3CF' },
-  cardDim: { backgroundColor: colors.cardDim },
-  section: { flexDirection: 'row', alignItems: 'center', gap: 6, marginTop: space.xs },
+  cardGold: { borderColor: '#EDA520', borderWidth: 2.5, backgroundColor: '#FFF3CF', backgroundImage: gradient('#FFFBE6', '#FFE59E') },
+  cardDim: { backgroundColor: colors.cardDim, backgroundImage: gradient('#EFE2C4', '#DFCDA4') },
+  section: { flexDirection: 'row', alignItems: 'center', gap: space.sm, marginTop: space.xs },
+  sectionText: { flexShrink: 1 },
+  rule: { flex: 1, minWidth: 12, height: 3, borderRadius: 2, backgroundColor: colors.gold, opacity: 0.75 },
+  gloss: { position: 'absolute', top: 2, left: 3, right: 3, height: '42%', borderRadius: 8, backgroundColor: 'rgba(255,255,255,0.26)' },
   empty: { alignItems: 'center', justifyContent: 'center', gap: space.md, padding: space.xl },
   error: { flexDirection: 'row', alignItems: 'center', gap: space.sm, backgroundColor: colors.bad, borderRadius: radius.md, borderWidth: 1.5, borderColor: '#84201F', paddingVertical: 10, paddingHorizontal: space.md },
   errorText: { flex: 1 },
@@ -129,18 +143,22 @@ const styles = StyleSheet.create({
     borderColor: '#84201F',
   },
   backdrop: { ...StyleSheet.absoluteFill, justifyContent: 'flex-end', backgroundColor: colors.scrim, zIndex: 20 },
-  sheet: { flexShrink: 1, borderTopLeftRadius: radius.xl, borderTopRightRadius: radius.xl, overflow: 'hidden', backgroundColor: colors.paper },
+  sheetWrap: { flexShrink: 1 },
+  sheet: { flexShrink: 1, borderTopLeftRadius: radius.xl, borderTopRightRadius: radius.xl, borderWidth: 3, borderBottomWidth: 0, borderColor: colors.gold, overflow: 'hidden', backgroundColor: colors.paper },
+  sheetRibbon: { position: 'absolute', top: -14, alignSelf: 'center' },
   sheetHead: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: space.sm,
-    paddingHorizontal: space.md,
-    paddingVertical: 10,
+    justifyContent: 'space-between',
+    minHeight: 60,
+    paddingHorizontal: space.sm,
+    paddingVertical: space.sm,
     backgroundColor: colors.royal,
     backgroundImage: gradient('#3B77CF', '#24528F'),
     borderBottomWidth: 3,
     borderBottomColor: colors.gold,
   },
-  sheetTitle: { flex: 1 },
+  sheetSide: { flexDirection: 'row', alignItems: 'center', gap: space.sm },
+  sheetRight: { justifyContent: 'flex-end' },
   sheetBody: { flexShrink: 1 },
 });

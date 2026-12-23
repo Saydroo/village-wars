@@ -17,7 +17,7 @@ export function QuestScreen(): React.ReactElement {
 
   const done = quests?.quests.filter((q) => q.claimed).length ?? 0;
   return (
-    <ScreenFrame title="Tägliche Quests" icon="quests" subtitle={quests ? `${done} von ${quests.quests.length} abgeholt · jeden Tag neue Aufgaben` : undefined}>
+    <ScreenFrame title="Tägliche Quests" icon="quests" art="quests" subtitle={quests ? `${done} von ${quests.quests.length} abgeholt · jeden Tag neue Aufgaben` : undefined}>
       {!quests ? <Loading /> : quests.quests.map((q) => (
         <TaskCard
           key={q.id}
