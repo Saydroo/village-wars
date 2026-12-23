@@ -1,6 +1,7 @@
 import React from 'react';
-import { Pressable, StyleSheet, Text, View } from 'react-native';
-import type { Building, FactionId, GameConfig, Player, ResourceCapacities } from '@village-wars/shared';
+import { StyleSheet, View, type LayoutChangeEvent } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import type { Building, GameConfig, Player, ResourceCapacities } from '@village-wars/shared';
 import {
   buildingEffectText,
   buildingProductionPerHour,
@@ -11,6 +12,17 @@ import {
   tierName,
   villageEffectPercent,
 } from '@village-wars/shared';
+import { colors, gradient, radius, space } from '../../theme';
+import { AmountRow, Chip } from '../ui/Bits';
+import { Countdown } from '../ui/Countdown';
+import { GameButton } from '../ui/GameButton';
+import { BuildingPicture, Icon, type IconName } from '../ui/Icon';
+import { JuicyButton } from '../ui/JuicyButton';
+import { CloseButton } from '../ui/Panel';
+import { Txt } from '../ui/Txt';
+import { fmt, formatMinutes } from '../ui/format';
+import { useBack } from '../ui/useBack';
+import { buildingName } from './buildingNames';
 import { TradePanel } from './TradePanel';
 
 interface Props {
@@ -28,205 +40,160 @@ interface Props {
   onStore: () => void;
   onDelete: () => void;
   onClose: () => void;
+  /** Höhe des Fensters, damit die Karte das Gebäude darüber rückt. */
+  onHeight: (height: number) => void;
 }
 
-function buildingName(config: GameConfig, type: string, faction: FactionId): string {
-  const common = config.buildings_common[type];
-  if (common && typeof common === 'object' && common.display_name) return common.display_name;
-  const ex = config.factions_exclusive_content[faction]?.exclusive_buildings.find((b) => b.id === type);
-  return ex?.display_name ?? type;
-}
-
-/** 90 → „1 Std 30 Min", 2520 → „1 Tag 18 Std". */
-function formatMinutes(min: number): string {
-  const d = Math.floor(min / 1440);
-  const h = Math.floor((min % 1440) / 60);
-  const m = min % 60;
-  return [d ? `${d} ${d === 1 ? 'Tag' : 'Tage'}` : '', h ? `${h} Std` : '', m && !d ? `${m} Min` : '']
-    .filter(Boolean)
-    .join(' ');
-}
-
+/** Fenster zum ausgewählten Gebäude: Bild, Nutzen, Ausbau und Aktionen. */
 export function BuildingInfoSheet({
-  config,
-  player,
-  building,
-  buildings,
-  capacities,
-  onUpgrade,
-  onUpgradeWalls,
-  onTrade,
-  onSkip,
-  onMove,
-  onStore,
-  onDelete,
-  onClose,
+  config, player, building, buildings, capacities, onUpgrade, onUpgradeWalls, onTrade, onSkip, onMove, onStore, onDelete, onClose, onHeight,
 }: Props): React.ReactElement {
+  const insets = useSafeAreaInsets();
+  useBack(onClose);
+  const type = building.building_type;
   const underConstruction = building.level < 1;
-  const name = buildingName(config, building.building_type, player.faction);
-  const tier = tierName(building.building_type, building.level);
-  const maxLevel = getBuildingMaxLevel(config, building.building_type);
+  const name = buildingName(config, type, player.faction);
+  const tier = tierName(type, building.level);
+  const maxLevel = getBuildingMaxLevel(config, type);
   const atMax = maxLevel !== null && building.level >= maxLevel;
-  const nextCost = atMax
-    ? null
-    : getUpgradeCost(config, building.building_type, building.level + 1, player.faction, buildings);
+  const next = building.level + 1;
+  const nextCost = atMax ? null : getUpgradeCost(config, type, next, player.faction, buildings);
+  const lockedByTownHall = !!nextCost && needsHigherTownHall(type, next, player.village_level);
 
-  const prod = buildingProductionPerHour(config, building.building_type, building.level, player.faction, buildings);
-  const prodLine =
-    prod.wood > 0
-      ? `${Math.round(prod.wood)} Holz/h`
-      : prod.stone > 0
-        ? `${Math.round(prod.stone)} Stein/h`
-        : prod.gold > 0
-          ? `${Math.round(prod.gold)} Gold/h`
-          : null;
-
-  const effect = buildingEffectText(config, player.faction, building.building_type, building.level);
-  const nextEffect =
-    effect && !atMax ? buildingEffectText(config, player.faction, building.building_type, building.level + 1) : null;
+  const prod = buildingProductionPerHour(config, type, building.level, player.faction, buildings);
+  const effect = buildingEffectText(config, player.faction, type, building.level);
+  const nextEffect = effect && !atMax ? buildingEffectText(config, player.faction, type, next) : null;
   // Kurs wie auf dem Server: es zählt der Handelsposten mit der höchsten Stufe.
-  const tradeRate =
-    building.building_type === 'trade_post' && !underConstruction
-      ? villageEffectPercent(config, player.faction, buildings, 'trade')
-      : 0;
+  const tradeRate = type === 'trade_post' && !underConstruction ? villageEffectPercent(config, player.faction, buildings, 'trade') : 0;
 
   // Mauern: alle Segmente dieser Stufe auf einmal, so viele der Vorrat hergibt.
-  const sameWalls =
-    building.building_type === 'wall'
-      ? buildings.filter((b) => b.building_type === 'wall' && b.level === building.level && !b.is_upgrading).length
-      : 0;
+  const sameWalls = type === 'wall' ? buildings.filter((b) => b.building_type === 'wall' && b.level === building.level && !b.is_upgrading).length : 0;
   const wallCount = nextCost?.stone ? Math.min(sameWalls, Math.floor(player.stone / nextCost.stone)) : 0;
 
-  let remainingMin = 0;
-  if (building.is_upgrading && building.upgrade_finish_at) {
-    remainingMin = Math.max(0, (new Date(building.upgrade_finish_at).getTime() - Date.now()) / 60000);
-  }
-  const skipCost = skipCostBars(config, remainingMin);
+  const remainingMin = building.is_upgrading && building.upgrade_finish_at
+    ? Math.max(0, (Date.parse(building.upgrade_finish_at) - Date.now()) / 60000)
+    : 0;
 
   return (
-    <View style={styles.card}>
-      <View style={styles.header}>
-        <View>
-          <Text style={styles.title}>{name}</Text>
-          <Text style={styles.sub}>
-            {underConstruction ? 'Im Bau' : `Level ${building.level}${maxLevel ? `/${maxLevel}` : ''}`}
-            {!underConstruction && tier ? ` · ${tier}` : ''}
-          </Text>
+    <View style={[styles.sheet, { paddingBottom: insets.bottom + space.sm }]} onLayout={(e: LayoutChangeEvent) => onHeight(e.nativeEvent.layout.height)}>
+      <View style={styles.head}>
+        <View style={styles.picture}><BuildingPicture type={type} level={building.level} size={84} /></View>
+        <View style={styles.titles}>
+          <Txt v="title" tone="white" edge numberOfLines={1} adjustsFontSizeToFit>{name}</Txt>
+          <View style={styles.chips}>
+            <Chip tone="gold">{underConstruction ? 'Im Bau' : `Stufe ${building.level}${maxLevel ? ` von ${maxLevel}` : ''}`}</Chip>
+            {!underConstruction && tier ? <Chip tone="blue">{tier}</Chip> : null}
+          </View>
         </View>
-        <Pressable onPress={onClose} hitSlop={10}>
-          <Text style={styles.close}>✕</Text>
-        </Pressable>
+        <CloseButton onPress={onClose} />
       </View>
 
-      {prodLine ? <Text style={styles.info}>Produktion: {prodLine}</Text> : null}
-      {effect ? (
-        <Text style={styles.info}>
-          ✨ {effect}
-          {nextEffect ? <Text style={styles.next}>{`\nStufe ${building.level + 1}: ${nextEffect}`}</Text> : null}
-        </Text>
-      ) : null}
-      {tradeRate > 0 ? (
-        <TradePanel player={player} capacities={capacities} rate={tradeRate} onTrade={onTrade} />
-      ) : null}
+      <View style={styles.body}>
+        {prod.wood > 0 ? <Line icon="holz">Bringt {fmt(Math.round(prod.wood))} Holz pro Stunde</Line> : null}
+        {prod.stone > 0 ? <Line icon="stein">Bringt {fmt(Math.round(prod.stone))} Stein pro Stunde</Line> : null}
+        {prod.gold > 0 ? <Line icon="gold">Bringt {fmt(Math.round(prod.gold))} Gold pro Stunde</Line> : null}
+        {effect ? <Line icon="stern">{effect}</Line> : null}
+        {nextEffect ? <Line icon="hoch" soft>Stufe {next}: {nextEffect}</Line> : null}
+        {tradeRate > 0 ? <TradePanel player={player} capacities={capacities} rate={tradeRate} onTrade={onTrade} /> : null}
 
-      {building.is_upgrading ? (
-        <View>
-          <Text style={styles.upgradingText}>
-            {underConstruction ? '🏗️ Im Bau' : '⏳ Upgrade läuft'} · noch ~{formatMinutes(Math.max(1, Math.ceil(remainingMin)))}
-          </Text>
-          <Pressable style={[styles.btn, styles.skipBtn]} onPress={onSkip}>
-            <Text style={styles.btnText}>Sofort fertig · {skipCost} 🟡</Text>
-          </Pressable>
-        </View>
-      ) : atMax ? (
-        <Text style={styles.info}>Maximalstufe erreicht.</Text>
-      ) : nextCost && needsHigherTownHall(building.building_type, building.level + 1, player.village_level) ? (
-        <Text style={styles.info}>
-          🔒 Level {building.level + 1} erst ab Rathaus Level {building.level + 1}. Baue zuerst dein Rathaus aus.
-        </Text>
-      ) : nextCost ? (
-        <Pressable style={[styles.btn, styles.upBtn]} onPress={onUpgrade}>
-          <Text style={styles.btnText}>
-            Upgrade → Lvl {building.level + 1} ·{' '}
-            {[
-              nextCost.wood ? `${nextCost.wood} 🪵` : '',
-              nextCost.stone ? `${nextCost.stone} 🪨` : '',
-              nextCost.gold ? `${nextCost.gold} 🪙` : '',
-            ]
-              .filter(Boolean)
-              .join('  ')}{' '}
-            · {nextCost.build_time_minutes ? formatMinutes(nextCost.build_time_minutes) : 'sofort'}
-          </Text>
-        </Pressable>
-      ) : (
-        <Text style={styles.info}>Für diesen Typ sind keine Upgrade-Kosten konfiguriert.</Text>
-      )}
+        {building.is_upgrading && building.upgrade_finish_at ? (
+          <View style={styles.build}>
+            <View style={styles.buildTime}>
+              <Icon name="zeit" size={30} />
+              <View>
+                <Txt v="small" tone="soft">{underConstruction ? 'Wird gebaut' : `Ausbau auf Stufe ${next}`}</Txt>
+                <Countdown until={[building.upgrade_finish_at]} style={styles.countdown} />
+              </View>
+            </View>
+            <GameButton title="Sofort fertig" tone="purple" icon="blitz" onPress={onSkip}>
+              <AmountRow amounts={{ gold_bars: skipCostBars(config, remainingMin) }} tone="white" size="md" />
+            </GameButton>
+          </View>
+        ) : atMax ? (
+          <Line icon="krone">Höchste Stufe erreicht.</Line>
+        ) : lockedByTownHall ? (
+          <Line icon="schloss">Stufe {next} geht erst ab Rathaus Stufe {next}. Baue zuerst dein Rathaus aus.</Line>
+        ) : nextCost ? (
+          <GameButton onPress={onUpgrade} label={`${name} auf Stufe ${next} ausbauen`} size="lg">
+            <Icon name="bauen" size={36} />
+            <View>
+              <Txt v="heading" tone="white" edge>Ausbau auf Stufe {next}</Txt>
+              <View style={styles.costLine}>
+                <AmountRow amounts={nextCost} have={player} tone="white" />
+                <Icon name="zeit" size={18} />
+                <Txt v="label" tone="white" edge>{nextCost.build_time_minutes ? formatMinutes(nextCost.build_time_minutes) : 'sofort'}</Txt>
+              </View>
+            </View>
+          </GameButton>
+        ) : (
+          <Line icon="schloss">Dieses Gebäude lässt sich noch nicht ausbauen.</Line>
+        )}
 
-      {nextCost && sameWalls > 1 && !needsHigherTownHall('wall', building.level + 1, player.village_level) ? (
-        <Pressable
-          disabled={wallCount < 1}
-          style={[styles.btn, styles.wallBtn, wallCount < 1 && styles.disabled]}
-          onPress={() => onUpgradeWalls(building.level)}
-        >
-          <Text style={styles.btnText}>
-            {wallCount < 1
-              ? `Zu wenig Stein für ${sameWalls} Mauern`
-              : `${wallCount < sameWalls ? `${wallCount} von ${sameWalls}` : `Alle ${sameWalls}`} Mauern → Lvl ${
-                  building.level + 1
-                } · ${(wallCount * nextCost.stone).toLocaleString('de-DE')} 🪨`}
-          </Text>
-        </Pressable>
-      ) : null}
+        {nextCost && sameWalls > 1 && !lockedByTownHall ? (
+          <GameButton
+            tone="gold"
+            icon="mauer"
+            size="sm"
+            disabled={wallCount < 1}
+            title={wallCount < 1 ? `Zu wenig Stein für ${sameWalls} Mauern` : `${wallCount < sameWalls ? `${wallCount} von ${sameWalls}` : `Alle ${sameWalls}`} Mauern ausbauen`}
+            onPress={() => onUpgradeWalls(building.level)}
+          >
+            {wallCount > 0 ? <AmountRow amounts={{ stone: wallCount * nextCost.stone }} tone="white" /> : null}
+          </GameButton>
+        ) : null}
 
-      {!building.is_upgrading ? (
-        <View style={styles.actions}>
-          <Pressable style={[styles.btn, styles.actionBtn]} onPress={onMove}>
-            <Text style={styles.actionText}>↔ Verschieben</Text>
-          </Pressable>
-          <Pressable style={[styles.btn, styles.actionBtn]} onPress={onStore}>
-            <Text style={styles.actionText}>📦 Einlagern</Text>
-          </Pressable>
-          {building.building_type !== 'town_hall' ? (
-            <Pressable style={[styles.btn, styles.delBtn]} onPress={onDelete}>
-              <Text style={styles.delText}>Entfernen</Text>
-            </Pressable>
-          ) : null}
-        </View>
-      ) : null}
+        {!building.is_upgrading ? (
+          <View style={styles.actions}>
+            <Action icon="bewegen" label="Verschieben" onPress={onMove} />
+            <Action icon="inventar" label="Einlagern" onPress={onStore} />
+            {type !== 'town_hall' ? <Action icon="abriss" label="Abreißen" onPress={onDelete} /> : null}
+          </View>
+        ) : null}
+      </View>
     </View>
   );
 }
 
+function Line({ icon, soft, children }: { icon: IconName; soft?: boolean; children: React.ReactNode }): React.ReactElement {
+  return (
+    <View style={styles.line}>
+      <Icon name={icon} size={22} />
+      <Txt tone={soft ? 'soft' : 'ink'} style={styles.lineText}>{children}</Txt>
+    </View>
+  );
+}
+
+function Action({ icon, label, onPress }: { icon: IconName; label: string; onPress: () => void }): React.ReactElement {
+  return (
+    <JuicyButton onPress={onPress} wrapStyle={styles.actionWrap} style={styles.action} accessibilityRole="button" accessibilityLabel={label}>
+      <Icon name={icon} size={24} />
+      <Txt v="label" numberOfLines={1}>{label}</Txt>
+    </JuicyButton>
+  );
+}
+
 const styles = StyleSheet.create({
-  card: {
-    backgroundColor: '#161b22',
-    borderTopWidth: 1,
-    borderTopColor: '#30363d',
-    padding: 16,
-    gap: 10,
+  sheet: { position: 'absolute', left: 0, right: 0, bottom: 0, zIndex: 10, backgroundColor: colors.paper, borderTopLeftRadius: radius.xl, borderTopRightRadius: radius.xl },
+  head: {
+    flexDirection: 'row', alignItems: 'center', gap: space.md, paddingRight: space.md, paddingLeft: 108, height: 66,
+    borderTopLeftRadius: radius.xl, borderTopRightRadius: radius.xl, borderBottomWidth: 3, borderBottomColor: colors.gold,
+    backgroundColor: colors.royal, backgroundImage: gradient('#3B77CF', '#24528F'),
   },
-  header: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'flex-start' },
-  title: { color: '#fff', fontSize: 18, fontWeight: '800' },
-  sub: { color: '#8b949e', fontSize: 13, marginTop: 2 },
-  close: { color: '#8b949e', fontSize: 18, paddingHorizontal: 6 },
-  info: { color: '#c9d1d9', fontSize: 13 },
-  upgradingText: { color: '#f0c040', fontSize: 13, marginBottom: 8 },
-  btn: { borderRadius: 10, paddingVertical: 12, alignItems: 'center' },
-  upBtn: { backgroundColor: '#2563eb' },
-  wallBtn: { backgroundColor: '#475569' },
-  disabled: { opacity: 0.45 },
-  next: { color: '#8b949e' },
-  skipBtn: { backgroundColor: '#b8860b' },
-  actions: { flexDirection: 'row', gap: 8 },
-  actionBtn: {
-    flex: 1,
-    backgroundColor: '#21262d',
-    borderWidth: 1,
-    borderColor: '#30363d',
-    paddingHorizontal: 4,
+  // Das Bild ragt über die Kopfzeile hinaus.
+  picture: { position: 'absolute', left: 10, bottom: -6, width: 90, height: 90, alignItems: 'center', justifyContent: 'flex-end' },
+  titles: { flex: 1, gap: 3 },
+  chips: { flexDirection: 'row', gap: 6 },
+  body: { padding: space.md, gap: space.sm + 2 },
+  line: { flexDirection: 'row', alignItems: 'center', gap: space.sm },
+  lineText: { flex: 1 },
+  build: { gap: space.sm },
+  buildTime: { flexDirection: 'row', alignItems: 'center', gap: space.sm, backgroundColor: colors.card, borderRadius: radius.md, borderWidth: 1.5, borderColor: colors.line, padding: space.sm },
+  countdown: { color: colors.warn, fontSize: 18, fontWeight: '900', fontVariant: ['tabular-nums'] },
+  costLine: { flexDirection: 'row', alignItems: 'center', gap: 5 },
+  actions: { flexDirection: 'row', gap: space.sm },
+  actionWrap: { flex: 1 },
+  action: {
+    flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 5, minHeight: 44, borderRadius: radius.md,
+    backgroundColor: colors.card, borderWidth: 1.5, borderBottomWidth: 4, borderColor: colors.line, paddingHorizontal: 4,
   },
-  actionText: { color: '#c9d1d9', fontSize: 12, fontWeight: '700' },
-  delBtn: { flex: 1, backgroundColor: 'transparent', borderWidth: 1, borderColor: '#5a2222' },
-  btnText: { color: '#fff', fontSize: 13, fontWeight: '700' },
-  delText: { color: '#ff6b6b', fontSize: 12, fontWeight: '700' },
 });

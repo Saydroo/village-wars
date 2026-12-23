@@ -1,7 +1,13 @@
 import React from 'react';
-import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { StyleSheet, View } from 'react-native';
 import type { Player, ResourceCapacities } from '@village-wars/shared';
 import { tradeReturn } from '@village-wars/shared';
+import { colors, radius, space } from '../../theme';
+import { AMOUNT_ICONS, AMOUNT_NAMES } from '../ui/Bits';
+import { GameButton } from '../ui/GameButton';
+import { Icon } from '../ui/Icon';
+import { Txt } from '../ui/Txt';
+import { fmt } from '../ui/format';
 
 interface Props {
   player: Player;
@@ -11,7 +17,6 @@ interface Props {
   onTrade: (from: 'wood' | 'stone', amount: number) => void;
 }
 
-const ICON = { wood: '🪵', stone: '🪨' } as const;
 const SHARES = [0.1, 0.5, 1];
 
 /** Größte Menge, die vorhanden ist UND deren Ertrag noch ins Lager passt. */
@@ -21,30 +26,39 @@ function maxTrade(player: Player, capacities: ResourceCapacities | null, rate: n
   return Math.max(0, Math.min(player[from], Math.floor((room * 100) / rate)));
 }
 
-/** Tausch-Knöpfe des Handelspostens: je Richtung 10 %, 50 % oder alles Mögliche. */
+/** Tausch im Handelsposten: je Richtung eine Zeile mit drei Mengen, darunter steht der Ertrag. */
 export function TradePanel({ player, capacities, rate, onTrade }: Props): React.ReactElement {
   return (
     <View style={styles.wrap}>
+      <Txt v="small" tone="soft">Tauschen: Für 100 bekommst du {rate}.</Txt>
       {(['wood', 'stone'] as const).map((from) => {
         const to = from === 'wood' ? 'stone' : 'wood';
         const max = maxTrade(player, capacities, rate, from);
         return (
           <View key={from} style={styles.row}>
+            <View style={styles.way}>
+              <Icon name={AMOUNT_ICONS[from]} size={26} />
+              <Txt v="heading" tone="soft">›</Txt>
+              <Icon name={AMOUNT_ICONS[to]} size={26} />
+            </View>
             {SHARES.map((share) => {
               const amount = Math.floor(max * share);
               const received = tradeReturn(amount, rate);
-              const disabled = received < 1;
               return (
-                <Pressable
+                <GameButton
                   key={share}
-                  disabled={disabled}
+                  size="sm"
+                  tone="paper"
+                  style={styles.btn}
+                  disabled={received < 1}
+                  label={`${fmt(amount)} ${AMOUNT_NAMES[from]} gegen ${fmt(received)} ${AMOUNT_NAMES[to]} tauschen`}
                   onPress={() => onTrade(from, amount)}
-                  style={[styles.btn, disabled && styles.disabled]}
                 >
-                  <Text style={styles.text} numberOfLines={1} adjustsFontSizeToFit>
-                    {amount.toLocaleString('de-DE')} {ICON[from]} → {received.toLocaleString('de-DE')} {ICON[to]}
-                  </Text>
-                </Pressable>
+                  <View>
+                    <Txt v="label" center numberOfLines={1}>{fmt(amount)}</Txt>
+                    <Txt v="tiny" tone="good" center numberOfLines={1}>+{fmt(received)}</Txt>
+                  </View>
+                </GameButton>
               );
             })}
           </View>
@@ -55,18 +69,8 @@ export function TradePanel({ player, capacities, rate, onTrade }: Props): React.
 }
 
 const styles = StyleSheet.create({
-  wrap: { gap: 6 },
-  row: { flexDirection: 'row', gap: 6 },
-  btn: {
-    flex: 1,
-    borderRadius: 10,
-    paddingVertical: 10,
-    paddingHorizontal: 4,
-    alignItems: 'center',
-    backgroundColor: '#1f3a2a',
-    borderWidth: 1,
-    borderColor: '#2f6b45',
-  },
-  disabled: { opacity: 0.4 },
-  text: { color: '#d5f5e0', fontSize: 11, fontWeight: '700' },
+  wrap: { gap: space.sm, backgroundColor: colors.cardDim, borderRadius: radius.md, padding: space.sm },
+  row: { flexDirection: 'row', alignItems: 'center', gap: 6 },
+  way: { flexDirection: 'row', alignItems: 'center', gap: 2, width: 68 },
+  btn: { flex: 1 },
 });

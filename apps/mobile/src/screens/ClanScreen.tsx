@@ -1,117 +1,137 @@
 import React, { useEffect, useMemo, useState } from 'react';
-import {
-  ActivityIndicator,
-  FlatList,
-  Pressable,
-  ScrollView,
-  StyleSheet,
-  Text,
-  TextInput,
-  View,
-} from 'react-native';
-import type { ClanChatMessage } from '@village-wars/shared';
-import type {
-  ClanBanner,
-  ClanDetailResponse,
-  ClanSummary,
-  CastleResponse,
-  ClanWarResponse,
-  FactionId,
-  GameConfig,
-  Player,
-} from '@village-wars/shared';
-import { useAppStore } from '../store';
+import { Alert, FlatList, KeyboardAvoidingView, StyleSheet, View } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import type { CastleResponse, ClanBanner, ClanChatMessage, ClanDetailResponse, ClanSummary, ClanWarResponse, GameConfig, Player } from '@village-wars/shared';
+import { findUnitDefinition } from '@village-wars/shared';
 import { bindClanChatHandler } from '../api/socket';
-import { ClanBannerView } from '../components/clan/ClanBannerView';
 import { BannerEditor } from '../components/clan/BannerEditor';
-
-function unitName(config: GameConfig, type: string, faction: FactionId): string {
-  const c = config.units_common[type];
-  if (c && typeof c === 'object' && c.display_name) return c.display_name;
-  const ex = config.factions_exclusive_content[faction]?.exclusive_units.find((u) => u.id === type);
-  return ex?.display_name ?? type;
-}
+import { ClanBannerView } from '../components/clan/ClanBannerView';
+import { Bar, Chip, Tabs } from '../components/ui/Bits';
+import { Field } from '../components/ui/Field';
+import { GameButton } from '../components/ui/GameButton';
+import { Icon, UnitPicture } from '../components/ui/Icon';
+import { JuicyButton } from '../components/ui/JuicyButton';
+import { Card, Empty, ErrorBar, Loading, SectionTitle } from '../components/ui/Panel';
+import { ScreenFrame } from '../components/ui/ScreenFrame';
+import { Txt } from '../components/ui/Txt';
+import { fmt } from '../components/ui/format';
+import { useAppStore } from '../store';
+import { colors, gradient, radius, space } from '../theme';
 
 type Tab = 'members' | 'castle' | 'war' | 'chat';
 
-/** Clan-Screen (Phase 4): erstellen/beitreten, Mitglieder, Clan-Burg, Krieg. */
+/** Clan (Phase 4): beitreten, gründen, Mitglieder, Burg, Krieg und Chat. */
 export function ClanScreen(): React.ReactElement {
-  const {
-    config,
-    player,
-    clanDetail,
-    clanList,
-    castle,
-    war,
-    clanLoading,
-    clanError,
-    loadClanHome,
-    setScreen,
-    leaveClanAction,
-  } = useAppStore();
+  const { config, player, clanDetail, clanList, castle, war, clanLoading, clanError, loadClanHome } = useAppStore();
   const [tab, setTab] = useState<Tab>('members');
+  const [mode, setMode] = useState<'browse' | 'create'>('browse');
 
   useEffect(() => {
     void loadClanHome();
   }, [loadClanHome]);
 
-  if (!config || !player) {
+  const errorBar = <ErrorBar message={clanError} onClose={() => useAppStore.setState({ clanError: null })} />;
+  if (!config || !player || (clanLoading && !clanDetail && clanList.length === 0)) {
+    return <ScreenFrame title="Clan" icon="clan" top={errorBar}><Loading /></ScreenFrame>;
+  }
+
+  if (clanDetail) {
+    const { clan, members } = clanDetail;
+    const role = members.find((m) => m.player_id === player.id)?.role ?? 'member';
+    const manager = role === 'leader' || role === 'co_leader';
     return (
-      <View style={styles.center}>
-        <ActivityIndicator color="#f0c040" />
-      </View>
+      <ScreenFrame
+        title="Clan"
+        icon="clan"
+        fixed={tab === 'chat'}
+        top={
+          <View style={styles.top}>
+            <View style={styles.clanHead}>
+              <ClanBannerView banner={clan.banner} size={60} />
+              <View style={styles.flex}>
+                <Txt v="title" tone="white" edge numberOfLines={1} adjustsFontSizeToFit>{clan.name}</Txt>
+                <Txt v="small" tone="blueSoft">[{clan.tag}] · {clan.member_count} von {config.clan.max_members} Mitgliedern</Txt>
+                <View style={styles.numbers}>
+                  <View style={styles.number}><Icon name="stern" size={18} /><Txt v="label" tone="gold">{fmt(clan.season_points)} Punkte</Txt></View>
+                  <View style={styles.number}><Icon name="angriff" size={18} /><Txt v="label" tone="gold">{fmt(clan.total_wins)} Siege</Txt></View>
+                </View>
+              </View>
+            </View>
+            <Tabs
+              tabs={[{ id: 'members', title: 'Mitglieder' }, { id: 'castle', title: 'Burg' }, { id: 'war', title: 'Krieg' }, { id: 'chat', title: 'Chat' }]}
+              active={tab}
+              onChange={setTab}
+            />
+            {errorBar}
+          </View>
+        }
+      >
+        {tab === 'members' ? <MembersTab config={config} player={player} detail={clanDetail} />
+          : tab === 'castle' ? <CastleTab config={config} player={player} castle={castle} />
+          : tab === 'war' ? <WarTab war={war} clanId={player.clan_id} canStart={manager} />
+          : <ChatTab player={player} />}
+      </ScreenFrame>
     );
   }
 
   const unlock = config.clan.unlock_town_hall_level;
+  if (player.village_level < unlock) {
+    return (
+      <ScreenFrame title="Clan" icon="clan" top={errorBar}>
+        <Card style={styles.center}>
+          <Icon name="schloss" size={72} />
+          <Txt v="title" center>Clans gibt es ab Rathaus Stufe {unlock}</Txt>
+          <Txt tone="soft" center>Dein Rathaus hat Stufe {player.village_level}. Baue es weiter aus, um einem Clan beizutreten.</Txt>
+          <Bar value={player.village_level} max={unlock} label={`${player.village_level} von ${unlock}`} height={22} style={styles.stretch} />
+        </Card>
+      </ScreenFrame>
+    );
+  }
 
   return (
-    <View style={styles.container}>
-      <View style={styles.header}>
-        <Pressable onPress={() => setScreen('village')} style={styles.backBtn}>
-          <Text style={styles.backText}>‹ Dorf</Text>
-        </Pressable>
-        <Text style={styles.title}>🏰 Clan</Text>
-        <View style={{ width: 56 }} />
-      </View>
-
-      {clanError ? (
-        <Pressable onPress={() => useAppStore.setState({ clanError: null })} style={styles.errorBar}>
-          <Text style={styles.errorText}>{clanError} (tippen zum Schließen)</Text>
-        </Pressable>
-      ) : null}
-
-      {clanLoading && !clanDetail && clanList.length === 0 ? (
-        <ActivityIndicator color="#f0c040" style={{ marginTop: 24 }} />
-      ) : clanDetail ? (
-        <MyClan
-          config={config}
-          player={player}
-          detail={clanDetail}
-          castle={castle}
-          war={war}
-          tab={tab}
-          onTab={setTab}
-          onLeave={() => void leaveClanAction()}
-        />
-      ) : player.village_level < unlock ? (
-        <View style={styles.center}>
-          <Text style={styles.lockText}>🔒 Clans ab Rathaus-Level {unlock}</Text>
-          <Text style={styles.muted}>Aktuell: Rathaus {player.village_level}</Text>
+    <ScreenFrame
+      title="Clan"
+      icon="clan"
+      top={
+        <View style={styles.top}>
+          <Tabs tabs={[{ id: 'browse', title: 'Beitreten', icon: 'suche' }, { id: 'create', title: 'Gründen', icon: 'fahne' }]} active={mode} onChange={setMode} />
+          {errorBar}
         </View>
-      ) : (
-        <NoClan config={config} clans={clanList} />
-      )}
-    </View>
+      }
+    >
+      {mode === 'browse' ? <Browse config={config} clans={clanList} /> : <Create config={config} />}
+    </ScreenFrame>
   );
 }
 
-// --- Spieler ohne Clan: Erstellen + Liste/Suche ---
-function NoClan({ config, clans }: { config: GameConfig; clans: ClanSummary[] }): React.ReactElement {
-  const { searchClans, joinClanAction, createClanAction, clanLoading } = useAppStore();
-  const opt = config.clan.banner_options;
-  const [mode, setMode] = useState<'browse' | 'create'>('browse');
+// --- Ohne Clan: suchen oder gründen ---
+function Browse({ config, clans }: { config: GameConfig; clans: ClanSummary[] }): React.ReactElement {
+  const { searchClans, joinClanAction } = useAppStore();
   const [search, setSearch] = useState('');
+  return (
+    <>
+      <View style={styles.search}>
+        <Field wrapStyle={styles.flex} value={search} onChangeText={setSearch} placeholder="Name oder Kürzel" autoCapitalize="none" returnKeyType="search" onSubmitEditing={() => void searchClans(search)} />
+        <GameButton title="Suchen" tone="blue" onPress={() => void searchClans(search)} />
+      </View>
+      {clans.length === 0 ? <Empty icon="clan" dark>Kein Clan gefunden. Gründe doch selbst einen!</Empty> : null}
+      {clans.map((c) => (
+        <Card key={c.id} style={styles.row}>
+          <ClanBannerView banner={c.banner} size={48} />
+          <View style={styles.flex}>
+            <Txt v="heading" numberOfLines={1}>{c.name}</Txt>
+            <Txt v="small" tone="soft">[{c.tag}] · {c.member_count} von {config.clan.max_members} · {fmt(c.season_points)} Punkte</Txt>
+          </View>
+          <GameButton title="Beitreten" size="sm" label={`${c.name} beitreten`} onPress={() => void joinClanAction(c.id)} />
+        </Card>
+      ))}
+    </>
+  );
+}
+
+function Create({ config }: { config: GameConfig }): React.ReactElement {
+  const { createClanAction, clanLoading } = useAppStore();
+  const opt = config.clan.banner_options;
   const [name, setName] = useState('');
   const [tag, setTag] = useState('');
   const [banner, setBanner] = useState<ClanBanner>({
@@ -121,397 +141,196 @@ function NoClan({ config, clans }: { config: GameConfig; clans: ClanSummary[] })
     symbol: opt.symbols[0] ?? 'sword',
     symbol_color: opt.colors[8] ?? '#ecf0f1',
   });
-
+  const valid = name.trim().length >= config.clan.name_length_min && tag.length >= config.clan.tag_length_min;
   return (
-    <ScrollView style={styles.body} contentContainerStyle={styles.bodyContent}>
-      <View style={styles.tabs}>
-        <Pressable onPress={() => setMode('browse')} style={[styles.tab, mode === 'browse' && styles.tabActive]}>
-          <Text style={[styles.tabText, mode === 'browse' && styles.tabTextActive]}>Beitreten</Text>
-        </Pressable>
-        <Pressable onPress={() => setMode('create')} style={[styles.tab, mode === 'create' && styles.tabActive]}>
-          <Text style={[styles.tabText, mode === 'create' && styles.tabTextActive]}>Erstellen</Text>
-        </Pressable>
-      </View>
-
-      {mode === 'browse' ? (
-        <>
-          <View style={styles.searchRow}>
-            <TextInput
-              value={search}
-              onChangeText={setSearch}
-              placeholder="Clan suchen (Name/Tag)…"
-              placeholderTextColor="#6e7681"
-              style={styles.input}
-              autoCapitalize="none"
-            />
-            <Pressable onPress={() => void searchClans(search)} style={styles.searchBtn}>
-              <Text style={styles.searchBtnText}>Suchen</Text>
-            </Pressable>
-          </View>
-          {clans.length === 0 ? (
-            <Text style={styles.muted}>Keine Clans gefunden. Erstelle den ersten!</Text>
-          ) : (
-            clans.map((c) => (
-              <View key={c.id} style={styles.clanCard}>
-                <ClanBannerView banner={c.banner} size={40} />
-                <View style={{ flex: 1, marginLeft: 10 }}>
-                  <Text style={styles.clanName}>{c.name}</Text>
-                  <Text style={styles.sub}>
-                    [{c.tag}] · {c.member_count}/{config.clan.max_members} · {c.season_points} Pkt
-                  </Text>
-                </View>
-                <Pressable onPress={() => void joinClanAction(c.id)} style={styles.joinBtn}>
-                  <Text style={styles.joinText}>Beitreten</Text>
-                </Pressable>
-              </View>
-            ))
-          )}
-        </>
-      ) : (
-        <>
-          <Text style={styles.label}>Clan-Name</Text>
-          <TextInput
-            value={name}
-            onChangeText={setName}
-            placeholder="z. B. Drachenwacht"
-            placeholderTextColor="#6e7681"
-            style={styles.input}
-            maxLength={config.clan.name_length_max}
-          />
-          <Text style={styles.label}>Tag ({config.clan.tag_length_min}–{config.clan.tag_length_max} Zeichen)</Text>
-          <TextInput
-            value={tag}
-            onChangeText={(t) => setTag(t.toUpperCase().replace(/[^A-Z0-9]/g, ''))}
-            placeholder="DRGN"
-            placeholderTextColor="#6e7681"
-            style={styles.input}
-            autoCapitalize="characters"
-            maxLength={config.clan.tag_length_max}
-          />
-          <Text style={[styles.label, { marginTop: 10 }]}>Banner</Text>
-          <BannerEditor config={config} banner={banner} onChange={setBanner} />
-          <Pressable
-            disabled={clanLoading || name.trim().length < config.clan.name_length_min || tag.length < config.clan.tag_length_min}
-            onPress={async () => {
-              const ok = await createClanAction({ name: name.trim(), tag, banner });
-              if (!ok) return;
-            }}
-            style={[
-              styles.createBtn,
-              (clanLoading || name.trim().length < config.clan.name_length_min || tag.length < config.clan.tag_length_min) &&
-                styles.btnDisabled,
-            ]}
-          >
-            <Text style={styles.createBtnText}>Clan gründen</Text>
-          </Pressable>
-        </>
-      )}
-    </ScrollView>
+    <Card style={styles.form}>
+      <Field label="Name deines Clans" value={name} onChangeText={setName} placeholder="z. B. Drachenwacht" maxLength={config.clan.name_length_max} />
+      <Field
+        label={`Kürzel (${config.clan.tag_length_min} bis ${config.clan.tag_length_max} Zeichen)`}
+        value={tag}
+        onChangeText={(t) => setTag(t.toUpperCase().replace(/[^A-Z0-9]/g, ''))}
+        placeholder="DRGN"
+        autoCapitalize="characters"
+        maxLength={config.clan.tag_length_max}
+      />
+      <BannerEditor config={config} banner={banner} onChange={setBanner} />
+      <GameButton title="Clan gründen" icon="fahne" size="lg" disabled={!valid} loading={clanLoading} onPress={() => void createClanAction({ name: name.trim(), tag, banner })} />
+    </Card>
   );
 }
 
-// --- Spieler im Clan ---
-function MyClan({
-  config,
-  player,
-  detail,
-  castle,
-  war,
-  tab,
-  onTab,
-  onLeave,
-}: {
-  config: GameConfig;
-  player: Player;
-  detail: ClanDetailResponse;
-  castle: CastleResponse | null;
-  war: ClanWarResponse | null;
-  tab: Tab;
-  onTab: (t: Tab) => void;
-  onLeave: () => void;
-}): React.ReactElement {
-  const { changeMemberRole, startFriendlyBattle } = useAppStore();
+// --- Im Clan ---
+const ROLE = { leader: { icon: 'krone', name: 'Anführer' }, co_leader: { icon: 'stern', name: 'Vize' }, member: { icon: 'held', name: 'Mitglied' } } as const;
+
+function MembersTab({ config, player, detail }: { config: GameConfig; player: Player; detail: ClanDetailResponse }): React.ReactElement {
+  const { changeMemberRole, startFriendlyBattle, leaveClanAction } = useAppStore();
   const { clan, members } = detail;
   const myRole = members.find((m) => m.player_id === player.id)?.role ?? 'member';
-  const canManage = myRole === 'leader' || myRole === 'co_leader';
-
+  const leave = () =>
+    Alert.alert('Clan verlassen?', `Du verlässt ${clan.name}.`, [
+      { text: 'Bleiben', style: 'cancel' },
+      { text: 'Verlassen', style: 'destructive', onPress: () => void leaveClanAction() },
+    ]);
   return (
-    <View style={{ flex: 1 }}>
-      <View style={styles.clanHeader}>
-        <ClanBannerView banner={clan.banner} size={52} />
-        <View style={{ flex: 1, marginLeft: 12 }}>
-          <Text style={styles.clanName}>
-            {clan.name} <Text style={styles.sub}>[{clan.tag}]</Text>
-          </Text>
-          <Text style={styles.sub}>
-            {clan.member_count}/{config.clan.max_members} Mitglieder · {clan.season_points} Pkt · {clan.total_wins} Siege
-          </Text>
-        </View>
-      </View>
-
-      <View style={styles.tabs}>
-        {(['members', 'castle', 'war', 'chat'] as Tab[]).map((t) => (
-          <Pressable key={t} onPress={() => onTab(t)} style={[styles.tab, tab === t && styles.tabActive]}>
-            <Text style={[styles.tabText, tab === t && styles.tabTextActive]}>
-              {t === 'members' ? 'Mitglieder' : t === 'castle' ? 'Burg' : t === 'war' ? 'Krieg' : 'Chat'}
-            </Text>
-          </Pressable>
-        ))}
-      </View>
-
-      {tab === 'chat' ? (
-        <ChatTab player={player} />
-      ) : (
-      <ScrollView style={styles.body} contentContainerStyle={styles.bodyContent}>
-        {tab === 'members' ? (
-          members.map((m) => {
-            const isSelf = m.player_id === player.id;
-            // ⬆ Mitglied→Co-Leader (Leader/Co-Leader) bzw. Co-Leader→Leader (nur Leader, Übergabe).
-            const showPromote =
-              canManage && !isSelf && (m.role === 'member' || (m.role === 'co_leader' && myRole === 'leader'));
-            // ⬇ Co-Leader→Mitglied (nur Leader).
-            const showDemote = !isSelf && myRole === 'leader' && m.role === 'co_leader';
-            return (
-              <View key={m.player_id} style={styles.memberRow}>
-                <Text style={styles.roleBadge}>
-                  {m.role === 'leader' ? '👑' : m.role === 'co_leader' ? '⭐' : '•'}
-                </Text>
-                <View style={{ flex: 1 }}>
-                  <Text style={styles.clanName} numberOfLines={1}>
-                    {m.username}
-                    {isSelf ? ' (du)' : ''}
-                  </Text>
-                  <Text style={styles.sub}>
-                    {config.factions[m.faction]?.display_name ?? m.faction} · RH {m.village_level}
-                  </Text>
-                </View>
-                {showPromote ? (
-                  <Pressable onPress={() => void changeMemberRole(m.player_id, 'promote')} style={styles.roleBtn}>
-                    <Text style={styles.roleBtnText}>⬆</Text>
-                  </Pressable>
-                ) : null}
-                {showDemote ? (
-                  <Pressable onPress={() => void changeMemberRole(m.player_id, 'demote')} style={styles.roleBtn}>
-                    <Text style={styles.roleBtnText}>⬇</Text>
-                  </Pressable>
-                ) : null}
-                {!isSelf ? (
-                  <Pressable onPress={() => startFriendlyBattle(m.player_id)} style={styles.friendlyBtn}>
-                    <Text style={styles.friendlyBtnText}>⚔️ Üben</Text>
-                  </Pressable>
-                ) : null}
-                <Text style={styles.value}>{m.trophies} 🏆</Text>
+    <>
+      {members.map((m) => {
+        const self = m.player_id === player.id;
+        // Befördern: Mitglied → Vize (Anführer und Vize), Vize → Anführer (nur Anführer, Übergabe).
+        const promote = !self && ((m.role === 'member' && myRole !== 'member') || (m.role === 'co_leader' && myRole === 'leader'));
+        const demote = !self && myRole === 'leader' && m.role === 'co_leader';
+        const role = ROLE[m.role as keyof typeof ROLE] ?? ROLE.member;
+        return (
+          <Card key={m.player_id} tone={self ? 'gold' : 'plain'}>
+            <View style={styles.member}>
+              <Icon name={role.icon} size={34} />
+              <View style={styles.flex}>
+                <Txt v="heading" numberOfLines={1}>{m.username}{self ? ' (du)' : ''}</Txt>
+                <Txt v="small" tone="soft" numberOfLines={1}>{role.name} · {config.factions[m.faction]?.display_name ?? m.faction} · Rathaus {m.village_level}</Txt>
               </View>
-            );
-          })
-        ) : tab === 'castle' ? (
-          <CastleTab config={config} player={player} castle={castle} />
-        ) : (
-          <WarTab war={war} clanId={player.clan_id} canStart={myRole === 'leader' || myRole === 'co_leader'} />
-        )}
-      </ScrollView>
-      )}
+              <View style={styles.number}><Icon name="rangliste" size={20} /><Txt v="heading">{fmt(m.trophies)}</Txt></View>
+            </View>
+            {self ? null : (
+              <View style={styles.memberActions}>
+                <GameButton title="Übungskampf" icon="angriff" tone="orange" size="sm" style={styles.flex} label={`Übungskampf gegen ${m.username}`} onPress={() => startFriendlyBattle(m.player_id)} />
+                {promote ? <GameButton icon="hoch" tone="paper" size="sm" label={`${m.username} befördern`} onPress={() => void changeMemberRole(m.player_id, 'promote')} /> : null}
+                {demote ? (
+                  <GameButton tone="paper" size="sm" label={`${m.username} zurückstufen`} onPress={() => void changeMemberRole(m.player_id, 'demote')}>
+                    <Icon name="hoch" size={20} style={styles.down} />
+                  </GameButton>
+                ) : null}
+              </View>
+            )}
+          </Card>
+        );
+      })}
+      <GameButton title="Clan verlassen" tone="red" size="sm" style={styles.leave} onPress={leave} />
+    </>
+  );
+}
 
-      <Pressable onPress={onLeave} style={styles.leaveBtn}>
-        <Text style={styles.leaveText}>Clan verlassen</Text>
-      </Pressable>
+/** Eigene Einheiten zum Antippen: eine davon wird gespendet oder stationiert. */
+function UnitPicker({ config, player, units, verb, onPick }: {
+  config: GameConfig; player: Player; units: { id: string; unit_type: string; quantity: number }[]; verb: string; onPick: (type: string) => void;
+}): React.ReactElement {
+  return (
+    <View style={styles.units}>
+      {units.map((u) => {
+        const def = findUnitDefinition(config, u.unit_type, player.faction);
+        const name = def?.display_name ?? u.unit_type;
+        return (
+          <JuicyButton key={u.id} onPress={() => onPick(u.unit_type)} style={styles.unit} accessibilityRole="button" accessibilityLabel={`${name} ${verb}, ${u.quantity} vorhanden`}>
+            <UnitPicture type={u.unit_type} role={def?.role} size={50} />
+            <Txt v="tiny" center numberOfLines={1}>{name}</Txt>
+            <Chip tone="blue" style={styles.unitCount}>{u.quantity}</Chip>
+          </JuicyButton>
+        );
+      })}
     </View>
   );
 }
 
-function CastleTab({
-  config,
-  player,
-  castle,
-}: {
-  config: GameConfig;
-  player: Player;
-  castle: CastleResponse | null;
-}): React.ReactElement {
-  const { army, donateAction } = useAppStore();
-  const donationRequests = useAppStore((s) => s.donationRequests);
-  const myDonationRequest = useAppStore((s) => s.myDonationRequest);
-  const loadDonations = useAppStore((s) => s.loadDonations);
-  const createDonation = useAppStore((s) => s.createDonationAction);
-  const cancelDonation = useAppStore((s) => s.cancelDonationAction);
-  const donateToRequest = useAppStore((s) => s.donateToRequestAction);
-  const trainable = useMemo(() => (army?.units ?? []).filter((u) => u.quantity > 0), [army]);
+function CastleTab({ config, player, castle }: { config: GameConfig; player: Player; castle: CastleResponse | null }): React.ReactElement {
+  const { army, donateAction, donationRequests, myDonationRequest, loadDonations, createDonationAction, cancelDonationAction, donateToRequestAction } = useAppStore();
+  const mine = useMemo(() => (army?.units ?? []).filter((u) => u.quantity > 0), [army]);
 
   useEffect(() => {
     void loadDonations();
-  }, []);
+  }, [loadDonations]);
 
-  if (!castle) return <ActivityIndicator color="#f0c040" style={{ marginTop: 16 }} />;
-  if (castle.castle_level <= 0) {
-    return <Text style={styles.muted}>Baue zuerst eine Clan-Burg (Rathaus 5) und schließe den Bau ab.</Text>;
-  }
+  if (!castle) return <Loading />;
+  if (castle.castle_level <= 0) return <Empty icon="clan" dark>Baue zuerst eine Clan-Burg. Das geht ab Rathaus Stufe 5.</Empty>;
 
+  const unitName = (type: string) => findUnitDefinition(config, type, player.faction)?.display_name ?? type;
+  const others = donationRequests.filter((r) => r.player_id !== player.id);
   return (
-    <View style={{ gap: 8 }}>
-      <Text style={styles.housing}>
-        Stellplätze: {castle.housing_used} / {castle.housing_capacity} (Burg Lvl {castle.castle_level})
-      </Text>
-      <View style={styles.barOuter}>
-        <View
-          style={[
-            styles.barInner,
-            { width: `${Math.min(100, (castle.housing_used / Math.max(1, castle.housing_capacity)) * 100)}%` },
-          ]}
-        />
-      </View>
-
-      <Text style={styles.label}>Stationiert</Text>
-      {castle.defenders.length === 0 ? (
-        <Text style={styles.muted}>Noch keine Einheiten stationiert.</Text>
-      ) : (
-        castle.defenders.map((d) => (
-          <View key={d.id} style={styles.defRow}>
-            <Text style={styles.clanName}>{unitName(config, d.unit_type, player.faction)}</Text>
-            <Text style={styles.value}>×{d.quantity}</Text>
+    <>
+      <Card>
+        <View style={styles.member}>
+          <Icon name="clan" size={40} />
+          <View style={styles.flex}>
+            <Txt v="heading">Deine Burg · Stufe {castle.castle_level}</Txt>
+            <Bar value={castle.housing_used} max={castle.housing_capacity} height={22} label={`${castle.housing_used} von ${castle.housing_capacity} Plätzen`} />
           </View>
-        ))
-      )}
-
-      <Text style={[styles.label, { marginTop: 8 }]}>Aus Armee stationieren (+1)</Text>
-      {trainable.length === 0 ? (
-        <Text style={styles.muted}>Keine Einheiten in der Armee. Rekrutiere im Dorf (🛡 Armee).</Text>
-      ) : (
-        <View style={styles.rowWrap}>
-          {trainable.map((u) => (
-            <Pressable
-              key={u.id}
-              onPress={() => void donateAction(u.unit_type, 1)}
-              style={styles.donateChip}
-            >
-              <Text style={styles.donateChipText}>
-                {unitName(config, u.unit_type, player.faction)} (×{u.quantity})
-              </Text>
-            </Pressable>
-          ))}
         </View>
-      )}
-
-      {/* --- Spenden-Anfragen (Roadmap P9) --- */}
-      <View style={styles.donationSection}>
-        <Text style={[styles.label, { marginTop: 4 }]}>🆘 Truppen-Anfragen</Text>
-
-        {myDonationRequest ? (
-          <View style={styles.reqCardMine}>
-            <Text style={styles.clanName}>Deine Anfrage</Text>
-            <Text style={styles.muted}>
-              {myDonationRequest.received} / {myDonationRequest.capacity} Stellplätze gefüllt
-              {myDonationRequest.requested_unit_type
-                ? ` · Wunsch: ${unitName(config, myDonationRequest.requested_unit_type, player.faction)}`
-                : ''}
-            </Text>
-            <Pressable onPress={() => void cancelDonation()} style={styles.reqCancelBtn}>
-              <Text style={styles.reqCancelText}>Anfrage schließen</Text>
-            </Pressable>
-          </View>
-        ) : (
-          <Pressable onPress={() => void createDonation()} style={styles.reqAskBtn}>
-            <Text style={styles.reqAskText}>Truppen anfordern</Text>
-          </Pressable>
-        )}
-
-        {donationRequests.filter((r) => r.player_id !== player.id).length === 0 ? (
-          <Text style={styles.muted}>Keine offenen Anfragen anderer Mitglieder.</Text>
-        ) : (
-          donationRequests
-            .filter((r) => r.player_id !== player.id)
-            .map((r) => (
-              <View key={r.id} style={styles.reqCard}>
-                <Text style={styles.clanName}>{r.username} bittet um Truppen</Text>
-                <Text style={styles.muted}>
-                  {r.received} / {r.capacity} gefüllt
-                  {r.requested_unit_type
-                    ? ` · Wunsch: ${unitName(config, r.requested_unit_type, player.faction)}`
-                    : ''}
-                </Text>
-                {trainable.length === 0 ? (
-                  <Text style={styles.muted}>Keine Truppen zum Spenden.</Text>
-                ) : (
-                  <View style={styles.rowWrap}>
-                    {trainable.map((u) => (
-                      <Pressable
-                        key={u.id}
-                        onPress={() => void donateToRequest(r.id, u.unit_type, 1)}
-                        style={styles.donateChip}
-                      >
-                        <Text style={styles.donateChipText}>
-                          ➜ {unitName(config, u.unit_type, player.faction)} (×{u.quantity})
-                        </Text>
-                      </Pressable>
-                    ))}
-                  </View>
-                )}
+        {castle.defenders.length === 0 ? <Txt tone="soft">Noch verteidigt niemand dein Dorf. Tippe unten auf eine Einheit, um sie in die Burg zu schicken.</Txt> : (
+          <View style={styles.units}>
+            {castle.defenders.map((d) => (
+              <View key={d.id} style={styles.unit} accessible accessibilityLabel={`${d.quantity} ${unitName(d.unit_type)} in der Burg`}>
+                <UnitPicture type={d.unit_type} role={findUnitDefinition(config, d.unit_type, player.faction)?.role} size={50} />
+                <Txt v="tiny" center numberOfLines={1}>{unitName(d.unit_type)}</Txt>
+                <Chip tone="gold" style={styles.unitCount}>{d.quantity}</Chip>
               </View>
-            ))
+            ))}
+          </View>
         )}
-      </View>
-    </View>
+        <Txt v="label" tone="soft">Aus deiner Armee in die Burg schicken</Txt>
+        {mine.length === 0 ? <Txt tone="soft">Du hast gerade keine Einheiten. Bilde in der Armee welche aus.</Txt>
+          : <UnitPicker config={config} player={player} units={mine} verb="in die Burg schicken" onPick={(t) => void donateAction(t, 1)} />}
+      </Card>
+
+      <SectionTitle icon="geschenk">Truppen-Anfragen</SectionTitle>
+      <Card tone={myDonationRequest ? 'gold' : 'plain'}>
+        {myDonationRequest ? (
+          <>
+            <Txt v="heading">Deine Anfrage läuft</Txt>
+            <Bar value={myDonationRequest.received} max={myDonationRequest.capacity} height={22} label={`${myDonationRequest.received} von ${myDonationRequest.capacity} Plätzen gefüllt`} />
+            {myDonationRequest.requested_unit_type ? <Txt v="small" tone="soft">Wunsch: {unitName(myDonationRequest.requested_unit_type)}</Txt> : null}
+            <GameButton title="Anfrage beenden" tone="red" size="sm" onPress={() => void cancelDonationAction()} />
+          </>
+        ) : (
+          <>
+            <Txt tone="soft">Bitte deinen Clan um Einheiten für deine Burg.</Txt>
+            <GameButton title="Truppen anfordern" onPress={() => void createDonationAction()} />
+          </>
+        )}
+      </Card>
+      {others.length === 0 ? <Txt v="small" tone="blueSoft" center>Gerade bittet niemand sonst um Truppen.</Txt> : null}
+      {others.map((r) => (
+        <Card key={r.id}>
+          <Txt v="heading">{r.username} braucht Truppen</Txt>
+          <Bar value={r.received} max={r.capacity} height={22} label={`${r.received} von ${r.capacity} Plätzen gefüllt`} />
+          {r.requested_unit_type ? <Txt v="small" tone="soft">Wunsch: {unitName(r.requested_unit_type)}</Txt> : null}
+          {mine.length === 0 ? <Txt tone="soft">Du hast gerade keine Einheiten zum Spenden.</Txt>
+            : <UnitPicker config={config} player={player} units={mine} verb="spenden" onPick={(t) => void donateToRequestAction(r.id, t, 1)} />}
+        </Card>
+      ))}
+    </>
   );
 }
 
-function WarTab({
-  war,
-  clanId,
-  canStart,
-}: {
-  war: ClanWarResponse | null;
-  clanId: string | null;
-  canStart: boolean;
-}): React.ReactElement {
+function WarTab({ war, clanId, canStart }: { war: ClanWarResponse | null; clanId: string | null; canStart: boolean }): React.ReactElement {
   const { startWarAction, startClanWarBattle } = useAppStore();
   const current = war?.war ?? null;
-
-  if (current) {
-    const myIsA = current.clan_a_id === clanId;
-    const myPts = myIsA ? current.clan_a_points : current.clan_b_points;
-    const foePts = myIsA ? current.clan_b_points : current.clan_a_points;
+  if (!current) {
     return (
-      <View style={{ gap: 12 }}>
-        <Text style={styles.warTitle}>⚔️ Krieg läuft</Text>
-        <View style={styles.scoreRow}>
-          <View style={styles.scoreBox}>
-            <Text style={styles.scoreLabel}>Dein Clan</Text>
-            <Text style={styles.scoreValue}>{myPts}</Text>
-          </View>
-          <Text style={styles.scoreVs}>:</Text>
-          <View style={styles.scoreBox}>
-            <Text style={styles.scoreLabel}>Gegner</Text>
-            <Text style={styles.scoreValue}>{foePts}</Text>
-          </View>
-        </View>
-        <Text style={styles.muted}>
-          Kriegspunkte = Summe der erzielten Zerstörung. Greife ein feindliches Mitglied an!
-        </Text>
-        <Pressable onPress={() => startClanWarBattle()} style={styles.warBtn}>
-          <Text style={styles.warBtnText}>⚔️ Krieg-Angriff starten</Text>
-        </Pressable>
-      </View>
+      <Card style={styles.center}>
+        <Icon name="fahne" size={72} />
+        <Txt v="title" center>Gerade ist Frieden</Txt>
+        <Txt tone="soft" center>{canStart ? 'Suche einen gegnerischen Clan und führe deinen in den Krieg.' : 'Nur Anführer und Vize können einen Krieg starten.'}</Txt>
+        {canStart ? <GameButton title="Gegner suchen" icon="suche" tone="orange" size="lg" onPress={() => void startWarAction()} /> : null}
+      </Card>
     );
   }
-
+  const isA = current.clan_a_id === clanId;
+  const mine = isA ? current.clan_a_points : current.clan_b_points;
+  const theirs = isA ? current.clan_b_points : current.clan_a_points;
   return (
-    <View style={{ gap: 12 }}>
-      <Text style={styles.muted}>Kein laufender Krieg.</Text>
-      {canStart ? (
-        <Pressable onPress={() => void startWarAction()} style={styles.warBtn}>
-          <Text style={styles.warBtnText}>🔍 Kriegsgegner suchen</Text>
-        </Pressable>
-      ) : (
-        <Text style={styles.muted}>Nur Leader/Co-Leader können einen Krieg starten.</Text>
-      )}
-    </View>
+    <Card style={styles.center}>
+      <Txt v="title" center>Der Krieg läuft</Txt>
+      <View style={styles.score}>
+        <View style={[styles.side, styles.sideMine]}><Txt v="label" tone="white">Dein Clan</Txt><Txt v="display" tone="white" edge>{fmt(mine)}</Txt></View>
+        <Icon name="angriff" size={48} />
+        <View style={[styles.side, styles.sideTheirs]}><Txt v="label" tone="white">Gegner</Txt><Txt v="display" tone="white" edge>{fmt(theirs)}</Txt></View>
+      </View>
+      <Txt tone="soft" center>Jeder Angriff bringt so viele Punkte, wie du Prozent zerstörst.</Txt>
+      <GameButton title="Für den Clan angreifen" icon="angriff" tone="orange" size="lg" style={styles.stretch} onPress={() => startClanWarBattle()} />
+    </Card>
   );
 }
 
-/**
- * Clan-Chat (Roadmap P9). Invertierte Liste (neueste unten), Live-Updates über den
- * Socket (`clanchat:message`), Eingabe + Senden. Eigene Nachrichten rechts/gold.
- */
+/** Clan-Chat (Roadmap P9): neueste Nachricht unten, neue kommen live über den Socket. */
 function ChatTab({ player }: { player: Player }): React.ReactElement {
+  const insets = useSafeAreaInsets();
   const chat = useAppStore((s) => s.clanChat);
   const hasMore = useAppStore((s) => s.clanChatHasMore);
   const loading = useAppStore((s) => s.clanChatLoading);
@@ -523,12 +342,10 @@ function ChatTab({ player }: { player: Player }): React.ReactElement {
 
   useEffect(() => {
     void loadChat();
-    // Live-Listener registrieren (Socket pusht clanchat:message an Clan-Mitglieder).
-    const unbind = bindClanChatHandler((m) => append(m));
-    return unbind;
-  }, []);
+    return bindClanChatHandler((m) => append(m));
+  }, [loadChat, append]);
 
-  const onSend = (): void => {
+  const submit = () => {
     const text = draft.trim();
     if (!text) return;
     setDraft('');
@@ -536,251 +353,63 @@ function ChatTab({ player }: { player: Player }): React.ReactElement {
   };
 
   return (
-    <View style={{ flex: 1 }}>
-      {loading && chat.length === 0 ? (
-        <View style={styles.center}>
-          <ActivityIndicator color="#f0c040" />
-        </View>
-      ) : chat.length === 0 ? (
-        <View style={styles.center}>
-          <Text style={styles.muted}>Noch keine Nachrichten. Sag Hallo! 👋</Text>
-        </View>
+    <KeyboardAvoidingView style={styles.flex} behavior="padding">
+      {loading && chat.length === 0 ? <Loading /> : chat.length === 0 ? (
+        <View style={[styles.flex, styles.middle]}><Empty icon="chat" dark>Noch keine Nachrichten. Sag Hallo!</Empty></View>
       ) : (
         <FlatList
           inverted
           data={chat}
           keyExtractor={(m) => m.id}
-          contentContainerStyle={{ padding: 12, gap: 8 }}
+          contentContainerStyle={styles.messages}
           onEndReached={() => void loadMore()}
           onEndReachedThreshold={0.3}
-          ListFooterComponent={hasMore ? <Text style={styles.muted}>Lade ältere …</Text> : undefined}
+          ListFooterComponent={hasMore ? <Txt v="small" tone="blueSoft" center>Lade ältere …</Txt> : undefined}
           renderItem={({ item }: { item: ClanChatMessage }) => {
             const mine = item.player_id === player.id;
             return (
-              <View style={[styles.msgRow, mine && styles.msgRowMine]}>
-                <View style={[styles.msgBubble, mine && styles.msgBubbleMine]}>
-                  {!mine ? <Text style={styles.msgAuthor}>{item.username}</Text> : null}
-                  <Text style={styles.msgBody}>{item.body}</Text>
-                </View>
+              <View style={[styles.bubble, mine && styles.bubbleMine]}>
+                {mine ? null : <Txt v="small" style={styles.author}>{item.username}</Txt>}
+                <Txt>{item.body}</Txt>
               </View>
             );
           }}
         />
       )}
-
-      <View style={styles.chatInputRow}>
-        <TextInput
-          style={styles.chatInput}
-          value={draft}
-          onChangeText={setDraft}
-          placeholder="Nachricht …"
-          placeholderTextColor="#6e7681"
-          maxLength={500}
-          multiline
-          onSubmitEditing={onSend}
-          returnKeyType="send"
-        />
-        <Pressable onPress={onSend} style={styles.chatSendBtn} disabled={!draft.trim()}>
-          <Text style={styles.chatSendText}>Senden</Text>
-        </Pressable>
+      <View style={[styles.write, { paddingBottom: insets.bottom + space.sm }]}>
+        <Field wrapStyle={styles.flex} value={draft} onChangeText={setDraft} placeholder="Nachricht schreiben" maxLength={500} multiline />
+        <GameButton title="Senden" disabled={!draft.trim()} onPress={submit} />
       </View>
-    </View>
+    </KeyboardAvoidingView>
   );
 }
 
 const styles = StyleSheet.create({
-  container: { flex: 1, backgroundColor: '#0d1117' },
-  center: { flex: 1, alignItems: 'center', justifyContent: 'center', gap: 8, padding: 24 },
-  muted: { color: '#8b949e', fontSize: 13 },
-  lockText: { color: '#f0c040', fontSize: 16, fontWeight: '700' },
-  header: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    paddingHorizontal: 12,
-    paddingVertical: 10,
-  },
-  backBtn: { paddingVertical: 4, paddingHorizontal: 8 },
-  backText: { color: '#9ecbff', fontSize: 14, fontWeight: '700' },
-  title: { color: '#fff', fontSize: 16, fontWeight: '800' },
-  errorBar: { backgroundColor: '#5a1d1d', paddingVertical: 8, paddingHorizontal: 12 },
-  errorText: { color: '#ffd7d7', fontSize: 12 },
-  body: { flex: 1 },
-  bodyContent: { padding: 12, gap: 8 },
-  tabs: { flexDirection: 'row', paddingHorizontal: 12, gap: 8, paddingVertical: 6 },
-  tab: {
-    flex: 1,
-    paddingVertical: 8,
-    borderRadius: 8,
-    backgroundColor: '#21262d',
-    alignItems: 'center',
-    borderWidth: 1,
-    borderColor: '#30363d',
-  },
-  tabActive: { backgroundColor: '#2b2410', borderColor: '#f0c040' },
-  tabText: { color: '#c9d1d9', fontWeight: '700' },
-  tabTextActive: { color: '#f0c040' },
-  label: { color: '#c9d1d9', fontSize: 12, fontWeight: '700' },
-  input: {
-    backgroundColor: '#161b22',
-    borderColor: '#30363d',
-    borderWidth: 1,
-    borderRadius: 8,
-    color: '#fff',
-    paddingHorizontal: 10,
-    paddingVertical: 8,
-    fontSize: 14,
-    flex: 1,
-  },
-  searchRow: { flexDirection: 'row', gap: 8, alignItems: 'center' },
-  searchBtn: { backgroundColor: '#21262d', borderRadius: 8, paddingVertical: 10, paddingHorizontal: 14, borderWidth: 1, borderColor: '#30363d' },
-  searchBtnText: { color: '#c9d1d9', fontWeight: '700' },
-  clanCard: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    backgroundColor: '#161b22',
-    borderRadius: 10,
-    padding: 10,
-    borderWidth: 1,
-    borderColor: '#21262d',
-  },
-  clanName: { color: '#fff', fontSize: 15, fontWeight: '700' },
-  sub: { color: '#8b949e', fontSize: 12 },
-  value: { color: '#f0c040', fontSize: 14, fontWeight: '800' },
-  joinBtn: { backgroundColor: '#1f6f3f', borderRadius: 8, paddingVertical: 8, paddingHorizontal: 12 },
-  joinText: { color: '#d7ffe6', fontWeight: '800', fontSize: 12 },
-  createBtn: {
-    backgroundColor: '#1f6f3f',
-    borderRadius: 10,
-    paddingVertical: 12,
-    alignItems: 'center',
-    marginTop: 14,
-  },
-  createBtnText: { color: '#d7ffe6', fontWeight: '800', fontSize: 15 },
-  btnDisabled: { opacity: 0.4 },
-  clanHeader: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    paddingHorizontal: 12,
-    paddingVertical: 10,
-    backgroundColor: '#161b22',
-    borderBottomWidth: 1,
-    borderBottomColor: '#30363d',
-  },
-  rowWrap: { flexDirection: 'row', flexWrap: 'wrap', gap: 6 },
-  memberRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    backgroundColor: '#161b22',
-    borderRadius: 10,
-    padding: 10,
-    borderWidth: 1,
-    borderColor: '#21262d',
-    gap: 8,
-  },
-  roleBadge: { fontSize: 16, width: 24, textAlign: 'center' },
-  roleBtn: {
-    width: 30,
-    height: 30,
-    borderRadius: 8,
-    alignItems: 'center',
-    justifyContent: 'center',
-    backgroundColor: '#21262d',
-    borderWidth: 1,
-    borderColor: '#30363d',
-  },
-  roleBtnText: { color: '#f0c040', fontSize: 16, fontWeight: '800' },
-  housing: { color: '#fff', fontSize: 14, fontWeight: '700' },
-  barOuter: { height: 10, backgroundColor: '#21262d', borderRadius: 5, overflow: 'hidden' },
-  barInner: { height: 10, backgroundColor: '#f0c040' },
-  defRow: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    backgroundColor: '#161b22',
-    borderRadius: 8,
-    padding: 10,
-    borderWidth: 1,
-    borderColor: '#21262d',
-  },
-  donateChip: {
-    backgroundColor: '#21262d',
-    borderRadius: 8,
-    paddingVertical: 8,
-    paddingHorizontal: 10,
-    borderWidth: 1,
-    borderColor: '#30363d',
-  },
-  donateChipText: { color: '#c9d1d9', fontSize: 12, fontWeight: '600' },
-  leaveBtn: {
-    margin: 12,
-    backgroundColor: '#5a1d1d',
-    borderRadius: 10,
-    paddingVertical: 12,
-    alignItems: 'center',
-    borderWidth: 1,
-    borderColor: '#b5443f',
-  },
-  leaveText: { color: '#ffd7d7', fontWeight: '800' },
-  warTitle: { color: '#f0c040', fontSize: 16, fontWeight: '800' },
-  scoreRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 16 },
-  scoreBox: { alignItems: 'center', backgroundColor: '#161b22', borderRadius: 10, padding: 14, minWidth: 100, borderWidth: 1, borderColor: '#30363d' },
-  scoreLabel: { color: '#8b949e', fontSize: 12 },
-  scoreValue: { color: '#fff', fontSize: 28, fontWeight: '900' },
-  scoreVs: { color: '#8b949e', fontSize: 24, fontWeight: '900' },
-  warBtn: { backgroundColor: '#7a2b2b', borderRadius: 10, paddingVertical: 12, alignItems: 'center', borderWidth: 1, borderColor: '#b5443f' },
-  warBtnText: { color: '#ffd7d7', fontWeight: '800', fontSize: 15 },
-  // --- Clan-Chat (Roadmap P9) ---
-  msgRow: { flexDirection: 'row', justifyContent: 'flex-start' },
-  msgRowMine: { justifyContent: 'flex-end' },
-  msgBubble: {
-    maxWidth: '80%',
-    backgroundColor: '#161b22',
-    borderRadius: 12,
-    paddingVertical: 8,
-    paddingHorizontal: 12,
-    borderWidth: 1,
-    borderColor: '#30363d',
-  },
-  msgBubbleMine: { backgroundColor: '#2a2410', borderColor: '#6e5a1e' },
-  msgAuthor: { color: '#7ec8e3', fontSize: 12, fontWeight: '700', marginBottom: 2 },
-  msgBody: { color: '#e6edf3', fontSize: 14 },
-  chatInputRow: {
-    flexDirection: 'row',
-    alignItems: 'flex-end',
-    gap: 8,
-    padding: 10,
-    borderTopWidth: 1,
-    borderTopColor: '#30363d',
-    backgroundColor: '#0d1117',
-  },
-  chatInput: {
-    flex: 1,
-    maxHeight: 100,
-    backgroundColor: '#161b22',
-    borderRadius: 10,
-    paddingHorizontal: 12,
-    paddingVertical: 8,
-    color: '#e6edf3',
-    borderWidth: 1,
-    borderColor: '#30363d',
-  },
-  chatSendBtn: {
-    backgroundColor: '#f0c040',
-    borderRadius: 10,
-    paddingHorizontal: 16,
-    paddingVertical: 10,
-    alignItems: 'center',
-  },
-  chatSendText: { color: '#1a1a2e', fontWeight: '800' },
-  // --- Spenden-Anfragen (Roadmap P9) ---
-  donationSection: { marginTop: 14, gap: 8, borderTopWidth: 1, borderTopColor: '#30363d', paddingTop: 12 },
-  reqAskBtn: { backgroundColor: '#1e3a5f', borderRadius: 10, paddingVertical: 11, alignItems: 'center', borderWidth: 1, borderColor: '#2f6fbf' },
-  reqAskText: { color: '#bcd9ff', fontWeight: '800', fontSize: 14 },
-  reqCardMine: { backgroundColor: '#11233a', borderRadius: 10, padding: 12, borderWidth: 1, borderColor: '#2f6fbf', gap: 6 },
-  reqCard: { backgroundColor: '#161b22', borderRadius: 10, padding: 12, borderWidth: 1, borderColor: '#30363d', gap: 6 },
-  reqCancelBtn: { alignSelf: 'flex-start', backgroundColor: '#5a1d1d', borderRadius: 8, paddingVertical: 6, paddingHorizontal: 12, borderWidth: 1, borderColor: '#b5443f' },
-  reqCancelText: { color: '#ffd7d7', fontWeight: '700', fontSize: 12 },
-  // --- Freundschaftskampf (Roadmap P9) ---
-  friendlyBtn: { backgroundColor: '#1e3a5f', borderRadius: 8, paddingVertical: 6, paddingHorizontal: 10, borderWidth: 1, borderColor: '#2f6fbf', marginRight: 6 },
-  friendlyBtnText: { color: '#bcd9ff', fontWeight: '700', fontSize: 12 },
+  flex: { flex: 1 },
+  middle: { justifyContent: 'center' },
+  stretch: { alignSelf: 'stretch' },
+  center: { alignItems: 'center', gap: space.md, padding: space.lg },
+  top: { gap: space.sm },
+  clanHead: { flexDirection: 'row', alignItems: 'center', gap: space.md, padding: space.md, borderRadius: radius.lg, backgroundColor: colors.navy },
+  numbers: { flexDirection: 'row', gap: space.lg, marginTop: 2 },
+  number: { flexDirection: 'row', alignItems: 'center', gap: 4 },
+  search: { flexDirection: 'row', alignItems: 'center', gap: space.sm },
+  row: { flexDirection: 'row', alignItems: 'center', gap: space.md },
+  form: { gap: space.md },
+  member: { flexDirection: 'row', alignItems: 'center', gap: space.md },
+  memberActions: { flexDirection: 'row', gap: space.sm },
+  down: { transform: [{ rotate: '180deg' }] },
+  leave: { alignSelf: 'center', marginTop: space.sm },
+  units: { flexDirection: 'row', flexWrap: 'wrap', gap: space.sm },
+  unit: { width: 74, alignItems: 'center', paddingVertical: 5, paddingHorizontal: 2, borderRadius: radius.md, backgroundColor: colors.cardDim, borderWidth: 1.5, borderColor: '#BFA36C' },
+  unitCount: { position: 'absolute', top: -5, right: -4, paddingVertical: 1 },
+  score: { flexDirection: 'row', alignItems: 'center', gap: space.md },
+  side: { flex: 1, alignItems: 'center', paddingVertical: space.md, borderRadius: radius.lg },
+  sideMine: { backgroundColor: colors.royal, backgroundImage: gradient('#6EA8F5', '#2F68BE') },
+  sideTheirs: { backgroundColor: '#CF3B36', backgroundImage: gradient('#F47A6B', '#CF3B36') },
+  messages: { padding: space.md, gap: space.sm },
+  bubble: { alignSelf: 'flex-start', maxWidth: '82%', paddingHorizontal: space.md, paddingVertical: space.sm, borderRadius: radius.lg, borderBottomLeftRadius: 4, backgroundColor: colors.card },
+  bubbleMine: { alignSelf: 'flex-end', borderBottomLeftRadius: radius.lg, borderBottomRightRadius: 4, backgroundColor: '#FFE39A' },
+  author: { color: colors.royal, fontWeight: '900' },
+  write: { flexDirection: 'row', alignItems: 'center', gap: space.sm, padding: space.sm, backgroundColor: colors.navy },
 });

@@ -1,7 +1,7 @@
 import { useEffect } from 'react';
-import { ActivityIndicator, StyleSheet, Text, View } from 'react-native';
+import { StyleSheet, View } from 'react-native';
 import { StatusBar } from 'expo-status-bar';
-import { SafeAreaProvider, SafeAreaView } from 'react-native-safe-area-context';
+import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { useAppStore } from './src/store';
 import { AuthScreen } from './src/screens/AuthScreen';
 import { VillageScreen } from './src/screens/VillageScreen';
@@ -19,7 +19,11 @@ import { OnboardingScreen } from './src/screens/OnboardingScreen';
 import { EventScreen } from './src/screens/EventScreen';
 import { ScreenFade } from './src/components/ui/ScreenFade';
 import { DailyRewardSheet } from './src/components/ui/DailyRewardSheet';
+import { Icon } from './src/components/ui/Icon';
+import { Loading } from './src/components/ui/Panel';
+import { Txt } from './src/components/ui/Txt';
 import { freeMemory } from './src/rendering/freeMemory';
+import { colors, gradient } from './src/theme';
 
 /**
  * App-Shell (Phase 2–4): lädt zuerst die game-config (GET /api/config), zeigt
@@ -58,21 +62,18 @@ export default function App() {
     <View style={styles.center}>
       {configError ? (
         <>
-          <Text style={styles.error}>Verbindung fehlgeschlagen</Text>
-          <Text style={styles.muted}>{configError}</Text>
-          <Text style={styles.muted}>Läuft das Backend? EXPO_PUBLIC_API_URL prüfen.</Text>
+          <Icon name="schloss" size={72} />
+          <Txt v="title" tone="white" edge center>Keine Verbindung zum Server</Txt>
+          <Txt tone="blueSoft" center>{configError}</Txt>
+          <Txt v="small" tone="blueSoft" center>Läuft das Backend? EXPO_PUBLIC_API_URL prüfen.</Txt>
         </>
       ) : (
-        <>
-          <ActivityIndicator size="large" color="#f0c040" />
-          <Text style={styles.muted}>{configLoading ? 'Lade Konfiguration …' : 'Starte …'}</Text>
-        </>
+        <Loading>{configLoading ? 'Dein Dorf wird geladen …' : 'Starte …'}</Loading>
       )}
     </View>
   ) : authBootstrapping ? (
     <View style={styles.center}>
-      <ActivityIndicator size="large" color="#f0c040" />
-      <Text style={styles.muted}>Anmeldung wird geprüft …</Text>
+      <Loading>Anmeldung wird geprüft …</Loading>
     </View>
   ) : !token ? (
     <AuthScreen />
@@ -106,7 +107,8 @@ export default function App() {
 
   return (
     <SafeAreaProvider>
-      <SafeAreaView style={styles.safe} edges={['top', 'bottom']}>
+      {/* Randlos: jeder Bildschirm haelt selbst Abstand zu Uhr und Navigationsleiste. */}
+      <View style={styles.safe}>
         <StatusBar style="light" />
         <ScreenFade
           screenKey={screenKey}
@@ -116,14 +118,12 @@ export default function App() {
           {screen}
         </ScreenFade>
         {token ? <DailyRewardSheet /> : null}
-      </SafeAreaView>
+      </View>
     </SafeAreaProvider>
   );
 }
 
 const styles = StyleSheet.create({
-  safe: { flex: 1, backgroundColor: '#0d1117' },
-  center: { flex: 1, alignItems: 'center', justifyContent: 'center', gap: 12, padding: 24 },
-  muted: { color: '#8b949e', textAlign: 'center' },
-  error: { color: '#ff6b6b', fontSize: 18, fontWeight: '700' },
+  safe: { flex: 1, backgroundColor: colors.night },
+  center: { flex: 1, alignItems: 'center', justifyContent: 'center', gap: 12, padding: 24, backgroundColor: colors.navy, backgroundImage: gradient('#2E65B4', '#173768') },
 });

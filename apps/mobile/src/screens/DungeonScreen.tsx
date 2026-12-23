@@ -1,24 +1,16 @@
 import React, { useEffect, useState } from 'react';
-import {
-  ActivityIndicator,
-  LayoutChangeEvent,
-  Pressable,
-  ScrollView,
-  StyleSheet,
-  Text,
-  View,
-} from 'react-native';
-import type { FactionId, GameConfig } from '@village-wars/shared';
-import { useAppStore } from '../store';
+import { StyleSheet, View } from 'react-native';
+import { findUnitDefinition, type FactionId, type GameConfig } from '@village-wars/shared';
 import { DungeonBattleView } from '../components/battle/DungeonBattleView';
-
-/** Anzeigename einer Einheit (gemeinsam oder fraktionsexklusiv). */
-function unitName(config: GameConfig, type: string, faction: FactionId): string {
-  const common = config.units_common[type];
-  if (common && typeof common === 'object' && common.display_name) return common.display_name;
-  const ex = config.factions_exclusive_content[faction]?.exclusive_units.find((u) => u.id === type);
-  return ex?.display_name ?? type;
-}
+import { AmountRow, Bar, Chip } from '../components/ui/Bits';
+import { GameButton } from '../components/ui/GameButton';
+import { Icon, UnitPicture } from '../components/ui/Icon';
+import { JuicyButton } from '../components/ui/JuicyButton';
+import { Card, ErrorBar, Loading, SectionTitle } from '../components/ui/Panel';
+import { ScreenFrame } from '../components/ui/ScreenFrame';
+import { Txt } from '../components/ui/Txt';
+import { useAppStore } from '../store';
+import { colors, radius, space } from '../theme';
 
 function fmtDate(iso: string | null): string {
   if (!iso) return '–';
@@ -38,321 +30,203 @@ function fmtDate(iso: string | null): string {
   }
 }
 
-function unitMapLine(config: GameConfig, faction: FactionId, m: Record<string, number>): string {
-  const parts = Object.entries(m)
-    .filter(([, n]) => n > 0)
-    .map(([t, n]) => `${unitName(config, t, faction)} ×${n}`);
-  return parts.length > 0 ? parts.join(' · ') : 'keine';
+/** Einheiten mit Bild und Anzahl. */
+function Units({ config, faction, units }: { config: GameConfig; faction: FactionId; units: Record<string, number> }): React.ReactElement {
+  const list = Object.entries(units).filter(([, n]) => n > 0);
+  if (list.length === 0) return <Txt v="label" tone="soft">keine</Txt>;
+  return (
+    <View style={styles.units}>
+      {list.map(([type, n]) => {
+        const def = findUnitDefinition(config, type, faction);
+        return (
+          <View key={type} style={styles.unit} accessible accessibilityLabel={`${n} ${def?.display_name ?? type}`}>
+            <UnitPicture type={type} role={def?.role} size={40} />
+            <Txt v="tiny" center numberOfLines={1}>{n}× {def?.display_name ?? type}</Txt>
+          </View>
+        );
+      })}
+    </View>
+  );
 }
 
 /**
- * Dungeon (PvE, Phase 5). Schwierigkeit wählen, Lauf starten, Wellen nacheinander
- * bestreiten. Die Gegner sind VORHER verborgen (Spannung); jede Welle wird als
- * animierter Kampf abgespielt (DungeonBattleView), danach werden Ergebnis +
- * Gegner enthüllt. Belohnung skaliert mit der Schwierigkeit.
+ * Dungeon (PvE, Phase 5): Schwierigkeit wählen, dann Welle für Welle kämpfen. Die Gegner
+ * bleiben bis zum Kampf verborgen; jede Welle läuft als Aufzeichnung (DungeonBattleView) ab.
  */
 export function DungeonScreen(): React.ReactElement {
   const {
-    config,
-    player,
-    dungeonStatus,
-    dungeonArmy,
-    dungeonLastWave,
-    dungeonDifficulty,
-    dungeonBattlePlaying,
-    p5Loading,
-    p5Error,
-    loadDungeon,
-    setDungeonDifficulty,
-    startDungeonRun,
-    doDungeonWave,
-    finishDungeonBattle,
-    resetDungeonResult,
-    setScreen,
-    activeSkins,
+    config, player, dungeonStatus, dungeonArmy, dungeonLastWave, dungeonDifficulty, dungeonBattlePlaying, p5Loading, p5Error,
+    loadDungeon, setDungeonDifficulty, startDungeonRun, doDungeonWave, finishDungeonBattle, resetDungeonResult, activeSkins,
   } = useAppStore();
-
-  const [bodySize, setBodySize] = useState<{ w: number; h: number } | null>(null);
+  const [size, setSize] = useState<{ w: number; h: number } | null>(null);
 
   useEffect(() => {
     void loadDungeon();
   }, [loadDungeon]);
 
-  if (!config || !player) {
-    return (
-      <View style={styles.center}>
-        <ActivityIndicator color="#f0c040" />
-      </View>
-    );
-  }
+  if (!config || !player) return <ScreenFrame title="Dungeon" icon="dungeon"><Loading /></ScreenFrame>;
 
   const faction = player.faction;
   const run = dungeonStatus?.run ?? null;
   const totalWaves = dungeonStatus?.total_waves ?? config.dungeon.structure.waves;
-  const inProgress = run?.status === 'in_progress';
+  const running = run?.status === 'in_progress';
   const result = dungeonLastWave;
   const difficulties = config.dungeon.difficulties;
-  const curDiff = difficulties.find((d) => d.id === (run?.difficulty ?? dungeonDifficulty));
+  const difficulty = difficulties.find((d) => d.id === (run?.difficulty ?? dungeonDifficulty))?.display_name ?? run?.difficulty ?? '';
+  const done = run?.waves_completed ?? 0;
+  const bossNext = done >= totalWaves;
+  const waveName = result?.is_boss ? 'Endboss' : `Welle ${result?.wave ?? ''}`;
 
-  const onBodyLayout = (e: LayoutChangeEvent) => {
-    const { width, height } = e.nativeEvent.layout;
-    setBodySize({ w: width, h: height });
-  };
-
-  // --- Kampf-Animation läuft: Vollbild-Replay ---
   if (dungeonBattlePlaying && result?.replay) {
     return (
-      <View style={styles.container}>
-        <View style={styles.header}>
-          <Text style={styles.title}>🗝️ Dungeon — Kampf</Text>
-        </View>
-        <View style={styles.body} onLayout={onBodyLayout}>
-          {bodySize ? (
-            <DungeonBattleView
-              width={bodySize.w}
-              height={bodySize.h}
-              replay={result.replay}
-              isBoss={result.is_boss}
-              waveLabel={result.is_boss ? '☠️ Endboss' : `Welle ${result.wave}`}
-              unitSkins={activeSkins.units}
-              onDone={finishDungeonBattle}
-            />
-          ) : null}
-        </View>
+      <View style={styles.battle} onLayout={(e) => setSize({ w: e.nativeEvent.layout.width, h: e.nativeEvent.layout.height })}>
+        {size ? (
+          <DungeonBattleView
+            width={size.w}
+            height={size.h}
+            replay={result.replay}
+            isBoss={result.is_boss}
+            waveLabel={waveName}
+            unitSkins={activeSkins.units}
+            onDone={finishDungeonBattle}
+          />
+        ) : null}
       </View>
     );
   }
 
+  const open = dungeonStatus?.open === true;
   return (
-    <View style={styles.container}>
-      <View style={styles.header}>
-        <Pressable onPress={() => setScreen('village')} style={styles.backBtn}>
-          <Text style={styles.backText}>‹ Dorf</Text>
-        </Pressable>
-        <Text style={styles.title}>🗝️ Dungeon</Text>
-        <View style={{ width: 56 }} />
-      </View>
-
-      <View style={[styles.statusBar, dungeonStatus?.open ? styles.statusOpen : styles.statusClosed]}>
-        <Text style={styles.statusText}>
-          {dungeonStatus?.open
-            ? `Geöffnet · schließt ${fmtDate(dungeonStatus.closes_at)}`
-            : `Geschlossen · öffnet ${fmtDate(dungeonStatus?.opens_at ?? null)}`}
-        </Text>
-      </View>
-
-      {p5Error ? <Text style={styles.error}>{p5Error}</Text> : null}
-
-      <ScrollView style={styles.body} contentContainerStyle={styles.bodyContent}>
-        {/* Run-Ende-Ergebnis */}
-        {result?.finished ? (
-          <View style={[styles.card, result.run.status === 'won' ? styles.cardWin : styles.cardLose]}>
-            <Text style={styles.cardTitle}>
-              {result.run.status === 'won' ? '🏆 Dungeon bezwungen!' : '💀 Dungeon-Lauf beendet'}
-            </Text>
-            <Text style={styles.cardLine}>
-              {result.run.waves_completed}/{totalWaves} Wellen
-              {result.run.boss_defeated ? ' + Boss' : ''} geschafft ·{' '}
-              {curDiff?.display_name ?? result.run.difficulty}
-            </Text>
-            <Text style={styles.enemyLine}>
-              Letzte Gegner: {unitMapLine(config, faction, result.enemies_faced)}
-            </Text>
-            {result.rewards ? (
-              <Text style={styles.rewardLine}>
-                Belohnung ({result.rewards.tier_label ?? '–'}): +{result.rewards.gold} Gold ·
-                +{result.rewards.gems} 💎
-              </Text>
-            ) : null}
-            <Pressable
-              style={styles.primaryBtn}
-              onPress={() => {
-                resetDungeonResult();
-                void loadDungeon();
-              }}
-            >
-              <Text style={styles.primaryText}>OK</Text>
-            </Pressable>
-          </View>
-        ) : result ? (
-          <View style={[styles.card, result.cleared ? styles.cardWin : styles.cardLose]}>
-            <Text style={styles.cardTitle}>
-              {result.cleared
-                ? `✅ ${result.is_boss ? 'Boss' : `Welle ${result.wave}`} bezwungen!`
-                : `❌ ${result.is_boss ? 'Boss' : `Welle ${result.wave}`} nicht geschafft`}
-            </Text>
-            <Text style={styles.enemyLine}>
-              Gegner: {unitMapLine(config, faction, result.enemies_faced)}
-            </Text>
-            <Text style={styles.cardLine}>
-              Verbleibende Armee: {unitMapLine(config, faction, result.army_remaining)}
-            </Text>
-          </View>
-        ) : null}
-
-        {/* Laufender Lauf */}
-        {inProgress ? (
-          <View style={styles.card}>
-            <Text style={styles.cardTitle}>Lauf läuft · {curDiff?.display_name ?? run?.difficulty}</Text>
-            <Text style={styles.cardLine}>
-              Fortschritt: {run?.waves_completed ?? 0}/{totalWaves} Wellen
-              {dungeonStatus?.has_boss ? ' + Boss' : ''}
-            </Text>
-            <Text style={styles.cardLine}>Deine Armee: {unitMapLine(config, faction, dungeonArmy)}</Text>
-            <Pressable
-              style={[styles.primaryBtn, p5Loading && styles.btnDisabled]}
-              disabled={p5Loading}
-              onPress={() => void doDungeonWave()}
-            >
-              <Text style={styles.primaryText}>
-                {p5Loading
-                  ? 'Kämpft …'
-                  : (run?.waves_completed ?? 0) >= totalWaves
-                    ? '☠️ Boss angreifen'
-                    : '⚔️ Nächste Welle'}
-              </Text>
-            </Pressable>
-          </View>
-        ) : (
-          /* Kein Lauf aktiv: Schwierigkeit wählen + starten */
-          <View style={styles.card}>
-            {!dungeonStatus?.open ? (
-              <Text style={styles.cardLine}>Der Dungeon ist gerade geschlossen. Öffnet samstags 05:00 Uhr.</Text>
-            ) : dungeonStatus?.completed_this_week ? (
-              <Text style={styles.cardLine}>Du hast den Dungeon dieses Wochenende bereits abgeschlossen. Bis nächste Woche!</Text>
-            ) : (
-              <>
-                <Text style={styles.cardTitle}>Schwierigkeit wählen</Text>
-                <View style={styles.diffRow}>
-                  {difficulties.map((d) => {
-                    const active = d.id === dungeonDifficulty;
-                    return (
-                      <Pressable
-                        key={d.id}
-                        onPress={() => setDungeonDifficulty(d.id)}
-                        style={[styles.diffBtn, active && styles.diffBtnActive]}
-                      >
-                        <Text style={[styles.diffName, active && styles.diffNameActive]}>{d.display_name}</Text>
-                        <Text style={[styles.diffSub, active && styles.diffSubActive]}>
-                          ×{d.reward_multiplier} Beute
-                        </Text>
-                      </Pressable>
-                    );
-                  })}
-                </View>
-                <Text style={styles.cardLine}>
-                  Deine gesamte Armee zieht in {totalWaves} Wellen{dungeonStatus?.has_boss ? ' + Endboss' : ''}.
-                  Welche Gegner warten, siehst du erst im Kampf. Gefallene Einheiten gehen verloren.
-                </Text>
-                <Pressable
-                  style={[styles.primaryBtn, p5Loading && styles.btnDisabled]}
-                  disabled={p5Loading}
-                  onPress={() => void startDungeonRun()}
-                >
-                  <Text style={styles.primaryText}>{p5Loading ? 'Starte …' : '🗝️ Lauf starten'}</Text>
-                </Pressable>
-              </>
-            )}
-          </View>
-        )}
-
-        {/* Wellen-Übersicht — Gegner VERBORGEN */}
-        <Text style={styles.sectionTitle}>Wellen (Gegner verborgen)</Text>
-        {Array.from({ length: totalWaves }, (_, i) => i + 1).map((w) => {
-          const done = (run?.waves_completed ?? 0) >= w;
-          return (
-            <View key={w} style={[styles.waveRow, done && styles.waveDone]}>
-              <Text style={styles.waveNum}>{done ? '✓' : w}</Text>
-              <Text style={styles.waveText}>{done ? 'bezwungen' : 'Welle ' + w + ' · ❓ unbekannt'}</Text>
+    <ScreenFrame
+      title="Dungeon"
+      icon="dungeon"
+      subtitle={open ? `Offen bis ${fmtDate(dungeonStatus?.closes_at ?? null)}` : `Öffnet ${fmtDate(dungeonStatus?.opens_at ?? null)}`}
+      right={<Chip tone={open ? 'green' : 'red'}>{open ? 'Offen' : 'Geschlossen'}</Chip>}
+      top={p5Error ? <ErrorBar message={p5Error} onClose={() => useAppStore.setState({ p5Error: null })} /> : undefined}
+    >
+      {result?.finished ? (
+        <Card tone="gold">
+          <View style={styles.head}>
+            <Icon name={result.run.status === 'won' ? 'rangliste' : 'totenkopf'} size={60} />
+            <View style={styles.flex}>
+              <Txt v="title">{result.run.status === 'won' ? 'Dungeon bezwungen!' : 'Dein Lauf ist zu Ende'}</Txt>
+              <Txt tone="soft">{result.run.waves_completed} von {totalWaves} Wellen{result.run.boss_defeated ? ' und der Endboss' : ''} geschafft · {difficulty}</Txt>
             </View>
-          );
-        })}
-        {config.dungeon.structure.final_boss ? (
-          <View style={[styles.waveRow, styles.bossRow, run?.boss_defeated && styles.waveDone]}>
-            <Text style={styles.waveNum}>{run?.boss_defeated ? '✓' : '☠️'}</Text>
-            <Text style={styles.waveText}>Endboss · ❓ unbekannt</Text>
           </View>
-        ) : null}
-      </ScrollView>
+          <Txt v="label" tone="soft">Letzte Gegner</Txt>
+          <Units config={config} faction={faction} units={result.enemies_faced} />
+          {result.rewards ? (
+            <>
+              <Txt v="label" tone="soft">Belohnung{result.rewards.tier_label ? ` (${result.rewards.tier_label})` : ''}</Txt>
+              <AmountRow amounts={{ gold: result.rewards.gold, gems: result.rewards.gems }} sign="+" size="lg" />
+            </>
+          ) : null}
+          <GameButton
+            title="Weiter"
+            size="lg"
+            onPress={() => {
+              resetDungeonResult();
+              void loadDungeon();
+            }}
+          />
+        </Card>
+      ) : result ? (
+        <Card tone={result.cleared ? 'gold' : 'dim'}>
+          <View style={styles.head}>
+            <Icon name={result.cleared ? 'haken' : 'kreuz'} size={36} />
+            <Txt v="heading" style={styles.flex}>{waveName} {result.cleared ? 'bezwungen!' : 'nicht geschafft'}</Txt>
+          </View>
+          <Txt v="label" tone="soft">Gegner</Txt>
+          <Units config={config} faction={faction} units={result.enemies_faced} />
+        </Card>
+      ) : null}
+
+      {running ? (
+        <Card>
+          <View style={styles.head}>
+            <Txt v="heading" style={styles.flex}>Dein Lauf</Txt>
+            <Chip tone="blue">{difficulty}</Chip>
+          </View>
+          <Txt v="label" tone="soft">Deine Armee</Txt>
+          <Units config={config} faction={faction} units={dungeonArmy} />
+          <GameButton
+            title={bossNext ? 'Endboss angreifen' : `Welle ${done + 1} angreifen`}
+            icon={bossNext ? 'totenkopf' : 'angriff'}
+            tone="orange"
+            size="lg"
+            loading={p5Loading}
+            onPress={() => void doDungeonWave()}
+          />
+        </Card>
+      ) : !open ? (
+        <Card style={styles.head}>
+          <Icon name="schloss" size={52} />
+          <View style={styles.flex}>
+            <Txt v="heading">Der Dungeon ist gerade geschlossen</Txt>
+            <Txt tone="soft">Er öffnet jeden Samstag um 5 Uhr.</Txt>
+          </View>
+        </Card>
+      ) : dungeonStatus?.completed_this_week ? (
+        <Card style={styles.head}>
+          <Icon name="haken" size={48} />
+          <Txt v="heading" style={styles.flex}>Für dieses Wochenende hast du den Dungeon geschafft. Bis nächste Woche!</Txt>
+        </Card>
+      ) : (
+        <Card>
+          <Txt v="heading">Schwierigkeit wählen</Txt>
+          <View style={styles.levels}>
+            {difficulties.map((d) => {
+              const on = d.id === dungeonDifficulty;
+              return (
+                <JuicyButton key={d.id} onPress={() => setDungeonDifficulty(d.id)} wrapStyle={styles.levelWrap} style={[styles.level, on && styles.levelOn]}
+                  accessibilityRole="radio" accessibilityState={{ checked: on }} accessibilityLabel={`${d.display_name}, ${d.reward_multiplier}-fache Beute`}>
+                  <Txt v="heading" tone={on ? 'white' : 'ink'} edge={on}>{d.display_name}</Txt>
+                  <Txt v="small" tone={on ? 'white' : 'soft'}>{String(d.reward_multiplier).replace('.', ',')}× Beute</Txt>
+                </JuicyButton>
+              );
+            })}
+          </View>
+          <Txt tone="soft">
+            Deine ganze Armee kämpft gegen {totalWaves} Wellen{dungeonStatus?.has_boss ? ' und einen Endboss' : ''}. Gefallene Einheiten sind verloren.
+          </Txt>
+          <GameButton title="Dungeon betreten" icon="dungeon" tone="purple" size="lg" loading={p5Loading} onPress={() => void startDungeonRun()} />
+        </Card>
+      )}
+
+      <SectionTitle icon="frage">Diese Wellen warten auf dich</SectionTitle>
+      <Card>
+        <Bar value={done + (run?.boss_defeated ? 1 : 0)} max={totalWaves + (config.dungeon.structure.final_boss ? 1 : 0)} label={`${done} von ${totalWaves} Wellen`} color="#7A4BD6" height={22} />
+        <View style={styles.waves}>
+          {Array.from({ length: totalWaves }, (_, i) => i + 1).map((w) => <Wave key={w} done={done >= w} next={running && done + 1 === w} label={`Welle ${w}`} />)}
+          {config.dungeon.structure.final_boss ? <Wave boss done={!!run?.boss_defeated} next={running && bossNext} label="Endboss" /> : null}
+        </View>
+      </Card>
+    </ScreenFrame>
+  );
+}
+
+function Wave({ label, done, next, boss }: { label: string; done: boolean; next: boolean; boss?: boolean }): React.ReactElement {
+  return (
+    <View style={[styles.wave, boss && styles.waveBoss, next && styles.waveNext, done && styles.waveDone]} accessible accessibilityLabel={`${label}, ${done ? 'bezwungen' : 'Gegner unbekannt'}`}>
+      <Icon name={done ? 'haken' : boss ? 'totenkopf' : 'frage'} size={30} />
+      <Txt v="small" center tone={boss && !done ? 'white' : 'ink'}>{label}</Txt>
     </View>
   );
 }
 
 const styles = StyleSheet.create({
-  container: { flex: 1, backgroundColor: '#0d1117' },
-  center: { flex: 1, alignItems: 'center', justifyContent: 'center', backgroundColor: '#0d1117' },
-  header: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    paddingHorizontal: 12,
-    paddingVertical: 10,
-  },
-  backBtn: { paddingVertical: 4, paddingHorizontal: 8 },
-  backText: { color: '#9ecbff', fontSize: 14, fontWeight: '700' },
-  title: { color: '#fff', fontSize: 16, fontWeight: '800' },
-  statusBar: { paddingVertical: 8, paddingHorizontal: 12 },
-  statusOpen: { backgroundColor: '#16361f' },
-  statusClosed: { backgroundColor: '#2a2030' },
-  statusText: { color: '#c9d1d9', fontSize: 12, fontWeight: '700', textAlign: 'center' },
-  error: { color: '#ffd7d7', backgroundColor: '#5a1d1d', padding: 8, fontSize: 12 },
-  body: { flex: 1 },
-  bodyContent: { padding: 12, gap: 10 },
-  card: {
-    backgroundColor: '#161b22',
-    borderRadius: 12,
-    padding: 14,
-    borderWidth: 1,
-    borderColor: '#30363d',
-    gap: 8,
-  },
-  cardWin: { borderColor: '#2ea043', backgroundColor: '#102818' },
-  cardLose: { borderColor: '#b5443f', backgroundColor: '#2a1414' },
-  cardTitle: { color: '#fff', fontSize: 16, fontWeight: '800' },
-  cardLine: { color: '#c9d1d9', fontSize: 13, lineHeight: 18 },
-  enemyLine: { color: '#ff9f9f', fontSize: 13, lineHeight: 18 },
-  rewardLine: { color: '#f0c040', fontSize: 14, fontWeight: '800' },
-  diffRow: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
-  diffBtn: {
-    flexGrow: 1,
-    minWidth: '46%',
-    backgroundColor: '#21262d',
-    borderRadius: 10,
-    paddingVertical: 8,
-    paddingHorizontal: 10,
-    borderWidth: 1,
-    borderColor: '#30363d',
-    alignItems: 'center',
-  },
-  diffBtnActive: { backgroundColor: '#2b2410', borderColor: '#f0c040' },
-  diffName: { color: '#c9d1d9', fontSize: 14, fontWeight: '800' },
-  diffNameActive: { color: '#f0c040' },
-  diffSub: { color: '#8b949e', fontSize: 11, marginTop: 2 },
-  diffSubActive: { color: '#d8b85a' },
-  primaryBtn: {
-    backgroundColor: '#7a2b2b',
-    borderRadius: 10,
-    paddingVertical: 10,
-    alignItems: 'center',
-    borderWidth: 1,
-    borderColor: '#b5443f',
-    marginTop: 4,
-  },
-  primaryText: { color: '#ffd7d7', fontSize: 15, fontWeight: '800' },
-  btnDisabled: { opacity: 0.5 },
-  sectionTitle: { color: '#8b949e', fontSize: 12, fontWeight: '800', marginTop: 6, textTransform: 'uppercase' },
-  waveRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    backgroundColor: '#161b22',
-    borderRadius: 8,
-    padding: 10,
-    borderWidth: 1,
-    borderColor: '#21262d',
-    gap: 10,
-  },
-  bossRow: { borderColor: '#7a2b2b' },
-  waveDone: { opacity: 0.55, borderColor: '#2ea043' },
-  waveNum: { color: '#f0c040', fontSize: 14, fontWeight: '800', width: 28, textAlign: 'center' },
-  waveText: { color: '#c9d1d9', fontSize: 13, flex: 1 },
+  battle: { flex: 1, backgroundColor: colors.night },
+  flex: { flex: 1, gap: 2 },
+  head: { flexDirection: 'row', alignItems: 'center', gap: space.md },
+  units: { flexDirection: 'row', flexWrap: 'wrap', gap: 6 },
+  unit: { width: 78, alignItems: 'center', borderRadius: radius.sm, backgroundColor: colors.cardDim, paddingVertical: 4, paddingHorizontal: 2 },
+  levels: { flexDirection: 'row', flexWrap: 'wrap', gap: space.sm },
+  levelWrap: { width: '48.4%' },
+  level: { minHeight: 56, alignItems: 'center', justifyContent: 'center', borderRadius: radius.md, backgroundColor: colors.card, borderWidth: 1.5, borderBottomWidth: 4, borderColor: '#BFA36C' },
+  levelOn: { backgroundColor: colors.purple, borderColor: '#472589' },
+  waves: { flexDirection: 'row', flexWrap: 'wrap', gap: space.sm },
+  wave: { width: '22.8%', alignItems: 'center', gap: 2, paddingVertical: space.sm, borderRadius: radius.md, backgroundColor: colors.cardDim, borderWidth: 2, borderColor: 'transparent' },
+  waveBoss: { backgroundColor: '#6B2A52' },
+  waveNext: { borderColor: '#F2711C' },
+  waveDone: { backgroundColor: '#D5F0C6' },
 });

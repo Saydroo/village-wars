@@ -11,17 +11,20 @@ import { playCue, type SoundCue } from '../../rendering/effects';
  */
 interface Props extends Omit<PressableProps, 'style'> {
   style?: StyleProp<ViewStyle>;
+  /** Lage des Knopfs im Umfeld (flex, Abstand); `style` ist sein Aussehen. */
+  wrapStyle?: StyleProp<ViewStyle>;
   children: React.ReactNode;
   /** Sound-Cue beim Drücken (Standard: „button"). */
   cue?: SoundCue;
 }
 
-export function JuicyButton({ style, children, cue = 'button', onPressIn, onPressOut, onPress, ...rest }: Props): React.ReactElement {
+export function JuicyButton({ style, wrapStyle, children, cue = 'button', onPressIn, onPressOut, onPress, ...rest }: Props): React.ReactElement {
   const scale = useRef(new Animated.Value(1)).current;
   const pressScale = useAppStore((s) => s.config?.effects?.squash.button_press_scale ?? 0.94);
 
   return (
     <Pressable
+      style={wrapStyle}
       onPressIn={(e) => {
         Animated.timing(scale, { toValue: pressScale, duration: 70, useNativeDriver: true }).start();
         onPressIn?.(e);

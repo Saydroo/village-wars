@@ -1,7 +1,12 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
-import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { StyleSheet, View } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Canvas, Circle, Group, Rect } from '@shopify/react-native-skia';
 import type { DungeonReplay, DungeonReplayUnit } from '@village-wars/shared';
+import { colors, radius, space } from '../../theme';
+import { GameButton } from '../ui/GameButton';
+import { Icon } from '../ui/Icon';
+import { Txt } from '../ui/Txt';
 
 /**
  * Spielt die deterministische Kampf-Aufzeichnung einer Dungeon-Welle animiert ab
@@ -39,6 +44,7 @@ export function DungeonBattleView({
   onDone,
 }: Props): React.ReactElement {
   const frames = replay.frames;
+  const insets = useSafeAreaInsets();
   const [units, setUnits] = useState<DungeonReplayUnit[]>([]);
   const doneRef = useRef(false);
 
@@ -61,9 +67,12 @@ export function DungeonBattleView({
   const pad = 16;
   const fieldW = Math.max(1, bounds.maxX - bounds.minX);
   const fieldH = Math.max(1, bounds.maxY - bounds.minY);
-  const scale = Math.min((width - pad * 2) / fieldW, (height - pad * 2) / fieldH);
+  // Oben Platz für Titel und Knopf, unten für die Legende.
+  const top = insets.top + 64;
+  const room = height - top - insets.bottom - 48;
+  const scale = Math.min((width - pad * 2) / fieldW, (room - pad * 2) / fieldH);
   const offX = pad + ((width - pad * 2) - fieldW * scale) / 2;
-  const offY = pad + ((height - pad * 2) - fieldH * scale) / 2;
+  const offY = top + pad + ((room - pad * 2) - fieldH * scale) / 2;
   const sx = (x: number) => offX + (x - bounds.minX) * scale;
   const sy = (y: number) => offY + (y - bounds.minY) * scale;
 
@@ -125,12 +134,6 @@ export function DungeonBattleView({
 
   return (
     <View style={[styles.overlay, { width, height }]}>
-      <View style={styles.topBar}>
-        <Text style={styles.waveText}>{waveLabel}</Text>
-        <Pressable onPress={skip} style={styles.skipBtn}>
-          <Text style={styles.skipText}>Überspringen ⏩</Text>
-        </Pressable>
-      </View>
       <Canvas style={{ width, height }}>
         <Group>
           {units.map((u) => {
@@ -159,52 +162,32 @@ export function DungeonBattleView({
           })}
         </Group>
       </Canvas>
-      <View style={styles.legend}>
-        <View style={styles.legendItem}>
-          <View style={[styles.dot, { backgroundColor: '#5a8dee' }]} />
-          <Text style={styles.legendText}>Deine Armee</Text>
-        </View>
-        <View style={styles.legendItem}>
-          <View style={[styles.dot, { backgroundColor: '#e8505b' }]} />
-          <Text style={styles.legendText}>Gegner</Text>
-        </View>
+      <View style={[styles.topBar, { paddingTop: insets.top + space.sm }]}>
+        <Icon name={isBoss ? 'totenkopf' : 'angriff'} size={36} />
+        <Txt v="title" tone="white" edge style={styles.title}>{waveLabel}</Txt>
+        <GameButton title="Überspringen" tone="blue" size="sm" onPress={skip} />
+      </View>
+      <View style={[styles.legend, { bottom: insets.bottom + space.sm }]}>
+        <View style={[styles.dot, { backgroundColor: '#5a8dee' }]} />
+        <Txt v="label" tone="white">Deine Armee</Txt>
+        <View style={[styles.dot, styles.dotEnemy]} />
+        <Txt v="label" tone="white">Gegner</Txt>
       </View>
     </View>
   );
 }
 
 const styles = StyleSheet.create({
-  overlay: { backgroundColor: '#0b1a12', borderRadius: 12, overflow: 'hidden' },
+  overlay: { backgroundColor: '#1B2036' },
   topBar: {
-    position: 'absolute',
-    top: 0,
-    left: 0,
-    right: 0,
-    zIndex: 2,
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    paddingHorizontal: 12,
-    paddingVertical: 8,
+    position: 'absolute', left: 0, right: 0, top: 0, flexDirection: 'row', alignItems: 'center', gap: space.sm,
+    paddingHorizontal: space.md, paddingBottom: space.sm, backgroundColor: colors.navy, borderBottomWidth: 3, borderBottomColor: colors.gold,
   },
-  waveText: { color: '#fff', fontSize: 14, fontWeight: '800' },
-  skipBtn: {
-    backgroundColor: '#21262d',
-    borderRadius: 8,
-    paddingVertical: 5,
-    paddingHorizontal: 10,
-    borderWidth: 1,
-    borderColor: '#30363d',
-  },
-  skipText: { color: '#c9d1d9', fontSize: 12, fontWeight: '700' },
+  title: { flex: 1 },
   legend: {
-    position: 'absolute',
-    bottom: 8,
-    left: 12,
-    flexDirection: 'row',
-    gap: 14,
+    position: 'absolute', alignSelf: 'center', flexDirection: 'row', alignItems: 'center', gap: 6,
+    paddingHorizontal: space.md, paddingVertical: 6, borderRadius: radius.full, backgroundColor: colors.glass,
   },
-  legendItem: { flexDirection: 'row', alignItems: 'center', gap: 5 },
-  dot: { width: 10, height: 10, borderRadius: 5 },
-  legendText: { color: '#c9d1d9', fontSize: 11 },
+  dot: { width: 12, height: 12, borderRadius: 6 },
+  dotEnemy: { backgroundColor: '#e8505b', marginLeft: space.sm },
 });

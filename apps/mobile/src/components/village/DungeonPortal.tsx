@@ -1,8 +1,11 @@
 import React from 'react';
-import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { Pressable, StyleSheet, View } from 'react-native';
 import { Circle, Group, Path, vec } from '@shopify/react-native-skia';
 import { useDerivedValue, type SharedValue } from 'react-native-reanimated';
 import { sel, type AnimValues } from '../../rendering/villageAnim';
+import { colors, radius } from '../../theme';
+import { Icon } from '../ui/Icon';
+import { Txt } from '../ui/Txt';
 
 /**
  * Mystisches Dungeon-Portal als schwebendes Welt-Element am Kartenrand. Erscheint
@@ -14,10 +17,11 @@ import { sel, type AnimValues } from '../../rendering/villageAnim';
  */
 interface Props {
   onPress: () => void;
+  /** Abstand vom oberen Rand (unter der Bedienung), wie bei PortalArt. */
+  top: number;
 }
 
 export const PORTAL_W = 116;
-export const PORTAL_TOP = 6;
 const H = 150;
 const CX = PORTAL_W / 2;
 const CY = 64;
@@ -63,11 +67,14 @@ export function PortalArt({ x, y, clock }: { x: number; y: number; clock: Shared
 }
 
 /** Tippfläche und Beschriftung über der gezeichneten Portal-Stelle. */
-export function DungeonPortal({ onPress }: Props): React.ReactElement {
+export function DungeonPortal({ onPress, top }: Props): React.ReactElement {
   return (
-    <Pressable onPress={onPress} style={styles.wrap} hitSlop={10}>
+    <Pressable onPress={onPress} style={[styles.wrap, { top }]} hitSlop={10} accessibilityRole="button" accessibilityLabel="Dungeon öffnen">
       <View style={styles.art} />
-      <Text style={styles.label}>🗝️ Dungeon</Text>
+      <View style={styles.label}>
+        <Icon name="dungeon" size={18} />
+        <Txt v="label" tone="white" edge>Dungeon</Txt>
+      </View>
     </Pressable>
   );
 }
@@ -75,18 +82,13 @@ export function DungeonPortal({ onPress }: Props): React.ReactElement {
 const styles = StyleSheet.create({
   wrap: {
     position: 'absolute',
-    top: PORTAL_TOP,
     alignSelf: 'center',
     alignItems: 'center',
     zIndex: 5,
   },
   art: { width: PORTAL_W, height: H },
   label: {
-    color: '#d9bcff',
-    fontSize: 12,
-    fontWeight: '800',
-    marginTop: -28,
-    textShadowColor: '#000000',
-    textShadowRadius: 4,
+    marginTop: -28, flexDirection: 'row', alignItems: 'center', gap: 4, paddingHorizontal: 10, paddingVertical: 3,
+    borderRadius: radius.full, backgroundColor: colors.purple, borderWidth: 1.5, borderColor: '#C9B2FF',
   },
 });

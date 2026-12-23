@@ -518,7 +518,7 @@ export const useAppStore = create<AppState>((set, get) => ({
     connectPresence(); // Verbindung halten/wiederherstellen (Präsenz für Matchmaking)
     set({ loading: true, error: null });
     try {
-      const [me, village, inventory, army, shop, daily, achievements, onboarding, event] = await Promise.all([
+      const [me, village, inventory, army, shop, daily, achievements, onboarding, event, quests] = await Promise.all([
         apiClient.fetchMe(),
         apiClient.fetchVillage(player.id),
         apiClient.fetchInventory(),
@@ -533,6 +533,8 @@ export const useAppStore = create<AppState>((set, get) => ({
         apiClient.fetchOnboarding().catch(() => null),
         // Limited-Time-Event (für Menü-Badge „Aufgabe abholbar") — fehlertolerant.
         apiClient.fetchEvents().catch(() => null),
+        // Quests (für den Zähler „abholbar" im Dorf) — fehlertolerant.
+        apiClient.fetchQuests().catch(() => null),
       ]);
       set({
         player: me.player,
@@ -546,6 +548,7 @@ export const useAppStore = create<AppState>((set, get) => ({
         ...(achievements ? { achievements: achievements.achievements } : {}),
         ...(onboarding ? { onboarding } : {}),
         ...(event ? { event } : {}),
+        ...(quests ? { quests } : {}),
         loading: false,
       });
     } catch (e) {

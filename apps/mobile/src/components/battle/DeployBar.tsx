@@ -1,7 +1,15 @@
 import React from 'react';
-import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { ScrollView, StyleSheet, View } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import type { BattleHeroStats, FactionId, GameConfig } from '@village-wars/shared';
 import { findUnitDefinition } from '@village-wars/shared';
+import { colors, gradient, radius, space } from '../../theme';
+import { Icon, UnitPicture } from '../ui/Icon';
+import { JuicyButton } from '../ui/JuicyButton';
+import { Txt } from '../ui/Txt';
+
+/** Höhe der Leiste ohne Geräterand. */
+export const DEPLOY_BAR = 128;
 
 interface Props {
   config: GameConfig;
@@ -14,67 +22,59 @@ interface Props {
   hero?: BattleHeroStats | null;
 }
 
-function unitName(config: GameConfig, type: string, faction: FactionId, hero?: BattleHeroStats | null): string {
-  if (hero && type === hero.unit_type) return `🦸 ${hero.display_name}`;
-  return findUnitDefinition(config, type, faction)?.display_name ?? type;
-}
-
-/** Untere Leiste im Kampf: Einheitentyp wählen, dann aufs Feld tippen. */
+/** Untere Leiste im Kampf: Einheit wählen, dann aufs Feld tippen. */
 export function DeployBar({ config, faction, reserve, selectedType, onSelect, hero }: Props): React.ReactElement {
+  const insets = useSafeAreaInsets();
+  const nameOf = (type: string) =>
+    hero && type === hero.unit_type ? hero.display_name : (findUnitDefinition(config, type, faction)?.display_name ?? type);
   const types = Object.keys(reserve);
   return (
-    <View style={styles.wrap}>
-      {types.length === 0 ? (
-        <Text style={styles.empty}>Keine Einheiten — trainiere zuerst in der Armee.</Text>
-      ) : (
-        <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.content}>
-          {types.map((t) => {
-            const left = reserve[t] ?? 0;
-            const active = selectedType === t;
-            const disabled = left <= 0;
-            const isHero = !!hero && t === hero.unit_type;
-            return (
-              <Pressable
-                key={t}
-                disabled={disabled}
-                onPress={() => onSelect(t)}
-                style={[styles.item, isHero && styles.itemHero, active && styles.itemActive, disabled && styles.itemEmpty]}
-              >
-                <Text style={[styles.name, isHero && styles.nameHero]} numberOfLines={1}>
-                  {unitName(config, t, faction, hero)}
-                </Text>
-                <Text style={styles.count}>×{left}</Text>
-              </Pressable>
-            );
-          })}
-        </ScrollView>
-      )}
-      {selectedType ? (
-        <Text style={styles.hint}>Tippe auf ein Feld im Dorf, um „{unitName(config, selectedType, faction, hero)}" einzusetzen.</Text>
-      ) : null}
+    <View style={[styles.wrap, { paddingBottom: insets.bottom + 6 }]}>
+      <Txt v="small" tone="white" edge center numberOfLines={1}>
+        {types.length === 0 ? 'Keine Einheiten. Bilde zuerst in der Armee welche aus.' : selectedType ? `${nameOf(selectedType)}: Tippe außerhalb der roten Fläche` : 'Wähle eine Einheit'}
+      </Txt>
+      <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.content}>
+        {types.map((t) => {
+          const left = reserve[t] ?? 0;
+          const active = selectedType === t;
+          const disabled = left <= 0;
+          const isHero = !!hero && t === hero.unit_type;
+          return (
+            <JuicyButton
+              key={t}
+              disabled={disabled}
+              onPress={() => onSelect(t)}
+              accessibilityRole="button"
+              accessibilityLabel={`${nameOf(t)}, noch ${left}`}
+              accessibilityState={{ selected: active, disabled }}
+              style={[styles.item, isHero && styles.itemHero, active && styles.itemActive, disabled && styles.itemEmpty]}
+            >
+              {isHero ? <Icon name="held" size={56} /> : <UnitPicture type={t} role={findUnitDefinition(config, t, faction)?.role} size={62} />}
+              <Txt v="heading" tone="white" edge style={styles.count}>×{left}</Txt>
+              <View style={styles.nameWrap}>
+                <Txt v="tiny" tone="white" center numberOfLines={1} adjustsFontSizeToFit>{nameOf(t)}</Txt>
+              </View>
+            </JuicyButton>
+          );
+        })}
+      </ScrollView>
     </View>
   );
 }
 
 const styles = StyleSheet.create({
-  wrap: { backgroundColor: '#161b22', borderTopWidth: 1, borderTopColor: '#30363d' },
-  content: { padding: 8, gap: 8 },
-  empty: { color: '#8b949e', fontSize: 12, padding: 14 },
-  item: {
-    minWidth: 84,
-    alignItems: 'center',
-    backgroundColor: '#21262d',
-    borderRadius: 10,
-    paddingVertical: 8,
-    paddingHorizontal: 10,
-    borderWidth: 1,
-    borderColor: '#30363d',
+  wrap: {
+    position: 'absolute', left: 0, right: 0, bottom: 0, zIndex: 6, gap: 6, paddingTop: 6,
+    backgroundColor: colors.glass, borderTopWidth: 2, borderTopColor: '#4A76BC',
   },
-  itemActive: { borderColor: '#f0c040', backgroundColor: '#2b2410' },
-  itemHero: { borderColor: '#d4af37', backgroundColor: '#2a2208' },
+  content: { paddingHorizontal: space.sm, paddingTop: 2, gap: space.sm, minWidth: '100%', justifyContent: 'center' },
+  item: {
+    width: 70, height: 88, borderRadius: radius.md, overflow: 'hidden', alignItems: 'center', justifyContent: 'flex-start',
+    backgroundColor: '#7FA9E6', backgroundImage: gradient('#C6DCFA', '#6E9BDD'), borderWidth: 2.5, borderColor: '#24528F',
+  },
+  itemActive: { borderColor: colors.gold, borderWidth: 3.5 },
+  itemHero: { backgroundColor: '#E9C063', backgroundImage: gradient('#FFE9AE', '#E2AE3E') },
   itemEmpty: { opacity: 0.4 },
-  name: { color: '#fff', fontSize: 12, fontWeight: '700' },
-  nameHero: { color: '#f5d76e' },
-  count: { color: '#9ecbff', fontSize: 13, marginTop: 2, fontWeight: '700' },
-  hint: { color: '#f0c040', fontSize: 11, paddingHorizontal: 10, paddingBottom: 8 },
+  count: { position: 'absolute', top: 1, right: 4 },
+  nameWrap: { position: 'absolute', left: 0, right: 0, bottom: 0, paddingHorizontal: 3, paddingVertical: 2, backgroundColor: 'rgba(13,29,64,0.86)' },
 });

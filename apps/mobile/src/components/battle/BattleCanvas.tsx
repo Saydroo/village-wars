@@ -1,9 +1,9 @@
 import React, { useEffect, useMemo, useRef } from 'react';
-import { View } from 'react-native';
+import { StyleSheet, View } from 'react-native';
 import { Canvas, Group, PaintStyle, Picture, Skia, StrokeCap, createPicture, type SkPicture } from '@shopify/react-native-skia';
 import { useDerivedValue, useSharedValue, type SharedValue } from 'react-native-reanimated';
 import type { BattleBuilding, BattleSide, BattleStateUpdate, EffectsConfig, DeployZoneBuilding, MapSeason } from '@village-wars/shared';
-import { gridToScreen, screenToGrid, footprintCenter, isDeployBlocked, deployBlockedTiles, mapSeasonAt } from '@village-wars/shared';
+import { gridToScreen, screenToGrid, footprintCenter, isDeployBlocked, deployBlockedTiles, mapSeasonAt, fitZoom, VILLAGE_ZOOM_MAX, ZOOM_DEFAULT, ZOOM_MIN } from '@village-wars/shared';
 import { useBattleScene } from '../../rendering/battleScene';
 import { useUnitSheets } from '../../rendering/unitSheets';
 import { FALL_MS } from '../../rendering/battleUnits';
@@ -14,6 +14,7 @@ import { SeasonDrift } from '../../rendering/seasonDrift';
 import { VillageAnimContext, useGlobalAnim, type VillageAnim } from '../../rendering/villageAnim';
 import { GROUND_VIEW } from '../../rendering/groundLayout';
 import { playCue } from '../../rendering/effects';
+import { ZoomControls } from '../village/ZoomControls';
 import { TICK_CALM_MS, shakeOffset, useBattleFx } from '../../rendering/effects/battleFx';
 
 interface Props {
@@ -38,6 +39,8 @@ interface Props {
   winner: BattleSide | null;
   /** Einheiten der eigenen Armee (deren Bilder vorab geladen werden). */
   army: readonly string[];
+  /** Von der Bedienung verdeckte Ränder oben und unten (Punkte). */
+  hud: { top: number; bottom: number };
   /** Tap auf ein Feld (zum Deployen). */
   onTapTile: (gx: number, gy: number) => void;
 }
@@ -45,6 +48,9 @@ interface Props {
 /** Keine Sperrzone (leeres Bild). */
 const NO_ZONE = createPicture(() => undefined);
 const FREE_EVERY_MS = 8_000;
+
+/** Luft um das Dorf in der Übersicht; nach oben mehr, weil Gebäude über ihr Feld hinausragen. */
+const VIEW_PAD = { side: 70, top: 150, bottom: 60 };
 
 /** Bildabstand, solange Einheiten auf dem Feld sind. */
 const UNIT_TICK_MS = 30;
@@ -138,6 +144,7 @@ export function BattleCanvas({
   over,
   winner,
   army,
+  hud,
   onTapTile,
 }: Props): React.ReactElement {
   // Jahreszeit der Karte: einmal je Kampf, wechselt nie mittendrin.
@@ -172,7 +179,7 @@ export function BattleCanvas({
   // Aktuelle Sperrzonen-Gebäude für den Tap-Reject (stets der neueste Render-Stand).
   const zoneBuildingsRef = useRef<DeployZoneBuilding[]>([]);
 
-  // Gemeinsame Kamera (Pan + Zoom) — identisch zum VillageCanvas.
+  // Gemeinsame Kamera (Ziehen, zwei Finger, Zoom-Knöpfe) — identisch zum VillageCanvas.
   const camApi = useRef<ReturnType<typeof useWorldCamera> | null>(null);
   const handleTap = (lx: number, ly: number) => {
     const cam = camApi.current;
@@ -189,7 +196,28 @@ export function BattleCanvas({
   };
   // renderOnMove=false: Ziehen/Zoomen rendert NICHT neu, die Kamera-Group hängt am
   // UI-Thread-Wert (transformSV). Taps/Schadenszahlen lesen die Kamera live (toWorld/worldToScreen).
-  const camera = useWorldCamera({ base, onTap: handleTap, renderOnMove: false, viewport: { width, height }, world: GROUND_VIEW });
+  // Übersicht: so weit heraus, dass das ganze gegnerische Dorf zwischen die Bedienung passt.
+  const view = useMemo(() => {
+    const feet = buildings.map((b) => gridToScreen(...footprintCenter(b.building_type, b.gx, b.gy)));
+    if (feet.length === 0) feet.push(gridToScreen(gridWidth / 2, gridHeight / 2));
+    const xs = feet.map((p) => p.x), ys = feet.map((p) => p.y);
+    const box = {
+      minX: Math.min(...xs) - VIEW_PAD.side, maxX: Math.max(...xs) + VIEW_PAD.side,
+      minY: Math.min(...ys) - VIEW_PAD.top, maxY: Math.max(...ys) + VIEW_PAD.bottom,
+    };
+    return { x: (box.minX + box.maxX) / 2, y: (box.minY + box.maxY) / 2, zoom: Math.min(ZOOM_DEFAULT, fitZoom(box, { width, height: height - hud.top - hud.bottom }, 8)) };
+  }, [buildings, gridWidth, gridHeight, width, height, hud.top, hud.bottom]);
+  const minZoom = Math.min(ZOOM_MIN, view.zoom);
+  const camera = useWorldCamera({
+    base, onTap: handleTap, renderOnMove: false, viewport: { width, height }, world: GROUND_VIEW,
+    containMargin: hud.bottom, minZoom, maxZoom: VILLAGE_ZOOM_MAX, smooth: !reduceEffects,
+  });
+  const lookAtVillage = (zoom: number) => camera.lookAt({ x: view.x, y: view.y + (hud.bottom - hud.top) / 2 / zoom }, zoom);
+  // Der Kampf beginnt mit Blick auf das ganze Dorf.
+  useEffect(() => {
+    lookAtVillage(view.zoom);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
   camApi.current = camera;
 
   const hpById = useMemo(() => {
@@ -337,10 +365,11 @@ export function BattleCanvas({
     return [{ translateX: c.tx + o.x }, { translateY: c.ty + o.y }, { scale: c.zoom }];
   });
   return (
+    <View style={{ width, height }}>
     <View
       {...camera.panHandlers}
       ref={camera.containerRef as React.Ref<React.ComponentRef<typeof View>>}
-      style={{ width, height }}
+      style={StyleSheet.absoluteFill}
     >
       <BattleView
         season={season}
@@ -352,6 +381,19 @@ export function BattleCanvas({
         sparks={fx.sparks}
         texts={fx.texts}
         anim={anim}
+      />
+    </View>
+      {/* Außerhalb der Pan-View: Tipps auf die Knöpfe setzen keine Einheiten ab. */}
+      <ZoomControls
+        camera={camera}
+        minZoom={minZoom}
+        maxZoom={VILLAGE_ZOOM_MAX}
+        overviewZoom={view.zoom}
+        onOverview={() => lookAtVillage(view.zoom)}
+        onHome={() => lookAtVillage(Math.min(VILLAGE_ZOOM_MAX, view.zoom * 1.8))}
+        homeHint="Mitte des Dorfs"
+        homeIcon="suche"
+        bottom={hud.bottom + 8}
       />
     </View>
   );

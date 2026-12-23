@@ -1,219 +1,151 @@
 import React, { useEffect, useState } from 'react';
-import {
-  ActivityIndicator,
-  Alert,
-  Pressable,
-  ScrollView,
-  StyleSheet,
-  Text,
-  View,
-} from 'react-native';
+import { Alert, StyleSheet, View } from 'react-native';
 import { highestLevel } from '@village-wars/shared';
-import { useAppStore } from '../store';
+import { AmountRow, Bar, Chip } from '../components/ui/Bits';
 import { formatSeconds } from '../components/ui/Countdown';
+import { GameButton } from '../components/ui/GameButton';
+import { Icon, type IconName } from '../components/ui/Icon';
+import { Card, Loading, SectionTitle } from '../components/ui/Panel';
+import { ScreenFrame } from '../components/ui/ScreenFrame';
+import { Txt } from '../components/ui/Txt';
+import { fmt, formatMinutes } from '../components/ui/format';
+import { useAppStore } from '../store';
+import { gradient, space } from '../theme';
 
-/**
- * Helden-Screen (Roadmap P6). Zeigt den Fraktions-Helden mit Level,
- * HP/DPS-Werten, Regen-Timer, Level-Up-Button und Fähigkeitsbeschreibung.
- */
+/** Held (Roadmap P6): Werte, Zustand, Fähigkeit und Aufwertung. Heldenhalle Stufe N erlaubt Heldenstufe N. */
 export function HeroScreen(): React.ReactElement {
   const hero = useAppStore((s) => s.hero);
   const player = useAppStore((s) => s.player);
+  const config = useAppStore((s) => s.config);
+  const hallLevel = useAppStore((s) => highestLevel(s.buildings, 'hero_hall'));
   const loadHero = useAppStore((s) => s.loadHero);
   const startLevelUp = useAppStore((s) => s.startHeroLevelUpAction);
   const cancelLevelUp = useAppStore((s) => s.cancelHeroLevelUpAction);
-  const setScreen = useAppStore((s) => s.setScreen);
-  const config = useAppStore((s) => s.config);
-  const hallLevel = useAppStore((s) => highestLevel(s.buildings, 'hero_hall'));
   const [now, setNow] = useState(Date.now());
 
   useEffect(() => {
     void loadHero();
     const t = setInterval(() => setNow(Date.now()), 1000);
     return () => clearInterval(t);
-  }, []);
+  }, [loadHero]);
 
-  if (!hero) {
+  if (!hero || !config || !player) return <ScreenFrame title="Held" icon="held"><Loading /></ScreenFrame>;
+
+  if (hero.no_hall) {
     return (
-      <View style={styles.center}>
-        <ActivityIndicator size="large" color="#f5c518" />
-      </View>
+      <ScreenFrame title="Held" icon="held">
+        <Card tone="gold" style={styles.center}>
+          <Icon name="held" size={96} />
+          <Txt v="title" center>Dein Held wartet auf dich</Txt>
+          <Txt tone="soft" center>Baue die Heldenhalle, dann zieht er mit in den Kampf. Das geht ab Rathaus Stufe 5.</Txt>
+        </Card>
+      </ScreenFrame>
     );
   }
 
-  const faction = player?.faction ?? 'humans';
-  const heroDef = config?.heroes?.faction_heroes?.[faction as keyof typeof config.heroes.faction_heroes];
+  const left = (iso: string | null) => (iso ? Math.max(0, Math.floor((Date.parse(iso) - now) / 1000)) : 0);
+  const leveling = left(hero.leveling_until);
+  const resting = left(hero.regenerates_until);
+  const ready = leveling === 0 && resting === 0;
+  const ability = config.heroes?.faction_heroes?.[player.faction]?.ability;
+  const cost = config.heroes?.level_costs?.find((c) => c.to_level === hero.level + 1);
+  const maxLevel = config.heroes?.max_level ?? 10;
 
-  const isLeveling = !!(hero.leveling_until && new Date(hero.leveling_until).getTime() > now);
-  const isRegen = !!(hero.regenerates_until && new Date(hero.regenerates_until).getTime() > now);
-  const isReady = !isLeveling && !isRegen;
-
-  function secondsLeft(iso: string | null): number {
-    if (!iso) return 0;
-    return Math.max(0, Math.floor((new Date(iso).getTime() - now) / 1000));
-  }
-
-  const nextLevelCost = config?.heroes?.level_costs?.find(
-    (c) => c.to_level === hero.level + 1,
-  );
-  const maxLevel = config?.heroes?.max_level ?? 10;
-
-  const handleLevelUp = () => {
-    if (!nextLevelCost) return;
-    Alert.alert(
-      'Held aufwerten',
-      `Level ${hero.level} → ${hero.level + 1}\nKosten: ${nextLevelCost.gold} Gold · ${nextLevelCost.minutes >= 60 ? `${Math.round(nextLevelCost.minutes / 60)}h` : `${nextLevelCost.minutes}m`}`,
-      [
-        { text: 'Abbrechen', style: 'cancel' },
-        { text: 'Aufwerten', onPress: () => void startLevelUp() },
-      ],
-    );
-  };
-
-  const handleCancelLevelUp = () => {
-    Alert.alert('Upgrade abbrechen', 'Gold wird NICHT erstattet.', [
-      { text: 'Nein', style: 'cancel' },
-      { text: 'Abbrechen', onPress: () => void cancelLevelUp() },
+  const levelUp = () => {
+    if (!cost) return;
+    Alert.alert('Held aufwerten?', `Stufe ${hero.level + 1} kostet ${fmt(cost.gold)} Gold und dauert ${formatMinutes(cost.minutes)}.`, [
+      { text: 'Abbrechen', style: 'cancel' },
+      { text: 'Aufwerten', onPress: () => void startLevelUp() },
     ]);
   };
+  const cancel = () =>
+    Alert.alert('Aufwertung abbrechen?', 'Das bezahlte Gold bekommst du nicht zurück.', [
+      { text: 'Weiter aufwerten', style: 'cancel' },
+      { text: 'Abbrechen', style: 'destructive', onPress: () => void cancelLevelUp() },
+    ]);
 
   return (
-    <View style={styles.container}>
-      <View style={styles.header}>
-        <Pressable onPress={() => setScreen('village')} style={styles.back}>
-          <Text style={styles.backText}>← Zurück</Text>
-        </Pressable>
-        <Text style={styles.title}>🦸 Heldenhalle</Text>
-      </View>
-
-      <ScrollView style={styles.scroll} contentContainerStyle={styles.scrollContent}>
-        {hero.no_hall ? (
-          <View style={styles.gateCard}>
-            <Text style={styles.gateIcon}>🏛️</Text>
-            <Text style={styles.gateText}>Baue die Heldenhalle (TH5), um deinen Helden zu aktivieren.</Text>
+    <ScreenFrame title="Held" icon="held" right={<AmountRow amounts={{ gold: player.gold }} tone="white" size="md" free="0" />}>
+      <Card style={styles.hero}>
+        <View style={styles.stage}><Icon name="held" size={130} /></View>
+        <View style={styles.name}>
+          <Txt v="display" center numberOfLines={1} adjustsFontSizeToFit>{hero.display_name ?? 'Held'}</Txt>
+          <Chip tone="gold" icon="stern" style={styles.level}>Stufe {hero.level} von {maxLevel}</Chip>
+        </View>
+        <View style={styles.stats}>
+          <Stat icon="herz" value={fmt(hero.base_hp ?? 0)} label="Leben" />
+          <Stat icon="schwert" value={fmt(hero.base_dps ?? 0)} label="Schaden pro Sekunde" />
+        </View>
+        {ready ? (
+          <View style={styles.state}><Icon name="haken" size={26} /><Txt v="heading" tone="good">Bereit für den Kampf</Txt></View>
+        ) : leveling > 0 ? (
+          <View style={styles.state}>
+            <Icon name="hoch" size={26} />
+            <Txt v="heading" style={styles.flex}>Wird aufgewertet: {formatSeconds(leveling)}</Txt>
+            <GameButton title="Abbrechen" tone="red" size="sm" onPress={cancel} />
           </View>
         ) : (
-          <>
-            {/* Helden-Karte */}
-            <View style={styles.heroCard}>
-              <View style={styles.heroTop}>
-                <Text style={styles.heroIcon}>🦸</Text>
-                <View style={styles.heroInfo}>
-                  <Text style={styles.heroName}>{hero.display_name ?? '—'}</Text>
-                  <Text style={styles.heroLevel}>Level {hero.level}</Text>
-                  <View style={styles.statRow}>
-                    <Text style={styles.stat}>❤️ {hero.base_hp} HP</Text>
-                    <Text style={styles.stat}>⚔️ {hero.base_dps} DPS</Text>
-                  </View>
-                </View>
-              </View>
-
-              {/* Status-Anzeige */}
-              {isLeveling && (
-                <View style={styles.statusBox}>
-                  <Text style={styles.statusLabel}>⬆️ Upgrade läuft…</Text>
-                  <Text style={styles.statusTime}>{formatSeconds(secondsLeft(hero.leveling_until))}</Text>
-                  <Pressable style={styles.cancelBtn} onPress={handleCancelLevelUp}>
-                    <Text style={styles.cancelBtnText}>Abbrechen</Text>
-                  </Pressable>
-                </View>
-              )}
-
-              {isRegen && !isLeveling && (
-                <View style={[styles.statusBox, styles.regenBox]}>
-                  <Text style={styles.statusLabel}>💤 Regeneriert…</Text>
-                  <Text style={styles.statusTime}>{formatSeconds(secondsLeft(hero.regenerates_until))}</Text>
-                </View>
-              )}
-
-              {isReady && (
-                <View style={[styles.statusBox, styles.readyBox]}>
-                  <Text style={styles.readyLabel}>✅ Bereit für den Kampf</Text>
-                </View>
-              )}
-            </View>
-
-            {/* Fähigkeit */}
-            {heroDef?.ability && (
-              <View style={styles.abilityCard}>
-                <Text style={styles.abilityTitle}>Fähigkeit</Text>
-                <Text style={styles.abilityText}>{heroDef.ability}</Text>
-              </View>
-            )}
-
-            {/* Level-Up */}
-            {hero.level < maxLevel ? (
-              <View style={styles.levelupCard}>
-                <Text style={styles.levelupTitle}>Nächstes Level ({hero.level + 1})</Text>
-                {hallLevel <= hero.level ? (
-                  <Text style={styles.levelupCost}>
-                    🔒 Erst ab Heldenhalle Stufe {hero.level + 1} (deine Halle: {hallLevel})
-                  </Text>
-                ) : nextLevelCost ? (
-                  <>
-                    <Text style={styles.levelupCost}>
-                      {nextLevelCost.gold.toLocaleString()} Gold · {nextLevelCost.minutes >= 60 ? `${Math.round(nextLevelCost.minutes / 60)}h` : `${nextLevelCost.minutes}m`}
-                    </Text>
-                    <Pressable
-                      style={[styles.levelupBtn, (!isReady || !!isLeveling) && styles.btnDisabled]}
-                      disabled={!isReady || isLeveling}
-                      onPress={handleLevelUp}
-                    >
-                      <Text style={styles.levelupBtnText}>Aufwerten</Text>
-                    </Pressable>
-                  </>
-                ) : (
-                  <Text style={styles.levelupCost}>—</Text>
-                )}
-              </View>
-            ) : (
-              <View style={styles.levelupCard}>
-                <Text style={styles.maxLabel}>🏆 Maximales Level erreicht!</Text>
-              </View>
-            )}
-          </>
+          <View style={styles.state}><Icon name="mond" size={26} /><Txt v="heading" tone="warn">Erholt sich noch {formatSeconds(resting)}</Txt></View>
         )}
-      </ScrollView>
+      </Card>
+
+      {ability ? (
+        <Card style={styles.row}>
+          <Icon name="blitz" size={42} />
+          <View style={styles.flex}><Txt v="heading">Fähigkeit</Txt><Txt tone="soft">{ability}</Txt></View>
+        </Card>
+      ) : null}
+
+      {hero.level >= maxLevel ? (
+        <Card tone="gold" style={styles.row}><Icon name="krone" size={42} /><Txt v="heading">Höchste Stufe erreicht</Txt></Card>
+      ) : hallLevel <= hero.level ? (
+        <Card tone="dim" style={styles.row}>
+          <Icon name="schloss" size={42} />
+          <View style={styles.flex}>
+            <Txt v="heading">Stufe {hero.level + 1} ist noch gesperrt</Txt>
+            <Txt v="small" tone="soft">Baue die Heldenhalle auf Stufe {hero.level + 1} aus. Deine hat Stufe {hallLevel}.</Txt>
+            <Bar value={hallLevel} max={hero.level + 1} />
+          </View>
+        </Card>
+      ) : cost ? (
+        <>
+          <SectionTitle icon="hoch">Nächste Stufe</SectionTitle>
+          <GameButton size="lg" disabled={!ready} label={`Held auf Stufe ${hero.level + 1} aufwerten`} onPress={levelUp}>
+            <View style={styles.price}>
+              <Txt v="heading" tone="white" edge>Auf Stufe {hero.level + 1} aufwerten</Txt>
+              <View style={styles.costLine}>
+                <AmountRow amounts={{ gold: cost.gold }} have={player} tone="white" />
+                <Icon name="zeit" size={18} />
+                <Txt v="label" tone="white" edge>{formatMinutes(cost.minutes)}</Txt>
+              </View>
+            </View>
+          </GameButton>
+        </>
+      ) : null}
+    </ScreenFrame>
+  );
+}
+
+function Stat({ icon, value, label }: { icon: IconName; value: string; label: string }): React.ReactElement {
+  return (
+    <View style={styles.stat}>
+      <Icon name={icon} size={30} />
+      <View><Txt v="title">{value}</Txt><Txt v="tiny" tone="soft">{label}</Txt></View>
     </View>
   );
 }
 
 const styles = StyleSheet.create({
-  container: { flex: 1, backgroundColor: '#1a1a2e' },
-  center: { flex: 1, alignItems: 'center', justifyContent: 'center', backgroundColor: '#1a1a2e' },
-  header: { padding: 16, paddingTop: 48, borderBottomWidth: 1, borderBottomColor: '#333' },
-  back: { marginBottom: 8 },
-  backText: { color: '#f5c518', fontSize: 14 },
-  title: { color: '#fff', fontSize: 22, fontWeight: 'bold' },
-  scroll: { flex: 1 },
-  scrollContent: { padding: 16, gap: 12 },
-  gateCard: { backgroundColor: '#16213e', borderRadius: 12, padding: 20, alignItems: 'center', gap: 12 },
-  gateIcon: { fontSize: 40 },
-  gateText: { color: '#aaa', textAlign: 'center', fontSize: 14 },
-  heroCard: { backgroundColor: '#16213e', borderRadius: 12, padding: 16, borderWidth: 1, borderColor: '#f5c518' },
-  heroTop: { flexDirection: 'row', gap: 14, marginBottom: 14 },
-  heroIcon: { fontSize: 48 },
-  heroInfo: { flex: 1, justifyContent: 'center' },
-  heroName: { color: '#f5c518', fontSize: 18, fontWeight: 'bold', marginBottom: 2 },
-  heroLevel: { color: '#ccc', fontSize: 14, marginBottom: 6 },
-  statRow: { flexDirection: 'row', gap: 12 },
-  stat: { color: '#7ec8e3', fontSize: 13 },
-  statusBox: { backgroundColor: '#0f3460', borderRadius: 8, padding: 12, alignItems: 'center', gap: 4 },
-  regenBox: { backgroundColor: '#1a3a2a' },
-  readyBox: { backgroundColor: '#1a3a1a' },
-  statusLabel: { color: '#ccc', fontSize: 13 },
-  statusTime: { color: '#f5c518', fontSize: 20, fontWeight: 'bold' },
-  readyLabel: { color: '#4caf50', fontSize: 14, fontWeight: 'bold' },
-  cancelBtn: { marginTop: 6, backgroundColor: '#c0392b', paddingHorizontal: 14, paddingVertical: 6, borderRadius: 6 },
-  cancelBtnText: { color: '#fff', fontSize: 12 },
-  abilityCard: { backgroundColor: '#16213e', borderRadius: 12, padding: 14, borderWidth: 1, borderColor: '#7ec8e3' },
-  abilityTitle: { color: '#7ec8e3', fontSize: 12, fontWeight: 'bold', marginBottom: 6 },
-  abilityText: { color: '#ccc', fontSize: 13, lineHeight: 18 },
-  levelupCard: { backgroundColor: '#16213e', borderRadius: 12, padding: 14, borderWidth: 1, borderColor: '#555' },
-  levelupTitle: { color: '#fff', fontSize: 14, fontWeight: 'bold', marginBottom: 8 },
-  levelupCost: { color: '#aaa', fontSize: 13, marginBottom: 10 },
-  levelupBtn: { backgroundColor: '#f5c518', paddingVertical: 10, borderRadius: 8, alignItems: 'center' },
-  btnDisabled: { opacity: 0.4 },
-  levelupBtnText: { color: '#1a1a2e', fontWeight: 'bold', fontSize: 14 },
-  maxLabel: { color: '#f5c518', fontSize: 14, fontWeight: 'bold', textAlign: 'center' },
+  center: { alignItems: 'center' },
+  hero: { padding: 0, overflow: 'hidden', gap: space.md, paddingBottom: space.md },
+  stage: { alignItems: 'center', paddingVertical: space.md, backgroundColor: '#E2AE3E', backgroundImage: gradient('#FFE9AE', '#E2AE3E') },
+  name: { alignItems: 'center', gap: 4, paddingHorizontal: space.md },
+  level: { alignSelf: 'center' },
+  stats: { flexDirection: 'row', gap: space.sm, paddingHorizontal: space.md },
+  stat: { flex: 1, flexDirection: 'row', alignItems: 'center', gap: space.sm, padding: space.sm, borderRadius: 12, backgroundColor: '#F3E6C6' },
+  state: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: space.sm, paddingHorizontal: space.md },
+  flex: { flex: 1, gap: 2 },
+  row: { flexDirection: 'row', alignItems: 'center', gap: space.md },
+  price: { alignItems: 'center' },
+  costLine: { flexDirection: 'row', alignItems: 'center', gap: 5 },
 });

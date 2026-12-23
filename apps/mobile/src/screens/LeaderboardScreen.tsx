@@ -1,27 +1,21 @@
 import React, { useEffect, useState } from 'react';
-import { ActivityIndicator, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
-import type {
-  LeaderboardClanEntry,
-  LeaderboardSoloEntry,
-} from '@village-wars/shared';
-import { useAppStore } from '../store';
+import { StyleSheet, View } from 'react-native';
 import { ClanBannerView } from '../components/clan/ClanBannerView';
+import { Tabs } from '../components/ui/Bits';
+import { GameButton } from '../components/ui/GameButton';
+import { Icon } from '../components/ui/Icon';
+import { Card, Empty, ErrorBar, Loading } from '../components/ui/Panel';
+import { ScreenFrame } from '../components/ui/ScreenFrame';
+import { Txt } from '../components/ui/Txt';
+import { fmt } from '../components/ui/format';
+import { useAppStore } from '../store';
+import { colors, gradient, space } from '../theme';
 
 type Tab = 'solo' | 'clan';
 
-/** Rangliste (Phase 4): Solo (Trophäen) / Clan (Saison-Punkte), paginiert. */
+/** Rangliste (Phase 4): Spieler nach Trophäen, Clans nach Saison-Punkten, seitenweise. */
 export function LeaderboardScreen(): React.ReactElement {
-  const {
-    config,
-    player,
-    soloLeaderboard,
-    clanLeaderboard,
-    clanLoading,
-    clanError,
-    loadSoloLeaderboard,
-    loadClanLeaderboard,
-    setScreen,
-  } = useAppStore();
+  const { config, player, soloLeaderboard, clanLeaderboard, clanLoading, clanError, loadSoloLeaderboard, loadClanLeaderboard } = useAppStore();
   const [tab, setTab] = useState<Tab>('solo');
   const [page, setPage] = useState(1);
 
@@ -32,215 +26,99 @@ export function LeaderboardScreen(): React.ReactElement {
 
   const data = tab === 'solo' ? soloLeaderboard : clanLeaderboard;
   const totalPages = data ? Math.max(1, Math.ceil(data.total / data.page_size)) : 1;
+  const me = tab === 'solo'
+    ? soloLeaderboard?.me && { rank: soloLeaderboard.me.rank, points: soloLeaderboard.me.trophies }
+    : clanLeaderboard?.me && { rank: clanLeaderboard.me.rank, points: clanLeaderboard.me.season_points };
 
   return (
-    <View style={styles.container}>
-      <View style={styles.header}>
-        <Pressable onPress={() => setScreen('village')} style={styles.backBtn}>
-          <Text style={styles.backText}>‹ Dorf</Text>
-        </Pressable>
-        <Text style={styles.title}>🏆 Rangliste</Text>
-        <View style={{ width: 56 }} />
-      </View>
-
-      <View style={styles.tabs}>
-        {(['solo', 'clan'] as Tab[]).map((t) => (
-          <Pressable
-            key={t}
-            onPress={() => {
+    <ScreenFrame
+      title="Rangliste"
+      icon="rangliste"
+      top={
+        <View style={styles.top}>
+          <Tabs
+            tabs={[{ id: 'solo', title: 'Spieler', icon: 'held' }, { id: 'clan', title: 'Clans', icon: 'clan' }]}
+            active={tab}
+            onChange={(t) => {
               setTab(t);
               setPage(1);
             }}
-            style={[styles.tab, tab === t && styles.tabActive]}
-          >
-            <Text style={[styles.tabText, tab === t && styles.tabTextActive]}>
-              {t === 'solo' ? 'Solo' : 'Clans'}
-            </Text>
-          </Pressable>
-        ))}
-      </View>
-
-      {clanError ? <Text style={styles.error}>{clanError}</Text> : null}
-
-      <ScrollView style={styles.list} contentContainerStyle={styles.listContent}>
-        {clanLoading && !data ? (
-          <ActivityIndicator color="#f0c040" style={{ marginTop: 24 }} />
-        ) : tab === 'solo' ? (
-          (soloLeaderboard?.entries ?? []).map((e) => (
-            <SoloRow
-              key={e.player_id}
-              entry={e}
-              isMe={e.player_id === player?.id}
-              faction={config?.factions[e.faction]?.display_name ?? e.faction}
-            />
-          ))
-        ) : (
-          (clanLeaderboard?.entries ?? []).map((e) => (
-            <ClanRow key={e.clan_id} entry={e} isMine={e.clan_id === player?.clan_id} />
-          ))
-        )}
-        {data && data.entries.length === 0 ? (
-          <Text style={styles.empty}>Noch keine Einträge.</Text>
-        ) : null}
-      </ScrollView>
-
-      {/* Eigene Position, falls außerhalb der Seite */}
-      {tab === 'solo' && soloLeaderboard?.me ? (
-        <View style={styles.meBar}>
-          <Text style={styles.meText}>
-            Dein Rang: #{soloLeaderboard.me.rank} · {soloLeaderboard.me.trophies} 🏆
-          </Text>
+          />
+          <ErrorBar message={clanError} onClose={() => useAppStore.setState({ clanError: null })} />
         </View>
-      ) : null}
-      {tab === 'clan' && clanLeaderboard?.me ? (
-        <View style={styles.meBar}>
-          <Text style={styles.meText}>
-            Dein Clan: #{clanLeaderboard.me.rank} · {clanLeaderboard.me.season_points} Pkt
-          </Text>
+      }
+      footer={
+        <View style={styles.footer}>
+          {me ? (
+            <View style={styles.me}>
+              <Txt v="heading" tone="white">{tab === 'solo' ? 'Dein Rang' : 'Dein Clan'}: {me.rank}</Txt>
+              <Points value={me.points} solo={tab === 'solo'} light />
+            </View>
+          ) : null}
+          {totalPages > 1 ? (
+            <View style={styles.pager}>
+              <GameButton title="‹" size="sm" tone="blue" label="Vorherige Seite" disabled={page <= 1} onPress={() => setPage((p) => Math.max(1, p - 1))} />
+              <Txt v="label" tone="blueSoft">Seite {data?.page ?? page} von {totalPages}</Txt>
+              <GameButton title="›" size="sm" tone="blue" label="Nächste Seite" disabled={page >= totalPages} onPress={() => setPage((p) => Math.min(totalPages, p + 1))} />
+            </View>
+          ) : null}
         </View>
-      ) : null}
-
-      <View style={styles.pager}>
-        <Pressable
-          disabled={page <= 1}
-          onPress={() => setPage((p) => Math.max(1, p - 1))}
-          style={[styles.pageBtn, page <= 1 && styles.pageBtnDisabled]}
-        >
-          <Text style={styles.pageBtnText}>‹ Zurück</Text>
-        </Pressable>
-        <Text style={styles.pageInfo}>
-          Seite {data?.page ?? page} / {totalPages}
-        </Text>
-        <Pressable
-          disabled={page >= totalPages}
-          onPress={() => setPage((p) => Math.min(totalPages, p + 1))}
-          style={[styles.pageBtn, page >= totalPages && styles.pageBtnDisabled]}
-        >
-          <Text style={styles.pageBtnText}>Weiter ›</Text>
-        </Pressable>
-      </View>
-    </View>
+      }
+      contentStyle={styles.list}
+    >
+      {clanLoading && !data ? <Loading /> : null}
+      {tab === 'solo'
+        ? (soloLeaderboard?.entries ?? []).map((e) => (
+            <Row key={e.player_id} rank={e.rank} mine={e.player_id === player?.id} name={e.username} mark="du"
+              sub={config?.factions[e.faction]?.display_name ?? e.faction} points={e.trophies} solo />
+          ))
+        : (clanLeaderboard?.entries ?? []).map((e) => (
+            <Row key={e.clan_id} rank={e.rank} mine={e.clan_id === player?.clan_id} name={e.name} mark="dein Clan"
+              sub={`[${e.tag}] · ${e.member_count} Mitglieder`} points={e.season_points} picture={<ClanBannerView banner={e.banner} size={38} />} />
+          ))}
+      {data && data.entries.length === 0 ? <Empty icon="rangliste" dark>Noch steht hier niemand. Hol dir den ersten Platz!</Empty> : null}
+    </ScreenFrame>
   );
 }
 
-function rankColor(rank: number): string {
-  if (rank === 1) return '#f0c040';
-  if (rank === 2) return '#c0c6cc';
-  if (rank === 3) return '#cd7f32';
-  return '#8b949e';
-}
+const MEDALS: Record<number, [string, string]> = { 1: ['#FFE07A', '#E7A11B'], 2: ['#E9EEF5', '#A9B5C6'], 3: ['#F0B684', '#BE7437'] };
 
-function SoloRow({
-  entry,
-  isMe,
-  faction,
-}: {
-  entry: LeaderboardSoloEntry;
-  isMe: boolean;
-  faction: string;
+function Row({ rank, name, mark, sub, points, solo, mine, picture }: {
+  rank: number; name: string; mark: string; sub: string; points: number; solo?: boolean; mine: boolean; picture?: React.ReactNode;
 }): React.ReactElement {
+  const medal = MEDALS[rank];
   return (
-    <View style={[styles.row, isMe && styles.rowMe]}>
-      <Text style={[styles.rank, { color: rankColor(entry.rank) }]}>#{entry.rank}</Text>
-      <View style={{ flex: 1 }}>
-        <Text style={styles.name} numberOfLines={1}>
-          {entry.username}
-          {isMe ? ' (du)' : ''}
-        </Text>
-        <Text style={styles.sub}>{faction}</Text>
+    <Card tone={mine ? 'gold' : 'plain'} style={styles.row}>
+      <View style={[styles.rank, medal ? { backgroundColor: medal[1], backgroundImage: gradient(medal[0], medal[1]) } : null]}>
+        <Txt v={rank > 99 ? 'label' : 'heading'} tone={medal ? 'ink' : 'soft'}>{rank}</Txt>
       </View>
-      <Text style={styles.value}>{entry.trophies} 🏆</Text>
-    </View>
+      {picture}
+      <View style={styles.text}>
+        <Txt v="heading" numberOfLines={1}>{name}{mine ? ` (${mark})` : ''}</Txt>
+        <Txt v="small" tone="soft" numberOfLines={1}>{sub}</Txt>
+      </View>
+      <Points value={points} solo={solo} />
+    </Card>
   );
 }
 
-function ClanRow({
-  entry,
-  isMine,
-}: {
-  entry: LeaderboardClanEntry;
-  isMine: boolean;
-}): React.ReactElement {
+function Points({ value, solo, light }: { value: number; solo?: boolean; light?: boolean }): React.ReactElement {
   return (
-    <View style={[styles.row, isMine && styles.rowMe]}>
-      <Text style={[styles.rank, { color: rankColor(entry.rank) }]}>#{entry.rank}</Text>
-      <ClanBannerView banner={entry.banner} size={28} />
-      <View style={{ flex: 1, marginLeft: 8 }}>
-        <Text style={styles.name} numberOfLines={1}>
-          {entry.name}
-          {isMine ? ' (dein Clan)' : ''}
-        </Text>
-        <Text style={styles.sub}>
-          [{entry.tag}] · {entry.member_count} Mitglieder
-        </Text>
-      </View>
-      <Text style={styles.value}>{entry.season_points} Pkt</Text>
+    <View style={styles.points}>
+      <Icon name={solo ? 'rangliste' : 'stern'} size={22} />
+      <Txt v="heading" tone={light ? 'gold' : 'ink'}>{fmt(value)}</Txt>
     </View>
   );
 }
 
 const styles = StyleSheet.create({
-  container: { flex: 1, backgroundColor: '#0d1117' },
-  header: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    paddingHorizontal: 12,
-    paddingVertical: 10,
-  },
-  backBtn: { paddingVertical: 4, paddingHorizontal: 8 },
-  backText: { color: '#9ecbff', fontSize: 14, fontWeight: '700' },
-  title: { color: '#fff', fontSize: 16, fontWeight: '800' },
-  tabs: { flexDirection: 'row', paddingHorizontal: 12, gap: 8, paddingBottom: 8 },
-  tab: {
-    flex: 1,
-    paddingVertical: 8,
-    borderRadius: 8,
-    backgroundColor: '#21262d',
-    alignItems: 'center',
-    borderWidth: 1,
-    borderColor: '#30363d',
-  },
-  tabActive: { backgroundColor: '#2b2410', borderColor: '#f0c040' },
-  tabText: { color: '#c9d1d9', fontWeight: '700' },
-  tabTextActive: { color: '#f0c040' },
-  error: { color: '#ffd7d7', backgroundColor: '#5a1d1d', padding: 8, fontSize: 12 },
-  list: { flex: 1 },
-  listContent: { padding: 12, gap: 6 },
-  empty: { color: '#8b949e', textAlign: 'center', marginTop: 24 },
-  row: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    backgroundColor: '#161b22',
-    borderRadius: 10,
-    padding: 10,
-    borderWidth: 1,
-    borderColor: '#21262d',
-  },
-  rowMe: { borderColor: '#f0c040', backgroundColor: '#1a1c12' },
-  rank: { width: 44, fontSize: 14, fontWeight: '800' },
-  name: { color: '#fff', fontSize: 14, fontWeight: '700' },
-  sub: { color: '#8b949e', fontSize: 11, marginTop: 1 },
-  value: { color: '#f0c040', fontSize: 14, fontWeight: '800' },
-  meBar: { backgroundColor: '#1d3a5a', paddingVertical: 8, paddingHorizontal: 12 },
-  meText: { color: '#9ecbff', fontSize: 13, fontWeight: '700', textAlign: 'center' },
-  pager: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    padding: 12,
-    borderTopWidth: 1,
-    borderTopColor: '#30363d',
-  },
-  pageBtn: {
-    backgroundColor: '#21262d',
-    borderRadius: 8,
-    paddingVertical: 8,
-    paddingHorizontal: 14,
-    borderWidth: 1,
-    borderColor: '#30363d',
-  },
-  pageBtnDisabled: { opacity: 0.4 },
-  pageBtnText: { color: '#c9d1d9', fontWeight: '700' },
-  pageInfo: { color: '#8b949e', fontSize: 12 },
+  top: { gap: space.sm },
+  list: { gap: 6 },
+  row: { flexDirection: 'row', alignItems: 'center', paddingVertical: space.sm, gap: space.sm + 2 },
+  rank: { minWidth: 36, height: 36, borderRadius: 18, paddingHorizontal: 4, alignItems: 'center', justifyContent: 'center', backgroundColor: colors.cardDim },
+  text: { flex: 1 },
+  points: { flexDirection: 'row', alignItems: 'center', gap: 4 },
+  footer: { gap: space.sm },
+  me: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
+  pager: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
 });

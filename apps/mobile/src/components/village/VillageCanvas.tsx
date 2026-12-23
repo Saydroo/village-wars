@@ -14,7 +14,7 @@ import { VillageAnimContext, useAnimClock, useGlobalAnim, sel, type AnimValues, 
 import { Terrain } from '../../rendering/terrain';
 import { SeasonDrift } from '../../rendering/seasonDrift';
 import { GROUND_VIEW } from '../../rendering/groundLayout';
-import { PortalArt, PORTAL_TOP, PORTAL_W } from './DungeonPortal';
+import { PortalArt, PORTAL_W } from './DungeonPortal';
 import type { ActiveSkins } from '../../rendering/skins';
 import { playCue } from '../../rendering/effects';
 import { useBattleFx } from '../../rendering/effects/battleFx';
@@ -33,6 +33,8 @@ interface Props {
   portal?: boolean;
   /** Karte ist verdeckt (Menü, Armee): Umgebungs-Animation anhalten. */
   paused?: boolean;
+  /** Von der Bedienung verdeckte Ränder (Punkte): oben, unten und Höhe des offenen Gebäude-Fensters. */
+  hud?: { top: number; bottom: number; panel: number };
   /** Effekt-Parameter (game-config.json `effects`). */
   effects: EffectsConfig;
   reduceEffects: boolean;
@@ -70,6 +72,7 @@ function diamondPath(gx: number, gy: number): string {
 
 /** Zusätzliche Trefferfläche um ein Gebäudebild (Bildschirm-Punkte). */
 const TAP_SLACK = 4;
+const NO_HUD = { top: 0, bottom: 0, panel: 0 };
 /** Rand um das Dorf in der Übersicht. */
 const OVERVIEW_MARGIN = 14;
 
@@ -83,6 +86,7 @@ export function VillageCanvas({
   placing = false,
   portal = false,
   paused = false,
+  hud = NO_HUD,
   effects,
   reduceEffects,
   activeSkins,
@@ -238,7 +242,7 @@ export function VillageCanvas({
     return { minX, maxX, minY, maxY };
   }, [gridWidth, gridHeight, buildings, spriteFor, placing]);
   // Zoom-Grenzen wachsen mit dem Dorf: so weit raus, dass alles ins Bild passt.
-  const overviewZoom = Math.min(VILLAGE_ZOOM_MAX, fitZoom(worldBounds, { width, height }, OVERVIEW_MARGIN));
+  const overviewZoom = Math.min(VILLAGE_ZOOM_MAX, fitZoom(worldBounds, { width, height: height - hud.top - hud.bottom }, OVERVIEW_MARGIN));
   const minZoom = Math.min(ZOOM_MIN, overviewZoom);
   const camera = useWorldCamera({
     base,
@@ -250,7 +254,7 @@ export function VillageCanvas({
     // Ziehen lässt sich die ganze Insel mit Wald, Klippe und etwas Meer; die
     // Übersicht (overviewZoom) rahmt weiterhin nur das bebaute Dorf.
     world: GROUND_VIEW,
-    containMargin: 0,
+    containMargin: hud.bottom,
     // Pan/Zoom rendern das Dorf NICHT neu: die Kamera-Group hängt am
     // UI-Thread-Wert (camTransform). Vorher baute jede Fingerbewegung die
     // ganze Szene über React neu auf — das Ziehen kam Sekunden zu spät an.
@@ -258,12 +262,26 @@ export function VillageCanvas({
   });
   camApi.current = camera;
   const showOverview = () =>
-    camera.lookAt({ x: (worldBounds.minX + worldBounds.maxX) / 2, y: (worldBounds.minY + worldBounds.maxY) / 2 }, overviewZoom);
+    // Mitte des freien Felds zwischen oberer und unterer Bedienung.
+    camera.lookAt({ x: (worldBounds.minX + worldBounds.maxX) / 2, y: (worldBounds.minY + worldBounds.maxY) / 2 + (hud.bottom - hud.top) / 2 / overviewZoom }, overviewZoom);
   const showHome = () => {
     const th = buildings.find((b) => b.building_type === 'town_hall');
     const [gx, gy] = th ? footprintCenter(th.building_type, th.grid_x, th.grid_y) : [gridWidth / 2, gridHeight / 2];
     camera.lookAt(gridToScreen(gx, gy), Math.max(ZOOM_DEFAULT, overviewZoom));
   };
+
+  // Ein ausgewähltes Gebäude rückt über das Fenster, das unten aufgeht.
+  useEffect(() => {
+    const b = selectedId ? buildings.find((x) => x.id === selectedId) : undefined;
+    if (!b || !hud.panel) return;
+    const [gx, gy] = footprintCenter(b.building_type, b.grid_x, b.grid_y);
+    const w = gridToScreen(gx, gy);
+    const at = camera.worldToScreen(w.x, w.y);
+    if (at.y < height - hud.panel - 24 && at.y > hud.top + 60) return;
+    const { zoom } = camera.getTransform();
+    camera.lookAt({ x: w.x + (width / 2 - at.x) / zoom, y: w.y + (hud.panel - hud.top) / 2 / zoom }, zoom);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [selectedId, hud.panel]);
 
   // --- UI-Thread-Animation (Uhr, dorfweite Werte, Kamera, Motes) ---
   const clockUI = useAnimClock(!reduceEffects, paused);
@@ -412,7 +430,7 @@ export function VillageCanvas({
           motes.current.map((m, i) => (
             <Circle key={`m${i}`} cx={sel<number>(moteV, `m${i}x`)} cy={sel<number>(moteV, `m${i}y`)} r={m.r} color="#ffe9a8" opacity={sel<number>(moteV, `m${i}a`)} />
           ))}
-        {portal && <PortalArt x={(width - PORTAL_W) / 2} y={PORTAL_TOP} clock={clockUI} />}
+        {portal && <PortalArt x={(width - PORTAL_W) / 2} y={hud.top} clock={clockUI} />}
         {/* „LEVEL UP!" in Bildschirm-Koordinaten. */}
         <Picture picture={batched(fx.texts)} />
        </VillageAnimContext.Provider>
@@ -426,6 +444,7 @@ export function VillageCanvas({
         overviewZoom={overviewZoom}
         onOverview={showOverview}
         onHome={showHome}
+        bottom={(hud.panel || hud.bottom) + 8}
       />
     </View>
   );

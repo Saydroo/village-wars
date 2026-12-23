@@ -1,33 +1,26 @@
-import React, { useEffect, useState } from 'react';
-import {
-  Pressable,
-  ScrollView,
-  StyleSheet,
-  Text,
-  View,
-  type LayoutChangeEvent,
-} from 'react-native';
-import type { FactionId, GameConfig, InventoryItem } from '@village-wars/shared';
+import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import { StyleSheet, View, type LayoutChangeEvent } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { getBuildingMaxLevel } from '@village-wars/shared';
 import { useAppStore } from '../store';
+import { colors, radius, space } from '../theme';
 import { VillageCanvas } from '../components/village/VillageCanvas';
-import { ResourceHeader } from '../components/village/ResourceHeader';
-import { PlacementBar } from '../components/village/PlacementBar';
+import { BuildSheet } from '../components/village/BuildSheet';
 import { BuildingInfoSheet } from '../components/village/BuildingInfoSheet';
 import { DungeonPortal } from '../components/village/DungeonPortal';
+import { Dock, HUD_BOTTOM, HUD_TOP, SideButtons, TopHud, type SideItem } from '../components/village/VillageHud';
+import { buildingName } from '../components/village/buildingNames';
 import { ArmyPanel } from '../components/units/ArmyPanel';
-import { Countdown } from '../components/ui/Countdown';
+import { GameButton } from '../components/ui/GameButton';
+import { Icon, type IconName } from '../components/ui/Icon';
+import { MenuSheet } from '../components/ui/MenuSheet';
+import { ErrorBar, Loading } from '../components/ui/Panel';
 import { SettingsSheet } from '../components/ui/SettingsSheet';
-import { JuicyButton } from '../components/ui/JuicyButton';
-import { MenuSheet, type MenuItem } from '../components/ui/MenuSheet';
+import { Txt } from '../components/ui/Txt';
+import { useBack } from '../components/ui/useBack';
 
-/** Anzeigename eines Gebäudetyps (gemeinsam oder fraktionsexklusiv). */
-function buildingName(config: GameConfig, type: string, faction: FactionId): string {
-  const common = config.buildings_common[type];
-  if (common && typeof common === 'object' && common.display_name) return common.display_name;
-  const ex = config.factions_exclusive_content[faction]?.exclusive_buildings.find((b) => b.id === type);
-  return ex?.display_name ?? type;
-}
+/** Offenes Fenster über der Karte. */
+type Open = 'build' | 'inventory' | 'army' | 'settings' | 'menu' | null;
 
 /**
  * Lädt nach, sobald der nächste Zeitpunkt erreicht ist (der Server schließt Fälliges beim Abruf ab).
@@ -83,7 +76,9 @@ export function VillageScreen(): React.ReactElement {
     achievements,
     onboarding,
     event,
+    quests,
   } = useAppStore();
+  const insets = useSafeAreaInsets();
   const achievementsClaimable = achievements.filter((a) => a.claimable).length;
   // Badge: 1, wenn der aktuell offene Onboarding-Schritt abholbar ist (active + erfüllt).
   const onboardingClaimable = onboarding
@@ -96,10 +91,9 @@ export function VillageScreen(): React.ReactElement {
     : 0;
 
   const [size, setSize] = useState<{ w: number; h: number } | null>(null);
-  const [inventoryOpen, setInventoryOpen] = useState(false);
-  const [armyOpen, setArmyOpen] = useState(false);
-  const [settingsOpen, setSettingsOpen] = useState(false);
-  const [menuOpen, setMenuOpen] = useState(false);
+  const [open, setOpen] = useState<Open>(null);
+  const [panel, setPanel] = useState(0);
+  const close = useCallback(() => setOpen(null), []);
 
   useEffect(() => {
     void refreshAll();
@@ -122,22 +116,20 @@ export function VillageScreen(): React.ReactElement {
   );
   useEffect(() => refreshWhenDue((army?.training ?? []).map((t) => t.finish_at), refreshArmy), [army, refreshArmy]);
 
-  if (!config || !player) {
-    return (
-      <View style={styles.center}>
-        <Text style={styles.muted}>Lade …</Text>
-      </View>
-    );
-  }
+  const placing = Boolean(placementType || moveBuildingId || inventoryPlaceId);
+  useBack(placing ? cancelModes : undefined);
+  const selected = buildings.find((b) => b.id === selectedBuildingId) ?? null;
+  const hudTop = insets.top + HUD_TOP;
+  const hudBottom = insets.bottom + HUD_BOTTOM;
+  const hud = useMemo(() => ({ top: hudTop, bottom: hudBottom, panel: selected ? panel : 0 }), [hudTop, hudBottom, selected, panel]);
+
+  if (!config || !player) return <View style={styles.center}><Loading /></View>;
 
   const onLayout = (e: LayoutChangeEvent) => {
     const { width, height } = e.nativeEvent.layout;
     setSize({ w: width, h: height });
   };
-
-  const selected = buildings.find((b) => b.id === selectedBuildingId) ?? null;
   const maxLevelFor = (type: string) => getBuildingMaxLevel(config, type) ?? 10;
-  const placing = Boolean(placementType || moveBuildingId || inventoryPlaceId);
   const portalOpen = dungeonStatus?.open === true && !placing;
 
   const onTapTile = (gx: number, gy: number) => {
@@ -146,93 +138,90 @@ export function VillageScreen(): React.ReactElement {
     else if (placementType) void placeAt(gx, gy);
     else selectBuilding(null);
   };
+  /** Fenster öffnen: Auswahl und Platziermodus enden. */
+  const show = (what: Open) => {
+    selectBuilding(null);
+    setOpen(what);
+  };
 
-  const modeHint = moveBuildingId
-    ? '↔ Verschieben: tippe das Zielfeld an'
-    : inventoryPlaceId
-      ? '📦 Aus Inventar platzieren: tippe das Zielfeld an'
-      : null;
+  const moving = buildings.find((b) => b.id === moveBuildingId);
+  const fromStore = inventory.find((i) => i.id === inventoryPlaceId);
+  const placingType = moving?.building_type ?? fromStore?.building_type ?? placementType;
+  const placingIcon: IconName = moving ? 'bewegen' : fromStore ? 'inventar' : 'bauen';
+
+  const questsClaimable = quests?.quests.filter((q) => q.progress >= q.target && !q.claimed).length ?? 0;
+  const stepsLeft = onboarding ? onboarding.steps.some((s) => !s.claimed) : false;
+  const side: SideItem[] = [
+    ...(eventActive ? [{ id: 'event', icon: 'event', label: 'Event', badge: eventClaimable, onPress: () => setScreen('event') } as const] : []),
+    ...(stepsLeft ? [{ id: 'steps', icon: 'schritte', label: 'Start', badge: onboardingClaimable, onPress: () => setScreen('onboarding') } as const] : []),
+    { id: 'quests', icon: 'quests', label: 'Quests', badge: questsClaimable, onPress: () => setScreen('quests') },
+  ];
 
   return (
-    <View style={styles.container}>
-      <ResourceHeader player={player} capacities={capacities} />
-      <View style={styles.thCol}>
-        <Text style={styles.thText} numberOfLines={1}>
-          {player.username} · Rathaus {player.village_level} · {config.factions[player.faction].display_name}
-        </Text>
-        <View style={styles.actionRow}>
-          <JuicyButton onPress={() => startMatchmaking()} style={styles.attackBtn} cue="button">
-            <Text style={styles.attackText}>⚔️ Angreifen</Text>
-          </JuicyButton>
-          <JuicyButton
-            cue="button"
-            onPress={() => {
-              cancelModes();
-              setArmyOpen(true);
-            }}
-            style={styles.iconBtn}
-          >
-            <Text style={styles.iconBtnText}>
-              🛡 {army?.units.reduce((s, u) => s + u.quantity, 0) ?? 0}
-              {army?.training.length ? (
-                <Countdown until={army.training.map((t) => t.finish_at)} prefix="  ⏱ " style={styles.iconBtnTime} />
-              ) : null}
-            </Text>
-          </JuicyButton>
-          <JuicyButton
-            cue="button"
-            onPress={() => {
-              cancelModes();
-              setMenuOpen(true);
-            }}
-            style={styles.iconBtn}
-          >
-            <Text style={styles.iconBtnText}>☰ Menü</Text>
-          </JuicyButton>
+    <View style={styles.container} onLayout={onLayout}>
+      {size && village ? (
+        <VillageCanvas
+          width={size.w}
+          height={size.h}
+          gridWidth={village.grid_width}
+          gridHeight={village.grid_height}
+          buildings={buildings}
+          selectedId={selectedBuildingId}
+          placing={placing}
+          portal={portalOpen}
+          paused={open !== null}
+          hud={hud}
+          effects={config.effects}
+          reduceEffects={reduceEffects}
+          activeSkins={activeSkins}
+          faction={player.faction}
+          maxLevelFor={maxLevelFor}
+          onTapBuilding={(id) => selectBuilding(id)}
+          onTapTile={onTapTile}
+        />
+      ) : null}
+      {/* Dungeon-Portal: nur während der offenen Dungeon-Phase (Wochenende). */}
+      {portalOpen ? <DungeonPortal top={hudTop} onPress={() => setScreen('dungeon')} /> : null}
+
+      <TopHud
+        player={player}
+        capacities={capacities}
+        buildings={buildings}
+        config={config}
+        onShop={() => setScreen('shop')}
+        onRanking={() => setScreen('leaderboard')}
+        onSelectBuilding={selectBuilding}
+      />
+
+      {placing ? (
+        <View style={[styles.placing, { bottom: insets.bottom + space.md }]}>
+          <Icon name={placingIcon} size={38} />
+          <View style={styles.placingText}>
+            <Txt v="heading" tone="white" numberOfLines={1}>{placingType ? buildingName(config, placingType, player.faction) : ''}</Txt>
+            <Txt v="small" tone="blueSoft">Tippe auf ein freies Feld.</Txt>
+          </View>
+          <GameButton title="Abbrechen" tone="red" size="sm" onPress={cancelModes} />
         </View>
-      </View>
-
-      {modeHint ? (
-        <Pressable onPress={cancelModes} style={styles.modeBar}>
-          <Text style={styles.modeText}>{modeHint} · tippen zum Abbrechen</Text>
-        </Pressable>
-      ) : null}
-
-      <View style={styles.canvasWrap} onLayout={onLayout}>
-        {size && village ? (
-          <VillageCanvas
-            width={size.w}
-            height={size.h}
-            gridWidth={village.grid_width}
-            gridHeight={village.grid_height}
-            buildings={buildings}
-            selectedId={selectedBuildingId}
-            placing={placing}
-            portal={portalOpen}
-            paused={menuOpen || armyOpen}
-            effects={config.effects}
-            reduceEffects={reduceEffects}
-            activeSkins={activeSkins}
-            faction={player.faction}
-            maxLevelFor={maxLevelFor}
-            onTapBuilding={(id) => selectBuilding(id)}
-            onTapTile={onTapTile}
+      ) : selected ? null : (
+        <>
+          <SideButtons items={side} />
+          <Dock
+            config={config}
+            player={player}
+            army={army}
+            menuBadge={achievementsClaimable}
+            onAttack={() => startMatchmaking()}
+            onArmy={() => show('army')}
+            onClan={() => setScreen('clan')}
+            onMenu={() => show('menu')}
+            onBuild={() => show('build')}
           />
-        ) : null}
-        {/* Dungeon-Portal: erscheint nur während der offenen Dungeon-Phase (Wochenende),
-            verschwindet automatisch beim Schließen. Tippen öffnet den Dungeon. */}
-        {portalOpen ? (
-          <DungeonPortal onPress={() => setScreen('dungeon')} />
-        ) : null}
-      </View>
+        </>
+      )}
 
-      {error ? (
-        <Pressable onPress={() => useAppStore.setState({ error: null })} style={styles.errorBar}>
-          <Text style={styles.errorText}>{error} (tippen zum Schließen)</Text>
-        </Pressable>
-      ) : null}
+      <ErrorBar message={error} onClose={() => useAppStore.setState({ error: null })} style={[styles.error, { top: hudTop + space.sm }]} />
 
-      {selected ? (
+      {selected && !placing ? (
         <BuildingInfoSheet
           config={config}
           player={player}
@@ -247,22 +236,30 @@ export function VillageScreen(): React.ReactElement {
           onStore={() => void storeToInventory(selected.id)}
           onDelete={() => void removeBuilding(selected.id)}
           onClose={() => selectBuilding(null)}
+          onHeight={setPanel}
         />
-      ) : inventoryOpen ? (
-        <InventoryBar
+      ) : null}
+
+      {open === 'build' || open === 'inventory' ? (
+        <BuildSheet
           config={config}
-          faction={player.faction}
+          player={player}
+          buildings={buildings}
           inventory={inventory}
-          onSelect={(item) => {
-            setInventoryOpen(false);
+          start={open === 'inventory' ? 'inventory' : undefined}
+          onSelect={(type) => {
+            close();
+            setPlacementType(type);
+          }}
+          onSelectInventory={(item) => {
+            close();
             beginInventoryPlace(item.id);
           }}
+          onClose={close}
         />
-      ) : (
-        <PlacementBar config={config} player={player} placementType={placementType} onSelect={setPlacementType} />
-      )}
+      ) : null}
 
-      {armyOpen ? (
+      {open === 'army' ? (
         <ArmyPanel
           config={config}
           player={player}
@@ -270,123 +267,57 @@ export function VillageScreen(): React.ReactElement {
           buildings={buildings}
           onTrain={(type, qty) => void trainUnit(type, qty)}
           onDisband={(id) => void disbandUnit(id, 1)}
-          onClose={() => setArmyOpen(false)}
+          onClose={close}
         />
       ) : null}
 
-      {settingsOpen ? <SettingsSheet onClose={() => setSettingsOpen(false)} /> : null}
+      {open === 'settings' ? <SettingsSheet onClose={close} /> : null}
 
-      {menuOpen ? (
+      {open === 'menu' ? (
         <MenuSheet
-          onClose={() => setMenuOpen(false)}
-          items={
-            [
-              ...(eventActive ? [{ icon: '🔥', label: 'Event', badge: eventClaimable, onPress: () => setScreen('event') }] : []),
-              { icon: '🎓', label: 'Erste Schritte', badge: onboardingClaimable, onPress: () => setScreen('onboarding') },
-              { icon: '🏰', label: 'Clan', onPress: () => setScreen('clan') },
-              { icon: '🏆', label: 'Rangliste', onPress: () => setScreen('leaderboard') },
-              { icon: '🏅', label: 'Erfolge', badge: achievementsClaimable, onPress: () => setScreen('achievements') },
-              { icon: '🔬', label: 'Labor', onPress: () => setScreen('research') },
-              { icon: '📋', label: 'Quests', onPress: () => setScreen('quests') },
-              { icon: '🦸', label: 'Held', onPress: () => setScreen('hero') },
-              { icon: '🎟️', label: 'Season-Pass', onPress: () => setScreen('season_pass') },
-              { icon: '🗝️', label: 'Dungeon', onPress: () => setScreen('dungeon') },
-              { icon: '🛒', label: 'Shop', onPress: () => setScreen('shop') },
-              { icon: '📦', label: 'Inventar', badge: inventory.length, onPress: () => { cancelModes(); setInventoryOpen(true); } },
-              { icon: '⚙️', label: 'Einstellungen', onPress: () => setSettingsOpen(true) },
-            ] satisfies MenuItem[]
-          }
+          onClose={() => setOpen((o) => (o === 'menu' ? null : o))}
+          groups={[
+            {
+              title: 'Mein Dorf',
+              items: [
+                { icon: 'labor', label: 'Labor', onPress: () => setScreen('research') },
+                { icon: 'held', label: 'Held', onPress: () => setScreen('hero') },
+                { icon: 'inventar', label: 'Inventar', onPress: () => show('inventory') },
+                { icon: 'shop', label: 'Shop', onPress: () => setScreen('shop') },
+              ],
+            },
+            {
+              title: 'Aufgaben und Belohnungen',
+              items: [
+                { icon: 'quests', label: 'Quests', badge: questsClaimable, onPress: () => setScreen('quests') },
+                { icon: 'erfolge', label: 'Erfolge', badge: achievementsClaimable, onPress: () => setScreen('achievements') },
+                { icon: 'season', label: 'Season-Pass', onPress: () => setScreen('season_pass') },
+                { icon: 'schritte', label: 'Erste Schritte', badge: onboardingClaimable, onPress: () => setScreen('onboarding') },
+              ],
+            },
+            {
+              title: 'Wettkampf und Mehr',
+              items: [
+                { icon: 'clan', label: 'Clan', onPress: () => setScreen('clan') },
+                { icon: 'rangliste', label: 'Rangliste', onPress: () => setScreen('leaderboard') },
+                { icon: 'dungeon', label: 'Dungeon', onPress: () => setScreen('dungeon') },
+                { icon: 'einstellungen', label: 'Einstellungen', onPress: () => show('settings') },
+              ],
+            },
+          ]}
         />
       ) : null}
-    </View>
-  );
-}
-
-/** Untere Leiste mit eingelagerten Gebäuden; Auswahl startet das Platzieren. */
-function InventoryBar({
-  config,
-  faction,
-  inventory,
-  onSelect,
-}: {
-  config: GameConfig;
-  faction: FactionId;
-  inventory: InventoryItem[];
-  onSelect: (item: InventoryItem) => void;
-}): React.ReactElement {
-  return (
-    <View style={styles.invWrap}>
-      {inventory.length === 0 ? (
-        <Text style={styles.invEmpty}>Inventar leer — „Einlagern" beim Gebäude legt es hier ab.</Text>
-      ) : (
-        <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.invContent}>
-          {inventory.map((it) => (
-            <Pressable key={it.id} style={styles.invItem} onPress={() => onSelect(it)}>
-              <Text style={styles.invName} numberOfLines={1}>
-                {buildingName(config, it.building_type, faction)}
-              </Text>
-              <Text style={styles.invSub}>Lvl {it.level} · platzieren</Text>
-            </Pressable>
-          ))}
-        </ScrollView>
-      )}
     </View>
   );
 }
 
 const styles = StyleSheet.create({
-  container: { flex: 1, backgroundColor: '#0d1117' },
-  center: { flex: 1, alignItems: 'center', justifyContent: 'center', backgroundColor: '#0d1117' },
-  muted: { color: '#8b949e' },
-  thCol: {
-    paddingHorizontal: 12,
-    paddingVertical: 6,
-    backgroundColor: '#0d1117',
-    gap: 6,
+  container: { flex: 1, backgroundColor: colors.night, overflow: 'hidden' },
+  center: { flex: 1, alignItems: 'center', justifyContent: 'center', backgroundColor: colors.navy },
+  placing: {
+    position: 'absolute', left: space.md, right: space.md, zIndex: 8, flexDirection: 'row', alignItems: 'center', gap: space.sm,
+    padding: space.sm, borderRadius: radius.lg, backgroundColor: colors.navy, borderWidth: 2, borderColor: colors.gold,
   },
-  thText: { color: '#c9d1d9', fontSize: 12 },
-  actionRow: { flexDirection: 'row', alignItems: 'stretch', gap: 8 },
-  attackBtn: {
-    flex: 1,
-    backgroundColor: '#8a2f2f',
-    borderRadius: 12,
-    paddingVertical: 10,
-    paddingHorizontal: 12,
-    borderWidth: 1,
-    borderColor: '#c75450',
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  attackText: { color: '#ffe3e3', fontSize: 15, fontWeight: '900' },
-  iconBtn: {
-    backgroundColor: '#21262d',
-    borderRadius: 12,
-    paddingVertical: 10,
-    paddingHorizontal: 14,
-    borderWidth: 1,
-    borderColor: '#30363d',
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  iconBtnText: { color: '#c9d1d9', fontSize: 13, fontWeight: '800' },
-  iconBtnTime: { color: '#f0c040' },
-  modeBar: { backgroundColor: '#1d3a5a', paddingVertical: 8, paddingHorizontal: 12 },
-  modeText: { color: '#9ecbff', fontSize: 12, fontWeight: '600' },
-  canvasWrap: { flex: 1, overflow: 'hidden' },
-  errorBar: { backgroundColor: '#5a1d1d', paddingVertical: 8, paddingHorizontal: 12 },
-  errorText: { color: '#ffd7d7', fontSize: 12 },
-  invWrap: { backgroundColor: '#161b22', borderTopWidth: 1, borderTopColor: '#30363d' },
-  invContent: { padding: 8, gap: 8 },
-  invEmpty: { color: '#8b949e', fontSize: 12, padding: 14 },
-  invItem: {
-    minWidth: 92,
-    backgroundColor: '#21262d',
-    borderRadius: 10,
-    paddingVertical: 8,
-    paddingHorizontal: 10,
-    borderWidth: 1,
-    borderColor: '#30363d',
-  },
-  invName: { color: '#fff', fontSize: 13, fontWeight: '700' },
-  invSub: { color: '#8b949e', fontSize: 11, marginTop: 2 },
+  placingText: { flex: 1 },
+  error: { position: 'absolute', left: space.md, right: space.md, zIndex: 30 },
 });

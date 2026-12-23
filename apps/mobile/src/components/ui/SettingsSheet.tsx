@@ -1,64 +1,39 @@
 import React from 'react';
-import { Pressable, StyleSheet, Switch, Text, View } from 'react-native';
+import { StyleSheet, Switch, View } from 'react-native';
 import { useAppStore } from '../../store';
+import { colors, space } from '../../theme';
+import { Icon, type IconName } from './Icon';
+import { Card, Sheet } from './Panel';
+import { Txt } from './Txt';
 
-/**
- * Einstellungs-Panel (Phase 6). „Effekte reduzieren" deaktiviert Screenshake,
- * halbiert Partikel und entfernt die Idle-Atmung (Performance-Leitplanke der
- * Game-Juice-Spec, Abschnitt 9). Sound-Cues sind getrennt abschaltbar.
- */
-interface Props {
-  onClose: () => void;
+/** Einstellungen: Effekte und Töne, getrennt schaltbar. */
+export function SettingsSheet({ onClose }: { onClose: () => void }): React.ReactElement {
+  const { reduceEffects, soundEnabled, setReduceEffects, setSoundEnabled } = useAppStore();
+  return (
+    <Sheet title="Einstellungen" icon="einstellungen" onClose={onClose}>
+      <View style={styles.body}>
+        <Row icon="stern" label="Effekte reduzieren" hint="Weniger Bewegung auf der Karte. Schont den Akku." value={reduceEffects} onChange={setReduceEffects} />
+        <Row icon="horn" label="Töne" hint="Kurze Klänge bei Treffern, Ausbau und Sieg." value={soundEnabled} onChange={setSoundEnabled} />
+      </View>
+    </Sheet>
+  );
 }
 
-export function SettingsSheet({ onClose }: Props): React.ReactElement {
-  const { reduceEffects, soundEnabled, setReduceEffects, setSoundEnabled } = useAppStore();
-
+function Row({ icon, label, hint, value, onChange }: { icon: IconName; label: string; hint: string; value: boolean; onChange: (v: boolean) => void }): React.ReactElement {
   return (
-    <View style={styles.wrap}>
-      <View style={styles.header}>
-        <Text style={styles.title}>⚙️ Einstellungen</Text>
-        <Pressable onPress={onClose} hitSlop={10}>
-          <Text style={styles.close}>✕</Text>
-        </Pressable>
+    <Card style={styles.row}>
+      <Icon name={icon} size={34} />
+      <View style={styles.text}>
+        <Txt v="heading">{label}</Txt>
+        <Txt v="small" tone="soft">{hint}</Txt>
       </View>
-
-      <View style={styles.row}>
-        <View style={styles.rowText}>
-          <Text style={styles.label}>Effekte reduzieren</Text>
-          <Text style={styles.hint}>Kein Bildschirmzittern, weniger Partikel, keine Idle-Atmung.</Text>
-        </View>
-        <Switch
-          value={reduceEffects}
-          onValueChange={setReduceEffects}
-          trackColor={{ true: '#f0c040', false: '#30363d' }}
-          thumbColor="#fff"
-        />
-      </View>
-
-      <View style={styles.row}>
-        <View style={styles.rowText}>
-          <Text style={styles.label}>Sound-Cues</Text>
-          <Text style={styles.hint}>Kurze Klänge bei Treffern, Upgrades, Sieg.</Text>
-        </View>
-        <Switch
-          value={soundEnabled}
-          onValueChange={setSoundEnabled}
-          trackColor={{ true: '#f0c040', false: '#30363d' }}
-          thumbColor="#fff"
-        />
-      </View>
-    </View>
+      <Switch value={value} onValueChange={onChange} accessibilityLabel={label} trackColor={{ true: colors.good, false: '#BFA98A' }} thumbColor={colors.white} />
+    </Card>
   );
 }
 
 const styles = StyleSheet.create({
-  wrap: { backgroundColor: '#161b22', borderTopWidth: 1, borderTopColor: '#30363d', padding: 16, gap: 14 },
-  header: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
-  title: { color: '#fff', fontSize: 16, fontWeight: '800' },
-  close: { color: '#8b949e', fontSize: 18, fontWeight: '700' },
-  row: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 12 },
-  rowText: { flex: 1 },
-  label: { color: '#c9d1d9', fontSize: 14, fontWeight: '700' },
-  hint: { color: '#8b949e', fontSize: 11, marginTop: 2 },
+  body: { padding: space.md, gap: space.md },
+  row: { flexDirection: 'row', alignItems: 'center', gap: space.md },
+  text: { flex: 1 },
 });

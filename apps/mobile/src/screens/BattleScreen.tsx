@@ -1,24 +1,42 @@
-import React, { useEffect, useState } from 'react';
-import {
-  ActivityIndicator,
-  Pressable,
-  StyleSheet,
-  Text,
-  View,
-  type LayoutChangeEvent,
-} from 'react-native';
+import React, { useEffect, useMemo, useState } from 'react';
+import { ActivityIndicator, StyleSheet, View, type LayoutChangeEvent } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { getBuildingMaxLevel } from '@village-wars/shared';
 import { useAppStore } from '../store';
+import { colors, gradient, radius, space } from '../theme';
 import { BattleCanvas } from '../components/battle/BattleCanvas';
 import { BattleResultOverlay } from '../components/battle/BattleResultOverlay';
-import { DeployBar } from '../components/battle/DeployBar';
-import { JuicyButton } from '../components/ui/JuicyButton';
+import { DEPLOY_BAR, DeployBar } from '../components/battle/DeployBar';
+import { Bar, Chip } from '../components/ui/Bits';
+import { GameButton } from '../components/ui/GameButton';
+import { Icon, type IconName } from '../components/ui/Icon';
+import { ErrorBar } from '../components/ui/Panel';
+import { Txt } from '../components/ui/Txt';
 import { preloadUnitSheets } from '../rendering/unitSheets';
 
 function fmtTime(seconds: number): string {
   const s = Math.max(0, Math.floor(seconds));
-  const m = Math.floor(s / 60);
-  return `${m}:${String(s % 60).padStart(2, '0')}`;
+  return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`;
+}
+
+/** Obere Bedienung und Vorbereitungs-Fenster ohne Geräterand. */
+const TOP = 92;
+const SETUP = 170;
+
+/** Warten, Suchen und Abbrechen: ein Symbol, ein Satz, ein Knopf. */
+function Notice({ icon, title, hint, error, busy, button, onPress }: {
+  icon: IconName; title: string; hint?: string; error?: string | null; busy?: boolean; button: string; onPress: () => void;
+}): React.ReactElement {
+  return (
+    <View style={styles.center}>
+      <Icon name={icon} size={110} />
+      <Txt v="title" tone="white" edge center>{title}</Txt>
+      {hint ? <Txt tone="blueSoft" center>{hint}</Txt> : null}
+      {busy ? <ActivityIndicator size="large" color={colors.gold} /> : null}
+      <ErrorBar message={error} onClose={() => useAppStore.setState({ battleError: null })} style={styles.noticeError} />
+      <GameButton title={button} tone={busy ? 'red' : 'blue'} onPress={onPress} />
+    </View>
+  );
 }
 
 export function BattleScreen(): React.ReactElement {
@@ -53,168 +71,133 @@ export function BattleScreen(): React.ReactElement {
     setSize({ w: width, h: height });
   };
 
-  if (!config || !player) {
-    return (
-      <View style={styles.center}>
-        <Text style={styles.muted}>Lade …</Text>
-      </View>
-    );
-  }
+  const insets = useSafeAreaInsets();
+  const setup = battlePhase === 'setup';
+  const hudTop = insets.top + TOP;
+  const hudBottom = insets.bottom + (setup ? SETUP : DEPLOY_BAR);
+  const hud = useMemo(() => ({ top: hudTop, bottom: hudBottom }), [hudTop, hudBottom]);
 
-  // --- Suche ---
+  if (!config || !player) return <View style={styles.center}><ActivityIndicator size="large" color={colors.gold} /></View>;
+
   if (battlePhase === 'searching') {
     return (
-      <View style={styles.center}>
-        <ActivityIndicator size="large" color="#f0c040" />
-        <Text style={styles.title}>Suche Gegner …</Text>
-        <Text style={styles.muted}>Online-Gegner auf ähnlicher Rathausstufe · Bot nach {config.pvp.matchmaking.bot_after_seconds} s</Text>
-        {battleError ? <Text style={styles.err}>{battleError}</Text> : null}
-        <Pressable style={styles.btnGhost} onPress={cancelMatchmaking}>
-          <Text style={styles.btnGhostText}>Abbrechen</Text>
-        </Pressable>
-      </View>
+      <Notice
+        icon="suche"
+        title="Suche Gegner …"
+        hint={`Spieler mit ähnlicher Rathausstufe. Nach ${config.pvp.matchmaking.bot_after_seconds} Sekunden kommt ein Übungsgegner.`}
+        error={battleError}
+        busy
+        button="Abbrechen"
+        onPress={cancelMatchmaking}
+      />
     );
   }
-
   if (!battleSetup) {
-    return (
-      <View style={styles.center}>
-        <Text style={styles.muted}>Bereite Kampf vor …</Text>
-        {battleError ? <Text style={styles.err}>{battleError}</Text> : null}
-        <Pressable style={styles.btnGhost} onPress={leaveBattle}>
-          <Text style={styles.btnGhostText}>Zurück</Text>
-        </Pressable>
-      </View>
-    );
+    return <Notice icon="angriff" title="Bereite Kampf vor …" error={battleError} busy button="Zurück" onPress={leaveBattle} />;
+  }
+  if (battlePhase === 'aborted') {
+    // Server kennt den Kampf nicht mehr (Verbindungswechsel / ersetzt): nur
+    // noch zurück ins Dorf — Start/Aufgeben würden ins Leere gehen.
+    return <Notice icon="fahne" title="Kampf nicht mehr aktiv" hint={battleError ?? 'Der Server kennt diesen Kampf nicht mehr.'} button="Zurück zum Dorf" onPress={leaveBattle} />;
   }
 
   const timer = battleUpdate?.timer ?? battleSetup.duration_seconds;
   const destruction = battleUpdate?.destruction_pct ?? 0;
   const maxLevelFor = (type: string) => getBuildingMaxLevel(config, type) ?? 10;
+  const faction = config.factions[battleSetup.defender_faction as keyof typeof config.factions]?.display_name ?? battleSetup.defender_faction;
 
   return (
-    <View style={styles.container}>
-      <View style={styles.topBar}>
-        <Text style={styles.vs}>
-          ⚔️ {player.username} → {battleSetup.defender_username}
-          {battleSetup.is_bot ? ' 🤖' : ''}
-        </Text>
-        <View style={styles.statRow}>
-          <Text style={styles.timer}>⏱ {fmtTime(timer)}</Text>
-          <Text style={styles.dest}>💥 {destruction}%</Text>
+    <View style={styles.container} onLayout={onLayout}>
+      {size ? (
+        <BattleCanvas
+          width={size.w}
+          height={size.h}
+          gridWidth={battleSetup.grid_width}
+          gridHeight={battleSetup.grid_height}
+          buildings={battleSetup.buildings}
+          update={battleUpdate}
+          effects={config.effects}
+          reduceEffects={reduceEffects}
+          maxLevelFor={maxLevelFor}
+          unitSkins={activeSkins.units}
+          faction={battleSetup.defender_faction}
+          over={battlePhase === 'ended'}
+          winner={battleEnded?.result === 'attacker_win' ? 'attacker' : battleEnded?.result === 'defender_win' ? 'defender' : null}
+          army={Object.keys(battleSetup.army)}
+          hud={hud}
+          onTapTile={(gx, gy) => deployAt(gx, gy)}
+        />
+      ) : null}
+
+      <View style={[styles.top, { paddingTop: insets.top + 6 }]} pointerEvents="box-none">
+        <View style={styles.topRow} pointerEvents="box-none">
+          <View style={styles.names}>
+            <Txt v="heading" tone="white" edge numberOfLines={1}>{battleSetup.defender_username}</Txt>
+            <Txt v="small" tone="blueSoft" edge numberOfLines={1}>{faction}{battleSetup.is_bot ? ' · Übungsgegner' : ''}</Txt>
+          </View>
+          <View style={styles.timer} accessible accessibilityLabel={`Restzeit ${fmtTime(timer)}`}>
+            <Icon name="zeit" size={24} />
+            <Txt v="title" tone={timer <= 30 && battlePhase === 'fighting' ? 'gold' : 'white'} edge style={styles.timerText}>{fmtTime(timer)}</Txt>
+          </View>
+          {battlePhase === 'fighting' ? <GameButton title="Aufgeben" icon="fahne" tone="red" size="sm" onPress={surrenderBattle} /> : null}
+        </View>
+        <View style={styles.destruction} pointerEvents="none">
+          <Icon name="zerstoerung" size={28} />
+          <Bar value={destruction} max={100} height={22} color="#F2711C" label={`Zerstörung ${destruction} %`} style={styles.bar} />
         </View>
       </View>
-      <View style={styles.destTrack}>
-        <View style={[styles.destFill, { width: `${Math.min(100, destruction)}%` }]} />
-      </View>
 
-      <View style={styles.canvasWrap} onLayout={onLayout}>
-        {size ? (
-          <BattleCanvas
-            width={size.w}
-            height={size.h}
-            gridWidth={battleSetup.grid_width}
-            gridHeight={battleSetup.grid_height}
-            buildings={battleSetup.buildings}
-            update={battleUpdate}
-            effects={config.effects}
-            reduceEffects={reduceEffects}
-            maxLevelFor={maxLevelFor}
-            unitSkins={activeSkins.units}
-            faction={battleSetup.defender_faction}
-            over={battlePhase === 'ended' || battlePhase === 'aborted'}
-            winner={battleEnded?.result === 'attacker_win' ? 'attacker' : battleEnded?.result === 'defender_win' ? 'defender' : null}
-            army={Object.keys(battleSetup.army)}
-            onTapTile={(gx, gy) => deployAt(gx, gy)}
-          />
-        ) : null}
-
-        {battlePhase === 'setup' ? (
-          <View style={styles.overlay} pointerEvents="box-none">
-            <View style={styles.overlayCard}>
-              <Text style={styles.title}>Gegnerisches Dorf</Text>
-              <Text style={styles.muted}>
-                {battleSetup.defender_faction} · {battleSetup.buildings.length} Gebäude
-              </Text>
-              <JuicyButton style={styles.btnPrimary} onPress={startBattle}>
-                <Text style={styles.btnPrimaryText}>Kampf starten</Text>
-              </JuicyButton>
-              <JuicyButton style={styles.btnGhost} cue="button" onPress={leaveBattle}>
-                <Text style={styles.btnGhostText}>Zurückziehen</Text>
-              </JuicyButton>
+      {setup ? (
+        <View style={[styles.setup, { paddingBottom: insets.bottom + space.md }]}>
+          <View style={styles.setupInfo}>
+            <Icon name="karte" size={40} />
+            <View style={styles.names}>
+              <Txt v="heading">Sieh dir das Dorf in Ruhe an</Txt>
+              <Txt v="small" tone="soft">Ziehen und zoomen geht schon jetzt. Die Zeit läuft erst nach dem Start.</Txt>
             </View>
+            <Chip icon="haus" tone="blue">{battleSetup.buildings.filter((b) => b.building_type !== 'wall').length}</Chip>
           </View>
-        ) : null}
-
-        {battlePhase === 'ended' && battleEnded ? (
-          <BattleResultOverlay ended={battleEnded} reduceEffects={reduceEffects} onClose={leaveBattle} />
-        ) : null}
-
-        {battlePhase === 'aborted' ? (
-          // Server kennt den Kampf nicht mehr (Verbindungswechsel / ersetzt): nur
-          // noch zurück ins Dorf — Start/Aufgeben würden ins Leere gehen.
-          <View style={styles.overlay} pointerEvents="box-none">
-            <View style={styles.overlayCard}>
-              <Text style={styles.title}>Kampf nicht mehr aktiv</Text>
-              <Text style={[styles.muted, styles.abortText]}>
-                {battleError ?? 'Der Server kennt diesen Kampf nicht mehr.'}
-              </Text>
-              <JuicyButton style={styles.btnPrimary} onPress={leaveBattle}>
-                <Text style={styles.btnPrimaryText}>Zurück zum Dorf</Text>
-              </JuicyButton>
-            </View>
+          <View style={styles.setupButtons}>
+            <GameButton title="Zurück" tone="blue" size="lg" style={styles.flex} onPress={leaveBattle} />
+            <GameButton title="Angreifen" icon="angriff" tone="orange" size="lg" style={styles.flexBig} label="Kampf starten" onPress={startBattle} />
           </View>
-        ) : null}
-      </View>
-
-      {battleError && battlePhase !== 'aborted' ? (
-        <Pressable onPress={() => useAppStore.setState({ battleError: null })} style={styles.errBar}>
-          <Text style={styles.errBarText}>{battleError} (tippen zum Schließen)</Text>
-        </Pressable>
+        </View>
       ) : null}
 
       {battlePhase === 'fighting' ? (
-        <>
-          <Pressable style={styles.surrender} onPress={surrenderBattle}>
-            <Text style={styles.surrenderText}>🏳 Aufgeben</Text>
-          </Pressable>
-          <DeployBar
-            config={config}
-            faction={player.faction}
-            reserve={deployReserve}
-            selectedType={selectedDeployType}
-            onSelect={setDeployType}
-            hero={battleSetup.hero}
-          />
-        </>
+        <DeployBar config={config} faction={player.faction} reserve={deployReserve} selectedType={selectedDeployType} onSelect={setDeployType} hero={battleSetup.hero} />
+      ) : null}
+
+      <ErrorBar message={battleError} onClose={() => useAppStore.setState({ battleError: null })} style={[styles.error, { top: hudTop + space.sm }]} />
+
+      {battlePhase === 'ended' && battleEnded ? (
+        <BattleResultOverlay ended={battleEnded} reduceEffects={reduceEffects} onClose={leaveBattle} />
       ) : null}
     </View>
   );
 }
 
 const styles = StyleSheet.create({
-  container: { flex: 1, backgroundColor: '#0d1117' },
-  center: { flex: 1, alignItems: 'center', justifyContent: 'center', backgroundColor: '#0d1117', gap: 12, padding: 24 },
-  muted: { color: '#8b949e', textAlign: 'center' },
-  title: { color: '#fff', fontSize: 18, fontWeight: '800' },
-  err: { color: '#ff6b6b', fontSize: 13 },
-  topBar: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingHorizontal: 12, paddingVertical: 8, backgroundColor: '#161b22' },
-  vs: { color: '#c9d1d9', fontSize: 13, fontWeight: '700', flexShrink: 1 },
-  statRow: { flexDirection: 'row', gap: 12 },
-  timer: { color: '#9ecbff', fontSize: 14, fontWeight: '800' },
-  dest: { color: '#ffb454', fontSize: 14, fontWeight: '800' },
-  destTrack: { height: 6, backgroundColor: '#21262d' },
-  destFill: { height: 6, backgroundColor: '#ffb454' },
-  canvasWrap: { flex: 1, overflow: 'hidden' },
-  overlay: { ...StyleSheet.absoluteFill, alignItems: 'center', justifyContent: 'center', backgroundColor: '#0d1117aa' },
-  overlayCard: { backgroundColor: '#161b22', borderRadius: 16, padding: 24, alignItems: 'center', gap: 10, borderWidth: 1, borderColor: '#30363d', minWidth: 260 },
-  btnPrimary: { backgroundColor: '#f0c040', borderRadius: 10, paddingVertical: 12, paddingHorizontal: 28, marginTop: 8 },
-  btnPrimaryText: { color: '#1a1a1a', fontWeight: '800', fontSize: 15 },
-  btnGhost: { paddingVertical: 10, paddingHorizontal: 20 },
-  btnGhostText: { color: '#8b949e', fontWeight: '700' },
-  abortText: { maxWidth: 280 },
-  surrender: { position: 'absolute', right: 12, bottom: 96, backgroundColor: '#5a1d1d', borderRadius: 10, paddingVertical: 8, paddingHorizontal: 14, borderWidth: 1, borderColor: '#7a2b2b' },
-  surrenderText: { color: '#ffd7d7', fontWeight: '700', fontSize: 13 },
-  errBar: { backgroundColor: '#5a1d1d', paddingVertical: 8, paddingHorizontal: 12 },
-  errBarText: { color: '#ffd7d7', fontSize: 12 },
+  container: { flex: 1, backgroundColor: colors.night, overflow: 'hidden' },
+  center: { flex: 1, alignItems: 'center', justifyContent: 'center', gap: space.lg, padding: space.xl, backgroundColor: colors.navy, backgroundImage: gradient('#2E65B4', '#173768') },
+  noticeError: { alignSelf: 'stretch' },
+  top: {
+    position: 'absolute', left: 0, right: 0, top: 0, zIndex: 6, gap: 6, paddingHorizontal: space.sm, paddingBottom: space.lg,
+    backgroundImage: 'linear-gradient(180deg, rgba(10,24,56,0.78) 0%, rgba(10,24,56,0.42) 66%, rgba(10,24,56,0) 100%)',
+  },
+  topRow: { flexDirection: 'row', alignItems: 'center', gap: space.sm, minHeight: 44 },
+  names: { flex: 1 },
+  timer: { flexDirection: 'row', alignItems: 'center', gap: 5, height: 40, paddingHorizontal: 10, borderRadius: radius.full, backgroundColor: colors.glass, borderWidth: 1.5, borderColor: '#4A76BC' },
+  timerText: { fontVariant: ['tabular-nums'] },
+  destruction: { flexDirection: 'row', alignItems: 'center', gap: 6 },
+  bar: { flex: 1, backgroundColor: colors.glass },
+  setup: {
+    position: 'absolute', left: 0, right: 0, bottom: 0, zIndex: 6, gap: space.md, padding: space.md,
+    backgroundColor: colors.paper, borderTopLeftRadius: radius.xl, borderTopRightRadius: radius.xl, borderTopWidth: 3, borderTopColor: colors.gold,
+  },
+  setupInfo: { flexDirection: 'row', alignItems: 'center', gap: space.sm },
+  setupButtons: { flexDirection: 'row', gap: space.sm },
+  flex: { flex: 1 },
+  flexBig: { flex: 1.6 },
+  error: { position: 'absolute', left: space.md, right: space.md, zIndex: 30 },
 });

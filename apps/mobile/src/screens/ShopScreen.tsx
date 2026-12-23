@@ -1,231 +1,111 @@
 import React, { useEffect, useState } from 'react';
-import { ActivityIndicator, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { StyleSheet, View } from 'react-native';
 import type { IapPackage, ShopSkin } from '@village-wars/shared';
+import { AmountRow, Chip, Tabs } from '../components/ui/Bits';
+import { GameButton } from '../components/ui/GameButton';
+import { BuildingPicture, Icon, UnitPicture } from '../components/ui/Icon';
+import { Card, Empty, ErrorBar, Loading } from '../components/ui/Panel';
+import { ScreenFrame } from '../components/ui/ScreenFrame';
+import { Txt } from '../components/ui/Txt';
+import { fmt } from '../components/ui/format';
 import { useAppStore } from '../store';
+import { colors, radius, space } from '../theme';
 
 type Tab = 'skins' | 'bars';
 
-const TARGET_LABEL: Record<string, string> = {
-  unit: 'Einheit',
-  building: 'Gebäude',
-  village_theme: 'Dorf-Theme',
-};
+const TARGET_LABEL: Record<string, string> = { unit: 'Einheit', building: 'Gebäude', village_theme: 'Dorf-Farben' };
 
 /**
- * Shop (Phase 5). Skin-Galerie (rein kosmetisch: Kauf + Anwenden gegen Goldbarren)
- * und Goldbarren-Pakete (IAP). Goldbarren sind die einzige käufliche Währung —
- * kein Pay-to-Win.
+ * Shop (Phase 5): Farbdesigns (rein kosmetisch, gegen Goldbarren) und Goldbarren-Pakete.
+ * Goldbarren sind die einzige käufliche Währung, kein Pay-to-Win.
  */
 export function ShopScreen(): React.ReactElement {
-  const {
-    player,
-    shopSkins,
-    barPackages,
-    p5Loading,
-    p5Error,
-    loadShop,
-    buySkinAction,
-    applySkinAction,
-    buyBarsAction,
-    setScreen,
-  } = useAppStore();
+  const { player, shopSkins, barPackages, p5Loading, p5Error, loadShop, buySkinAction, applySkinAction, buyBarsAction } = useAppStore();
   const [tab, setTab] = useState<Tab>('skins');
 
   useEffect(() => {
     void loadShop();
   }, [loadShop]);
 
+  const bars = player?.gold_bars ?? 0;
+  const waiting = p5Loading && shopSkins.length === 0 && barPackages.length === 0;
   return (
-    <View style={styles.container}>
-      <View style={styles.header}>
-        <Pressable onPress={() => setScreen('village')} style={styles.backBtn}>
-          <Text style={styles.backText}>‹ Dorf</Text>
-        </Pressable>
-        <Text style={styles.title}>🛒 Shop</Text>
-        <Text style={styles.bars}>{player?.gold_bars ?? 0} 🪙</Text>
-      </View>
-
-      <View style={styles.tabs}>
-        {(['skins', 'bars'] as Tab[]).map((t) => (
-          <Pressable key={t} onPress={() => setTab(t)} style={[styles.tab, tab === t && styles.tabActive]}>
-            <Text style={[styles.tabText, tab === t && styles.tabTextActive]}>
-              {t === 'skins' ? 'Skins' : 'Goldbarren'}
-            </Text>
-          </Pressable>
-        ))}
-      </View>
-
-      {p5Error ? <Text style={styles.error}>{p5Error}</Text> : null}
-
-      <ScrollView style={styles.body} contentContainerStyle={styles.bodyContent}>
-        {p5Loading && shopSkins.length === 0 && barPackages.length === 0 ? (
-          <ActivityIndicator color="#f0c040" style={{ marginTop: 24 }} />
-        ) : tab === 'skins' ? (
-          shopSkins.length === 0 ? (
-            <Text style={styles.empty}>Keine Skins verfügbar.</Text>
-          ) : (
-            shopSkins.map((s) => (
-              <SkinRow
-                key={s.id}
-                skin={s}
-                canAfford={(player?.gold_bars ?? 0) >= s.price_bars}
-                onBuy={() => void buySkinAction(s.id)}
-                onApply={() => void applySkinAction(s.id, !s.applied)}
-              />
-            ))
-          )
-        ) : barPackages.length === 0 ? (
-          <Text style={styles.empty}>Keine Pakete verfügbar.</Text>
-        ) : (
-          barPackages.map((p) => (
-            <BarRow key={p.product_id} pkg={p} loading={p5Loading} onBuy={() => void buyBarsAction(p.product_id)} />
-          ))
-        )}
-        {tab === 'bars' ? (
-          <Text style={styles.note}>
-            Käufe laufen lokal im Sandbox-Modus (Testbeleg). Auf einem echten Gerät liefert das Apple-/Google-Store-SDK
-            den Beleg, der serverseitig verifiziert wird.
-          </Text>
-        ) : (
-          <Text style={styles.note}>Skins sind rein kosmetisch und ändern keine Kampf- oder Wirtschaftswerte.</Text>
-        )}
-      </ScrollView>
-    </View>
-  );
-}
-
-function SkinRow({
-  skin,
-  canAfford,
-  onBuy,
-  onApply,
-}: {
-  skin: ShopSkin;
-  canAfford: boolean;
-  onBuy: () => void;
-  onApply: () => void;
-}): React.ReactElement {
-  const swatch = (skin.preview_data?.primary as string) ?? (skin.preview_data?.ground as string) ?? '#30363d';
-  const accent = (skin.preview_data?.accent as string) ?? '#f0c040';
-  return (
-    <View style={styles.row}>
-      <View style={[styles.swatch, { backgroundColor: swatch, borderColor: accent }]} />
-      <View style={{ flex: 1 }}>
-        <Text style={styles.name} numberOfLines={1}>
-          {skin.name}
-        </Text>
-        <Text style={styles.sub}>
-          {TARGET_LABEL[skin.target_type] ?? skin.target_type} · {skin.rarity === 'rare' ? 'Selten' : 'Gewöhnlich'}
-        </Text>
-      </View>
-      {skin.owned ? (
-        <Pressable style={[styles.actionBtn, skin.applied && styles.actionActive]} onPress={onApply}>
-          <Text style={[styles.actionText, skin.applied && styles.actionTextActive]}>
-            {skin.applied ? '✓ Aktiv' : 'Anwenden'}
-          </Text>
-        </Pressable>
+    <ScreenFrame
+      title="Shop"
+      icon="shop"
+      right={<AmountRow amounts={{ gold_bars: bars }} tone="white" size="md" free="0" />}
+      top={
+        <View style={styles.top}>
+          <Tabs tabs={[{ id: 'skins', title: 'Farbdesigns', icon: 'stern' }, { id: 'bars', title: 'Goldbarren', icon: 'barren' }]} active={tab} onChange={setTab} />
+          <ErrorBar message={p5Error} onClose={() => useAppStore.setState({ p5Error: null })} />
+        </View>
+      }
+    >
+      {waiting ? <Loading /> : tab === 'skins' ? (
+        <>
+          {shopSkins.length === 0 ? <Empty icon="shop" dark>Gerade gibt es keine Farbdesigns.</Empty> : null}
+          <View style={styles.grid}>
+            {shopSkins.map((s) => (
+              <SkinTile key={s.id} skin={s} bars={bars} onBuy={() => void buySkinAction(s.id)} onApply={() => void applySkinAction(s.id, !s.applied)} />
+            ))}
+          </View>
+          <Txt v="small" tone="blueSoft" center>Farbdesigns ändern nur das Aussehen, keine Kampf- oder Rohstoffwerte.</Txt>
+        </>
       ) : (
-        <Pressable
-          style={[styles.buyBtn, !canAfford && styles.btnDisabled]}
-          disabled={!canAfford}
-          onPress={onBuy}
-        >
-          <Text style={styles.buyText}>{skin.price_bars} 🪙</Text>
-        </Pressable>
+        <>
+          {barPackages.length === 0 ? <Empty icon="barren" dark>Gerade gibt es keine Pakete.</Empty> : null}
+          <View style={styles.grid}>
+            {barPackages.map((p, i) => <BarTile key={p.product_id} pkg={p} step={i} loading={p5Loading} onBuy={() => void buyBarsAction(p.product_id)} />)}
+          </View>
+          <Txt v="small" tone="blueSoft" center>
+            Testbetrieb: Käufe laufen hier nur zur Probe und kosten nichts. In der fertigen App bezahlst du über den Apple- oder Google-Store.
+          </Txt>
+        </>
       )}
-    </View>
+    </ScreenFrame>
   );
 }
 
-function BarRow({
-  pkg,
-  loading,
-  onBuy,
-}: {
-  pkg: IapPackage;
-  loading: boolean;
-  onBuy: () => void;
-}): React.ReactElement {
+function SkinTile({ skin, bars, onBuy, onApply }: { skin: ShopSkin; bars: number; onBuy: () => void; onApply: () => void }): React.ReactElement {
+  const color = (skin.preview_data?.primary as string) ?? (skin.preview_data?.ground as string) ?? colors.royal;
+  const accent = (skin.preview_data?.accent as string) ?? colors.gold;
   return (
-    <View style={styles.row}>
-      <Text style={styles.barIcon}>🪙</Text>
-      <View style={{ flex: 1 }}>
-        <Text style={styles.name}>
-          {pkg.display_name} · {pkg.bars} Goldbarren
-        </Text>
-        <Text style={styles.sub}>{pkg.price_eur.toFixed(2)} €</Text>
+    <Card tone={skin.applied ? 'gold' : 'plain'} style={styles.tile}>
+      <View style={[styles.preview, { backgroundColor: color, borderColor: accent }]}>
+        {skin.target_type === 'building' ? <BuildingPicture type={skin.target_id} level={5} size={86} />
+          : skin.target_type === 'unit' ? <UnitPicture type={skin.target_id} size={86} />
+          : <Icon name="karte" size={70} />}
+        {skin.rarity === 'rare' ? <Chip tone="purple" icon="stern" style={styles.rare}>Selten</Chip> : null}
       </View>
-      <Pressable style={[styles.buyBtn, loading && styles.btnDisabled]} disabled={loading} onPress={onBuy}>
-        <Text style={styles.buyText}>Kaufen</Text>
-      </Pressable>
-    </View>
+      <Txt v="heading" center numberOfLines={1} adjustsFontSizeToFit>{skin.name}</Txt>
+      <Txt v="small" tone="soft" center>{TARGET_LABEL[skin.target_type] ?? skin.target_type}</Txt>
+      {skin.owned ? (
+        <GameButton title={skin.applied ? 'Aktiv' : 'Anwenden'} icon={skin.applied ? 'haken' : undefined} tone={skin.applied ? 'paper' : 'green'} size="sm" onPress={onApply} />
+      ) : (
+        <GameButton tone="gold" size="sm" disabled={bars < skin.price_bars} label={`${skin.name} für ${skin.price_bars} Goldbarren kaufen`} onPress={onBuy}>
+          <AmountRow amounts={{ gold_bars: skin.price_bars }} tone="white" size="md" free="Gratis" />
+        </GameButton>
+      )}
+    </Card>
+  );
+}
+
+function BarTile({ pkg, step, loading, onBuy }: { pkg: IapPackage; step: number; loading: boolean; onBuy: () => void }): React.ReactElement {
+  return (
+    <Card style={styles.tile}>
+      <View style={[styles.preview, styles.previewBars]}><Icon name="barren" size={Math.min(88, 52 + step * 9)} /></View>
+      <Txt v="title" center>{fmt(pkg.bars)}</Txt>
+      <Txt v="small" tone="soft" center>{pkg.display_name}</Txt>
+      <GameButton title={`${pkg.price_eur.toFixed(2).replace('.', ',')} €`} size="sm" disabled={loading} label={`${pkg.bars} Goldbarren kaufen`} onPress={onBuy} />
+    </Card>
   );
 }
 
 const styles = StyleSheet.create({
-  container: { flex: 1, backgroundColor: '#0d1117' },
-  header: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    paddingHorizontal: 12,
-    paddingVertical: 10,
-  },
-  backBtn: { paddingVertical: 4, paddingHorizontal: 8 },
-  backText: { color: '#9ecbff', fontSize: 14, fontWeight: '700' },
-  title: { color: '#fff', fontSize: 16, fontWeight: '800' },
-  bars: { color: '#f0c040', fontSize: 14, fontWeight: '800' },
-  tabs: { flexDirection: 'row', paddingHorizontal: 12, gap: 8, paddingBottom: 8 },
-  tab: {
-    flex: 1,
-    paddingVertical: 8,
-    borderRadius: 8,
-    backgroundColor: '#21262d',
-    alignItems: 'center',
-    borderWidth: 1,
-    borderColor: '#30363d',
-  },
-  tabActive: { backgroundColor: '#2b2410', borderColor: '#f0c040' },
-  tabText: { color: '#c9d1d9', fontWeight: '700' },
-  tabTextActive: { color: '#f0c040' },
-  error: { color: '#ffd7d7', backgroundColor: '#5a1d1d', padding: 8, fontSize: 12 },
-  body: { flex: 1 },
-  bodyContent: { padding: 12, gap: 8 },
-  empty: { color: '#8b949e', textAlign: 'center', marginTop: 24 },
-  note: { color: '#6e7681', fontSize: 11, marginTop: 10, lineHeight: 16 },
-  row: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    backgroundColor: '#161b22',
-    borderRadius: 10,
-    padding: 10,
-    borderWidth: 1,
-    borderColor: '#21262d',
-    gap: 10,
-  },
-  swatch: { width: 34, height: 34, borderRadius: 8, borderWidth: 2 },
-  barIcon: { fontSize: 26, width: 34, textAlign: 'center' },
-  name: { color: '#fff', fontSize: 14, fontWeight: '700' },
-  sub: { color: '#8b949e', fontSize: 11, marginTop: 1 },
-  buyBtn: {
-    backgroundColor: '#1f6f43',
-    borderRadius: 8,
-    paddingVertical: 8,
-    paddingHorizontal: 12,
-    borderWidth: 1,
-    borderColor: '#2ea043',
-  },
-  buyText: { color: '#d7ffe2', fontWeight: '800', fontSize: 13 },
-  actionBtn: {
-    backgroundColor: '#21262d',
-    borderRadius: 8,
-    paddingVertical: 8,
-    paddingHorizontal: 12,
-    borderWidth: 1,
-    borderColor: '#30363d',
-  },
-  actionActive: { backgroundColor: '#2b2410', borderColor: '#f0c040' },
-  actionText: { color: '#c9d1d9', fontWeight: '700', fontSize: 13 },
-  actionTextActive: { color: '#f0c040' },
-  btnDisabled: { opacity: 0.4 },
+  top: { gap: space.sm },
+  grid: { flexDirection: 'row', flexWrap: 'wrap', gap: space.md },
+  tile: { width: '48.4%', padding: space.sm, gap: 4 },
+  preview: { height: 100, borderRadius: radius.md, borderWidth: 3, alignItems: 'center', justifyContent: 'center' },
+  previewBars: { backgroundColor: '#CFE0FA', borderColor: '#8DB4EC' },
+  rare: { position: 'absolute', top: 4, left: 4 },
 });
