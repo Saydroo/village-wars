@@ -31,6 +31,7 @@ const internals = (() => {
 
 /** Aufnahmen gelten nur für positive Koordinaten → Fußpunkt der Optik liegt hier. */
 export const LOOK_ORIGIN = 1000;
+export const LOOK_BOUNDS = Skia.XYWHRect(0, 0, 2 * LOOK_ORIGIN, 2 * LOOK_ORIGIN);
 
 export interface LiveLook {
   picture: SkPicture;

@@ -44,8 +44,8 @@ def holzfarbe(rinde, schnitt, kern):
         PAL[k] = (h, PAL[k][1], 0, False)
 
 
-def thema(L, s):
-    """Farben und Sockel der Stufe (ART_STYLE 2.8); gibt die Oberkante des Sockels zurueck."""
+def thema_farben(L):
+    """Farben der Stufe (ART_STYLE 2.8)."""
     FELSEN.clear()
     farbe("fels", "#A2978E"); farbe("block", "#D6CEC1", (0.64, 0.64, 0.88))
     if L == 3:
@@ -65,6 +65,11 @@ def thema(L, s):
     elif L == 10:
         PAL["crystal"] = ("#BFF4FF", (0.50, 0.72, 0.96), 1.0, False); farbe("fels", "#E9E6F1", (0.70, 0.70, 0.94)); farbe("block", "#F6F4FA", (0.72, 0.74, 0.96))
         holzfarbe("#E3DBCB", "#FFE9B4", "#F0BE4E")
+
+
+def thema(L, s):
+    """Farben und Sockel der Stufe; gibt die Oberkante des Sockels zurueck."""
+    thema_farben(L)
     kw = {1: dict(h=0.13), 2: dict(h=0.16), 3: dict(h=0.17), 4: dict(h=0.13, tiers=2), 5: dict(h=0.14, tiers=2, trim="gold"),
           6: dict(h=0.14, tiers=2, trim="gold", curb="marble"), 7: dict(h=0.14, tiers=2), 8: dict(h=0.14, tiers=2, trim="gold"),
           9: dict(h=0.14, tiers=2, trim="gold"), 10: dict(h=0.15, tiers=2, trim="gold", curb="marble")}[L]

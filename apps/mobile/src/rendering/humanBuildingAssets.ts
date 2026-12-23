@@ -251,7 +251,7 @@ function spriteFromCache(entry: LevelEntry): LevelBuildingSprite | null {
       if (!img) return null;
       layers.push({ ...rest, image: img });
     }
-    effects = { ...entry.effects, layers };
+    effects = { ...entry.effects, layers, soot: entry.type.startsWith('ruin_') };
   }
   const sprite: LevelBuildingSprite = {
     image,

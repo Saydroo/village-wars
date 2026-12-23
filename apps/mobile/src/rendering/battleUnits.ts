@@ -1,6 +1,6 @@
-import { FilterMode, MipmapMode, Skia, type SkCanvas, type SkPaint } from '@shopify/react-native-skia';
+import { FilterMode, MipmapMode, type SkCanvas, type SkPaint } from '@shopify/react-native-skia';
 import type { UnitFacing } from '@village-wars/shared';
-import { drawShot, type Gun, type SceneWeapon } from './battleWeapons';
+import { box, drawShot, type Gun, type SceneWeapon } from './battleWeapons';
 import type { Vec2 } from './buildingFxMath';
 import type { UnitClip, UnitSheets } from './unitSheets';
 import { rgba, type Rgba } from './effects/battleFx';
@@ -126,15 +126,15 @@ export function drawFigure(canvas: SkCanvas, paint: SkPaint, u: SceneUnit, w: Wa
   const r = 10 + (b * s * 0.4 - 10) * lie;
   const flat = r * (0.4 - 0.06 * lie);
   paint.setColor(Float32Array.of(SHADOW[0], SHADOW[1], SHADOW[2], SHADOW[3] * alpha));
-  canvas.drawOval(Skia.XYWHRect((b / 2 - ax) * s * lie - r, ((h - ay) * s - flat * 1.3) * lie - flat, r * 2, flat * 2), paint);
+  canvas.drawOval(box((b / 2 - ax) * s * lie - r, ((h - ay) * s - flat * 1.3) * lie - flat, r * 2, flat * 2), paint);
   paint.setAlphaf(alpha);
-  canvas.drawImageRectOptions(sheet.image, Skia.XYWHRect(x, y, b, h), Skia.XYWHRect(-ax * s, -ay * s, b * s, h * s), FilterMode.Linear, MipmapMode.None, paint);
+  canvas.drawImageRectOptions(sheet.image, box(x, y, b, h), box(-ax * s, -ay * s, b * s, h * s), FilterMode.Linear, MipmapMode.None, paint);
   paint.setAlphaf(1);
   return true;
 }
 
 /** Fliegender Pfeil bzw. Funken des letzten Hiebs. */
-export function drawBlow(canvas: SkCanvas, w: Walker, t: number): void {
+export function drawBlow(canvas: SkCanvas, paint: SkPaint, w: Walker, t: number): void {
   'worklet';
-  drawShot(canvas, ARROW, w.shot, w.x, w.y, t, null);
+  drawShot(canvas, paint, ARROW, w.shot, w.x, w.y, t, null);
 }

@@ -6,8 +6,8 @@
 > `git show a92f466:docs/STATUS.md`.
 
 **Stand 2026-12-23:** Alle 6 Briefing-Phasen und das Programm „CoC-Level" (P1–P9) fertig.
-Grafik im Anime-Look: alle 15 Menschen-Gebäude mit je 10 Stufen, Baustelle, Boden (Insel), Milizionär und Bogenschütze fertig; als Nächstes weitere Menschen-Einheiten.
-Tests: Shared 265, Server 191 (`npm test`, `npm run test:server`, `npm run test:types`). DB-Migration 021.
+Grafik im Anime-Look: alle 15 Menschen-Gebäude mit je 10 Stufen, Baustelle, Ruinen, Boden (Insel), Milizionär, Bogenschütze und Ritter fertig; als Nächstes weitere Menschen-Einheiten.
+Tests: Shared 268, Server 191 (`npm test`, `npm run test:server`, `npm run test:types`). DB-Migration 021.
 
 ---
 
@@ -95,6 +95,10 @@ Gradle 9.4.1, NDK 27.1, compileSdk 37. Voller Neubau ~6 min. Das Config-Plugin
   jeweils mit einem Bauarbeiter, der hämmert (`bauarbeiter_export.py`, `CHECKLISTE_bauarbeiter.md`). Bildfolgen in
   Gebäudeebenen: Manifest-Felder `slots` (sichtbar je Zeitschritt) und `rest` (Bild bei „Effekte reduzieren").
   Im Manifest Typ `site_2`/`site_3` (Grundfläche) mit den „Stufen" 1–3, Auswahl in `rendering/constructionSite.ts`.
+- **Zerstörung im Kampf:** Das Gebäude ruckt, platzt in Bruchstücke seines eigenen Bilds, Staub und Trümmer in den Farben
+  der Stufe fliegen, zurück bleibt eine brennende Ruine (`rendering/battleRuin.tsx`, rein auf dem UI-Thread, 2 s). Ruinen v01:
+  `ruine_anime.py`, Manifest-Typen `ruin_1` (Mauer) bis `ruin_4` (Rathaus) nach Grundfläche, je 10 Stufen.
+  Mit „Effekte reduzieren" nur Staub und stehende Ruine.
 - **Boden (v01):** Insel mit Wald, Klippe, Steg und Meer, im Dorf und im Kampf. `boden_anime.py` rendert Deko, Küste und
   Karte, `boden_export.py` packt den Atlas und schreibt `groundLayout.ts`; Wiese und Meer zeichnet `groundShader.ts`
   (Farben je Palette dort). Vorschau am PC: `boden_vorschau.mjs`. Dorf-Themes färben Wiese und Deko um.
@@ -119,7 +123,12 @@ Gradle 9.4.1, NDK 27.1, compileSdk 37. Voller Neubau ~6 min. Das Config-Plugin
   - Animationen im Kampf: `liveLook.tsx` nimmt jede Gebäude-Optik EINMAL auf und frischt sie 20-mal je Sekunde auf, egal
     wie oft sie im Dorf steht. Nutzt Skia-Interna; fehlen die nach einem Update, bleibt das Bild stehen.
   - Wechseln die Effekte eines Gebäudes, muss `BuildingFxImage` neu beginnen (`key`), sonst Absturz „Missing uniform".
-  - Offen: Speicher wächst je Kampf um rund 25 MB (Entwickler-App, schon vor den Kampf-Animationen; `kampf_serie.sh`).
+  - Speicher: Aufnahmen je Bild nur über `recordFrame` (`pictureRing.ts`) machen, sie gibt alte sofort frei. In der
+    Zeichenschleife keine neuen `Skia.Paint()`/`Skia.XYWHRect()` (dafür `box()`): Hermes räumt deren nativen Speicher zu spät.
+  - Im Kampf darf sich der React-Baum der Zeichenfläche nicht ändern (auch die Sperrzone ist ein UI-Thread-Bild):
+    Ein Neuaufbau zeigt für ein Bild einen alten Stand.
+  - Worklets merken sich ihre Helfer beim Anlegen: Ein Helfer muss in der Datei VOR allen Worklets stehen, die ihn nutzen,
+    sonst „undefined is not a function" (der Typprüfer meldet das nicht).
   - Messwerte Emulator (100 % = 1 Kern): Dorf 98 → 12–19, Kampf gegen 80 Gebäude 178 → 41–45 (mit allen Animationen),
     Hänger beim Kampfstart 4,4 → 0,1 s. Messskripte: `C:\Users\Ufuk\Claude Code\Werkzeuge\messung`.
 - **Einheiten im Anime-Look** (Regeln: ART_STYLE.md, Blender-Skripte unter `design/blender/_scripts/`):

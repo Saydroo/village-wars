@@ -3,6 +3,7 @@ import { Platform } from 'react-native';
 import { Skia, createPicture, matchFont, type SkFont, type SkPicture } from '@shopify/react-native-skia';
 import { useDerivedValue, useFrameCallback, useSharedValue, type SharedValue } from 'react-native-reanimated';
 import type { EffectsConfig, ScreenshakeConfig } from '@village-wars/shared';
+import { recordFrame } from '../pictureRing';
 import { buildPreset } from './particles';
 import type { FloatingKind } from './floatingText';
 
@@ -26,7 +27,8 @@ export const TICK_CALM_MS = 45;
 const TICK_AMBIENT_MS = 45;
 const FLASH_PER_STEP = 0.12; // Spec 3.3
 const SPAWN_MS = 300;
-const COLLAPSE_MS = 500;
+/** Einsturz samt Staub und Trümmern (battleRuin.tsx). */
+export const RUIN_MS = 2000;
 const MAX_TEXTS = 40;
 
 export type ShakeEvent = keyof Omit<ScreenshakeConfig, 'decay_per_frame' | 'min_intensity'>;
@@ -34,7 +36,7 @@ export type Rgba = [number, number, number, number];
 
 interface Spark {
   t0: number; x: number; y: number; vx: number; vy: number; g: number; decay: number; size: number; spin: number;
-  kind: 'dot' | 'coin' | 'smoke';
+  kind: 'dot' | 'coin';
   c: Rgba;
 }
 interface Rising { t0: number; x: number; y: number; dx: number; text: string; big: boolean; c: Rgba }
@@ -102,13 +104,6 @@ export function flashAt(m: Marks, id: string, t: number): number {
   return t0 === undefined ? 0 : Math.max(0, 1 - (FLASH_PER_STEP * Math.max(0, t - t0)) / STEP_MS);
 }
 
-/** Einsturz 1 → 0. */
-export function collapseAt(m: Marks, id: string, t: number): number {
-  'worklet';
-  const t0 = m.collapse[id];
-  return t0 === undefined ? 1 : Math.max(0, 1 - Math.max(0, t - t0) / COLLAPSE_MS);
-}
-
 /** Absetzen: from → over → 1. */
 export function spawnAt(m: Marks, id: string, t: number, from: number, over: number): number {
   'worklet';
@@ -158,11 +153,12 @@ export function useBattleFx(effects: EffectsConfig, reduce: boolean, every: numb
   const fonts = useMemo(() => ({ normal: makeFont(15), big: makeFont(22) }), []);
   const { rise_px_per_frame: rise, life_decay_per_frame: fade, shadow } = effects.floating_text;
 
+  const rings = useSharedValue<{ sparks: SkPicture[]; texts: SkPicture[] }>({ sparks: [], texts: [] });
   const sparks = useDerivedValue(() => {
     const t = clock.value;
     const list = sparkList.value;
     if (list.length === 0) return EMPTY;
-    return createPicture((canvas) => {
+    return recordFrame(rings.value.sparks, (canvas) => {
       const paint = Skia.Paint();
       paint.setAntiAlias(true);
       for (let i = 0; i < list.length; i++) {
@@ -183,23 +179,19 @@ export function useBattleFx(effects: EffectsConfig, reduce: boolean, every: numb
           paint.setColor(Float32Array.of(1, 1, 1, life * 0.7));
           canvas.drawCircle(-p.size * 0.3, -p.size * 0.3, p.size * 0.3, paint);
           canvas.restore();
-        } else if (p.kind === 'smoke') {
-          // Rauch: größer werdend, schneller verblassend.
-          paint.setColor(Float32Array.of(r, g, b, a * life * 0.5));
-          canvas.drawCircle(x, y, p.size * (1.6 - life * 0.6), paint);
         } else {
           paint.setColor(Float32Array.of(r, g, b, a * life));
           canvas.drawCircle(x, y, p.size, paint);
         }
       }
-    }, Skia.XYWHRect(-4000, -4000, 8000, 8000));
+    });
   });
 
   const texts = useDerivedValue(() => {
     const t = clock.value;
     const list = textList.value;
     if (list.length === 0) return EMPTY;
-    return createPicture((canvas) => {
+    return recordFrame(rings.value.texts, (canvas) => {
       const paint = Skia.Paint();
       paint.setAntiAlias(true);
       for (let i = 0; i < list.length; i++) {
@@ -219,7 +211,7 @@ export function useBattleFx(effects: EffectsConfig, reduce: boolean, every: numb
         paint.setColor(Float32Array.of(f.c[0], f.c[1], f.c[2], f.c[3] * life));
         canvas.drawText(f.text, f.x - f.dx, y, paint, font);
       }
-    }, Skia.XYWHRect(-4000, -4000, 8000, 8000));
+    });
   });
 
   // Ereignisse: auf JS gesammelt, je Server-Meldung einmal übergeben.
@@ -242,7 +234,7 @@ export function useBattleFx(effects: EffectsConfig, reduce: boolean, every: numb
         for (const p of buildPreset(name, preset, x, y, less)) {
           pending.current.sparks.push({
             t0, x: p.x, y: p.y, vx: p.vx, vy: p.vy, g: p.gravity, decay: p.decay, size: p.size, spin: p.spin,
-            kind: p.type === 'coin' || p.type === 'smoke' ? p.type : 'dot', c: rgba(p.color),
+            kind: p.type === 'coin' ? 'coin' : 'dot', c: rgba(p.color),
           });
           busyFor(STEP_MS / p.decay);
         }
@@ -261,7 +253,7 @@ export function useBattleFx(effects: EffectsConfig, reduce: boolean, every: numb
       keepAlive: busyFor,
       mark(kind, id) {
         pending.current.marks[kind][id] = now();
-        busyFor(kind === 'flash' ? STEP_MS / FLASH_PER_STEP : kind === 'spawn' ? SPAWN_MS : COLLAPSE_MS);
+        busyFor(kind === 'flash' ? STEP_MS / FLASH_PER_STEP : kind === 'spawn' ? SPAWN_MS : RUIN_MS);
       },
       shake(event) {
         const { effects: e, reduce: less } = cfg.current;

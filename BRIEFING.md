@@ -1276,7 +1276,6 @@ interface Particle {
 | `coinRain` | Ressourcen sammeln | 22 Münzen | fallen von oben, rotieren |
 | `hitSpark` | Treffer | 18 Funken rot/orange | kurzer Spritzer, starke Gravitation |
 | `deploySpawn` | Einheit platziert | 16 Funken blau | aufwärts, dann fallend |
-| `destroyBurst` | Gebäude zerstört | 34 Trümmer + 12 Rauch | explosiv + aufsteigender Rauch |
 | `magicAmbient` | Magisches Gebäude (Lvl 7+) | langsame Runen | schweben dauerhaft langsam auf |
 
 ### Münz-Rotation (für coinRain)
@@ -1306,7 +1305,7 @@ const squash = Math.abs(Math.sin(Date.now()/100 + particle.spin));
 - **Angriff:** Kurzer Vorwärts-Lunge der Einheit, `hitSpark` am Ziel, `hitFlash` auf getroffenem Gebäude, Floating-Schadenszahl.
 - **Turm feuert:** Mündungsblitz, Projektil fliegt mit Spur, Einschlag-Funken, leichter Screenshake.
 - **Gebäude-HP sinkt:** HP-Balken animiert weich runter (nicht sprunghaft), färbt sich grün → gelb → rot.
-- **Gebäude zerstört:** `destroyBurst`, Screenshake, das Gebäude sackt zusammen (Squash auf 0 mit Rauch).
+- **Gebäude zerstört:** Gebäude ruckt, platzt in Bruchstücke, Staubwolke und Trümmer in den Farben der Stufe, Screenshake. Zurück bleibt eine Ruine im Thema der Stufe mit kleinen Bränden (`battleRuin.tsx`).
 - **Kampf gewonnen:** Goldener Vollbild-Glow, "SIEG!" mit `easeOutElastic`, `coinRain` der Beute, Trophäen-Zähler tickt hoch.
 - **Kampf verloren:** Bildschirm entsättigt kurz, "Niederlage" sachlich eingeblendet (nicht entmutigend gestalten).
 - **Sterne-Vergabe:** Wie im Genre üblich, Sterne ploppen einzeln mit `easeOutBack` und kleinem Sound-Cue ein.

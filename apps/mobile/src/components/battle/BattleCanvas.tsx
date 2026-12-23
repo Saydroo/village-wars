@@ -1,7 +1,7 @@
 import React, { useEffect, useMemo, useRef } from 'react';
 import { View } from 'react-native';
-import { Canvas, Group, Path, Picture, type SkPicture } from '@shopify/react-native-skia';
-import { useDerivedValue, type SharedValue } from 'react-native-reanimated';
+import { Canvas, Group, PaintStyle, Picture, Skia, StrokeCap, createPicture, type SkPicture } from '@shopify/react-native-skia';
+import { useDerivedValue, useSharedValue, type SharedValue } from 'react-native-reanimated';
 import type { BattleBuilding, BattleSide, BattleStateUpdate, EffectsConfig, DeployZoneBuilding } from '@village-wars/shared';
 import { gridToScreen, screenToGrid, footprintCenter, isDeployBlocked, deployBlockedTiles } from '@village-wars/shared';
 import { useBattleScene } from '../../rendering/battleScene';
@@ -40,6 +40,9 @@ interface Props {
   onTapTile: (gx: number, gy: number) => void;
 }
 
+/** Keine Sperrzone (leeres Bild). */
+const NO_ZONE = createPicture(() => undefined);
+
 /** Bildabstand, solange Einheiten auf dem Feld sind. */
 const UNIT_TICK_MS = 30;
 
@@ -60,17 +63,42 @@ function tapTileDiamond(gx: number, gy: number): string {
 }
 
 /**
+ * Rote Deploy-Sperrzone auf dem Boden (unter Gebäuden/Einheiten). Dieselbe geteilte
+ * Logik, die der Server autoritativ durchsetzt. Leichter Rotton, damit die Wiese sichtbar
+ * bleibt; die kachelgenaue Grenze zeigt die kräftige Linie außen herum.
+ */
+function zonePicture(fill: string, edge: string): SkPicture {
+  return createPicture((canvas) => {
+    const area = Skia.Path.MakeFromSVGString(fill);
+    const line = Skia.Path.MakeFromSVGString(edge);
+    if (!area || !line) return;
+    const paint = Skia.Paint();
+    paint.setAntiAlias(true);
+    paint.setColor(Skia.Color('#ff2a2a42'));
+    canvas.drawPath(area, paint);
+    paint.setStyle(PaintStyle.Stroke);
+    paint.setStrokeCap(StrokeCap.Round);
+    paint.setStrokeWidth(5);
+    paint.setColor(Skia.Color('#7a0f1c8c'));
+    canvas.drawPath(line, paint);
+    paint.setStrokeWidth(2.4);
+    paint.setColor(Skia.Color('#ff5a4d'));
+    canvas.drawPath(line, paint);
+  });
+}
+
+/**
  * Der Zeichenbereich — memoisiert, damit Server-Meldungen (5/s) ihn NICHT neu
- * aufbauen: alles Bewegte kommt als UI-Thread-Wert herein. Neu gebaut wird nur,
- * wenn sich Größe oder Sperrzone ändern.
+ * aufbauen: alles Bewegte kommt als UI-Thread-Wert herein, auch die Sperrzone. Ein
+ * Neuaufbau mitten im Kampf zeigt für ein Bild einen alten Stand (Einsturz springt zurück).
  */
 const BattleView = React.memo(function BattleView({
-  width, height, gridWidth, gridHeight, zonePath, zoneEdge, camera, scene, sparks, texts, anim,
+  width, height, zone, camera, scene, sparks, texts, anim,
 }: {
   anim: VillageAnim | null;
-  width: number; height: number; gridWidth: number; gridHeight: number; zonePath: string; zoneEdge: string;
+  width: number; height: number;
   camera: SharedValue<({ translateX: number } | { translateY: number } | { scale: number })[]>;
-  scene: SharedValue<SkPicture>; sparks: SharedValue<SkPicture>; texts: SharedValue<SkPicture>;
+  zone: SharedValue<SkPicture>; scene: SharedValue<SkPicture>; sparks: SharedValue<SkPicture>; texts: SharedValue<SkPicture>;
 }): React.ReactElement {
   return (
     // opaque (das Meer deckt alles): direkter Anzeigeweg wie im Dorf (siehe VillageCanvas).
@@ -80,17 +108,7 @@ const BattleView = React.memo(function BattleView({
         <VillageAnimContext.Provider value={anim}>
           <Terrain variant="battle" />
         </VillageAnimContext.Provider>
-        {/* Rote Deploy-Sperrzone auf dem Boden (unter Gebäuden/Einheiten).
-            Dieselbe geteilte Logik, die der Server autoritativ durchsetzt.
-            Leichter Rotton, damit die Wiese sichtbar bleibt; die kachelgenaue
-            Grenze zeigt die kräftige Linie außen herum. */}
-        {zonePath ? (
-          <Group>
-            <Path path={zonePath} color="#ff2a2a" opacity={0.26} />
-            <Path path={zoneEdge} style="stroke" strokeWidth={5} strokeCap="round" color="#7a0f1c" opacity={0.55} />
-            <Path path={zoneEdge} style="stroke" strokeWidth={2.4} strokeCap="round" color="#ff5a4d" />
-          </Group>
-        ) : null}
+        <Picture picture={zone} />
         <Picture picture={scene} />
         <Picture picture={sparks} />
       </Group>
@@ -203,8 +221,9 @@ export function BattleCanvas({
   );
   // Der Tap-Reject in handleTap liest stets den aktuellen Stand über diesen Ref.
   zoneBuildingsRef.current = zoneBuildings;
-  // Alle gesperrten Kacheln zu EINEM Skia-Pfad (ein Node, wie die Terrain-Kacheln).
-  const { zonePath, zoneEdge } = useMemo(() => {
+  // Alle gesperrten Kacheln zu EINEM Bild; es geht direkt an den UI-Thread.
+  const zone = useSharedValue<SkPicture>(NO_ZONE);
+  useEffect(() => {
     const tiles = deployBlockedTiles(zoneBuildings, gridWidth, gridHeight);
     const blocked = new Set(tiles.map((t) => t.gx * gridHeight + t.gy));
     const free = (gx: number, gy: number) =>
@@ -221,8 +240,8 @@ export function BattleCanvas({
       if (free(gx - 1, gy)) edge += `M${l}L${t}`;
       if (free(gx, gy - 1)) edge += `M${t}L${r}`;
     }
-    return { zonePath: fill, zoneEdge: edge };
-  }, [zoneBuildings, gridWidth, gridHeight]);
+    zone.value = fill ? zonePicture(fill, edge) : NO_ZONE;
+  }, [zoneBuildings, gridWidth, gridHeight, zone]);
 
   // --- Trigger aus dem Live-Update ableiten (Treffer, Zerstörung, Spawn, Tod) ---
   useEffect(() => {
@@ -243,7 +262,7 @@ export function BattleCanvas({
         const c = gridToScreen(cgx, cgy);
         if (p.alive && !b.alive) {
           fx.mark('collapse', b.id);
-          fx.emit('destroyBurst', c.x, c.y);
+          fx.mark('flash', b.id);
           fx.shake(pos.type === 'town_hall' ? 'town_hall_destroyed' : 'building_destroyed');
           playCue('destroy');
         } else if (b.hp < p.hp) {
@@ -313,10 +332,7 @@ export function BattleCanvas({
       <BattleView
         width={width}
         height={height}
-        gridWidth={gridWidth}
-        gridHeight={gridHeight}
-        zonePath={zonePath}
-        zoneEdge={zoneEdge}
+        zone={zone}
         camera={camTransform}
         scene={scene}
         sparks={fx.sparks}

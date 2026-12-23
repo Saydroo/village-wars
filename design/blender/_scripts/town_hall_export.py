@@ -1,7 +1,7 @@
 """Gebaeude-Stufen aus den 2560er-Renders von town_hall_anime.py / gebaeude_anime.py fuer die App aufbereiten.
 
   python design/blender/_scripts/town_hall_export.py <render_dir> <tag> [stufen] [--typ=storage_gold] [--entwurf]
-  Baustelle: --typ=site_3 | site_2 (drei Bauabschnitte)
+  Baustelle: --typ=site_3 | site_2 (drei Bauabschnitte), Ruinen: --typ=ruin_1 .. ruin_4 (Seitenlaenge in Feldern)
   Mauer: einmal je Teil, --typ=wall_run_n | wall_run_w | wall_lamp_n | wall_lamp_w | wall_tower[_n|_w|_nw]
 
 Ohne --typ das Rathaus. --entwurf schreibt nur Design-Master und Uebersichtsbogen (nichts in der App) und
@@ -46,7 +46,7 @@ ARGS = [a for a in sys.argv[1:] if not a.startswith("--")]
 TYP = next((a[6:] for a in OPT if a.startswith("--typ=")), "town_hall")
 ENTWURF = "--entwurf" in OPT
 SLUG = TYP.replace("_", "-")
-DESIGN_DIR = os.path.join(ROOT, "design", "blender", "buildings", ("wall" if TYP.startswith("wall_") else TYP) + "_anime")
+DESIGN_DIR = os.path.join(ROOT, "design", "blender", "buildings", (TYP.split("_")[0] if TYP.startswith(("wall_", "ruin_")) else TYP) + "_anime")
 MANIFEST = os.path.join(ROOT, "apps", "mobile", "src", "assets", "factions", "humans", "manifest.json")
 SOURCES = os.path.join(ROOT, "apps", "mobile", "src", "rendering", "buildingLevelSources.ts")
 

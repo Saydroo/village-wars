@@ -1,4 +1,4 @@
-import { FilterMode, MipmapMode, PaintStyle, Skia, StrokeCap, StrokeJoin, type SkCanvas, type SkImage, type SkPaint } from '@shopify/react-native-skia';
+import { FilterMode, MipmapMode, PaintStyle, Skia, StrokeCap, StrokeJoin, type SkCanvas, type SkImage, type SkPaint, type SkRect } from '@shopify/react-native-skia';
 import { layerSpec, weaponRange, type BuildingEffects, type EffectShot } from './buildingEffects';
 import { idleTurn, layerMotion, turnFrame, type LayerSpec, type Vec2 } from './buildingFxMath';
 import { rgba, type Rgba } from './effects/battleFx';
@@ -91,6 +91,15 @@ export function sceneWeapon(fx: BuildingEffects | null, f: { ix: number; iy: num
   };
 }
 
+/**
+ * Rechteck als einfaches Objekt: `Skia.XYWHRect` belegt je Aufruf nativen Speicher, der erst spät wieder frei wird.
+ * Steht vor allen Nutzern: Ein Worklet merkt sich seine Helfer in dem Moment, in dem es angelegt wird.
+ */
+export function box(x: number, y: number, width: number, height: number): SkRect {
+  'worklet';
+  return { x, y, width, height };
+}
+
 /** Versatz der Waffe: schwebender Träger + Rückstoß nach dem Schuss. */
 function weaponShift(w: SceneWeapon, g: Gun, t: number, ambient: number | null): Vec2 {
   'worklet';
@@ -155,11 +164,11 @@ export function drawWeapon(canvas: SkCanvas, w: SceneWeapon, g: Gun, t: number, 
     if (q.load && t - g.t0 < SHOTS[w.kind].every * 0.55) continue; // lädt nach
     const cw = q.image.width() / w.cols;
     const ch = q.image.height() / rows;
-    canvas.drawImageRectOptions(q.image, Skia.XYWHRect((k % w.cols) * cw, Math.floor(k / w.cols) * ch, cw, ch), Skia.XYWHRect(q.x + s[0], q.y + s[1], q.w, q.h), FilterMode.Linear, MipmapMode.None);
+    canvas.drawImageRectOptions(q.image, box((k % w.cols) * cw, Math.floor(k / w.cols) * ch, cw, ch), box(q.x + s[0], q.y + s[1], q.w, q.h), FilterMode.Linear, MipmapMode.None);
   }
 }
 
-function ink(paint: SkPaint, c: Rgba, a: number): SkPaint {
+export function ink(paint: SkPaint, c: Rgba, a: number): SkPaint {
   'worklet';
   paint.setColor(Float32Array.of(c[0], c[1], c[2], c[3] * a));
   return paint;
@@ -174,7 +183,7 @@ function glow(canvas: SkCanvas, paint: SkPaint, x: number, y: number, r: number,
 }
 
 /** Zackenstern (Mündungsfeuer, Einschlag). */
-function burst(canvas: SkCanvas, paint: SkPaint, x: number, y: number, r: number, spikes: number, turn: number, c: Rgba, a: number): void {
+export function burst(canvas: SkCanvas, paint: SkPaint, x: number, y: number, r: number, spikes: number, turn: number, c: Rgba, a: number): void {
   'worklet';
   const path = Skia.PathBuilder.Make();
   for (let i = 0; i < spikes * 2; i++) {
@@ -218,14 +227,12 @@ function zigzag(a: Vec2, b: Vec2, seed: number, amp: number) {
 }
 
 /** Mündungsfeuer, Geschoss und Einschlag des letzten Schusses (Weltkoordinaten). */
-export function drawShot(canvas: SkCanvas, w: SceneWeapon, g: Gun, x: number, y: number, t: number, ambient: number | null): void {
+export function drawShot(canvas: SkCanvas, paint: SkPaint, w: SceneWeapon, g: Gun, x: number, y: number, t: number, ambient: number | null): void {
   'worklet';
   const dt = t - g.t0;
   const ray = SHOTS[w.kind].speed === 0;
   const hit = ray ? dt : dt - g.fly;
   if (dt < 0 || hit > Math.max(HIT_MS, RAY_MS)) return;
-  const paint = Skia.Paint();
-  paint.setAntiAlias(true);
   const [x0, y0] = g.from;
   const [mx, my] = muzzleAt(w, g, x, y, t, ambient); // Feuer und Rauch bleiben an der Mündung, auch wenn sie sich weiterdreht
   const [x1, y1] = g.to;
@@ -277,14 +284,14 @@ export function drawShot(canvas: SkCanvas, w: SceneWeapon, g: Gun, x: number, y:
       canvas.save();
       canvas.translate(bx, by);
       canvas.rotate((Math.atan2(ny - py, nx - px) * 180) / Math.PI, 0, 0);
-      canvas.drawRect(Skia.XYWHRect(-r - 0.8, -1.9, r * 2, 3.8), ink(paint, WOOD_DARK, 1));
-      canvas.drawRect(Skia.XYWHRect(-r, -1, r * 2 - 1, 2), ink(paint, WOOD, 1));
+      canvas.drawRect(box(-r - 0.8, -1.9, r * 2, 3.8), ink(paint, WOOD_DARK, 1));
+      canvas.drawRect(box(-r, -1, r * 2 - 1, 2), ink(paint, WOOD, 1));
       canvas.drawPath(Skia.PathBuilder.Make().moveTo(r + 5, 0).lineTo(r - 3, -3.6).lineTo(r - 3, 3.6).close().build(), ink(paint, WOOD_DARK, 1));
       canvas.drawPath(Skia.PathBuilder.Make().moveTo(r + 3.2, 0).lineTo(r - 2, -2.3).lineTo(r - 2, 2.3).close().build(), ink(paint, STEEL, 1));
       canvas.drawPath(Skia.PathBuilder.Make().moveTo(-r + 4, 0).lineTo(-r - 2, -3.8).lineTo(-r - 4, -3.8).lineTo(-r, 0).lineTo(-r - 4, 3.8).lineTo(-r - 2, 3.8).close().build(), ink(paint, FLETCH, 1));
       canvas.restore();
     } else if (kind === 'ball') {
-      canvas.drawOval(Skia.XYWHRect(x0 + (x1 - x0) * p - r, y0 + (y1 - y0) * p + 12, r * 2, r), ink(paint, [0, 0, 0, 1], 0.2));
+      canvas.drawOval(box(x0 + (x1 - x0) * p - r, y0 + (y1 - y0) * p + 12, r * 2, r), ink(paint, [0, 0, 0, 1], 0.2));
       for (let i = 1; i <= 3; i++) {
         const [sx, sy] = at(p - i * 0.07);
         if (p - i * 0.07 > 0) canvas.drawCircle(sx, sy, r * (0.75 - i * 0.14), ink(paint, SMOKE, 0.6 - i * 0.14));
@@ -315,6 +322,7 @@ export function drawShot(canvas: SkCanvas, w: SceneWeapon, g: Gun, x: number, y:
       paint.setStyle(PaintStyle.Stroke);
       paint.setStrokeWidth(2.2 * (1 - p));
       canvas.drawCircle(x1, y1, size * (1 + 1.6 * p), ink(paint, color, 1 - p));
+      paint.setStyle(PaintStyle.Fill);
     }
   }
 }

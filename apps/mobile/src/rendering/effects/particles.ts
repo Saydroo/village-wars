@@ -8,7 +8,7 @@ import type { EffectsConfig, ParticlePreset } from '@village-wars/shared';
  * Preset-Anzahl wird halbiert.
  */
 
-export type ParticleType = 'spark' | 'coin' | 'smoke' | 'star' | 'rune';
+export type ParticleType = 'spark' | 'coin' | 'star' | 'rune';
 
 export interface Particle {
   x: number;
@@ -30,7 +30,6 @@ const TYPE_FOR_PRESET: Record<string, ParticleType> = {
   coinRain: 'coin',
   hitSpark: 'spark',
   deploySpawn: 'spark',
-  destroyBurst: 'smoke',
   magicAmbient: 'rune',
 };
 
@@ -98,7 +97,7 @@ export function buildPreset(
         break;
       }
       default: {
-        // Radialer Spritzer (upgradeBurst, hitSpark, destroyBurst).
+        // Radialer Spritzer (upgradeBurst, hitSpark).
         const a = rand(0, Math.PI * 2);
         const s = rand(0.35, 1) * preset.speed;
         vx = Math.cos(a) * s;

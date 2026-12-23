@@ -104,6 +104,8 @@ export interface BuildingEffects {
   layers: EffectLayer[];
   glows: EffectGlow[];
   smoke: Vec2[];
+  /** Brandrauch (Ruinen): schmaler und dunkler als Kaminrauch. */
+  soot?: boolean;
   lightning?: { every: number; color: string; bolts: EffectBolt[] };
   clocks: EffectClock[];
   twinkles: EffectSpot[];
@@ -257,14 +259,15 @@ function renderGlows(glows: EffectGlow[], f: EffectFrame, v: V, moving: boolean)
 }
 
 /** Zeichentrick-Rauch: erst alle Umrisse, dann alle Füllungen → eine zusammenhängende Wolke. */
-function renderSmoke(points: Vec2[], v: V): React.ReactElement[] {
+function renderSmoke(points: Vec2[], soot: boolean, v: V): React.ReactElement[] {
+  const colors = soot ? ['#4b4550', '#77707c', '#9b949f'] : ['#9a9388', '#e3ddd2', '#fbf9f4'];
   const out: React.ReactElement[] = [];
   points.forEach((_, j) => {
     for (let pass = 0; pass < 3; pass++) {
       for (let k = 0; k < PUFFS; k++) {
         const id = `S${j}_${k}`;
         const key = ['ro', 'r', 'rh'][pass]!;
-        const color = ['#9a9388', '#e3ddd2', '#fbf9f4'][pass]!;
+        const color = colors[pass]!;
         const q = pass === 2 ? 'h' : '';
         out.push(<Circle key={`${id}${key}`} cx={sel<number>(v, `${id}${q}x`)} cy={sel<number>(v, `${id}${q}y`)} r={sel<number>(v, `${id}${key}`)} color={color} />);
       }
@@ -544,6 +547,7 @@ function FxImage({ fx, frame, image, still, part }: FxImageProps): React.ReactEl
       glows: fx.glows.map((g) => g.at),
       glowSpark: spotSpec('glow', fx.glows, 1.6),
       smoke: fx.smoke,
+      smokeSize: fx.soot ? 0.55 : 1,
       every: fx.lightning?.every ?? 0,
       bolts: fx.lightning?.bolts.map((b) => ({ a: b.a, b: b.b, layer: b.layer })) ?? [],
       twinkles: fx.twinkles.map((s) => s.at),
@@ -600,7 +604,7 @@ function FxImage({ fx, frame, image, still, part }: FxImageProps): React.ReactEl
     <>
       {weapon && renderLayers(fx, frame, v, 'front', litable, clock, weapon[1])}
       {renderGlows(fx.glows, frame, v, clock !== undefined)}
-      {clock && renderSmoke(fx.smoke, v)}
+      {clock && renderSmoke(fx.smoke, fx.soot === true, v)}
       {clock && renderOrbits(fx.orbits, frame, v, 'f')}
       {clock && renderArcs(arcColors, v)}
       {clock && renderParts(fx.parts, frame, v, ['ember', 'mote', 'star', 'feather'])}

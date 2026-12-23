@@ -97,6 +97,8 @@ export interface FxSpec {
   glows: Vec2[];
   glowSpark: SparkSpec;
   smoke: Vec2[];
+  /** Dicke der Wölkchen (1 = Kaminrauch). */
+  smokeSize: number;
   every: number;
   bolts: EffectBolt[];
   twinkles: Vec2[];
@@ -466,7 +468,7 @@ export function computeFx(sp: FxSpec, t: number | null): AnimValues {
       const id = `S${j}_${k}`;
       const ph = t === null ? 0 : frac(t / 3.4 + k / PUFFS + j * 0.37);
       const end = Math.max(0, (ph - 0.5) / 0.5);
-      const r = t === null ? 0 : (3.4 + ph * 8.5) * Math.min(1, ph * 12) * (1 - end * end) * (0.85 + 0.3 * hash(k * 5 + 1));
+      const r = t === null ? 0 : (3.4 + ph * 8.5) * Math.min(1, ph * 12) * (1 - end * end) * (0.85 + 0.3 * hash(k * 5 + 1)) * sp.smokeSize;
       const x = px + ph * ph * (12 + 12 * wind) + Math.sin(ph * 6 + k * 2.4) * 4 * ph;
       const y = py - ph * 40;
       o[`${id}x`] = x;

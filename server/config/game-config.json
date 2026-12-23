@@ -1489,7 +1489,6 @@
       "coinRain": { "count": 22, "size_min": 3, "size_max": 5, "speed": 1.6, "gravity": 0.14, "decay": 0.014, "colors": ["#f0c040", "#ffd76a"] },
       "hitSpark": { "count": 18, "size_min": 1.5, "size_max": 3, "speed": 3.4, "gravity": 0.22, "decay": 0.05, "colors": ["#ff4444", "#ff9f43", "#ffd24a"] },
       "deploySpawn": { "count": 16, "size_min": 2, "size_max": 3.5, "speed": 2.4, "gravity": 0.12, "decay": 0.03, "colors": ["#7aa7ff", "#bcd4ff", "#ffffff"] },
-      "destroyBurst": { "count": 34, "size_min": 2, "size_max": 5, "speed": 3.6, "gravity": 0.16, "decay": 0.02, "colors": ["#9a7b4f", "#6b5436", "#3a2c1c"] },
       "magicAmbient": { "count": 6, "size_min": 1.5, "size_max": 3, "speed": 0.5, "gravity": -0.02, "decay": 0.01, "colors": ["#00ccff", "#aa44ff", "#dcc4ff"] }
     },
     "performance_note": "Globale Obergrenze particle_cap (200); bei FPS-Einbruch / 'Effekte reduzieren' gilt particle_cap_reduced (80). Idle-Atmung nur sichtbare Gebäude. Partikel = einfache Kreise/Ellipsen (keine teuren Pfade)."

@@ -1,5 +1,5 @@
 import React, { useEffect, useMemo, useRef } from 'react';
-import { Skia, createPicture, type SkCanvas, type SkPicture } from '@shopify/react-native-skia';
+import { Skia, createPicture, type SkCanvas, type SkPaint, type SkPicture } from '@shopify/react-native-skia';
 import { useDerivedValue, useSharedValue, type SharedValue } from 'react-native-reanimated';
 import type { BattleBuilding, BattleSide, BattleStateUpdate, EffectsConfig } from '@village-wars/shared';
 import { footprintAim, footprintCenter, gridToScreen, lerpColor, wallConnectionAt, wallPiece, wallPredicate } from '@village-wars/shared';
@@ -9,11 +9,13 @@ import { useBuildingLevelSprites } from './humanBuildingAssets';
 import type { UnitSheets } from './unitSheets';
 import { weaponRange } from './buildingEffects';
 import { idleTurn, weaponSeed } from './buildingFxMath';
-import { drawShot, drawWeapon, sceneWeapon, stepGun, type Gun, type SceneWeapon } from './battleWeapons';
+import { box, drawShot, drawWeapon, sceneWeapon, stepGun, type Gun, type SceneWeapon } from './battleWeapons';
 import { FALL_MS, drawBlow, drawFigure, stepUnits, type SceneUnit, type Walker } from './battleUnits';
-import { LOOK_ORIGIN, recordLook, refreshLook, type LiveLook } from './liveLook';
+import { recordFrame } from './pictureRing';
+import { JOLT_MS, drawCollapse, drawDebris, endBlast, makeBlast, useRuinLooks, wreckOf, type Blast, type Wreck } from './battleRuin';
+import { LOOK_BOUNDS, LOOK_ORIGIN, recordLook, refreshLook, type LiveLook } from './liveLook';
 import type { VillageAnim } from './villageAnim';
-import { collapseAt, flashAt, rgba, spawnAt, type BattleFx, type Marks, type Rgba } from './effects/battleFx';
+import { RUIN_MS, flashAt, rgba, spawnAt, type BattleFx, type Marks, type Rgba } from './effects/battleFx';
 
 /**
  * KAMPF-SZENE: Gebäude, Mauern, Einheiten und HP-Balken in EINEM Bild, das der
@@ -35,16 +37,15 @@ interface SceneBuilding {
   /** Bilder in `looks`: Gebäude und, was über der drehbaren Waffe liegt (-1 = nichts). */
   look: number; over: number;
   weapon: SceneWeapon | null;
+  wreck: Wreck;
   /** Fläche fürs weiße Aufblitzen [x, y, w, h]. */
   area: [number, number, number, number];
 }
 interface SceneLive { ratio: Record<string, number>; dead: Record<string, boolean>; units: SceneUnit[]; targets: Record<string, string> }
 interface Scene { buildings: SceneBuilding[]; looks: LiveLook[] }
 /** Gedächtnis der Szene auf dem UI-Thread (wird an Ort und Stelle geändert, löst kein Neuzeichnen aus). */
-interface Memory { guns: Record<string, Gun>; walkers: Record<string, Walker>; ambient: number }
+interface Memory { guns: Record<string, Gun>; walkers: Record<string, Walker>; blasts: Record<string, Blast>; ambient: number; ring: SkPicture[]; paint: SkPaint | null; white: SkPaint | null }
 
-const WORLD = Skia.XYWHRect(-4000, -4000, 8000, 8000);
-const LOOK_BOUNDS = Skia.XYWHRect(0, 0, 2 * LOOK_ORIGIN, 2 * LOOK_ORIGIN);
 const EMPTY = createPicture(() => undefined, { width: 1, height: 1 });
 const WHITE = [0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 1, 0];
 const BAR_BACK = rgba('#000000aa');
@@ -53,7 +54,6 @@ const BAR_MID = rgba('#ffd24a');
 const BAR_LOW = rgba('#ff5a5a');
 const UNIT_OK = rgba('#7cdc5a');
 const SHADOW = rgba('#00000044');
-const RUBBLE = rgba('#00000066');
 const DEFENDER_GLOW = rgba('#c0202055');
 /** Gejubelt wird nur mit dem Gesicht zur Kamera. */
 const CHEER = { az45: 'az45', az225: 'az45', az135: 'az315', az315: 'az315' } as const;
@@ -67,11 +67,12 @@ function unitColor(type: string): string {
 }
 
 function drawScene(
-  canvas: SkCanvas, { buildings, looks }: Scene, live: SceneLive, { guns, walkers }: Memory, ambient: number | null, sheets: UnitSheets, marks: Marks,
+  canvas: SkCanvas, { buildings, looks }: Scene, ruins: Record<string, LiveLook>, live: SceneLive, mem: Memory, ambient: number | null, sheets: UnitSheets, marks: Marks,
   t: number, spawnFrom: number, spawnOver: number,
 ): void {
   'worklet';
-  const paint = Skia.Paint();
+  const { guns, walkers, blasts } = mem;
+  const paint = (mem.paint ??= Skia.Paint());
   paint.setAntiAlias(true);
   const color = (c: Rgba) => paint.setColor(Float32Array.of(c[0], c[1], c[2], c[3]));
   const circle = (x: number, y: number, r: number, c: Rgba) => {
@@ -80,19 +81,16 @@ function drawScene(
   };
   const bar = (x: number, y: number, w: number, h: number, ratio: number, c: Rgba) => {
     color(BAR_BACK);
-    canvas.drawRect(Skia.XYWHRect(x, y, w, h), paint);
+    canvas.drawRect(box(x, y, w, h), paint);
     color(c);
-    canvas.drawRect(Skia.XYWHRect(x, y, w * ratio, h), paint);
+    canvas.drawRect(box(x, y, w * ratio, h), paint);
   };
 
   const drawBuilding = (b: SceneBuilding) => {
     const dead = live.dead[b.id] === true;
-    // Zerstört: erst einstürzen (nur wenn der Einsturz hier ausgelöst wurde), dann Rest.
-    const scale = !dead ? 1 : marks.collapse[b.id] === undefined ? 0 : collapseAt(marks, b.id, t);
-    if (scale <= 0) {
-      if (!b.wall) circle(b.x, b.y, 6, RUBBLE); // zerstörte Mauer = Lücke
-      return;
-    }
+    // Zerstört: kurz rucken, einstürzen (nur wenn der Einsturz hier ausgelöst wurde), dann Ruine.
+    const fell = marks.collapse[b.id];
+    const age = !dead ? 0 : fell === undefined ? RUIN_MS : t - fell;
     const gun = b.weapon ? guns[b.id] : undefined;
     const drawLook = () => {
       canvas.translate(-LOOK_ORIGIN, -LOOK_ORIGIN);
@@ -106,14 +104,25 @@ function drawScene(
     };
     canvas.save();
     canvas.translate(b.x, b.y);
-    canvas.scale(scale, scale);
+    if (dead && age >= JOLT_MS) {
+      const ruin = ruins[b.wreck.ruin];
+      if (age < RUIN_MS) drawCollapse(canvas, paint, (blasts[b.id] ??= makeBlast(b.wreck, b.area, b.x, b.y, fell!, ambient === null)), t, ruin, drawLook);
+      else if (ruin) {
+        canvas.translate(-LOOK_ORIGIN, -LOOK_ORIGIN);
+        canvas.drawPicture(ruin.picture);
+      }
+      canvas.restore();
+      return;
+    }
+    if (dead) canvas.translate(Math.sin(age / 9) * 2.5, 0);
     drawLook();
     const flash = b.wall ? 0 : flashAt(marks, b.id, t);
     if (flash > 0) {
-      const white = Skia.Paint();
-      white.setColorFilter(Skia.ColorFilter.MakeMatrix(WHITE));
+      const white = mem.white ?? Skia.Paint();
+      if (!mem.white) white.setColorFilter(Skia.ColorFilter.MakeMatrix(WHITE));
+      mem.white = white;
       white.setAlphaf(flash);
-      canvas.saveLayer(white, Skia.XYWHRect(b.area[0], b.area[1], b.area[2], b.area[3]));
+      canvas.saveLayer(white, box(b.area[0], b.area[1], b.area[2], b.area[3]));
       drawLook();
       canvas.restore();
     }
@@ -134,7 +143,7 @@ function drawScene(
     } else if (u.fell === null) {
       // Einheit ohne Bilder: gezeichnete Spielfigur, wippt leicht.
       color(SHADOW);
-      canvas.drawOval(Skia.XYWHRect(-6, 1.6, 12, 4.8), paint);
+      canvas.drawOval(box(-6, 1.6, 12, 4.8), paint);
       canvas.translate(0, Math.sin(t / 170 + u.phase) * 1.4);
       if (u.defender) circle(0, 0, 9, DEFENDER_GLOW);
       circle(0, -1, 5.4, u.outline);
@@ -154,8 +163,34 @@ function drawScene(
   }
   while (i < buildings.length) drawBuilding(buildings[i++]!);
   // Geschosse und Hiebfunken liegen über allem.
-  for (const u of live.units) if (walkers[u.id]) drawBlow(canvas, walkers[u.id]!, t);
-  for (const b of buildings) if (b.weapon && guns[b.id]) drawShot(canvas, b.weapon, guns[b.id]!, b.x, b.y, t, ambient);
+  for (const u of live.units) if (walkers[u.id]) drawBlow(canvas, paint, walkers[u.id]!, t);
+  for (const b of buildings) if (b.weapon && guns[b.id]) drawShot(canvas, paint, b.weapon, guns[b.id]!, b.x, b.y, t, ambient);
+  for (const id in blasts) {
+    const b = blasts[id]!;
+    if (t - b.t0 < RUIN_MS) drawDebris(canvas, paint, b, t);
+    else {
+      endBlast(b);
+      delete blasts[id];
+    }
+  }
+}
+
+/** Flaggen, Lichter und Feuer der Optiken weiterbewegen, die gerade zu sehen sind. */
+function stepLooks({ buildings, looks }: Scene, ruins: Record<string, LiveLook>, live: SceneLive): void {
+  'worklet';
+  const seen: Record<string, true> = {};
+  const touch = (key: string | number, look: LiveLook | undefined) => {
+    if (!look || seen[key]) return;
+    seen[key] = true;
+    refreshLook(look);
+  };
+  for (const b of buildings) {
+    if (live.dead[b.id]) touch(b.wreck.ruin, ruins[b.wreck.ruin]);
+    else {
+      touch(b.look, looks[b.look]);
+      touch(b.over, looks[b.over]);
+    }
+  }
 }
 
 /** Alle Waffen einen Zeitschritt weiterdrehen und schießen lassen. */
@@ -191,7 +226,8 @@ export function useBattleScene({ buildings, update, fx, effects, sheets, maxLeve
   const { clock, epoch, marks } = fx;
   const placed = useSharedValue<Scene>({ buildings: [], looks: [] });
   const live = useSharedValue<SceneLive>({ ratio: {}, dead: {}, units: [], targets: {} });
-  const memory = useSharedValue<Memory>({ guns: {}, walkers: {}, ambient: 0 });
+  const memory = useSharedValue<Memory>({ guns: {}, walkers: {}, blasts: {}, ambient: 0, ring: [], paint: null, white: null });
+  const ruins = useRuinLooks(buildings, anim);
   const sheetsSV = useSharedValue<UnitSheets>(sheets);
   const seen = useRef<SceneUnit[]>([]);
 
@@ -259,7 +295,7 @@ export function useBattleScene({ buildings, update, fx, effects, sheets, maxLeve
       const [gx, gy] = footprintCenter(b.building_type, b.gx, b.gy);
       const p = gridToScreen(gx, gy);
       return {
-        id: b.id, x: p.x, y: p.y, depth: gx + gy, wall, area, weapon,
+        id: b.id, x: p.x, y: p.y, depth: gx + gy, wall, area, weapon, wreck: wreckOf(b),
         look: lookOf(key, draw(turning ? 'under' : undefined)),
         over: turning ? lookOf(`${key}|over`, draw('over')) : -1,
       };
@@ -340,13 +376,13 @@ export function useBattleScene({ buildings, update, fx, effects, sheets, maxLeve
       // eine Fahne, die 50 ms nachhinkt, sieht niemand.
       const now = ambientClock.value;
       if (now !== mem.ambient) {
-        for (const look of scene.looks) refreshLook(look);
+        stepLooks(scene, ruins.value, l);
         mem.ambient = now;
       }
       ambient = now / 1000;
     }
     stepUnits(l.units, mem.walkers, s, t);
     stepGuns(scene.buildings, l, mem, t, ambient);
-    return createPicture((canvas) => drawScene(canvas, scene, l, mem, ambient, s, m, t, spawnFrom, spawnOver), WORLD);
+    return recordFrame(mem.ring, (canvas) => drawScene(canvas, scene, ruins.value, l, mem, ambient, s, m, t, spawnFrom, spawnOver));
   });
 }
