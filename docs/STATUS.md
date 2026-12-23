@@ -81,12 +81,16 @@ Gradle 9.4.1, NDK 27.1, compileSdk 37. Voller Neubau ~6 min. Das Config-Plugin
   `packages/shared/src/game/footprints.ts`, Bild und Anker in `apps/mobile/src/assets/factions/humans/manifest.json`.
   Grid 44×44, Zoom im Kampf 0,5–1,5×, im Dorf bis 2× und heraus bis zur Gesamtübersicht (Knöpfe + / − / Übersicht);
   gemeinsamer Weltmaßstab in `packages/shared/src/game/worldScale.ts`.
-- **Blender-Skripte je Gebäude (Stufen 1–10):** Rathaus 1–10 (v03, `town_hall_anime.py`), Goldtresor und
-  Wachturm 1–10 (v01, `gebaeude_anime.py`, nutzt das Rathaus-Skript als Baukasten), Kanone 1–10 (v01, `kanone_anime.py`),
+- **Blender-Skripte je Gebäude (Stufen 1–10):** Rathaus 1–10 (v03, `town_hall_anime.py`), Goldtresor (v01) und
+  Wachturm (v04) 1–10 (`gebaeude_anime.py`, nutzt das Rathaus-Skript als Baukasten), Kanone 1–10 (v03, `kanone_anime.py`),
   Kaserne, Labor und Heldenhalle 1–10 (v01, `kaserne_anime.py`, `labor_anime.py`, `heldenhalle_anime.py`; gemeinsame
   Bauteile wie Waffen, Statue und Glaskolben in `militaer_teile.py`), Clanburg (`clanburg_anime.py`), Goldmine und
   Steinbruch (`bergbau_anime.py`), Holzfällerlager und Holzlager (`holz_anime.py`), Steinlager (`steinlager_anime.py`), Handelsposten (`handelsposten_anime.py`;
   alle v01, gemeinsame Bauteile wie Fels, Stämme, Kräne und Loren in `wirtschaft_teile.py`).
+- **Verteidigung zielt und schießt:** Kanone (alle Stufen) und Wachturm (außer 4, 7, 10: dort schießt die Spitze ohne
+  Drehung) haben die Waffe als eigene Ebene in 24 Richtungen (`waffe()`/`schuss()` im Rathaus-Skript, Manifest `turn` und
+  `shot`). Im Dorf schaut sie ruhig umher (`idleTurn`), im Kampf zielt sie auf das vom Server gemeldete `target_id`;
+  Rückstoß, Geschoss und Einschlag zeichnet `rendering/battleWeapons.ts`.
 - **Baustelle (v02, `baustelle_anime.py`):** Neubauten (Stufe 0) zeigen je nach Bauzeit Baugrube, Rohbau oder Dachstuhl,
   jeweils mit einem Bauarbeiter, der hämmert (`bauarbeiter_export.py`, `CHECKLISTE_bauarbeiter.md`). Bildfolgen in
   Gebäudeebenen: Manifest-Felder `slots` (sichtbar je Zeitschritt) und `rest` (Bild bei „Effekte reduzieren").
@@ -112,8 +116,12 @@ Gradle 9.4.1, NDK 27.1, compileSdk 37. Voller Neubau ~6 min. Das Config-Plugin
   - „LEVEL UP!", Funken und Pop-In im Dorf laufen über dieselbe Effekt-Ebene wie im Kampf (`useBattleFx`).
   - Vollbild-Canvas mit `opaque` (direkter Anzeigeweg), Umgebungs-Uhr 20 Bilder/s, Pause hinter Menü und Armee.
   - Bilder nur über `imageCache.ts` laden (ein Neuaufbau statt einem je Bild).
-  - Messwerte Emulator (100 % = 1 Kern): Dorf 98 → 15, Kampf gegen 80 Gebäude 178 → 38, Hänger beim Kampfstart
-    4,4 → 0,3 s. Messskripte: `C:\Users\Ufuk\Claude Code\Werkzeuge\messung`.
+  - Animationen im Kampf: `liveLook.tsx` nimmt jede Gebäude-Optik EINMAL auf und frischt sie 20-mal je Sekunde auf, egal
+    wie oft sie im Dorf steht. Nutzt Skia-Interna; fehlen die nach einem Update, bleibt das Bild stehen.
+  - Wechseln die Effekte eines Gebäudes, muss `BuildingFxImage` neu beginnen (`key`), sonst Absturz „Missing uniform".
+  - Offen: Speicher wächst je Kampf um rund 25 MB (Entwickler-App, schon vor den Kampf-Animationen; `kampf_serie.sh`).
+  - Messwerte Emulator (100 % = 1 Kern): Dorf 98 → 12–19, Kampf gegen 80 Gebäude 178 → 41–45 (mit allen Animationen),
+    Hänger beim Kampfstart 4,4 → 0,1 s. Messskripte: `C:\Users\Ufuk\Claude Code\Werkzeuge\messung`.
 - **Einheiten im Anime-Look** (Regeln: ART_STYLE.md, Blender-Skripte unter `design/blender/_scripts/`):
   - Milizionär: Sheet v09, Posen v01, Bildfolgen v01 — in master.
   - Bogenschütze: Sheet v12, Posen v10, Bildfolgen v01 — in master.
