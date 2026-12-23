@@ -57,6 +57,12 @@ const SOURCES: Record<string, Record<UnitFacing, number>> = {
     az225: require('../assets/factions/humans/units/militia_az225.webp'),
     az315: require('../assets/factions/humans/units/militia_az315.webp'),
   },
+  spearman: {
+    az45: require('../assets/factions/humans/units/spearman_az45.webp'),
+    az135: require('../assets/factions/humans/units/spearman_az135.webp'),
+    az225: require('../assets/factions/humans/units/spearman_az225.webp'),
+    az315: require('../assets/factions/humans/units/spearman_az315.webp'),
+  },
 };
 
 /** Weltpixel je Figur-Einheit: gleicher Maßstab wie bei den abgenommenen Standbildern (512 px = 3,10 Einheiten). */

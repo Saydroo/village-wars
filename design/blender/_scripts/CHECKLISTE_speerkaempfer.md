@@ -62,3 +62,17 @@ Prüfungen streng, ohne `soft`; Augen, Brauen und Mund überall 0 verdeckt; spri
 | Laufen | +0,097 | +0,229 | 18 % / 47 % | 13 % / 10 % |
 | Angriff | +0,053 | +0,234 | 17 % / 45 % | 13 % / 10 % |
 | Sieg | +0,018 | +0,128 | 20 % / 45 % | 12 % / 10 % |
+
+## Bewegungen v01 (2026-12-23), warten auf Abnahme
+
+Zeitlinien in `bewegung_daten.py` (`"spearman"`), Export `python einheit_export.py spearman rendern` / `packen`.
+
+- [x] **Stehen** (8 Bilder), **Laufen** (12): Speer wippt außen mit, Wimpel und Bänder wehen nach hinten.
+- [x] **Angriff** (30): 1. Ausfallschritt mit geradem Stoß, der Schaft gleitet durch die Hand; 2. Sprung und Stoß von oben.
+- [x] **Jubel** (14), **Umfallen** (9): der Speer rutscht durch die Hand und liegt neben ihm.
+
+Regeln, die beim Bauen aufgefallen sind:
+
+- Das hintere Ende des Speers darf nicht in den Bauch: beim Ausholen Brustdrehung höchstens −18 Grad, Faust vor der Schulter.
+- Der Rock wird über Oberschenkel, Knie und Schiene geschoben (`ueber_bein`), sonst sticht das Knie im Ausfallschritt durch.
+- Der Lichtblitz liegt von beiden Kameras aus hinter dem Speer, damit das Blatt frei bleibt.
