@@ -63,6 +63,8 @@ const BattleTop = React.memo(function BattleTop({ name, info, duration, fighting
 /** Obere Bedienung und Vorbereitungs-Fenster ohne Geräterand. */
 const TOP = 92;
 const SETUP = 170;
+/** Nach einem Sieg jubeln erst die eigenen Einheiten, dann kommt das Ergebnis. */
+const CHEER_MS = 1900;
 
 /** Warten und Abbrechen: ein Symbol, ein Satz, ein Knopf. */
 function Notice({ icon, title, hint, error, busy, button, onPress }: {
@@ -148,8 +150,16 @@ export function BattleScreen(): React.ReactElement {
       title: 'Kampf aufgeben?', icon: 'fahne', yes: 'Aufgeben', tone: 'red', no: 'Weiter', onYes: surrenderBattle,
       text: 'Der Kampf endet sofort. Bis dahin läuft er weiter.',
     });
-  // Zurück-Taste: vor dem Kampf ins Dorf, im Kampf erst nachfragen (Suche und Ergebnis regeln das selbst).
-  useBack(battlePhase === 'fighting' ? askSurrender : battlePhase === 'aborted' || (setup && intro === 'done') ? leaveBattle : undefined);
+  const [cheered, setCheered] = useState(false);
+  const cheering = battlePhase === 'ended' && battleEnded?.result === 'attacker_win' && !reduceEffects && !cheered;
+  useEffect(() => {
+    if (battlePhase !== 'ended') { setCheered(false); return undefined; }
+    const id = setTimeout(() => setCheered(true), CHEER_MS);
+    return () => clearTimeout(id);
+  }, [battlePhase]);
+
+  // Zurück-Taste: vor dem Kampf ins Dorf, im Kampf erst nachfragen, im Jubel gleich zum Ergebnis (Suche und Ergebnis regeln das selbst).
+  useBack(battlePhase === 'fighting' ? askSurrender : cheering ? () => setCheered(true) : battlePhase === 'aborted' || (setup && intro === 'done') ? leaveBattle : undefined);
 
   if (!config || !player) return <View style={styles.center}><ActivityIndicator size="large" color={colors.gold} /></View>;
 
@@ -231,7 +241,7 @@ export function BattleScreen(): React.ReactElement {
 
       <ErrorBar message={battleError} onClose={() => useAppStore.setState({ battleError: null })} style={[styles.error, { top: hudTop + space.sm }]} />
 
-      {battlePhase === 'ended' && battleEnded ? (
+      {battlePhase === 'ended' && battleEnded && !cheering ? (
         <BattleResultOverlay ended={battleEnded} reduceEffects={reduceEffects} onClose={leaveBattle} />
       ) : null}
       {introLayer}

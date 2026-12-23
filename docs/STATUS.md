@@ -154,7 +154,8 @@ Gradle 9.4.1, NDK 27.1, compileSdk 37. Voller Neubau ~6 min. Das Config-Plugin
   - Dungeon-Kampf: `components/battle/DungeonBattleView.tsx` + `rendering/dungeonScene.ts`, Kampfplatz `dungeon_arena.py`. Dieselben Figuren
     wie im Kampf, Gegner per Farbüberzug rot; Einheiten ohne eigene Bilder (Katapult) als Wappenscheibe.
   - Rückfragen nur über `confirm()` aus `components/ui/ConfirmDialog.tsx`, Zurück-Taste nur über `components/ui/useBack.ts`.
-  - Prüfen: `anmelden.sh` (Login), `ui_schnell.py` (Bildschirme), `kampf_rundgang.sh`, `suche_pruefen.sh`, `zurueck_pruefen.sh`, `serie.sh`.
+  - Prüfen: `anmelden.sh` (Login), `ui_schnell.py` (Bildschirme), `kampf_rundgang.sh`, `suche_pruefen.sh`, `zurueck_pruefen.sh`, `serie.sh`,
+    `kampf_film.sh` (Kampf mit eigener Armee filmen, stellt die Testkonten zurück).
 - **Einheiten im Anime-Look** (Regeln: ART_STYLE.md, Blender-Skripte unter `design/blender/_scripts/`):
   - Milizionär: Sheet v09, Posen v01. Bogenschütze: Sheet v12, Posen v10. Ritter: Sheet v01, Posen v01. Speerkämpfer: Sheet v01, Posen v01.
   - Bewegungen (alle vier): Stehen 8, Laufen 12, Angriff 30–32 (zwei Angriffe), Sieg 14, Umfallen 9 Bilder je Richtung.
@@ -162,6 +163,7 @@ Gradle 9.4.1, NDK 27.1, compileSdk 37. Voller Neubau ~6 min. Das Config-Plugin
     plus `bewegung.json`. Einzelbilder in `Werkzeuge\einheiten`.
   - App: `unitSheets.ts` lädt nur die Typen, die im Kampf vorkommen. `battleUnits.ts` rechnet auf dem UI-Thread den Weg
     zwischen zwei Server-Meldungen (5/s), Treffer, Pfeilflug, Umfallen und Jubel. Alles Optik, der Schaden kommt vom Server.
+    Nach einem Sieg wartet `BattleScreen` 1,9 s, damit man den Jubel sieht, dann kommt das Ergebnis.
   - Übrige Einheiten haben noch keine Bilder.
 - Checklisten je Einheit: `design/blender/_scripts/CHECKLISTE_<einheit>.md`. QA: `python tools/sprite_qa.py`.
 
