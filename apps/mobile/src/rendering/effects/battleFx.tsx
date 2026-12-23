@@ -19,9 +19,9 @@ import type { FloatingKind } from './floatingText';
 
 /** Rechenschritt der Effekt-Werte aus game-config.json („pro Frame" = 1/60 s). */
 const STEP_MS = 1000 / 60;
-/** Mindestabstand zweier Bilder: ~30/s mit Effekten, ~20/s wenn nur Bildfolgen laufen (die haben 10/s). */
+/** Mindestabstand zweier Bilder: ~30/s mit Effekten oder Einheiten, ~20/s wenn sich nur das Dorf bewegt. */
 const TICK_EFFECTS_MS = 28;
-const TICK_CLIPS_MS = 45;
+export const TICK_CALM_MS = 45;
 /** Fahnen, Lichter, Rauch, Meer: ~20 Bilder/s wie im Dorf, auch wenn die Effekte schneller laufen. */
 const TICK_AMBIENT_MS = 45;
 const FLASH_PER_STEP = 0.12; // Spec 3.3
@@ -119,32 +119,33 @@ export function spawnAt(m: Marks, id: string, t: number, from: number, over: num
 }
 
 /**
+ * `every`: Bildabstand in ms, solange kein Effekt läuft (0 = dann steht die Uhr).
  * `onDemand`: Die Uhr fragt nur nach einem Ereignis jedes Bild ab und ruht sonst ganz
  * (Dorf — dort soll im Leerlauf nichts Zusätzliches laufen).
  */
-export function useBattleFx(effects: EffectsConfig, reduce: boolean, clipsPlaying: boolean, onDemand = false): BattleFx {
+export function useBattleFx(effects: EffectsConfig, reduce: boolean, every: number, onDemand = false): BattleFx {
   const [epoch] = useState(() => Date.now());
   const clock = useSharedValue(0);
   const ambient = useSharedValue(0);
   const until = useSharedValue(0);
-  const clips = useSharedValue(clipsPlaying);
+  const calm = useSharedValue(every);
   const sparkList = useSharedValue<Spark[]>([]);
   const textList = useSharedValue<Rising[]>([]);
   const marks = useSharedValue<Marks>({ flash: {}, spawn: {}, collapse: {} });
   const shakeSV = useSharedValue({ t0: 0, power: 0 });
 
   useEffect(() => {
-    clips.value = clipsPlaying;
-  }, [clips, clipsPlaying]);
+    calm.value = every;
+  }, [calm, every]);
 
   const frame = useFrameCallback(() => {
     'worklet';
     // Erst stehen bleiben, wenn die Uhr SELBST am Ende vorbei ist — sonst bliebe nach
     // einem langsamen Bild der letzte Funke stehen.
     const busy = clock.value < until.value;
-    if (!busy && !clips.value) return;
+    if (!busy && calm.value === 0) return;
     const now = Date.now() - epoch;
-    if (now - clock.value < (busy ? TICK_EFFECTS_MS : TICK_CLIPS_MS)) return;
+    if (now - clock.value < (busy ? TICK_EFFECTS_MS : calm.value)) return;
     clock.value = now;
     // Beide Uhren im selben Bild stellen, sonst zeichnet die Karte je Schritt zweimal.
     if (now - ambient.value >= TICK_AMBIENT_MS) ambient.value = now;

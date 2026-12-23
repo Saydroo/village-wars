@@ -51,6 +51,11 @@ function load(source: number): Promise<void> {
   return p;
 }
 
+/** Schon geladenes Bild oder null. */
+export function cachedImage(source: number): SkImage | null {
+  return images.get(source) ?? null;
+}
+
 /** Bilder vorab laden (z. B. während der Gegnersuche). */
 export function preloadImages(sources: readonly number[]): Promise<void> {
   return Promise.all(sources.map(load)).then(() => undefined);

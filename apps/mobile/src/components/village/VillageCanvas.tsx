@@ -119,7 +119,7 @@ export function VillageCanvas({
 
   // Kurze Ereignisse („LEVEL UP!", Funken, Pop-In) laufen auf dem UI-Thread: Ein Ereignis
   // baut die Karte nicht neu auf (früher 30× je Sekunde über React, 5 s Stillstand bei 64 Mauern).
-  const fx = useBattleFx(effects, reduceEffects, false, true);
+  const fx = useBattleFx(effects, reduceEffects, 0, true);
   const pops = useSharedValue<Record<string, { t0: number; up: boolean }>>({});
   const popIds = useMemo(() => buildings.filter((b) => b.building_type !== 'wall').map((b) => b.id), [buildings]);
   const popPeak = effects.squash.upgrade_peak_scale;

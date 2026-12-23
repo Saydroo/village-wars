@@ -174,3 +174,29 @@ wie beim Milizionär). Kontaktbogen `menschen_archer_bildfolgen_v01.png`.
 - [x] Bildfolgen v01: abgenommen (2026-12-22, mit der Freigabe zum Merge nach master).
 - [x] Entschieden (2026-12-22, Nutzer): Kapuze/Umhang bleiben **blau** (Menschen = Blau, Grün bleibt den Elfen).
 - [x] Aufgeräumt (2026-12-22): 16 alte App-Bilder der Vorgänger-Pipeline entfernt (`archer_{idle,walk,attack}_az*.png`, `archer_walk_az*_f10.png`), keine Verweise mehr.
+
+## Bewegungen v02 (2026-12-23, flüssig und mit zwei Angriffen)
+
+Auftrag (Ufuk): „5-mal krasser … viel flüssiger angreifen … mehrere Animationen … nicht wie
+eine Spielzeugfigur". Die abgenommene Figur bleibt unverändert, nur die Bewegung ist neu.
+Zeitlinien in `bewegung_daten.py`, Skelett und Prüfung in `einheit_bewegung.py`, Export mit
+`python einheit_export.py archer rendern` und `… packen` (je Richtung ein Sammelbild, App: `unitSheets.ts`).
+
+| Bewegung | Bilder | Tempo | Inhalt |
+|---|---|---|---|
+| Stehen | 8 | 6/s | atmet, Bogen wie Pose v10 (Holz nach vorn, Sehne nach hinten) |
+| Laufen | 12 | 16/s | federnder Schritt, Bogenhaltung wie v10 |
+| Angriff | 32 | 16/s | 1. Schuss im Stand, 2. Sprungschuss, dazwischen nachladen und spannen |
+| Sieg | 14 | 14/s | Haltung der abgenommenen Pose bleibt, dazu Sprung (nur von vorn) |
+| Umfallen | 9 | 14/s | kippt nach hinten, bleibt liegen |
+
+- Nach dem Schuss schnellt die Hand nur bis zur Hüfte zurück, nicht hinter den Kopf.
+- Den fliegenden Pfeil zeichnet die App zum Zeitpunkt `schuss` (`battleUnits.ts`).
+- Beim Nachladen liegt der Bogen vor Rock und Bein (Berührung laut Prüfung, sieht in beiden Ansichten sauber aus).
+
+**Gelernt (gilt für alle Einheiten):**
+- Jede Bewegung von VORN (az45) UND HINTEN (az135) ansehen, az315/az225 sind die Spiegelbilder.
+- Keine Hand auf dem Rücken: beim Ausholen Rumpfdrehung `d` höchstens −18° und Faust vor der Schulter (y ≥ 0,14).
+- Keine lose Hand neben dem Kopf: Unterarm muss in jedem Bild zu sehen sein.
+- Bildausschnitt `ortho` je Clip so groß, dass Klinge und Schweif nie den Rand berühren (`packen` bricht sonst ab).
+- [ ] Bewegungen v02: Abnahme durch Ufuk offen.

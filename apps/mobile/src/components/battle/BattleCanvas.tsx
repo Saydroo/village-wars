@@ -2,16 +2,17 @@ import React, { useEffect, useMemo, useRef } from 'react';
 import { View } from 'react-native';
 import { Canvas, Group, Path, Picture, type SkPicture } from '@shopify/react-native-skia';
 import { useDerivedValue, type SharedValue } from 'react-native-reanimated';
-import type { BattleBuilding, BattleStateUpdate, EffectsConfig, DeployZoneBuilding } from '@village-wars/shared';
+import type { BattleBuilding, BattleSide, BattleStateUpdate, EffectsConfig, DeployZoneBuilding } from '@village-wars/shared';
 import { gridToScreen, screenToGrid, footprintCenter, isDeployBlocked, deployBlockedTiles } from '@village-wars/shared';
 import { useBattleScene } from '../../rendering/battleScene';
-import { useHumanUnitSprites, selectUnitClip } from '../../rendering/humanUnitAssets';
+import { useUnitSheets } from '../../rendering/unitSheets';
+import { FALL_MS } from '../../rendering/battleUnits';
 import { useWorldCamera } from '../../rendering/useWorldCamera';
 import { Terrain } from '../../rendering/terrain';
 import { VillageAnimContext, useGlobalAnim, type VillageAnim } from '../../rendering/villageAnim';
 import { GROUND_VIEW } from '../../rendering/groundLayout';
 import { playCue } from '../../rendering/effects';
-import { shakeOffset, useBattleFx } from '../../rendering/effects/battleFx';
+import { TICK_CALM_MS, shakeOffset, useBattleFx } from '../../rendering/effects/battleFx';
 
 interface Props {
   width: number;
@@ -31,9 +32,16 @@ interface Props {
   faction?: string;
   /** Kampf entschieden (Ergebnis wird gezeigt) → Türme stellen das Feuer ein. */
   over: boolean;
+  /** Sieger; seine Einheiten jubeln. */
+  winner: BattleSide | null;
+  /** Einheiten der eigenen Armee (deren Bilder vorab geladen werden). */
+  army: readonly string[];
   /** Tap auf ein Feld (zum Deployen). */
   onTapTile: (gx: number, gy: number) => void;
 }
+
+/** Bildabstand, solange Einheiten auf dem Feld sind. */
+const UNIT_TICK_MS = 30;
 
 /**
  * Iso-Raute EINER Deploy-Kachel — exakt das `screenToGrid`-Urbild von (gx,gy):
@@ -105,6 +113,8 @@ export function BattleCanvas({
   unitSkins,
   faction,
   over,
+  winner,
+  army,
   onTapTile,
 }: Props): React.ReactElement {
   const base = useMemo(() => {
@@ -112,16 +122,14 @@ export function BattleCanvas({
     return { x: width / 2 - wc.x, y: height / 2 - wc.y };
   }, [width, height, gridWidth, gridHeight]);
 
-  // Einheiten-Sprites (aus manifest.json, inkl. Anker) — Fallback: Kreis.
-  const unitSprites = useHumanUnitSprites();
+  // Bewegungsbilder der Einheiten (Armee + aufgetauchte Verteidiger); ohne Bilder: einfache Spielfigur.
+  const units = update?.units ?? [];
+  const sheets = useUnitSheets([...army, ...units.map((u) => u.unit_type)]);
   // --- Effekte: laufen auf dem UI-Thread (battleFx), hier werden nur Ereignisse gemeldet. ---
   // Die Uhr läuft dauernd, damit sich das gegnerische Dorf bewegt. Mit „Effekte reduzieren"
-  // läuft sie nur für Bildfolgen und Schüsse.
-  const anyClipPlaying = (update?.units ?? []).some(
-    (u) => (selectUnitClip(unitSprites, u.unit_type, u.state, u.facing)?.images.length ?? 0) > 1,
-  );
+  // läuft sie nur für Einheiten und Schüsse. Einheiten laufen fließend → ~30 Bilder/s.
   const shooting = !over && (update?.buildings ?? []).some((b) => b.target_id);
-  const fx = useBattleFx(effects, reduceEffects, !reduceEffects || anyClipPlaying || shooting);
+  const fx = useBattleFx(effects, reduceEffects, units.length > 0 ? UNIT_TICK_MS : !reduceEffects || shooting ? TICK_CALM_MS : 0);
   const ambientClock = fx.ambient;
   const ambientValues = useGlobalAnim(ambientClock, effects.idle);
   const anim = useMemo<VillageAnim | null>(
@@ -274,6 +282,7 @@ export function BattleCanvas({
       if (!nu.has(id)) {
         const c = gridToScreen(last.x, last.y);
         fx.emit('hitSpark', c.x, c.y);
+        fx.keepAlive(FALL_MS); // sie fallen um und verblassen
       }
     }
     prevU.current = nu;
@@ -281,7 +290,7 @@ export function BattleCanvas({
   }, [update, buildingPos, fx]);
 
   // Gebäude + Einheiten (nach den Triggern, damit Effekt-Startzeiten schon gesetzt sind).
-  const scene = useBattleScene({ buildings, update, fx, effects, unitSprites, maxLevelFor, faction, unitSkins, anim, over });
+  const scene = useBattleScene({ buildings, update, fx, effects, sheets, maxLevelFor, faction, unitSkins, anim, over, winner });
 
   // Kamera auf dem UI-Thread, inklusive Wackeln nach Einschlägen.
   const { transformSV } = camera;

@@ -4,8 +4,8 @@
  * Links der PLAIN-Master (archer_base.png), rechts der neue Standard
  * (archer.png = dünne dunkle Kontur) — je bei mehreren Anzeigegrößen über einem
  * unruhigen Hintergrund. Zeigt, warum die Kontur der Standard ist: die
- * Silhouette hebt sich auch klein sauber ab. Der Renderer lädt bereits
- * archer.png (humanUnitAssets.ts) — es ist also live im Einsatz.
+ * Silhouette hebt sich auch klein sauber ab. Nur noch für die
+ * Layout-Werkzeuge; das Spiel zeigt die Sammelbilder aus unitSheets.ts.
  *
  *   npx tsx tools/harness/outline_check.ts [vNN]
  */

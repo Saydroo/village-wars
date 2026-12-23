@@ -5,7 +5,7 @@
  * bleibt (Clash-of-Clans-„Sticker"-Look).
  *
  * Quelle = der PLAIN-Master `<unit>_base.png` (Blender-Render, unverändert),
- * Ziel = `<unit>.png` (das der Renderer via humanUnitAssets.ts lädt). So kann
+ * Ziel = `<unit>.png` (nur noch für die Layout-Werkzeuge in tools/harness). So kann
  * die Kontur jederzeit neu erzeugt werden, ohne sich selbst zu verdicken.
  *
  * Umriss = Graustufen-Dilatation des Alpha-Kanals (Scheibe mit Radius GROW),

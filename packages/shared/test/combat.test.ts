@@ -373,6 +373,17 @@ test('toStateUpdate: liefert state + facing je Einheit (gültige Enums)', () => 
   assert.ok(['az45', 'az135', 'az225', 'az315'].includes(u0.facing));
 });
 
+test('toStateUpdate: angreifende Einheit meldet ihr Ziel, laufende nicht', () => {
+  const state = initState();
+  const b = state.buildings[0]!;
+  const u = deployUnit(cfg, state, { unit_type: 'militia', x: 15, y: 25 }).unit!;
+  u.target_id = b.id;
+  assert.ok(!('target_id' in toStateUpdate(state).units[0]!), 'läuft noch');
+  u.x = b.gx + 0.5;
+  u.y = b.gy + 0.5 + u.range * 0.5;
+  assert.equal(toStateUpdate(state).units[0]!.target_id, b.id);
+});
+
 // --- Bresche-Ansteuern (Option A) ---
 
 /** Horizontale Mauerlinie y=wy über x=[x0..x1] als einzelne 1×1-Segmente. */

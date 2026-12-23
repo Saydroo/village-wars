@@ -8,7 +8,7 @@ Blender 4.2.3 bleibt als Rueckfall installiert; umschalten ohne Codeaenderung:
   Git Bash:    export VW_BLENDER='C:\\Users\\Ufuk\\Claude Code\\Werkzeuge\\vw_blender\\blender-4.2.3-windows-x64\\blender.exe'
 
 Nur fuer Skripte, die Blender selbst starten (System-Python, z. B.
-attack_frames_render.py). Skripte, die IN Blender laufen, brauchen den Pfad nicht.
+einheit_export.py). Skripte, die IN Blender laufen, brauchen den Pfad nicht.
 """
 import os
 

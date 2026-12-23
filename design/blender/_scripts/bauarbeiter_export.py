@@ -7,7 +7,12 @@ stehen, und legt sie mit dem Massstab in design/blender/units/bauarbeiter/ ab. b
 """
 import json, os, re, subprocess, sys, tempfile
 from concurrent.futures import ThreadPoolExecutor
-from militia_export_clips import BLENDER, HERE, MARGIN
+from blender_exe import BLENDER
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+MARGIN = 1.13                                      # Figur fuellt ~88 % der Bildhoehe
+sys.path.insert(0, os.path.join(HERE, "..", "..", "..", "tools"))
+from leise import gleichzeitig
 
 TAG = sys.argv[1] if len(sys.argv) > 1 else "v01"
 OUT = os.path.normpath(os.path.join(HERE, "..", "units", "bauarbeiter"))
@@ -28,7 +33,7 @@ def lauf(k, stage, *extra):
 
 def main():
     os.makedirs(OUT, exist_ok=True)
-    with ThreadPoolExecutor(3) as ex:
+    with ThreadPoolExecutor(gleichzeitig(3)) as ex:
         ms = [json.load(open(os.path.join(d, "measure.json"))) for d, _ in ex.map(lambda k: lauf(k, "measure"), KEYS)]
         g = lambda f, n: f(m[AZ][n] for m in ms)
         u0, u1, w0, w1 = g(min, "umin"), g(max, "umax"), g(min, "wmin"), g(max, "wmax")

@@ -11,7 +11,7 @@
   - **Rückfall:** Blender 4.2.3 LTS liegt weiter daneben
     (`C:\Users\Ufuk\Claude Code\Werkzeuge\vw_blender\blender-4.2.3-windows-x64\blender.exe`).
   - **Zentrale Pfadstelle:** `blender_exe.py` (Standard 5.2). Überschreiben ohne Codeänderung per
-    Umgebungsvariable `VW_BLENDER`. Skripte, die Blender selbst starten (z. B. `attack_frames_render.py`),
+    Umgebungsvariable `VW_BLENDER`. Skripte, die Blender selbst starten (z. B. `einheit_export.py`),
     lesen den Pfad nur von dort.
 - Render-Engine Gebäude **EEVEE** (bis 4.x hieß sie `BLENDER_EEVEE_NEXT`, ab 5.0 `BLENDER_EEVEE`;
   `lib_iso.setup_eevee()` wählt automatisch und **meldet** Einstellungen, die es in der laufenden

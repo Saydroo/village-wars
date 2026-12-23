@@ -1,0 +1,130 @@
+import { FilterMode, MipmapMode, Skia, type SkCanvas, type SkPaint } from '@shopify/react-native-skia';
+import type { UnitFacing } from '@village-wars/shared';
+import { drawShot, type Gun, type SceneWeapon } from './battleWeapons';
+import type { UnitClip, UnitSheets } from './unitSheets';
+import { rgba, type Rgba } from './effects/battleFx';
+
+/**
+ * EINHEITEN IM KAMPF: laufen fließend, schlagen zu, schießen, fallen und jubeln.
+ *
+ * Der Server meldet fünfmal je Sekunde Ort und Zustand. Alles dazwischen entsteht hier
+ * auf dem UI-Thread aus der Kampf-Uhr: der Weg zwischen zwei Meldungen, der Bildwechsel
+ * und der Moment, in dem ein Hieb trifft oder ein Pfeil abfliegt. Reine Optik.
+ */
+
+export interface SceneUnit {
+  id: string; type: string; facing: UnitFacing;
+  /** idle | walk | attack | victory | death */
+  anim: string;
+  /** Zuletzt gemeldeter Ort (Weltpixel). */
+  x: number; y: number; depth: number; ratio: number; phase: number;
+  target: string;
+  /** Zeitpunkt des Todes (ms der Kampf-Uhr), sonst null. */
+  fell: number | null;
+  bar: Rgba; body: Rgba; head: Rgba; outline: Rgba; defender: boolean;
+}
+
+/** Gedächtnis je Einheit auf dem UI-Thread. */
+export interface Walker {
+  /** Angezeigter Ort, dazu Start, Ziel und Beginn des laufenden Wegstücks. */
+  x: number; y: number; fx: number; fy: number; tx: number; ty: number; t0: number;
+  /** Laufende Bewegung, ihr Beginn und der zuletzt gezeigte Zeitpunkt. */
+  anim: string; since: number; last: number;
+  shot: Gun; arrow: boolean;
+}
+
+/** Etwas länger als der Servertakt (200 ms), damit niemand zwischen zwei Meldungen stehen bleibt. */
+const MOVE_MS = 225;
+/** Gefallene liegen kurz da und verblassen dann. */
+const LIE_MS = 1300;
+const FADE_MS = 400;
+export const FALL_MS = LIE_MS + FADE_MS;
+const ARROW_SPEED = 0.5; // px/ms
+const BODY_Y = -16;
+/** Blickrichtung auf dem Schirm (Iso-Raster). */
+const LOOK: Record<UnitFacing, readonly [number, number]> = { az45: [-0.89, 0.45], az135: [0.89, -0.45], az225: [-0.89, -0.45], az315: [0.89, 0.45] };
+const SHADOW = rgba('#00000044');
+/** Pfeil und Hiebfunken zeichnet derselbe Code wie die Bolzen der Türme. */
+const ARROW: SceneWeapon = { sheets: [], turn: 0, cols: 1, motion: null, kind: 'bolt', color: rgba('#ffffff'), core: rgba('#ffffff'), r: 7, muzzles: [[0, 0]], seed: 0 };
+
+function clipOf(sheets: UnitSheets, u: SceneUnit, anim: string): UnitClip | null {
+  'worklet';
+  const clips = sheets[`${u.type}|${u.facing}`]?.clips;
+  return clips ? (clips[anim] ?? clips.idle!) : null;
+}
+
+/** Alle Einheiten einen Zeitschritt weiter: Weg, Bewegungswechsel, Treffer. `spot` = Ort eines Gebäudes. */
+export function stepUnits(units: SceneUnit[], walkers: Record<string, Walker>, sheets: UnitSheets, spot: (id: string) => { x: number; y: number } | null, t: number): void {
+  'worklet';
+  for (const u of units) {
+    const w = (walkers[u.id] ??= {
+      x: u.x, y: u.y, fx: u.x, fy: u.y, tx: u.x, ty: u.y, t0: t - MOVE_MS, anim: '', since: t, last: t,
+      shot: { dir: 0, t, t0: -1e6, fly: 0, target: '', from: [0, 0], to: [0, 0] }, arrow: false,
+    });
+    if (u.x !== w.tx || u.y !== w.ty) {
+      w.fx = w.x; w.fy = w.y; w.tx = u.x; w.ty = u.y; w.t0 = t;
+    }
+    const p = Math.min(1, (t - w.t0) / MOVE_MS);
+    w.x = w.fx + (w.tx - w.fx) * p;
+    w.y = w.fy + (w.ty - w.fy) * p;
+    // Erst ankommen, dann zuschlagen — sonst rutscht die Figur im Hieb über den Boden.
+    const anim = u.anim === 'attack' && p < 1 && Math.abs(w.tx - w.fx) + Math.abs(w.ty - w.fy) > 1.5 ? 'walk' : u.anim;
+    const clip = clipOf(sheets, u, anim);
+    if (anim !== w.anim) {
+      const length = clip ? (clip.frames.length / clip.fps) * 1000 : 0;
+      // Angriff beginnt sofort (die Hälfte mit dem zweiten Hieb), Schleifen versetzt, damit niemand im Gleichschritt läuft.
+      w.since = u.fell ?? t - (anim === 'attack' ? (u.phase % 2) * 0.5 : u.phase / 10) * length;
+      w.anim = anim;
+      w.last = t;
+    }
+    if (clip && anim === 'attack') {
+      const length = clip.frames.length / clip.fps;
+      const before = (w.last - w.since) / 1000;
+      const now = (t - w.since) / 1000;
+      for (const hit of clip.hits) {
+        if (Math.floor((now - hit) / length) <= Math.floor((before - hit) / length)) continue;
+        const look = LOOK[u.facing];
+        const goal = u.target ? (spot(u.target) ?? walkers[u.target] ?? null) : null;
+        const s = w.shot;
+        s.t0 = t;
+        s.from = [w.x + look[0] * 14, w.y + look[1] * 14 + BODY_Y - 6];
+        // Pfeile fliegen bis zum Ziel, Hiebe treffen eine Armlänge weit.
+        s.to = clip.arrow
+          ? goal ? [goal.x, goal.y + BODY_Y] : [w.x + look[0] * 110, w.y + look[1] * 110 + BODY_Y]
+          : [w.x + look[0] * 24, w.y + look[1] * 24 + BODY_Y];
+        s.fly = clip.arrow ? Math.min(500, Math.max(110, Math.hypot(s.to[0] - s.from[0], s.to[1] - s.from[1]) / ARROW_SPEED)) : 0;
+        w.arrow = clip.arrow;
+      }
+    }
+    w.last = t;
+  }
+}
+
+/** Figur aus dem Sammelbild am Ursprung zeichnen; false = keine Bilder für diesen Typ. */
+export function drawFigure(canvas: SkCanvas, paint: SkPaint, u: SceneUnit, w: Walker, sheets: UnitSheets, t: number): boolean {
+  'worklet';
+  const sheet = sheets[`${u.type}|${u.facing}`];
+  const clip = clipOf(sheets, u, w.anim);
+  if (!sheet || !clip) return false;
+  const alpha = u.fell === null ? 1 : Math.min(1, Math.max(0, 1 - (t - u.fell - LIE_MS) / FADE_MS));
+  if (alpha <= 0) return true;
+  const n = Math.max(0, Math.floor(((t - w.since) / 1000) * clip.fps));
+  const [x, y, b, h, ax, ay] = clip.frames[clip.loop ? n % clip.frames.length : Math.min(n, clip.frames.length - 1)]!;
+  const s = sheet.scale;
+  // Bodenschatten: bleibt beim Sprung liegen, so sieht man die Höhe. Beim Umfallen wandert er unter den Körper.
+  const lie = u.fell === null ? 0 : Math.min(1, n / (clip.frames.length - 1)) ** 2;
+  const r = 10 + (b * s * 0.4 - 10) * lie;
+  const flat = r * (0.4 - 0.06 * lie);
+  paint.setColor(Float32Array.of(SHADOW[0], SHADOW[1], SHADOW[2], SHADOW[3] * alpha));
+  canvas.drawOval(Skia.XYWHRect((b / 2 - ax) * s * lie - r, ((h - ay) * s - flat * 1.3) * lie - flat, r * 2, flat * 2), paint);
+  paint.setAlphaf(alpha);
+  canvas.drawImageRectOptions(sheet.image, Skia.XYWHRect(x, y, b, h), Skia.XYWHRect(-ax * s, -ay * s, b * s, h * s), FilterMode.Linear, MipmapMode.None, paint);
+  paint.setAlphaf(1);
+  return true;
+}
+
+/** Fliegender Pfeil bzw. Funken des letzten Hiebs. */
+export function drawBlow(canvas: SkCanvas, w: Walker, t: number): void {
+  'worklet';
+  drawShot(canvas, ARROW, w.shot, w.x, w.y, t, null);
+}

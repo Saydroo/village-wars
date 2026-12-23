@@ -975,7 +975,7 @@ const DEFAULT_FACING: UnitFacing = 'az315';
 
 /**
  * Quantisiert einen Grid-Bewegungsvektor auf die 4 vorhandenen Sprite-Facings.
- * Iso-Konvention (render.ts/gridToScreen, manifest _unit_poses_note): dominante
+ * Iso-Konvention (render.ts/gridToScreen): dominante
  * Achse gewinnt; +x→az315, -x→az225, +y→az45, -y→az135. Achsen-Gleichstand →
  * x-Achse (stabil/deterministisch, keine Set-Iteration).
  */
@@ -1068,6 +1068,7 @@ export function toStateUpdate(state: BattleState): BattleStateUpdate {
       max_hp: u.max_hp,
       state: vis.state,
       facing: vis.facing,
+      ...(vis.state === 'attack' && u.target_id ? { target_id: u.target_id } : {}),
     };
   };
   return {

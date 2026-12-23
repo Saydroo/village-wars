@@ -38,6 +38,8 @@ from concurrent.futures import ProcessPoolExecutor
 from PIL import Image, ImageDraw, ImageFilter, ImageFont
 
 ROOT = os.path.abspath(os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..", ".."))
+sys.path.insert(0, os.path.join(ROOT, "tools"))
+from leise import gleichzeitig
 APP_DIR = os.path.join(ROOT, "apps", "mobile", "src", "assets", "factions", "humans", "buildings")
 OPT = [a for a in sys.argv[1:] if a.startswith("--")]
 ARGS = [a for a in sys.argv[1:] if not a.startswith("--")]
@@ -424,7 +426,7 @@ def main():
     levels = [int(x) for x in ARGS[2].split(",")] if len(ARGS) > 2 else alle
     os.makedirs(DESIGN_DIR, exist_ok=True)
     entries, all_files, rests = {}, [], []
-    with ProcessPoolExecutor(max_workers=4) as pool:      # Stufen sind voneinander unabhaengig
+    with ProcessPoolExecutor(max_workers=gleichzeitig(4)) as pool:      # Stufen sind voneinander unabhaengig
         fertig = list(pool.map(export_level, [src] * len(levels), [tag] * len(levels), levels))
     for L, (e, files, rest) in zip(levels, fertig):
         entries[L] = e

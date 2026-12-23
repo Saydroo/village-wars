@@ -112,8 +112,9 @@ Führende Quelle: die Fraktionsblätter in `design/referenzen/fraktionen/`.
    - Alpha-Check: nichts abgeschnitten, keine halbtransparenten Artefakte.
 5. **Dateinamen:** Design-Renders `fraktion_einheit_zweck_vXX.png`
    (z. B. `menschen_archer_ref-sheet_v12.png`); Version hochzählen, gezeigte
-   oder abgenommene Versionen nie überschreiben. App-Bilder
-   `einheit_zustand_azNN_fNN.png` (erzeugt von `<einheit>_export_clips.py`).
+   oder abgenommene Versionen nie überschreiben. App-Bilder: je Richtung ein
+   Sammelbild `einheit_azNN.webp` (erzeugt von `einheit_export.py`).
+   Bewegungen stehen in `bewegung_daten.py` und bewegen die abgenommene Figur nur.
 6. **Rendering:** Einheiten sind reine Blender-5.2-Renders mit EEVEE, Cel-Shader
    und Inverted-Hull-Umrisslinien, ohne KI-Nachbearbeitung. Referenz:
    `militia_figur.py` (Argument `anime`) und `archer_figur.py`.

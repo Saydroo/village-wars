@@ -13,7 +13,7 @@ import { BattleCanvas } from '../components/battle/BattleCanvas';
 import { BattleResultOverlay } from '../components/battle/BattleResultOverlay';
 import { DeployBar } from '../components/battle/DeployBar';
 import { JuicyButton } from '../components/ui/JuicyButton';
-import { preloadHumanUnitSprites } from '../rendering/humanUnitAssets';
+import { preloadUnitSheets } from '../rendering/unitSheets';
 
 function fmtTime(seconds: number): string {
   const s = Math.max(0, Math.floor(seconds));
@@ -25,6 +25,7 @@ export function BattleScreen(): React.ReactElement {
   const {
     config,
     player,
+    army,
     battlePhase,
     battleSetup,
     battleUpdate,
@@ -43,7 +44,8 @@ export function BattleScreen(): React.ReactElement {
   } = useAppStore();
 
   // Schon während der Gegnersuche laden, damit der Kampf ohne Ladepause startet.
-  useEffect(preloadHumanUnitSprites, []);
+  const armyTypes = army?.units.map((u) => u.unit_type).join('|') ?? '';
+  useEffect(() => preloadUnitSheets(armyTypes.split('|')), [armyTypes]);
 
   const [size, setSize] = useState<{ w: number; h: number } | null>(null);
   const onLayout = (e: LayoutChangeEvent) => {
@@ -121,6 +123,8 @@ export function BattleScreen(): React.ReactElement {
             unitSkins={activeSkins.units}
             faction={battleSetup.defender_faction}
             over={battlePhase === 'ended' || battlePhase === 'aborted'}
+            winner={battleEnded?.result === 'attacker_win' ? 'attacker' : battleEnded?.result === 'defender_win' ? 'defender' : null}
+            army={Object.keys(battleSetup.army)}
             onTapTile={(gx, gy) => deployAt(gx, gy)}
           />
         ) : null}

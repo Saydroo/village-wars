@@ -40,7 +40,7 @@ export const manifest: Manifest = JSON.parse(
   fs.readFileSync(path.join(ASSETS, 'manifest.json'), 'utf8'),
 );
 
-/** Anker aus dem Manifest — exakt die Regel aus humanUnitAssets/humanBuildingAssets. */
+/** Anker aus dem Manifest — exakt die Regel aus humanBuildingAssets. */
 export function anchorOf(kind: 'buildings' | 'units', type: string): [number, number] {
   const a = manifest[kind][type]?.anchor;
   return Array.isArray(a) && a.length === 2 ? [a[0]!, a[1]!] : [0.5, 1.0];

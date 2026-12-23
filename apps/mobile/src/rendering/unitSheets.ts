@@ -1,0 +1,110 @@
+import { useEffect, useState } from 'react';
+import type { SkImage } from '@shopify/react-native-skia';
+import { unitDisplayWidth, type UnitFacing } from '@village-wars/shared';
+import { cachedImage, preloadImages } from './imageCache';
+
+/**
+ * BEWEGUNGEN DER EINHEITEN: je Typ und Blickrichtung EIN Sammelbild mit allen Bildern
+ * (stehen, laufen, zwei Angriffe, jubeln, fallen), dazu die Lage jedes Teilbilds in
+ * bewegung.json. Beides erzeugt design/blender/_scripts/einheit_export.py aus den
+ * abgenommenen Figuren. Geladen werden nur die Typen, die im Kampf vorkommen.
+ */
+
+/** Ausschnitt im Sammelbild und Fußpunkt darin: [x, y, b, h, fußX, fußY] in Bildpixeln. */
+type Frame = readonly [number, number, number, number, number, number];
+export interface UnitClip {
+  fps: number;
+  loop: boolean;
+  frames: readonly Frame[];
+  /** Zeitpunkte (s ab Clipbeginn), zu denen ein Hieb trifft bzw. der Pfeil abfliegt. */
+  hits: readonly number[];
+  arrow: boolean;
+}
+export interface UnitSheet {
+  image: SkImage;
+  /** Bildpixel → Weltpixel. */
+  scale: number;
+  /** Oberkante der stehenden Figur über dem Fußpunkt (Weltpixel). */
+  top: number;
+  clips: Record<string, UnitClip>;
+}
+/** Schlüssel: `typ|blickrichtung`. */
+export type UnitSheets = Record<string, UnitSheet>;
+
+const DATA = require('../assets/factions/humans/units/bewegung.json') as Record<string, {
+  ppu: number;
+  clips: Record<string, { fps: number; n: number; loop: boolean; schuss?: number[]; pfeil?: boolean }>;
+  richtungen: Record<UnitFacing, Record<string, Frame[]>>;
+}>;
+
+/** `require()` braucht feste Texte, deshalb steht jedes Bild einzeln hier. */
+const SOURCES: Record<string, Record<UnitFacing, number>> = {
+  archer: {
+    az45: require('../assets/factions/humans/units/archer_az45.webp'),
+    az135: require('../assets/factions/humans/units/archer_az135.webp'),
+    az225: require('../assets/factions/humans/units/archer_az225.webp'),
+    az315: require('../assets/factions/humans/units/archer_az315.webp'),
+  },
+  knight: {
+    az45: require('../assets/factions/humans/units/knight_az45.webp'),
+    az135: require('../assets/factions/humans/units/knight_az135.webp'),
+    az225: require('../assets/factions/humans/units/knight_az225.webp'),
+    az315: require('../assets/factions/humans/units/knight_az315.webp'),
+  },
+  militia: {
+    az45: require('../assets/factions/humans/units/militia_az45.webp'),
+    az135: require('../assets/factions/humans/units/militia_az135.webp'),
+    az225: require('../assets/factions/humans/units/militia_az225.webp'),
+    az315: require('../assets/factions/humans/units/militia_az315.webp'),
+  },
+};
+
+/** Weltpixel je Figur-Einheit: gleicher Maßstab wie bei den abgenommenen Standbildern (512 px = 3,10 Einheiten). */
+const PX_PER_FIGURE_UNIT = unitDisplayWidth(512 / 3.1);
+
+const known = (types: readonly string[]) => [...new Set(types)].filter((t) => t in SOURCES).sort();
+const sourcesOf = (types: readonly string[]) => types.flatMap((t) => Object.values(SOURCES[t]!));
+
+/** Bilder dieser Typen vorab laden, damit der Kampf fertig bebildert startet. */
+export function preloadUnitSheets(types: readonly string[]): void {
+  void preloadImages(sourcesOf(known(types)));
+}
+
+function build(types: readonly string[]): UnitSheets {
+  const out: UnitSheets = {};
+  for (const type of types) {
+    const { ppu, clips, richtungen } = DATA[type]!;
+    const scale = PX_PER_FIGURE_UNIT / ppu;
+    for (const [facing, source] of Object.entries(SOURCES[type]!) as [UnitFacing, number][]) {
+      const image = cachedImage(source);
+      if (!image) continue;
+      const frames = richtungen[facing];
+      out[`${type}|${facing}`] = {
+        image, scale, top: -frames.idle![0]![5] * scale,
+        clips: Object.fromEntries(Object.entries(frames).map(([name, list]) => {
+          const c = clips[name]!;
+          return [name, { fps: c.fps, loop: c.loop, frames: list, hits: c.schuss ?? [], arrow: c.pfeil === true }];
+        })),
+      };
+    }
+  }
+  return out;
+}
+
+/** Sammelbilder der genannten Typen; Typen ohne Bilder fehlen (der Kampf zeichnet dann die einfache Spielfigur). */
+export function useUnitSheets(types: readonly string[]): UnitSheets {
+  const key = known(types).join('|');
+  const [sheets, setSheets] = useState<UnitSheets>(() => build(key ? key.split('|') : []));
+  useEffect(() => {
+    if (!key) return undefined;
+    let alive = true;
+    const list = key.split('|');
+    void preloadImages(sourcesOf(list)).then(() => {
+      if (alive) setSheets(build(list));
+    });
+    return () => {
+      alive = false;
+    };
+  }, [key]);
+  return sheets;
+}

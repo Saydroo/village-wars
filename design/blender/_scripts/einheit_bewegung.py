@@ -1,0 +1,544 @@
+# -*- coding: utf-8 -*-
+"""BEWEGUNG DER EINHEITEN: baut die abgenommene Figur und bewegt sie mit echter Koerpermechanik.
+
+Die Figur-Skripte (militia_figur.py, ritter_figur.py, archer_figur.py) bleiben UNVERAENDERT: dieses
+Skript fuehrt ihren Aufbau und ihre Schattierung aus und setzt dazwischen an zwei Stellen an:
+
+  1. vor den Armen: Faeuste, Ellbogen, Waffe und Schild kommen aus dem Zeitverlauf (bewegung_daten.py)
+  2. nach dem Aufbau, vor Kontur und Kamera: ein Geruest bewegt den ganzen Koerper
+       Huefte      verschiebt sich, geht in die Knie, das Becken dreht mit
+       Brust       dreht, beugt und neigt sich; Arme, Waffen und Kopf haengen daran
+       Kopf        gleicht aus und behaelt das Ziel im Blick
+       Beine       Zwei-Knochen-IK mit Knie, Fuss rollt ueber Ferse und Ballen
+       Rock        geht mit den Oberschenkeln mit
+       Umhang, Helmbusch   schwingen als Feder nach
+       ganze Figur Sprung, Drehung, Stauchen/Strecken, Umfallen
+     dazu die Schwertspur (Lichtbogen hinter der Klinge).
+
+Aufruf:
+  blender -b --factory-startup --python einheit_bewegung.py -- <einheit> <outdir> <clip>:<i>[,<i>..] ..
+          [res=1040] [az=45,135,225,315] [nurpruefen]
+Ergebnis: <clip>_<ii>_az<az>.png mit FESTEM Bildausschnitt; der Fusspunkt liegt in jedem Bild an
+derselben Stelle (anker_<clip>.json). Zuschnitt, Atlas und Manifest macht einheit_export.py.
+"""
+import bpy, bmesh, sys, os, math, json, time
+import numpy as np
+from mathutils import Vector, Matrix, Quaternion
+from mathutils.bvhtree import BVHTree
+
+HIER = os.path.dirname(os.path.abspath(__file__))
+sys.path.insert(0, HIER)
+import bewegung_daten as daten
+
+argv = sys.argv[sys.argv.index("--") + 1:]
+EINHEIT, OUT = argv[0], argv[1]
+_opt = dict(a.split("=", 1) for a in argv[2:] if "=" in a)
+RES = int(_opt.get("res", 1040))
+FACINGS = tuple(int(a) for a in _opt["az"].split(",")) if "az" in _opt else None   # sonst laut Clip
+NUR_PRUEFEN = "nurpruefen" in argv
+AUFTRAG = [(c, int(i)) for a in argv[2:] if ":" in a and "=" not in a
+           for c, l in [a.split(":")] for i in l.split(",")]
+SKRIPT = {"knight": "ritter_figur.py", "militia": "militia_figur.py", "archer": "archer_figur.py"}[EINHEIT]
+ORTHO, ZIEL = 5.2, Vector((0.0, 0.0, 1.15))      # weite Clips (Hiebspur, Sturz) nennen im Clip ein groesseres `ortho`
+# SPIEL-Facing -> (Kamera-Azimut, gespiegelt), wie im bisherigen Export
+GAME_VIEW = {45: (315, True), 135: (135, False), 225: (225, True), 315: (45, False)}
+os.makedirs(OUT, exist_ok=True)
+
+
+# === ZEITVERLAUF ==============================================================
+def pchip(ts, ys, t, loop):
+    """Monotone kubische Interpolation (kein Ueberschwingen, an Umkehrpunkten weich)."""
+    n = len(ts)
+    if n == 1:
+        return ys[0]
+    if loop:
+        P = 1.0
+        ts = [ts[-2] - P if ts[-1] >= P else ts[-1] - P] + list(ts) + ([ts[1] + P] if ts[-1] >= P else [ts[0] + P, ts[1] + P])
+        ys = [ys[-2] if ts[-2] >= P or len(ts) == n + 2 else ys[-1]] + list(ys) + ([ys[1]] if len(ts) == n + 2 else [ys[0], ys[1]])
+        n = len(ts)
+    h = [ts[i + 1] - ts[i] for i in range(n - 1)]
+    dl = [(ys[i + 1] - ys[i]) / h[i] for i in range(n - 1)]
+    m = [0.0] * n
+    for i in range(1, n - 1):
+        if dl[i - 1] * dl[i] > 0:
+            w1, w2 = 2 * h[i] + h[i - 1], h[i] + 2 * h[i - 1]
+            m[i] = (w1 + w2) / (w1 / dl[i - 1] + w2 / dl[i])
+    k = max(0, min(n - 2, next((i for i in range(n - 1) if t <= ts[i + 1]), n - 2)))
+    s = min(1.0, max(0.0, (t - ts[k]) / h[k]))
+    s2, s3 = s * s, s * s * s
+    return ((2 * s3 - 3 * s2 + 1) * ys[k] + (s3 - 2 * s2 + s) * h[k] * m[k]
+            + (-2 * s3 + 3 * s2) * ys[k + 1] + (s3 - s2) * h[k] * m[k + 1])
+
+
+class Verlauf:
+    """Schluesselbilder eines Clips; nicht genannte Werte bleiben, wie sie zuletzt waren."""
+
+    def __init__(self, clip):
+        self.c = c = daten.CLIPS[EINHEIT][clip]
+        self.n, self.fps, self.loop = c["n"], c["fps"], c.get("loop", True)
+        self.dauer = self.n / self.fps
+        self.formel = c.get("formel")
+        self.keys = []
+        st = dict(daten.GRUND[EINHEIT]); st.update(c.get("start", {}))
+        for t, k in c.get("keys", []):
+            st = dict(st); st.update(k); self.keys.append((t, st))
+
+    def bei(self, t):
+        if self.loop:
+            t = t % 1.0
+        if self.formel:
+            st = dict(daten.GRUND[EINHEIT]); st.update(self.c.get("start", {})); st.update(self.formel(t))
+            return st
+        ts = [k[0] for k in self.keys]
+        out = {}
+        for name, v0 in self.keys[0][1].items():
+            vals = [k[1][name] for k in self.keys]
+            if isinstance(v0, bool) or v0 is None or isinstance(v0, str):
+                i = max([j for j, q in enumerate(ts) if q <= t + 1e-6] or [0]); out[name] = vals[i]
+            elif isinstance(v0, (tuple, list)):
+                out[name] = tuple(pchip(ts, [v[j] for v in vals], t, self.loop) for j in range(len(v0)))
+            else:
+                out[name] = pchip(ts, vals, t, self.loop)
+        return out
+
+
+# === GERUEST ==================================================================
+def rx(g): return Matrix.Rotation(math.radians(g), 4, 'X')
+def ry(g): return Matrix.Rotation(math.radians(g), 4, 'Y')
+def rz(g): return Matrix.Rotation(math.radians(g), 4, 'Z')
+def tr(v): return Matrix.Translation(Vector(v))
+
+
+BECKEN = Vector((0.0, 0.0, 0.80))
+NACKEN = Vector((0.0, 0.0, 1.50))
+BECKEN_DREH = 0.32
+HUEFT_Z, KNIE_Z, KNOE_Z = 0.84, 0.46, 0.17
+
+
+def rumpf_m(st, w, wd=None):
+    """Weltmatrix der Wirbelsaeule beim Gewicht w (0 Becken .. 1 Brust)."""
+    wd = BECKEN_DREH + (1 - BECKEN_DREH) * w if wd is None else wd
+    return (tr(st["h"]) @ tr(BECKEN) @ ry(st["s"] * w) @ rx(-st["v"] * w) @ rz(st["d"] * wd) @ tr(-BECKEN))
+
+
+def kopf_m(st):
+    ky, kp, kr = st["k"]
+    f = st.get("blick", 0.8)
+    return (rumpf_m(st, 1.0, 1.0) @ tr(NACKEN) @ rz(-f * st["d"] + ky) @ rx(f * st["v"] - kp)
+            @ ry(-f * st["s"] + kr) @ tr(-NACKEN))
+
+
+def wurzel_m(st):
+    """Ganze Figur: Ort, Sprung, Drehung, Umfallen, Stauchen (Volumen bleibt)."""
+    q = st["q"]
+    return (tr((st["o"][0], st["o"][1], st["j"])) @ rz(st["y"]) @ tr((0, -0.12, 0)) @ rx(st["kipp"]) @ tr((0, 0.12, 0))
+            @ Matrix.Diagonal((q ** -0.5, q ** -0.5, q, 1.0)))
+
+
+def fuss_m(st, side):
+    """Fuss rollt ueber den Ballen (Ferse hoch, + Grad) oder die Ferse (Spitze hoch, - Grad)."""
+    d, g = st["f" + side], st["t" + side]
+    x = 0.245 if side == "R" else -0.245
+    p = Vector((x, 0.27 if g > 0 else -0.14, 0.0))
+    M = tr(p) @ rx(-g) @ tr(-p)
+    # die Sohle (Ellipsoid um y 0.115, z 0.036) bleibt genau auf dem Boden
+    a = math.radians(g)
+    tief = (M @ Vector((x, 0.115, 0.036))).z - math.hypot(0.27 * math.sin(a), 0.04 * math.cos(a))
+    return tr((d[0], d[1], d[2] - 0.004 - tief)) @ M
+
+
+def bein_m(st, side):
+    """Oberschenkel- und Schienbein-Matrix per Zwei-Knochen-IK; reicht das Bein nicht, streckt es sich."""
+    sx = 1 if side == "R" else -1
+    h0, k0, a0 = (Vector((sx * x, 0.0, z)) for x, z in ((0.19, HUEFT_Z), (0.218, KNIE_Z), (0.245, KNOE_Z)))
+    h1 = rumpf_m(st, 0.0) @ h0
+    a1 = fuss_m(st, side) @ a0
+    l1, l2 = (k0 - h0).length, (a0 - k0).length
+    v = a1 - h1; D = v.length; u = v / D
+    st_ = max(1.0, D / (l1 + l2 - 1e-4))
+    L1, L2 = l1 * st_, l2 * st_
+    a = (L1 * L1 - L2 * L2 + D * D) / (2 * D)
+    hh = math.sqrt(max(0.0, L1 * L1 - a * a))
+    vor = rz(st["d"] * BECKEN_DREH).to_3x3() @ Vector((sx * 0.30, 1.0, 0.0))
+    p = (vor - u * vor.dot(u)).normalized()
+    k1 = h1 + u * a + p * hh
+
+    def knochen(p0, p1, q0, q1):
+        r0, r1 = (p1 - p0).normalized(), (q1 - q0).normalized()
+        R = r0.rotation_difference(r1).to_matrix().to_4x4()
+        s = (q1 - q0).length / (p1 - p0).length
+        S = Matrix.Scale(s, 4, r0)
+        return tr(q0) @ R @ S @ tr(-p0)
+    return knochen(h0, k0, h1, k1), knochen(k0, a0, k1, a1)
+
+
+def glatt(a, b, x):
+    q = np.clip((x - a) / (b - a), 0.0, 1.0)
+    return q * q * (3 - 2 * q)
+
+
+def an(M, P):
+    A = np.array(M)
+    return P @ A[:3, :3].T + A[:3, 3]
+
+
+# === NACHSCHWINGEN (Umhang, Helmbusch) =========================================
+def feder(punkt, vl, t_ziel, om, z, zug=(0, 0, 0)):
+    """Masse an einer Feder folgt punkt(t); Versatz zum starren Punkt bei t_ziel (Sekunden-Schritte 1/240)."""
+    dt = 1 / 240.0
+    runden = 3 if vl.loop else 1
+    n = int(round((runden - 1 + t_ziel) * vl.dauer / dt))
+    x = Vector(punkt(0.0)); v = Vector((0, 0, 0)); g = Vector(zug)
+    for i in range(n + 1):
+        ziel = Vector(punkt((i * dt / vl.dauer) % 1.0 if vl.loop else min(1.0, i * dt / vl.dauer))) + g
+        v += ((ziel - x) * om * om - v * 2 * z * om) * dt
+        x += v * dt
+    return x - Vector(punkt(t_ziel))
+
+
+# === EINSATZ 1: Werte vor dem Aufbau der Arme ==================================
+def setze(g, st):
+    """Zeitverlauf -> Variablen des Figur-Skripts (Brust-Koordinaten)."""
+    cp = g["cp"]
+    g["STRIDE"], g["LIFT"] = {"R": 0.0, "L": 0.0}, {"R": 0.0, "L": 0.0}
+    g["SPREAD"], g["DZ"] = 0.0, 0.0
+    g["MOUTH_OPEN"] = bool(st["mund"])
+    g["FIST_C"] = {"R": Vector(st["R"]), "L": Vector(st["L"])}
+    g["POLE"] = {"R": Vector(st["pR"]), "L": Vector(st["pL"])}
+    for s in ("R", "L"):                                   # Reichweite: sanft auf den Arm begrenzen
+        sh = g["SH"][s]; v = g["FIST_C"][s] - sh; m = g["LU"] + g["LF"] - 0.004
+        if v.length > m:
+            if v.length > m + 0.03:
+                print(f"HINWEIS Faust {s} {v.length:.3f} > {m:.3f} (gekuerzt)")
+            g["FIST_C"][s] = sh + v * (m / v.length)
+    if EINHEIT == "archer":
+        daten.setze_bogen(g, st, cp)
+        return
+    D = Vector(st["sw"]).normalized()
+    W = Vector(st["n"]).cross(D).normalized()
+    N = D.cross(W).normalized()
+    pc = st["pc"]
+    g["D_SW"], g["W_SW"], g["N_SW"] = D, W, N
+    g["PALM_R"] = D * pc[0] + W * pc[1] + N * pc[2]
+    n = Vector(st["sh"]).normalized(); a = Vector((0, 0, 1)); a = (a - n * a.dot(n)).normalized()
+    g["N_SH"], g["G_SH"] = n, a
+    g["ROT"] = {"R": cp.orient_matrix(-D, g["PALM_R"], mirror=True), "L": cp.orient_matrix(-a, -n)}
+    if "WEHEN" in g:
+        g["WEHEN"], g["WELLE"] = Vector(st["_wehen"]), st["_welle"]
+
+
+# === EINSATZ 2: Geruest auf die fertige Figur anwenden =========================
+BEIN = ("bein_", "stiefel_", "linie_fuss_")
+WEICH = ("rumpf", "tunika", "guertel", "schnalle", "brustkreuz", "riemen_vorn", "riemen_hinten",
+         "beutel", "rock", "hals")
+
+
+def als_mesh(o):
+    """Kurve durch ein Netz gleichen Namens ersetzen (damit sich Punkte verformen lassen)."""
+    if o.type == 'MESH':
+        return o
+    dg = bpy.context.evaluated_depsgraph_get()
+    me = bpy.data.meshes.new_from_object(o.evaluated_get(dg))
+    name = o.name
+    neu = bpy.data.objects.new(name + "_m", me)
+    neu.matrix_world = o.matrix_world.copy()
+    bpy.context.collection.objects.link(neu)
+    bpy.data.objects.remove(o, do_unlink=True)
+    neu.name = name
+    return neu
+
+
+def verforme(o, f):
+    """Alle Punkte (Weltkoordinaten) durch f schicken; das Objekt steht danach im Ursprung."""
+    o = als_mesh(o)
+    me = o.data
+    P = np.empty(len(me.vertices) * 3); me.vertices.foreach_get("co", P)
+    P = f(an(o.matrix_world, P.reshape(-1, 3)))
+    if o.matrix_world.determinant() < 0:
+        me.flip_normals()
+    me.vertices.foreach_set("co", P.ravel()); me.update()
+    o.matrix_world = Matrix.Identity(4)
+    return o
+
+
+def bewege(g, st):
+    bpy.context.view_layer.update()
+    # Rumpf unter der Kleidung: beim Fallen/Beugen darf keine nackte Haut durchblitzen
+    for o in bpy.data.objects:
+        if o.name.startswith(("rumpf", "hals") if EINHEIT == "knight" else ("rumpf",)) and o.data.materials:
+            for i in range(len(o.data.materials)):
+                o.data.materials[i] = g["M"]["JERKIN" if EINHEIT == "archer" else "BLUE_D"]
+    kopf = {o.name for o in g["head_objs"]}
+    Mb, Mk = rumpf_m(st, 1.0, 1.0), kopf_m(st)
+    B = {s: bein_m(st, s) for s in ("R", "L")}
+    F = {s: fuss_m(st, s) for s in ("R", "L")}
+
+    def wirbel(P, w):
+        """Stufenlose Drehung entlang der Wirbelsaeule (Tabelle, dazwischen linear)."""
+        K = 24
+        T_ = np.array([np.array(rumpf_m(st, i / K)) for i in range(K + 1)])
+        x = np.clip(w, 0, 1) * K; i = np.minimum(x.astype(int), K - 1); f = (x - i)[:, None, None]
+        A = T_[i] * (1 - f) + T_[i + 1] * f
+        return np.einsum("nij,nj->ni", A[:, :3, :3], P) + A[:, :3, 3]
+
+    def f_weich(P):
+        return wirbel(P, glatt(0.80, 1.26, P[:, 2]))
+
+    def f_rock(P):
+        Q = f_weich(P)
+        z = P[:, 2]
+        tief = np.clip((0.83 - z) / 0.38, 0, 1)
+        for s, sx in (("R", 1), ("L", -1)):
+            x_ax = np.interp(z, [KNOE_Z, KNIE_Z, HUEFT_Z], [0.245, 0.218, 0.19]) * sx
+            A = np.stack([x_ax, np.zeros_like(z), z], 1)
+            dB = an(B[s][0], A) - an(rumpf_m(st, 0.0), A)
+            seite = glatt(-0.16, 0.16, sx * P[:, 0])
+            vorn = np.where(P[:, 1] * dB[:, 1] > 0, 1.0, 0.55)
+            Q = Q + dB * (0.95 * tief * seite * vorn)[:, None]
+        return Q
+
+    def f_bein(s, name):
+        def f(P):
+            z = P[:, 2]
+            O, U, Fu = an(B[s][0], P), an(B[s][1], P), an(F[s], P)
+            if name.startswith(("stiefel_fuss", "stiefel_sohle", "linie_fuss")):
+                return Fu
+            wk = glatt(KNIE_Z - 0.11, KNIE_Z + 0.11, z)[:, None]
+            if name.startswith("stiefel_"):
+                wk = wk * 0.0
+            wf = (1 - glatt(0.06, 0.21, z))[:, None]
+            return (O * wk + U * (1 - wk)) * (1 - wf) + Fu * wf
+        return f
+
+    def f_umhang(P):
+        zo, zu = P[:, 2].max(), P[:, 2].min()
+        w = 1.0 - 0.62 * np.clip((zo - P[:, 2]) / max(1e-6, zo - zu), 0, 1) ** 0.8
+        return wirbel(P, w)
+
+    busch = [o for o in g["head_objs"] if o.name.startswith(("busch", "linie_busch"))]
+    bv = np.array(st.get("_busch", (0, 0, 0)), float)
+    if busch and np.linalg.norm(bv) > 1e-4:
+        zs = [(o.matrix_world @ Vector(c)).z for o in busch for c in o.bound_box]
+        z0, z1 = min(zs), max(zs)
+
+        def f_busch(P):
+            q = np.clip((P[:, 2] - z0) / (z1 - z0), 0, 1)[:, None]
+            return P + bv * (0.25 * q + 0.75 * q ** 2)
+        for o in busch:
+            i = g["head_objs"].index(o); g["head_objs"][i] = verforme(o, f_busch)
+        kopf = {o.name for o in g["head_objs"]}
+
+    for o in list(bpy.data.objects):
+        if o.type not in ('MESH', 'CURVE', 'SURFACE'):
+            continue
+        n = o.name
+        if n in kopf:
+            o.matrix_world = Mk @ o.matrix_world
+        elif n.startswith(BEIN):
+            s = "R" if ("_R" in n) else "L"
+            verforme(o, f_bein(s, n))
+        elif n.startswith("rock"):
+            verforme(o, f_rock)
+        elif n.startswith("umhang") and EINHEIT == "knight":
+            verforme(o, f_umhang)
+        elif n.startswith(WEICH):
+            verforme(o, f_weich)
+        else:
+            o.matrix_world = Mb @ o.matrix_world
+    bpy.context.view_layer.update()
+
+
+# === SCHWERTSPUR ==============================================================
+def spur(vl, t, lang):
+    """Lichtbogen hinter der Klinge: Band der Klingenlagen der letzten ~0.1 s."""
+    for a, b in vl.c.get("spur", ()):
+        ende = b + 0.055 / vl.dauer
+        if not (a < t <= ende):
+            continue
+        dauer = vl.c.get("spur_s", 0.13) / vl.dauer
+        t0, t1 = max(a, t - dauer), min(t, b)
+        if t1 - t0 < 1e-4:
+            return None
+        N = 40
+        bm = bmesh.new(); la = bm.verts.layers.float.new("a"); rows = []
+        for i in range(N + 1):
+            q = i / N; tt = t0 + (t1 - t0) * q
+            st = vl.bei(tt)
+            M = wurzel_m(st) @ rumpf_m(st, 1.0, 1.0)
+            D = Vector(st["sw"]).normalized(); F = Vector(st["R"])
+            # Sichel: vorn so breit wie die halbe Klinge, hinten spitz auslaufend
+            innen = 1.56 - 0.66 * min(1.0, q * 1.25) ** 0.8
+            p0, p1 = M @ (F + D * innen * lang / 1.60), M @ (F + D * lang)
+            row = []
+            for p in (p0, p1):
+                v = bm.verts.new(p); v[la] = q * (1.0 if t <= b else 0.55); row.append(v)
+            rows.append(row)
+        for r0, r1 in zip(rows, rows[1:]):
+            bm.faces.new((r0[0], r0[1], r1[1], r1[0]))
+        me = bpy.data.meshes.new("spur"); bm.to_mesh(me); bm.free()
+        o = bpy.data.objects.new("spur", me); bpy.context.collection.objects.link(o)
+        m = bpy.data.materials.new("spur"); m.use_nodes = True
+        m.surface_render_method = 'BLENDED'; m.use_backface_culling = False
+        N_, L = m.node_tree.nodes, m.node_tree.links; N_.clear()
+        at = N_.new("ShaderNodeAttribute"); at.attribute_name = "a"
+        rp = N_.new("ShaderNodeValToRGB"); rp.color_ramp.interpolation = 'CONSTANT'
+        e = rp.color_ramp.elements
+        e[0].position, e[0].color = 0.0, (0.42, 0.68, 1.0, 0.0)
+        e[1].position, e[1].color = 0.10, (0.36, 0.62, 1.0, 0.30)
+        e2 = e.new(0.38); e2.color = (0.55, 0.80, 1.0, 0.50)
+        e3 = e.new(0.70); e3.color = (0.92, 0.97, 1.0, 0.78)
+        L.new(at.outputs["Fac"], rp.inputs[0])
+        em, tp, mx, ou = (N_.new(k) for k in ("ShaderNodeEmission", "ShaderNodeBsdfTransparent",
+                                             "ShaderNodeMixShader", "ShaderNodeOutputMaterial"))
+        L.new(rp.outputs["Color"], em.inputs["Color"]); L.new(rp.outputs["Alpha"], mx.inputs["Fac"])
+        L.new(tp.outputs[0], mx.inputs[1]); L.new(em.outputs[0], mx.inputs[2]); L.new(mx.outputs[0], ou.inputs["Surface"])
+        me.materials.append(m); o.visible_shadow = False
+        return o
+    return None
+
+
+# === PRUEFUNG =================================================================
+def baum(pre, ohne=()):
+    dg = bpy.context.evaluated_depsgraph_get(); vs, ps = [], []
+    for o in bpy.data.objects:
+        if o.type in ('MESH', 'CURVE', 'SURFACE') and o.name.startswith(pre) and not o.name.startswith(ohne or ("\0",)):
+            ev = o.evaluated_get(dg); me = ev.to_mesh(); b = len(vs)
+            vs += [o.matrix_world @ v.co for v in me.vertices]; ps += [[b + i for i in p.vertices] for p in me.polygons]
+            ev.to_mesh_clear()
+    return (BVHTree.FromPolygons(vs, ps), vs) if ps else (None, vs)
+
+
+KOPF_T = ("kopf", "hut", "haar", "bart", "bueschel", "schnauzer", "kapuze", "nase")
+LEIB_T = ("rumpf", "tunika", "rock", "guertel", "bein", "stiefel", "beutel")
+
+
+def pruefe(clip, i, st):
+    """Durchdringungen + Bodenkontakt im bewegten Zustand. Rueckgabe: Liste der Befunde."""
+    f = []
+    if EINHEIT == "archer":
+        paare = ((("bogen_",), KOPF_T + LEIB_T + ("arm_R", "armschiene_R", "koecher")),
+                 (("pfeil_schuss",), KOPF_T + LEIB_T), (("handR_", "armschiene_R"), KOPF_T + LEIB_T),
+                 (("koecher", "pfeil_schaft"), KOPF_T))
+    else:
+        klinge = ("schwert_klinge", "schwert_parier")
+        brett = ("schild_brett", "schild_front", "schild_rand")
+        paare = ((klinge, KOPF_T), (klinge, LEIB_T), (klinge, ("umhang", "platte_L")), (klinge, ("arm_L", "armschiene_L", "handL_") + brett),
+                 (brett, KOPF_T), (brett, LEIB_T), (brett, ("arm_R", "armschiene_R", "handR_")), (("handR_", "armschiene_R"), KOPF_T + LEIB_T),
+                 (("schwert_knauf",), ("armschiene_R", "arm_R")))
+    B = {}
+    for a, b in paare:
+        for k in (a, b):
+            if k not in B:
+                B[k] = baum(k, ("pfeil_schuss",) if "pfeil_schaft" in k else ())
+        if B[a][0] is None or B[b][0] is None:
+            continue
+        n = len(B[a][0].overlap(B[b][0]))
+        if n:
+            wer = []
+            for x in b:                                    # welches Teil genau
+                bx = baum((x,))[0]
+                m = len(B[a][0].overlap(bx)) if bx else 0
+                if m:
+                    wer.append(f"{x}:{m}")
+            f.append(f"{a[0]}~" + ",".join(wer))
+    if st["kipp"] == 0:
+        W = wurzel_m(st)
+        zs = {s: min((W @ p).z for p in baum((f"stiefel_sohle_{s}",))[1]) for s in ("R", "L")}
+        if min(zs.values()) < -0.02:
+            f.append(f"Fuss im Boden {min(zs.values()):+.3f}")
+        if st["j"] < 0.01 and min(zs.values()) > 0.02:
+            f.append(f"schwebt {min(zs.values()):+.3f}")
+    print(f"PRUEFUNG {EINHEIT} {clip} {i:02d}: " + ("OK" if not f else " | ".join(f)))
+    return f
+
+
+# === ABLAUF ===================================================================
+QUELLE = open(os.path.join(HIER, SKRIPT), encoding="utf-8").read()
+M_MESS, M_KAM, M_EXP, M_ARM = "# === MESSUNG + ASSERTS", "# === KAMERA / LICHT / RENDER", "# === BILDFOLGEN-EXPORT", "def line_pt(side, t):"
+for m_ in (M_MESS, M_KAM, M_EXP, M_ARM):
+    assert QUELLE.count(m_) == 1, f"Marke fehlt in {SKRIPT}: {m_}"
+i_, j_, k_ = (QUELLE.index(m) for m in (M_MESS, M_KAM, M_EXP))
+BAU, LICHT = QUELLE[:i_].replace(M_ARM, "_EINSATZ(globals())\n\n\n" + M_ARM), QUELLE[j_:k_]
+LICHT = LICHT.replace("d = 24.0", "d = 24.0", 1)
+
+
+def bild(clip, i):
+    t_a = time.time()
+    vl = Verlauf(clip)
+    t = i / vl.n if vl.loop else i / (vl.n - 1)
+    st = vl.bei(t)
+    if EINHEIT == "knight":
+        def saum(tt):
+            s = vl.bei(tt); return wurzel_m(s) @ rumpf_m(s, 0.38) @ Vector((0, -0.55, 0.35))
+
+        def spitze(tt):
+            s = vl.bei(tt); return wurzel_m(s) @ kopf_m(s) @ Vector((0, -0.05, 2.95))
+        R0 = (wurzel_m(st) @ rumpf_m(st, 0.38)).to_3x3().inverted()
+        w = R0 @ feder(saum, vl, t, 11.0, 0.42) + Vector(st["wind"])
+        w = Vector((max(-0.30, min(0.30, w.x)), max(-0.42, min(0.05, w.y)), max(-0.05, min(0.35, w.z + 0.35 * abs(w.y)))))
+        st["_wehen"], st["_welle"] = tuple(w), 2 * math.pi * t * vl.c.get("wellen", 1)
+        b = (wurzel_m(st) @ kopf_m(st)).to_3x3().inverted() @ feder(spitze, vl, t, 17.0, 0.35)
+        if b.length > 0.26:
+            b = b * (0.26 / b.length)
+        st["_busch"] = tuple(b)
+    bpy.ops.wm.read_factory_settings(use_empty=False)
+    sys.argv = ["x", "--", OUT, "bewegung", "anime", f"pose={vl.c['basis']}", "soft"]
+    g = {"__name__": "figur", "__file__": os.path.join(HIER, SKRIPT), "_EINSATZ": lambda gl: setze(gl, st)}
+    exec(compile(BAU, SKRIPT, "exec"), g)
+    bewege(g, st)
+    t_b = time.time()
+    fehler = pruefe(clip, i, st)
+    if NUR_PRUEFEN:
+        return fehler
+    g["T"] = 2.75
+    exec(compile(LICHT, SKRIPT, "exec"), g)
+    if EINHEIT == "archer":        # im Fallen/Beugen sieht man unter Rock und Kragen: dort Leder statt Haut
+        for o in bpy.data.objects:
+            if o.name.startswith(("rumpf", "hals") if st["kipp"] else "rumpf") and o.data.materials:
+                for k in range(len(o.data.materials)):
+                    o.data.materials[k] = g["M"]["JERKIN"]
+    sp = spur(vl, t, g["S_GUARD"] + 0.02 + g["BLADE_L"] - 0.02) if EINHEIT != "archer" else None
+    root = bpy.data.objects.new("wurzel", None); bpy.context.collection.objects.link(root)
+    bpy.context.view_layer.update()
+    for o in list(bpy.data.objects):
+        if o.type in ('MESH', 'CURVE', 'SURFACE') and o.parent is None and o is not sp:
+            o.parent = root; o.matrix_parent_inverse = Matrix.Identity(4)
+    # Eltern-Empty kann keine Scherung halten -> Wurzelmatrix in zwei Empties (Dreh/Ort + Stauchen)
+    W = wurzel_m(st); q = st["q"]
+    haupt = bpy.data.objects.new("haupt", None); bpy.context.collection.objects.link(haupt)
+    spiegel = bpy.data.objects.new("spiegel", None); bpy.context.collection.objects.link(spiegel)
+    root.scale = (q ** -0.5, q ** -0.5, q); root.parent = haupt
+    haupt.matrix_world = W @ Matrix.Diagonal((q ** 0.5, q ** 0.5, 1 / q, 1.0))
+    haupt.parent = spiegel
+    if sp:
+        sp.parent = spiegel
+    ortho = vl.c.get("ortho", ORTHO); res = round(RES * ortho / ORTHO)      # Massstab bleibt gleich
+    sc = g["sc"]; g["cam_data"].ortho_scale = ortho
+    sc.render.resolution_x = sc.render.resolution_y = res
+    if hasattr(sc.eevee, "taa_render_samples"):
+        sc.eevee.taa_render_samples = 32
+    anker = {}
+    from bpy_extras.object_utils import world_to_camera_view
+    yaw = vl.c.get("yaw", 0.0)
+    for az in FACINGS or vl.c.get("richtungen", (45, 135, 225, 315)):
+        cam_az, mir = GAME_VIEW[az]
+        spiegel.matrix_world = Matrix.Diagonal((-1.0 if mir else 1.0, 1, 1, 1)) @ rz(-yaw)
+        bpy.context.view_layer.update()
+        g["shoot"](ZIEL, 60, cam_az, os.path.join(OUT, f"{clip}_{i:02d}_az{az}.png"))
+        uv = world_to_camera_view(sc, g["cam"], Vector((0, 0, 0)))
+        anker[str(az)] = [uv.x, 1 - uv.y]
+    with open(os.path.join(OUT, f"anker_{clip}.json"), "w") as f_:
+        json.dump(dict(ortho=ortho, res=res, anker=anker), f_)
+    print(f"BILD {clip} {i:02d}: Aufbau {t_b - t_a:.1f}s, gesamt {time.time() - t_a:.1f}s")
+    return fehler
+
+
+alle = {}
+for clip_, i__ in AUFTRAG:
+    r = bild(clip_, i__)
+    if r:
+        alle[f"{clip_}_{i__:02d}"] = r
+print("BEFUNDE", json.dumps(alle))
+print("FERTIG")
+sys.stdout.flush()
+os._exit(0)

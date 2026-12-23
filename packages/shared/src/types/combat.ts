@@ -155,6 +155,8 @@ export interface BattleStateUpdate {
     state: UnitVisualState;
     /** Quantisierte Blickrichtung (az45/az135/az225/az315) für die Sprite-Wahl. */
     facing: UnitFacing;
+    /** Gebäude oder Einheit, die sie gerade angreift (nur bei state = 'attack', für Pfeilflug und Treffer). */
+    target_id?: string;
   }>;
   /** `target_id` = Einheit, auf die ein Verteidigungsgebäude gerade feuert. */
   buildings: Array<{ id: string; hp: number; max_hp: number; alive: boolean; target_id?: string }>;

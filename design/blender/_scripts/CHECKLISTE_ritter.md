@@ -64,3 +64,27 @@ Prüfungen streng, ohne `soft`; Augen, Brauen und Mund überall 0 verdeckt; spri
 | Laufen | +0,018 | +0,200 | 17 % / 32 % | 6 % / 7 % |
 | Angriff | +0,025 | +0,206 | 23 % / 34 % | 5 % / 6 % |
 | Sieg | +0,013 | +0,082 | 21 % / 32 % | 7 % / 6 % |
+
+## Bewegungen v02 (2026-12-23, flüssig und mit zwei Angriffen)
+
+Auftrag (Ufuk): „5-mal krasser … viel flüssiger angreifen … mehrere Animationen … nicht wie
+eine Spielzeugfigur". Die abgenommene Figur bleibt unverändert, nur die Bewegung ist neu.
+Zeitlinien in `bewegung_daten.py`, Skelett und Prüfung in `einheit_bewegung.py`, Export mit
+`python einheit_export.py knight rendern` und `… packen` (je Richtung ein Sammelbild, App: `unitSheets.ts`).
+
+| Bewegung | Bilder | Tempo | Inhalt |
+|---|---|---|---|
+| Stehen | 8 | 6/s | atmet, Umhang und Federbusch schwingen |
+| Laufen | 12 | 15/s | federnder Schritt, Umhang weht |
+| Angriff | 30 | 16/s | 1. schräger Hieb mit Ausfallschritt, 2. Wirbelhieb im Sprung |
+| Sieg | 14 | 14/s | Sprung mit Schwert zum Himmel (nur von vorn) |
+| Umfallen | 9 | 14/s | kippt nach hinten, bleibt liegen |
+
+- Berührungen laut Prüfung nur Knauf an der eigenen Panzerhand und beim Durchziehen Hand am Waffenrock (gewollt).
+
+**Gelernt (gilt für alle Einheiten):**
+- Jede Bewegung von VORN (az45) UND HINTEN (az135) ansehen, az315/az225 sind die Spiegelbilder.
+- Keine Hand auf dem Rücken: beim Ausholen Rumpfdrehung `d` höchstens −18° und Faust vor der Schulter (y ≥ 0,14).
+- Keine lose Hand neben dem Kopf: Unterarm muss in jedem Bild zu sehen sein.
+- Bildausschnitt `ortho` je Clip so groß, dass Klinge und Schweif nie den Rand berühren (`packen` bricht sonst ab).
+- [ ] Bewegungen v02: Abnahme durch Ufuk offen.

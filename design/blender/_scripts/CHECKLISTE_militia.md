@@ -316,3 +316,27 @@ von vorn bis in die Grundfläche, von der Seite blicken sie zur Kamera.
 - [x] ART_STYLE.md an den Anime-Look angepasst (2026-12-21: 1, 2.3, 2.4, 4.3, 4.6).
 - [ ] Bogenschütze nachziehen: Referenz-Sheet v11 im Anime-Look gebaut
       (`archer_figur.py`, Branch `feat/anime-look`) — wartet auf Abnahme.
+
+## Bewegungen v02 (2026-12-23, flüssig und mit zwei Angriffen)
+
+Auftrag (Ufuk): „5-mal krasser … viel flüssiger angreifen … mehrere Animationen … nicht wie
+eine Spielzeugfigur". Die abgenommene Figur bleibt unverändert, nur die Bewegung ist neu.
+Zeitlinien in `bewegung_daten.py`, Skelett und Prüfung in `einheit_bewegung.py`, Export mit
+`python einheit_export.py militia rendern` und `… packen` (je Richtung ein Sammelbild, App: `unitSheets.ts`).
+
+| Bewegung | Bilder | Tempo | Inhalt |
+|---|---|---|---|
+| Stehen | 8 | 7/s | atmet |
+| Laufen | 12 | 17/s | federnder Schritt, Arme gegengleich |
+| Angriff | 30 | 17/s | 1. Sprunghieb von oben, 2. Schildstoß mit waagrechtem Hieb |
+| Sieg | 14 | 15/s | springt und reckt Schwert und Schild (nur von vorn) |
+| Umfallen | 9 | 15/s | kippt nach hinten, bleibt liegen |
+
+- Berührungen laut Prüfung nur Knauf am eigenen Unterarm und beim Durchziehen Hand an der Tunika (gewollt).
+
+**Gelernt (gilt für alle Einheiten):**
+- Jede Bewegung von VORN (az45) UND HINTEN (az135) ansehen, az315/az225 sind die Spiegelbilder.
+- Keine Hand auf dem Rücken: beim Ausholen Rumpfdrehung `d` höchstens −18° und Faust vor der Schulter (y ≥ 0,14).
+- Keine lose Hand neben dem Kopf: Unterarm muss in jedem Bild zu sehen sein.
+- Bildausschnitt `ortho` je Clip so groß, dass Klinge und Schweif nie den Rand berühren (`packen` bricht sonst ab).
+- [ ] Bewegungen v02: Abnahme durch Ufuk offen.

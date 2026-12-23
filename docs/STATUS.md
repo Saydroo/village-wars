@@ -123,12 +123,17 @@ Gradle 9.4.1, NDK 27.1, compileSdk 37. Voller Neubau ~6 min. Das Config-Plugin
   - Messwerte Emulator (100 % = 1 Kern): Dorf 98 → 12–19, Kampf gegen 80 Gebäude 178 → 41–45 (mit allen Animationen),
     Hänger beim Kampfstart 4,4 → 0,1 s. Messskripte: `C:\Users\Ufuk\Claude Code\Werkzeuge\messung`.
 - **Einheiten im Anime-Look** (Regeln: ART_STYLE.md, Blender-Skripte unter `design/blender/_scripts/`):
-  - Milizionär: Sheet v09, Posen v01, Bildfolgen v01 — in master.
-  - Bogenschütze: Sheet v12, Posen v10, Bildfolgen v01 — in master.
-  - Bildfolgen: Stehen 1, Laufen 10, Angriff 3 Bilder je Richtung (4 Richtungen), erzeugt mit
-    `<einheit>_export_clips.py`, abgespielt über `apps/mobile/src/rendering/humanUnitAssets.ts`.
+  - Milizionär: Sheet v09, Posen v01. Bogenschütze: Sheet v12, Posen v10. Ritter: Sheet v01, Posen v01.
+  - Bewegungen v02 (alle drei): Stehen 8, Laufen 12, Angriff 30–32 (zwei Angriffe), Sieg 14, Umfallen 9 Bilder je Richtung.
+    Zeitlinien `bewegung_daten.py`, Skelett `einheit_bewegung.py`, Export `einheit_export.py`: je Richtung EIN Sammelbild
+    plus `bewegung.json`. Einzelbilder in `Werkzeuge\einheiten`.
+  - App: `unitSheets.ts` lädt nur die Typen, die im Kampf vorkommen. `battleUnits.ts` rechnet auf dem UI-Thread den Weg
+    zwischen zwei Server-Meldungen (5/s), Treffer, Pfeilflug, Umfallen und Jubel. Alles Optik, der Schaden kommt vom Server.
   - Übrige Einheiten haben noch keine Bilder.
 - Checklisten je Einheit: `design/blender/_scripts/CHECKLISTE_<einheit>.md`. QA: `python tools/sprite_qa.py`.
+
+- **Schonbetrieb:** Ufuk spielt nebenbei. Blender, Tests und Typprüfungen nur über `python tools/leise.py <befehl>` starten
+  (läuft ein Spiel: 1 Prozess, 4 Threads, niedrigste Priorität auf CPU und Grafikkarte). Emulator: `leise.py --emulator`.
 
 ## 6. Offene Punkte
 

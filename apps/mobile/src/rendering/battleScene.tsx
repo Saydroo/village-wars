@@ -1,15 +1,16 @@
 import React, { useEffect, useMemo, useRef } from 'react';
-import { FilterMode, MipmapMode, Skia, createPicture, type SkCanvas, type SkImage, type SkPicture } from '@shopify/react-native-skia';
+import { Skia, createPicture, type SkCanvas, type SkPicture } from '@shopify/react-native-skia';
 import { useDerivedValue, useSharedValue, type SharedValue } from 'react-native-reanimated';
-import type { BattleBuilding, BattleStateUpdate, EffectsConfig } from '@village-wars/shared';
-import { footprintCenter, gridToScreen, lerpColor, unitDisplayWidth, wallConnectionAt, wallPiece, wallPredicate } from '@village-wars/shared';
+import type { BattleBuilding, BattleSide, BattleStateUpdate, EffectsConfig } from '@village-wars/shared';
+import { footprintCenter, gridToScreen, lerpColor, wallConnectionAt, wallPiece, wallPredicate } from '@village-wars/shared';
 import { BuildingSprite } from './buildingSprite';
 import { WallSprite } from './wallSprite';
 import { useBuildingLevelSprites } from './humanBuildingAssets';
-import type { HumanUnitSprites } from './humanUnitAssets';
+import type { UnitSheets } from './unitSheets';
 import { weaponRange } from './buildingEffects';
 import { idleTurn, weaponSeed } from './buildingFxMath';
 import { drawShot, drawWeapon, sceneWeapon, stepGun, type Gun, type SceneWeapon } from './battleWeapons';
+import { FALL_MS, drawBlow, drawFigure, stepUnits, type SceneUnit, type Walker } from './battleUnits';
 import { LOOK_ORIGIN, recordLook, refreshLook, type LiveLook } from './liveLook';
 import type { VillageAnim } from './villageAnim';
 import { collapseAt, flashAt, rgba, spawnAt, type BattleFx, type Marks, type Rgba } from './effects/battleFx';
@@ -21,8 +22,8 @@ import { collapseAt, flashAt, rgba, spawnAt, type BattleFx, type Marks, type Rgb
  * Jede unterschiedliche Optik (Typ bzw. Mauerteil + Stufe) wird einmal über
  * die normalen React-Bausteine aufgezeichnet und danach nur noch platziert; Fahnen,
  * Lichter, Rauch usw. bewegen sich einmal je Optik für alle gleichen Gebäude
- * (liveLook.tsx). Drehbare Waffen liegen einzeln dazwischen (battleWeapons.ts). Pro
- * Server-Meldung wandern bloß HP, Zustand und Einheiten-Positionen hinüber; React
+ * (liveLook.tsx). Drehbare Waffen liegen einzeln dazwischen (battleWeapons.ts), die
+ * Bewegungen der Einheiten stehen in battleUnits.ts. Pro Server-Meldung wandern bloß HP, Zustand und Einheiten-Positionen hinüber; React
  * baut dafür nichts neu. Wichtig: NICHT je Gebäude/Einheit einen eigenen
  * Reanimated-Wert in den Canvas hängen — Skia liest beim Aufbau jeden einzeln und
  * wartet dabei auf den UI-Thread (80 Gebäude = 2–3 s Stillstand, gemessen).
@@ -37,17 +38,10 @@ interface SceneBuilding {
   /** Fläche fürs weiße Aufblitzen [x, y, w, h]. */
   area: [number, number, number, number];
 }
-interface SceneUnit {
-  id: string; x: number; y: number; depth: number; ratio: number; phase: number;
-  /** Schlüssel in `clips`; ohne Eintrag wird die gezeichnete Spielfigur benutzt. */
-  clip: string;
-  bar: Rgba; body: Rgba; head: Rgba; outline: Rgba; defender: boolean;
-}
-interface SceneClip { images: SkImage[]; fps: number; x: number; y: number; w: number; h: number }
 interface SceneLive { ratio: Record<string, number>; dead: Record<string, boolean>; units: SceneUnit[]; targets: Record<string, string> }
 interface Scene { buildings: SceneBuilding[]; looks: LiveLook[] }
 /** Gedächtnis der Szene auf dem UI-Thread (wird an Ort und Stelle geändert, löst kein Neuzeichnen aus). */
-interface Memory { guns: Record<string, Gun>; ambient: number }
+interface Memory { guns: Record<string, Gun>; walkers: Record<string, Walker>; ambient: number }
 
 const WORLD = Skia.XYWHRect(-4000, -4000, 8000, 8000);
 const LOOK_BOUNDS = Skia.XYWHRect(0, 0, 2 * LOOK_ORIGIN, 2 * LOOK_ORIGIN);
@@ -61,8 +55,8 @@ const UNIT_OK = rgba('#7cdc5a');
 const SHADOW = rgba('#00000044');
 const RUBBLE = rgba('#00000066');
 const DEFENDER_GLOW = rgba('#c0202055');
-const LINEAR = FilterMode.Linear;
-const NO_MIPS = MipmapMode.None;
+/** Gejubelt wird nur mit dem Gesicht zur Kamera. */
+const CHEER = { az45: 'az45', az225: 'az45', az135: 'az315', az315: 'az315' } as const;
 
 /** Farbe je Einheiten-Rolle (grobe Kategorie über das Präfix des Typs). */
 function unitColor(type: string): string {
@@ -73,8 +67,8 @@ function unitColor(type: string): string {
 }
 
 function drawScene(
-  canvas: SkCanvas, { buildings, looks }: Scene, live: SceneLive, guns: Record<string, Gun>, ambient: number | null, clips: Record<string, SceneClip>, marks: Marks,
-  t: number, epoch: number, spawnFrom: number, spawnOver: number,
+  canvas: SkCanvas, { buildings, looks }: Scene, live: SceneLive, { guns, walkers }: Memory, ambient: number | null, sheets: UnitSheets, marks: Marks,
+  t: number, spawnFrom: number, spawnOver: number,
 ): void {
   'worklet';
   const paint = Skia.Paint();
@@ -129,23 +123,15 @@ function drawScene(
   };
 
   const drawUnit = (u: SceneUnit) => {
+    const w = walkers[u.id];
+    if (!w) return;
     const scale = spawnAt(marks, u.id, t, spawnFrom, spawnOver);
     canvas.save();
-    canvas.translate(u.x, u.y);
+    canvas.translate(w.x, w.y);
     canvas.scale(scale, scale);
-    const clip = clips[u.clip];
-    if (clip) {
-      // Boden-Schatten am Fußpunkt (skaliert mit der Sprite-Größe).
-      const r = clip.w * 0.11;
-      color(SHADOW);
-      canvas.drawOval(Skia.XYWHRect(-r, -r * 0.4, r * 2, r * 0.8), paint);
-      // Versatz je Einheit über den ganzen Zyklus, sonst laufen und schießen alle im Gleichschritt.
-      const n = Math.floor(((epoch + t + u.phase * 100) / 1000) * clip.fps) % clip.images.length;
-      const img = clip.images[n]!;
-      paint.setAlphaf(1);
-      canvas.drawImageRectOptions(img, Skia.XYWHRect(0, 0, img.width(), img.height()), Skia.XYWHRect(clip.x, clip.y, clip.w, clip.h), LINEAR, NO_MIPS, paint);
-      if (u.ratio < 1) bar(-9, clip.y + 4, 18, 3, u.ratio, u.bar);
-    } else {
+    if (drawFigure(canvas, paint, u, w, sheets, t)) {
+      if (u.ratio < 1 && u.fell === null) bar(-9, sheets[`${u.type}|${u.facing}`]!.top - 5, 18, 3, u.ratio, u.bar);
+    } else if (u.fell === null) {
       // Einheit ohne Bilder: gezeichnete Spielfigur, wippt leicht.
       color(SHADOW);
       canvas.drawOval(Skia.XYWHRect(-6, 1.6, 12, 4.8), paint);
@@ -167,23 +153,19 @@ function drawScene(
     drawUnit(u);
   }
   while (i < buildings.length) drawBuilding(buildings[i++]!);
-  // Geschosse fliegen über allem.
+  // Geschosse und Hiebfunken liegen über allem.
+  for (const u of live.units) if (walkers[u.id]) drawBlow(canvas, walkers[u.id]!, t);
   for (const b of buildings) if (b.weapon && guns[b.id]) drawShot(canvas, b.weapon, guns[b.id]!, b.x, b.y, t, ambient);
 }
 
 /** Alle Waffen einen Zeitschritt weiterdrehen und schießen lassen. */
-function stepGuns(buildings: SceneBuilding[], live: SceneLive, guns: Record<string, Gun>, t: number, ambient: number | null): void {
+function stepGuns(buildings: SceneBuilding[], live: SceneLive, { guns, walkers }: Memory, t: number, ambient: number | null): void {
   'worklet';
-  let at: Record<string, SceneUnit> | null = null;
   for (const b of buildings) {
     if (!b.weapon) continue;
     const g = (guns[b.id] ??= { dir: idleTurn(ambient, b.weapon.seed), t, t0: -1e6, fly: 0, target: '', from: [0, 0], to: [0, 0] });
     const id = live.dead[b.id] ? undefined : live.targets[b.id];
-    if (id !== undefined && !at) {
-      at = {};
-      for (const u of live.units) at[u.id] = u;
-    }
-    stepGun(b.weapon, g, b.x, b.y, id ?? '', (id !== undefined && at?.[id]) || null, t, ambient);
+    stepGun(b.weapon, g, b.x, b.y, id ?? '', (id !== undefined && walkers[id]) || null, t, ambient);
   }
 }
 
@@ -192,7 +174,7 @@ interface Options {
   update: BattleStateUpdate | null;
   fx: BattleFx;
   effects: EffectsConfig;
-  unitSprites: HumanUnitSprites;
+  sheets: UnitSheets;
   maxLevelFor: (type: string) => number;
   faction?: string;
   unitSkins?: Record<string, { primary?: string; accent?: string }>;
@@ -200,14 +182,18 @@ interface Options {
   anim: VillageAnim | null;
   /** Kampf vorbei → niemand schießt mehr. */
   over: boolean;
+  /** Seine Einheiten jubeln. */
+  winner: BattleSide | null;
 }
 
 /** Liefert die gezeichnete Szene (Weltkoordinaten). Nach dem Melden der Effekte aufrufen. */
-export function useBattleScene({ buildings, update, fx, effects, unitSprites, maxLevelFor, faction, unitSkins, anim, over }: Options): SharedValue<SkPicture> {
+export function useBattleScene({ buildings, update, fx, effects, sheets, maxLevelFor, faction, unitSkins, anim, over, winner }: Options): SharedValue<SkPicture> {
+  const { clock, epoch, marks } = fx;
   const placed = useSharedValue<Scene>({ buildings: [], looks: [] });
   const live = useSharedValue<SceneLive>({ ratio: {}, dead: {}, units: [], targets: {} });
-  const memory = useSharedValue<Memory>({ guns: {}, ambient: 0 });
-  const clips = useSharedValue<Record<string, SceneClip>>({});
+  const memory = useSharedValue<Memory>({ guns: {}, walkers: {}, ambient: 0 });
+  const sheetsSV = useSharedValue<UnitSheets>(sheets);
+  const seen = useRef<SceneUnit[]>([]);
 
   // --- Gebäude: jede Optik einmal aufzeichnen, dann platzieren ---
   // Eigenes Bild je Level (Manifest building_levels), geladen werden nur die vorkommenden Levels.
@@ -287,25 +273,10 @@ export function useBattleScene({ buildings, update, fx, effects, unitSprites, ma
     };
   }, [buildings, levelSprite, looksOf, faction, placed, anim]);
 
-  // --- Bildfolgen der Einheiten: einmal übergeben, sobald die Bilder da sind ---
+  // --- Bewegungsbilder der Einheiten: übergeben, sobald sie da sind ---
   useEffect(() => {
-    const out: Record<string, SceneClip> = {};
-    for (const [type, states] of Object.entries(unitSprites.poses)) {
-      for (const [state, facings] of Object.entries(states)) {
-        for (const [facing, clip] of Object.entries(facings)) {
-          const img = clip.images[0];
-          if (!img) continue;
-          const { anchor, masterWidth } = clip.frames[0]!;
-          // Bildfolgen liefern eine logische Master-Breite mit (kleinere Datei +
-          // eigener ortho_scale); Standbilder nutzen die Dateibreite.
-          const w = unitDisplayWidth(masterWidth ?? (img.width() || 1));
-          const h = w * (img.height() / (img.width() || 1));
-          out[`${type}|${state}|${facing}`] = { images: clip.images, fps: clip.fps, x: -anchor[0] * w, y: -anchor[1] * h, w, h };
-        }
-      }
-    }
-    clips.value = out;
-  }, [unitSprites, clips]);
+    sheetsSV.value = sheets;
+  }, [sheets, sheetsSV]);
 
   // --- Live-Zustand je Server-Meldung ---
   useEffect(() => {
@@ -323,29 +294,38 @@ export function useBattleScene({ buildings, update, fx, effects, unitSprites, ma
       const p = gridToScreen(u.x, u.y);
       const r = Math.max(0, u.hp / u.max_hp);
       const defender = u.side === 'defender';
+      const cheers = over && u.side === winner;
       const body = defender ? '#e84545' : (unitSkins?.[u.unit_type]?.primary ?? unitColor(u.unit_type));
       return {
-        id: u.id, x: p.x, y: p.y, depth: u.x + u.y, ratio: r,
+        id: u.id, type: u.unit_type, x: p.x, y: p.y, depth: u.x + u.y, ratio: r, target: u.target_id ?? '', fell: null,
         phase: (u.id.charCodeAt(0) + u.id.charCodeAt(u.id.length - 1)) % 10,
-        // Zustand + Blickrichtung kommen vom Server.
-        clip: `${u.unit_type}|${u.state}|${u.facing}`,
+        // Zustand + Blickrichtung kommen vom Server; nach dem Kampf jubelt der Sieger.
+        anim: !over ? u.state : cheers ? 'victory' : 'idle',
+        facing: cheers ? CHEER[u.facing] : u.facing,
         bar: defender ? BAR_MID : r > 0.4 ? UNIT_OK : BAR_LOW,
         body: rgba(body), head: rgba(lerpColor(body, '#ffffff', 0.28)), outline: rgba(lerpColor(body, '#000000', 0.4)),
         defender,
       };
     });
+    // Wer eben noch da war und jetzt fehlt, ist gefallen: Er bleibt kurz liegen und verblasst.
+    const now = Date.now() - epoch;
+    const alive = new Set(units.map((u) => u.id));
+    for (const u of seen.current) {
+      if (alive.has(u.id) || (u.fell !== null && now - u.fell > FALL_MS)) continue;
+      units.push(u.fell !== null ? u : { ...u, anim: 'death', fell: now, target: '' });
+    }
     units.sort((a, z) => a.depth - z.depth);
+    seen.current = units;
     live.value = { ratio, dead, units, targets };
-  }, [update, unitSkins, live, over]);
+  }, [update, unitSkins, live, over, winner, epoch]);
 
-  const { clock, epoch, marks } = fx;
   const { spawn_start_scale: spawnFrom, spawn_overshoot_scale: spawnOver } = effects.squash;
   const ambientClock = anim?.clock;
   return useDerivedValue(() => {
     const scene = placed.value;
     if (scene.buildings.length === 0) return EMPTY;
     const l = live.value;
-    const c = clips.value;
+    const s = sheetsSV.value;
     const m = marks.value;
     const t = clock.value;
     const mem = memory.value;
@@ -360,7 +340,12 @@ export function useBattleScene({ buildings, update, fx, effects, unitSprites, ma
       }
       ambient = now / 1000;
     }
-    stepGuns(scene.buildings, l, mem.guns, t, ambient);
-    return createPicture((canvas) => drawScene(canvas, scene, l, mem.guns, ambient, c, m, t, epoch, spawnFrom, spawnOver), WORLD);
+    const spot = (id: string) => {
+      for (const b of scene.buildings) if (b.id === id) return b;
+      return null;
+    };
+    stepUnits(l.units, mem.walkers, s, spot, t);
+    stepGuns(scene.buildings, l, mem, t, ambient);
+    return createPicture((canvas) => drawScene(canvas, scene, l, mem, ambient, s, m, t, spawnFrom, spawnOver), WORLD);
   });
 }
