@@ -106,6 +106,9 @@ if __name__ == "__main__":
     masse = {}
     for n, b in (("band_blau", 760), ("band_rot", 760), ("band_grau", 760), ("ecke", 132), ("truhe_zu", 420), ("truhe_auf", 420), ("lorbeer", 640), ("podest", 700), ("dungeontor", 520)):
         im = schmuck(n); im = im.resize((b, round(im.height * b / im.width)), Image.LANCZOS); im.save(f"{DST}/{n}.webp", quality=88, method=6, alpha_quality=95); masse[n] = im.size
+    for n, typ, pose, sp in (("jubel_ritter", "knight", "victory-az45", True), ("jubel_miliz", "militia", "victory-az45", False), ("jubel_schuetze", "archer", "victory-az45", False)):
+        im = fig(typ, pose); im = im.transpose(Image.FLIP_LEFT_RIGHT) if sp else im
+        im = im.resize((round(im.width * 330 / im.height), 330), Image.LANCZOS); im.save(f"{DST}/{n}.webp", quality=88, method=6, alpha_quality=95); masse[n] = im.size
     n = 900; q = Image.new("L", (n, n)); d = ImageDraw.Draw(q)      # Strahlenkranz hinter Belohnungen, nach aussen auslaufend
     for i in range(12):
         a = math.pi * 2 * i / 12; d.polygon([(n / 2, n / 2)] + [(n / 2 + n * math.cos(a + b), n / 2 + n * math.sin(a + b)) for b in (-0.13, 0.13)], fill=255)

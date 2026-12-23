@@ -6,6 +6,7 @@ import { armyCapacity, housingUsed } from '@village-wars/shared';
 import { buttonTones, colors, fonts, gradient, radius, resourceColors, shadows, space } from '../../theme';
 import { Badge } from '../ui/Bits';
 import { Countdown } from '../ui/Countdown';
+import { Gloss, Nudge } from '../ui/Gloss';
 import { Icon, type IconName } from '../ui/Icon';
 import { JuicyButton } from '../ui/JuicyButton';
 import { Txt } from '../ui/Txt';
@@ -40,6 +41,7 @@ export function TopHud({ player, capacities, buildings, config, onShop, onRankin
           accessibilityLabel={`${player.username}, Rathaus Stufe ${player.village_level}, ${player.trophies} Trophäen. Rangliste öffnen`}
         >
           <View style={styles.level}>
+            <Gloss r={9} />
             <Txt v="title" tone="white" edge>{player.village_level}</Txt>
           </View>
           <View style={styles.playerText}>
@@ -115,7 +117,8 @@ export function SideButtons({ items }: { items: SideItem[] }): React.ReactElemen
     <View style={[styles.side, { bottom: insets.bottom + HUD_BOTTOM + space.sm }]} pointerEvents="box-none">
       {items.map((it) => (
         <JuicyButton key={it.id} onPress={it.onPress} style={styles.sideBtn} accessibilityRole="button" accessibilityLabel={`${it.label}${it.badge ? `, ${it.badge} abholbar` : ''}`}>
-          <Icon name={it.icon} size={34} />
+          <Gloss r={12} />
+          <Nudge on={!!it.badge}><Icon name={it.icon} size={36} /></Nudge>
           <Txt v="tiny" tone="white" edge numberOfLines={1}>{it.label}</Txt>
           <Badge count={it.badge} style={styles.corner} />
         </JuicyButton>
@@ -165,7 +168,8 @@ function DockButton({ big, tone = 'blue', icon, label, hint, sub, badge, top, on
       accessibilityRole="button"
       accessibilityLabel={hint ?? label}
     >
-      <Icon name={icon} size={big ? 46 : 32} />
+      <Gloss r={big ? 17 : 12} />
+      <Nudge on={!!badge}><Icon name={icon} size={big ? 48 : 34} /></Nudge>
       <Txt v={big ? 'label' : 'tiny'} tone="white" edge numberOfLines={1} adjustsFontSizeToFit>{label}</Txt>
       {sub ? <Txt v="tiny" tone="white" edge numberOfLines={1} style={styles.dockSub}>{sub}</Txt> : null}
       <Badge count={badge} style={styles.corner} />
@@ -201,7 +205,7 @@ const styles = StyleSheet.create({
     marginLeft: 14, height: 36, borderRadius: 11, backgroundColor: colors.glass, borderWidth: 1.5, borderColor: '#0A1734',
     overflow: 'hidden', justifyContent: 'center',
   },
-  resourceFill: { position: 'absolute', left: 0, top: 0, bottom: 0, opacity: 0.92, borderTopWidth: 3, borderTopColor: 'rgba(255,255,255,0.28)' },
+  resourceFill: { position: 'absolute', left: 0, top: 0, bottom: 0, opacity: 0.94, backgroundImage: 'linear-gradient(180deg, rgba(255,255,255,0.48) 0%, rgba(255,255,255,0.08) 46%, rgba(0,0,0,0.08) 54%, rgba(0,0,0,0.20) 100%)' },
   resourceValue: { paddingRight: 7, textAlign: 'right', fontSize: 14, lineHeight: 16, fontVariant: ['tabular-nums'] },
   resourceCap: { paddingRight: 7, textAlign: 'right', fontSize: 9.5, lineHeight: 12 },
   resourceIcon: { position: 'absolute', left: 0 },
@@ -210,14 +214,14 @@ const styles = StyleSheet.create({
   workName: { maxWidth: 96 },
   workTime: { color: colors.gold, fontSize: 12, fontFamily: fonts.display, fontWeight: 'normal' },
   side: { position: 'absolute', left: space.sm, zIndex: 6, gap: space.sm },
-  sideBtn: { width: 62, minHeight: 58, borderRadius: radius.lg, alignItems: 'center', justifyContent: 'center', paddingVertical: 4, backgroundColor: colors.glass, borderWidth: 1.5, borderColor: '#4A76BC' },
+  sideBtn: { width: 62, minHeight: 58, borderRadius: radius.lg, alignItems: 'center', justifyContent: 'center', paddingVertical: 4, backgroundColor: '#24528F', backgroundImage: gradient('#4C86DC', '#1C4180'), borderWidth: 1.5, borderBottomWidth: 4, borderColor: '#0E2450', boxShadow: shadows.float },
   corner: { position: 'absolute', top: -7, right: -6 },
   dock: { position: 'absolute', left: 0, right: 0, bottom: 0, zIndex: 6, flexDirection: 'row', alignItems: 'flex-end', gap: 7, paddingHorizontal: space.sm },
   dockBig: { flex: 1.45 },
   dockSmall: { flex: 1 },
   dockBtn: {
     height: 66, borderRadius: radius.lg, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 2,
-    borderWidth: 1.5, borderBottomWidth: 5, boxShadow: shadows.float,
+    borderWidth: 1.5, borderBottomWidth: 5, boxShadow: '0 0 0 2px rgba(247,190,59,0.9), 0 4px 8px rgba(5,12,30,0.45)',
   },
   dockBtnBig: { height: 80, borderRadius: radius.xl },
   dockSub: { fontSize: 9.5, lineHeight: 11 },

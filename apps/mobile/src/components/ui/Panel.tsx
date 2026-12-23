@@ -3,6 +3,7 @@ import { ActivityIndicator, Animated, Easing, Image, Pressable, StyleSheet, View
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useAppStore } from '../../store';
 import { colors, gradient, motion, radius, shadows, space } from '../../theme';
+import { Gloss } from './Gloss';
 import { PATTERN } from './headerSources';
 import { Icon, type IconName } from './Icon';
 import { JuicyButton } from './JuicyButton';
@@ -61,7 +62,7 @@ export function ErrorBar({ message, onClose, style }: { message: string | null |
 export function CloseButton({ onPress }: { onPress: () => void }): React.ReactElement {
   return (
     <JuicyButton onPress={onPress} hitSlop={10} accessibilityRole="button" accessibilityLabel="Schließen" style={styles.close}>
-      <View style={styles.gloss} />
+      <Gloss />
       <Icon name="kreuz" size={22} />
     </JuicyButton>
   );
@@ -126,7 +127,6 @@ const styles = StyleSheet.create({
   section: { flexDirection: 'row', alignItems: 'center', gap: space.sm, marginTop: space.xs },
   sectionText: { flexShrink: 1 },
   rule: { flex: 1, minWidth: 12, height: 3, borderRadius: 2, backgroundColor: colors.gold, opacity: 0.75 },
-  gloss: { position: 'absolute', top: 2, left: 3, right: 3, height: '42%', borderRadius: 8, backgroundColor: 'rgba(255,255,255,0.26)' },
   empty: { alignItems: 'center', justifyContent: 'center', gap: space.md, padding: space.xl },
   error: { flexDirection: 'row', alignItems: 'center', gap: space.sm, backgroundColor: colors.bad, borderRadius: radius.md, borderWidth: 1.5, borderColor: '#84201F', paddingVertical: 10, paddingHorizontal: space.md },
   errorText: { flex: 1 },

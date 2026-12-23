@@ -4,6 +4,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { mapSeasonAt, type MapSeason } from '@village-wars/shared';
 import { useAppStore } from '../../store';
 import { colors, gradient, radius, space } from '../../theme';
+import { Gloss } from './Gloss';
 import { HEADERS, PATTERN, type HeaderArt } from './headerSources';
 import { Icon, type IconName } from './Icon';
 import { JuicyButton } from './JuicyButton';
@@ -119,7 +120,7 @@ export function ScreenFrame({ title, icon, art, subtitle, right, top, footer, fi
       <View style={[styles.head, { height: bar, paddingTop: insets.top }]}>
         <Animated.View style={[StyleSheet.absoluteFill, styles.headFill, { opacity: shown }]} />
         <JuicyButton onPress={back} hitSlop={8} accessibilityRole="button" accessibilityLabel="Zurück" style={styles.back}>
-          <View style={styles.gloss} />
+          <Gloss />
           <Icon name="zurueck" size={26} />
         </JuicyButton>
         <Animated.View style={[styles.titles, { opacity: shown }]} importantForAccessibility={hero ? 'no-hide-descendants' : 'auto'}>
@@ -158,7 +159,6 @@ const styles = StyleSheet.create({
     borderBottomWidth: 4,
     borderColor: '#0E2450',
   },
-  gloss: { position: 'absolute', top: 2, left: 3, right: 3, height: '42%', borderRadius: 8, backgroundColor: 'rgba(255,255,255,0.24)' },
   titles: { flex: 1, flexDirection: 'row', alignItems: 'center', gap: space.sm },
   right: { backgroundColor: 'rgba(13,29,64,0.78)', borderRadius: radius.full, borderWidth: 1.5, borderColor: 'rgba(255,255,255,0.22)', paddingHorizontal: 10, paddingVertical: 4 },
   ribbon: { marginTop: ART - 40, alignItems: 'center' },
