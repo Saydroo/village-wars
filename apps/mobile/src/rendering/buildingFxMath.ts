@@ -86,7 +86,8 @@ export interface SparkSpec {
 export interface FxSpec {
   f: EffectFrame;
   layers: LayerSpec[];
-  glowCount: number;
+  glows: Vec2[];
+  glowSpark: SparkSpec;
   smoke: Vec2[];
   every: number;
   bolts: EffectBolt[];
@@ -97,7 +98,11 @@ export interface FxSpec {
   orbitSparks: (SparkSpec | null)[];
   parts: EffectParts[];
   partSparks: (SparkSpec | null)[];
-  arcs: EffectSpot[];
+  /** Funkenkugeln; `g` = Farbgruppe, alle Bögen einer Gruppe werden EIN Pfad. */
+  arcs: { at: Vec2; r: number; g: number }[];
+  arcGroups: number;
+  /** Einschlag-Glühen der Blitze. */
+  impactSpark: SparkSpec;
   clocks: EffectClock[];
   /** Zeitzone in Minuten (Date.getTimezoneOffset), damit die Uhr die Ortszeit zeigt. */
   tz: number;
@@ -113,6 +118,8 @@ export const MAX_BOLTS = 2;
 /** Höchstens so viele Verästelungen je Blitz. */
 export const MAX_BRANCHES = 2;
 export const NO_PATH = 'M 0 0';
+/** Deckkraft des Lampenscheins (Ruhebild; im Dorf flackert er darum herum). */
+export const GLOW_ALPHA = 0.75;
 
 /** Deterministischer Zufall 0..1 aus einer ganzen Zahl (gleiches Bild auf jedem Gerät). */
 function hash(n: number): number {
@@ -312,35 +319,35 @@ function sparkUniforms(q: SparkSpec, p: number[], r: number[]): Record<string, n
   return u;
 }
 
-/** Blitze: feste Plätze (MAX_BOLTS × MAX_BRANCHES); unbenutzte sind unsichtbar. */
-function finishBolts(sp: FxSpec, o: AnimValues, st: Strike | null, t: number | null, I: number): AnimValues {
+/**
+ * Blitze: alle Kanäle eines Einschlags sind EIN Pfad, alle Verästelungen ein zweiter.
+ * Zwischen den Einschlägen (fast immer) bleiben so nur vier leere Werte je Gebäude.
+ */
+function finishBolts(sp: FxSpec, o: AnimValues, st: Strike | null, t: number | null): AnimValues {
   'worklet';
+  if (sp.bolts.length === 0) return o;
   const f = sp.f;
-  for (let s = 0; s < MAX_BOLTS; s++) {
-    const id = `B${s}`;
-    const bi = st && s < st.bolts.length ? st.bolts[s]! : -1;
-    if (bi < 0 || t === null) {
-      o[`${id}I`] = 0; o[`${id}c`] = { x: 0, y: 0 }; o[`${id}cx`] = 0; o[`${id}cy`] = 0; o[`${id}main`] = NO_PATH;
-      for (let k = 0; k < MAX_BRANCHES; k++) { o[`${id}br${k}`] = NO_PATH; o[`${id}br${k}I`] = 0; }
-      continue;
-    }
-    const bolt = sp.bolts[bi]!;
-    const lay = sp.layers[bolt.layer];
-    const m = lay ? layerMotion(lay, t) : { dx: 0, dy: 0, deg: 0 };
-    const a: Vec2 = [f.ix + bolt.a[0] * f.w + m.dx, f.iy + bolt.a[1] * f.h + m.dy];
-    const b: Vec2 = [f.ix + bolt.b[0] * f.w, f.iy + bolt.b[1] * f.h];
-    const g = boltGeometry(a, b, st!.slot * 31 + bi * 7, [f.ix + 0.5 * f.w, f.iy + 0.5 * f.h]);
-    o[`${id}I`] = I;
-    o[`${id}c`] = { x: b[0], y: b[1] };
-    o[`${id}cx`] = b[0];
-    o[`${id}cy`] = b[1];
-    o[`${id}main`] = g.main;
-    for (let k = 0; k < MAX_BRANCHES; k++) {
-      const has = k < g.branches.length;
-      o[`${id}br${k}`] = has ? g.branches[k]! : NO_PATH;
-      o[`${id}br${k}I`] = has ? I : 0;
+  let main = '';
+  let branches = '';
+  const hit: number[] = [];
+  if (st && t !== null) {
+    for (let s = 0; s < st.bolts.length && s < MAX_BOLTS; s++) {
+      const bi = st.bolts[s]!;
+      const bolt = sp.bolts[bi]!;
+      const lay = sp.layers[bolt.layer];
+      const m = lay ? layerMotion(lay, t) : { dx: 0, dy: 0, deg: 0 };
+      const a: Vec2 = [f.ix + bolt.a[0] * f.w + m.dx, f.iy + bolt.a[1] * f.h + m.dy];
+      const b: Vec2 = [f.ix + bolt.b[0] * f.w, f.iy + bolt.b[1] * f.h];
+      const g = boltGeometry(a, b, st.slot * 31 + bi * 7, [f.ix + 0.5 * f.w, f.iy + 0.5 * f.h]);
+      main += `${g.main} `;
+      for (let k = 0; k < g.branches.length && k < MAX_BRANCHES; k++) branches += `${g.branches[k]!} `;
+      hit.push(b[0], b[1], 1, st.I);
     }
   }
+  o.BI = st ? st.I : 0;
+  o.Bmain = main || NO_PATH;
+  o.Bbr = branches || NO_PATH;
+  o.Bhit = sparkUniforms(sp.impactSpark, hit, []);
   return o;
 }
 
@@ -377,9 +384,14 @@ export function computeFx(sp: FxSpec, t: number | null): AnimValues {
     }
   }
   // Lampenschein: leichtes Flackern.
-  for (let i = 0; i < sp.glowCount; i++) {
-    const fl = t === null ? 1 : 0.82 + 0.1 * Math.sin(t * 9.1 + i * 2.3) + 0.08 * Math.sin(t * 23.7 + i * 5.1);
-    o[`G${i}`] = 0.75 * fl;
+  if (sp.glows.length > 0) {
+    const p: number[] = [];
+    for (let i = 0; i < sp.glows.length; i++) {
+      const at = sp.glows[i]!;
+      const fl = t === null ? 1 : 0.82 + 0.1 * Math.sin(t * 9.1 + i * 2.3) + 0.08 * Math.sin(t * 23.7 + i * 5.1);
+      p.push(f.ix + at[0] * f.w, f.iy + at[1] * f.h, 1, GLOW_ALPHA * fl);
+    }
+    o.G = sparkUniforms(sp.glowSpark, p, []);
   }
   // Kaminrauch: Wölkchen wachsen, treiben mit dem Wind ab und lösen sich auf,
   // indem sie schrumpfen (Zeichentrick-Rauch) — nicht durchsichtig werden.
@@ -504,6 +516,8 @@ export function computeFx(sp: FxSpec, t: number | null): AnimValues {
     }
   }
   // Funkenbögen an der Blitzkugel: kurze Entladungen, die zwölfmal je Sekunde springen.
+  const arcPaths: string[] = [];
+  for (let g = 0; g < sp.arcGroups; g++) arcPaths.push('');
   for (let i = 0; i < sp.arcs.length; i++) {
     const q = sp.arcs[i]!;
     const cx = f.ix + q.at[0] * f.w;
@@ -511,7 +525,7 @@ export function computeFx(sp: FxSpec, t: number | null): AnimValues {
     const step = Math.floor(tt * 12);
     const zap = on > 0 && (hash(Math.floor(tt / 0.55) * 7 + i) > 0.42 || I > 0);
     for (let k = 0; k < ARC_N; k++) {
-      if (!zap) { o[`A${i}_${k}`] = NO_PATH; continue; }
+      if (!zap) continue;
       const a0 = hash(step * 5 + k * 31 + i) * 2 * Math.PI;
       const pts: Vec2[] = [];
       for (let j = 0; j <= 4; j++) {
@@ -519,8 +533,9 @@ export function computeFx(sp: FxSpec, t: number | null): AnimValues {
         const an = a0 + (hash(step * 17 + k * 7 + j) - 0.5) * 0.9;
         pts.push([cx + Math.cos(an) * rr, cy + Math.sin(an) * rr]);
       }
-      o[`A${i}_${k}`] = pathOf(pts);
+      arcPaths[q.g] += `${pathOf(pts)} `;
     }
   }
-  return finishBolts(sp, o, st, t, I);
+  for (let g = 0; g < sp.arcGroups; g++) o[`A${g}`] = arcPaths[g] || NO_PATH;
+  return finishBolts(sp, o, st, t);
 }

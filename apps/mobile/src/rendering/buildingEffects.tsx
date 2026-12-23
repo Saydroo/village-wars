@@ -8,7 +8,7 @@ import { batched } from './uiValues';
 import { VillageAnimContext, sel, type AnimValues } from './villageAnim';
 import { clothEffect, shineEffect, sparkEffect, sparkSlots, sparkTurns, type SparkKind } from './shaders';
 import {
-  ARC_N, MAX_BOLTS, MAX_BRANCHES, PUFFS, computeFx, windAt,
+  GLOW_ALPHA, PUFFS, computeFx, windAt,
   type EffectBolt, type EffectClock, type EffectFrame, type EffectOrbit, type EffectParts, type EffectSpot, type FxSpec, type SparkSpec, type Vec2,
 } from './buildingFxMath';
 
@@ -184,14 +184,7 @@ function renderLayers(fx: BuildingEffects, f: EffectFrame, v: V, z: 'back' | 'fr
         <Group key={`L${i}`} transform={moves ? sel<Transforms3d>(v, `L${i}`) : undefined} origin={pv}>
           <Group opacity={sel<number>(v, `L${i}a`)}>{img}</Group>
           <Group opacity={sel<number>(v, `L${i}g`)} blendMode="screen">
-            {(l.windows ?? []).map(([wx, wy, r], k) => {
-              const c = vec(f.ix + wx * f.w, f.iy + wy * f.h);
-              return (
-                <Circle key={k} c={c} r={r}>
-                  <RadialGradient c={c} r={r} colors={[`${color}aa`, `${color}40`, `${color}00`]} positions={[0, 0.45, 1]} />
-                </Circle>
-              );
-            })}
+            {windowGlow(l.windows ?? [], color, f)}
           </Group>
         </Group>,
       );
@@ -213,13 +206,15 @@ function renderLayers(fx: BuildingEffects, f: EffectFrame, v: V, z: 'back' | 'fr
   return out;
 }
 
-function renderGlows(glows: EffectGlow[], f: EffectFrame, v: V): React.ReactElement[] {
+/** Lampenschein: im Dorf flackernd (ein Shader), im Ruhebild feste Kreise ohne animierte Werte. */
+function renderGlows(glows: EffectGlow[], f: EffectFrame, v: V, moving: boolean): React.ReactNode {
+  if (moving) return renderSpots('G', v, 'glow', glows, f, 1.6);
   return glows.map((g, i) => {
     const cx = f.ix + g.at[0] * f.w;
     const cy = f.iy + g.at[1] * f.h;
     const r = g.r * 1.6;
     return (
-      <Circle key={`g${i}`} cx={cx} cy={cy} r={r} opacity={sel<number>(v, `G${i}`)}>
+      <Circle key={`g${i}`} cx={cx} cy={cy} r={r} opacity={GLOW_ALPHA}>
         <RadialGradient c={vec(cx, cy)} r={r} colors={[`${g.color}cc`, `${g.color}55`, `${g.color}00`]} positions={[0, 0.35, 1]} />
       </Circle>
     );
@@ -262,9 +257,10 @@ function sparkSpec(kind: SparkKind, n: number, fixed: SparkSpec['fixed']): Spark
   return { slots: sparkSlots(n), turns: sparkTurns(kind), fixed };
 }
 
-function twinkleSpec(spots: EffectSpot[]): SparkSpec {
-  const q = spots.flatMap((s) => [...rgb(s.color), s.r]);
-  const spec = sparkSpec('twinkle', spots.length, {});
+/** Punkte mit eigener Farbe und eigenem Radius (× `scale`): Glanzsterne, Lampen. */
+function spotSpec(kind: SparkKind, spots: EffectSpot[], scale: number): SparkSpec {
+  const q = spots.flatMap((s) => [...rgb(s.color), s.r * scale]);
+  const spec = sparkSpec(kind, spots.length, {});
   while (q.length < spec.slots * 4) q.push(0);
   return { ...spec, fixed: { u_q: q } };
 }
@@ -272,24 +268,34 @@ function twinkleSpec(spots: EffectSpot[]): SparkSpec {
 /** So weit reichen Teilchen über ihre Fläche hinaus (Pendeln + eigener Radius). */
 const PART_MARGIN: Partial<Record<EffectParts['kind'], number>> = { ember: 7, mote: 11, star: 7, rain: 17, feather: 19 };
 
-function renderSpark(key: string, v: V, kind: SparkKind, n: number, x: number, y: number, w: number, h: number): React.ReactElement | null {
+function renderSpark(key: string, v: V | null, kind: SparkKind, n: number, x: number, y: number, w: number, h: number, fixed?: Uniforms): React.ReactElement | null {
   const source = sparkEffect(kind, sparkSlots(n));
   if (!source) return null;
   return (
     <Rect key={key} x={x} y={y} width={w} height={h}>
-      <Shader source={source} uniforms={sel<Uniforms>(v, key)} />
+      <Shader source={source} uniforms={fixed ?? sel<Uniforms>(v, key)} />
     </Rect>
   );
 }
 
-function renderTwinkles(spots: EffectSpot[], f: EffectFrame, v: V): React.ReactElement | null {
+/** Ein Rechteck um alle Punkte; `reach` = Reichweite als Vielfaches des Radius. */
+function renderSpots(key: string, v: V | null, kind: SparkKind, spots: { at: Vec2; r: number }[], f: EffectFrame, reach: number, fixed?: Uniforms): React.ReactElement | null {
   if (spots.length === 0) return null;
-  const m = Math.max(...spots.map((s) => s.r)) * 1.8;
+  const m = Math.max(...spots.map((s) => s.r)) * reach;
   const xs = spots.map((s) => f.ix + s.at[0] * f.w);
   const ys = spots.map((s) => f.iy + s.at[1] * f.h);
   const x = Math.min(...xs) - m;
   const y = Math.min(...ys) - m;
-  return renderSpark('T', v, 'twinkle', spots.length, x, y, Math.max(...xs) + m - x, Math.max(...ys) + m - y);
+  return renderSpark(key, v, kind, spots.length, x, y, Math.max(...xs) + m - x, Math.max(...ys) + m - y, fixed);
+}
+
+/** Lichtschein der Fenster einer Lichtgruppe; feste Werte, das Flackern macht die Deckkraft der Gruppe. */
+function windowGlow(windows: [number, number, number][], color: string, f: EffectFrame): React.ReactElement | null {
+  const spots = windows.map(([x, y, r]) => ({ at: [x, y] as Vec2, r, color }));
+  const { slots, fixed } = spotSpec('window', spots, 1);
+  const u_p = spots.flatMap((s) => [f.ix + s.at[0] * f.w, f.iy + s.at[1] * f.h, 1, 1]);
+  while (u_p.length < slots * 4) u_p.push(0);
+  return renderSpots('W', null, 'window', spots, f, 1, { ...fixed, u_p });
 }
 
 function orbitShape(q: EffectOrbit): React.ReactElement {
@@ -396,53 +402,39 @@ function renderClocks(clocks: EffectClock[], f: EffectFrame, v: V, seconds: bool
   });
 }
 
-function renderArcs(arcs: EffectSpot[], v: V): React.ReactElement[] {
-  const out: React.ReactElement[] = [];
-  arcs.forEach((q, i) => {
-    for (let k = 0; k < ARC_N; k++) {
-      const path = sel<string>(v, `A${i}_${k}`);
-      out.push(
-        <Path key={`A${i}_${k}g`} path={path} style="stroke" strokeWidth={3} strokeJoin="round" strokeCap="round" color={q.color} opacity={0.4} />,
-        <Path key={`A${i}_${k}`} path={path} style="stroke" strokeWidth={1.1} strokeJoin="round" strokeCap="round" color="#ffffff" />,
-      );
-    }
+/** Funkenbögen: je Farbe ein Pfad mit Schein und hellem Kern. */
+function renderArcs(colors: string[], v: V): React.ReactElement[] {
+  return colors.map((color, g) => {
+    const path = sel<string>(v, `A${g}`);
+    return (
+      <Group key={`A${g}`} style="stroke" strokeJoin="round" strokeCap="round">
+        <Path path={path} strokeWidth={3} color={color} opacity={0.4} />
+        <Path path={path} strokeWidth={1.1} color="#ffffff" />
+      </Group>
+    );
   });
-  return out;
 }
 
-function renderLightning(color: string, v: V): React.ReactElement[] {
-  const out: React.ReactElement[] = [];
-  for (let s = 0; s < MAX_BOLTS; s++) {
-    const id = `B${s}`;
-    const I = sel<number>(v, `${id}I`);
-    const main = sel<string>(v, `${id}main`);
-    out.push(
-      <Group key={id}>
-        {/* Einschlag-Glühen am Ziel */}
-        <Circle cx={sel<number>(v, `${id}cx`)} cy={sel<number>(v, `${id}cy`)} r={11} opacity={I}>
-          <RadialGradient c={sel<SkPoint>(v, `${id}c`)} r={11} colors={['#ffffffee', `${color}88`, `${color}00`]} positions={[0, 0.35, 1]} />
-        </Circle>
-        {/* weicher Kanal, Äste, heller Kern */}
-        <Group opacity={I}>
-          <Path path={main} style="stroke" strokeWidth={5} strokeJoin="round" strokeCap="round" color={color} opacity={0.6}>
-            <BlurMask blur={3} style="normal" />
-          </Path>
-        </Group>
-        {Array.from({ length: MAX_BRANCHES }).map((__, k) => (
-          <Group key={`br${k}`} opacity={sel<number>(v, `${id}br${k}I`)}>
-            <Path path={sel<string>(v, `${id}br${k}`)} style="stroke" strokeWidth={3} strokeJoin="round" strokeCap="round" color={color} opacity={0.45}>
-              <BlurMask blur={2} style="normal" />
-            </Path>
-            <Path path={sel<string>(v, `${id}br${k}`)} style="stroke" strokeWidth={0.8} strokeJoin="round" strokeCap="round" color="#ffffff" opacity={0.85} />
-          </Group>
-        ))}
-        <Group opacity={I}>
-          <Path path={main} style="stroke" strokeWidth={1.5} strokeJoin="round" strokeCap="round" color="#ffffff" />
-        </Group>
-      </Group>,
-    );
-  }
-  return out;
+function renderLightning(l: NonNullable<BuildingEffects['lightning']>, f: EffectFrame, v: V): React.ReactElement {
+  const main = sel<string>(v, 'Bmain');
+  const branches = sel<string>(v, 'Bbr');
+  return (
+    <Group key="B">
+      {/* Einschlag-Glühen am Ziel */}
+      {renderSpots('Bhit', v, 'impact', l.bolts.map((b) => ({ at: b.b, r: 11 })), f, 1)}
+      {/* weicher Kanal, Äste, heller Kern */}
+      <Group opacity={sel<number>(v, 'BI')} style="stroke" strokeJoin="round" strokeCap="round">
+        <Path path={main} strokeWidth={5} color={l.color} opacity={0.6}>
+          <BlurMask blur={3} style="normal" />
+        </Path>
+        <Path path={branches} strokeWidth={3} color={l.color} opacity={0.45}>
+          <BlurMask blur={2} style="normal" />
+        </Path>
+        <Path path={branches} strokeWidth={0.8} color="#ffffff" opacity={0.85} />
+        <Path path={main} strokeWidth={1.5} color="#ffffff" />
+      </Group>
+    </Group>
+  );
 }
 
 interface FxImageProps {
@@ -463,6 +455,7 @@ export function BuildingFxImage({ fx, frame, image, still }: FxImageProps): Reac
   const anim = useContext(VillageAnimContext);
   const clock = still ? undefined : anim?.clock;
   const { ix, iy, w, h } = frame;
+  const arcColors = useMemo(() => [...new Set(fx.arcs.map((a) => a.color))], [fx]);
   const spec = useMemo<FxSpec>(
     () => ({
       f: { ix, iy, w, h },
@@ -476,21 +469,24 @@ export function BuildingFxImage({ fx, frame, image, still }: FxImageProps): Reac
         pivot: !!l.pivot,
         light: l.kind !== 'light' ? 0 : l.warm ? 1 : 2,
       })),
-      glowCount: fx.glows.length,
+      glows: fx.glows.map((g) => g.at),
+      glowSpark: spotSpec('glow', fx.glows, 1.6),
       smoke: fx.smoke,
       every: fx.lightning?.every ?? 0,
       bolts: fx.lightning?.bolts.map((b) => ({ a: b.a, b: b.b, layer: b.layer })) ?? [],
       twinkles: fx.twinkles.map((s) => s.at),
-      twinkleSpark: twinkleSpec(fx.twinkles),
+      twinkleSpark: spotSpec('twinkle', fx.twinkles, 1),
       orbits: fx.orbits,
       orbitSparks: fx.orbits.map((q) => (q.kind === 'star' ? sparkSpec('orbit', q.n, { u_col: rgb(q.color), u_size: q.r }) : null)),
       parts: fx.parts,
       partSparks: fx.parts.map((q) => (q.kind === 'meteor' ? null : sparkSpec(q.kind, q.n, { u_col: rgb(q.color) }))),
-      arcs: fx.arcs,
+      arcs: fx.arcs.map((a) => ({ at: a.at, r: a.r, g: arcColors.indexOf(a.color) })),
+      arcGroups: arcColors.length,
+      impactSpark: { ...sparkSpec('impact', fx.lightning?.bolts.length ?? 0, { u_col: rgb(fx.lightning?.color ?? '#ffffff') }) },
       clocks: fx.clocks,
       tz: new Date().getTimezoneOffset(),
     }),
-    [fx, ix, iy, w, h],
+    [fx, arcColors, ix, iy, w, h],
   );
   const v = useDerivedValue(() => {
     const c = clock ? clock.value : 0;
@@ -525,13 +521,13 @@ export function BuildingFxImage({ fx, frame, image, still }: FxImageProps): Reac
       {renderClocks(fx.clocks, frame, v, clock !== undefined)}
       {clock && renderParts(fx.parts, frame, v, ['rain'])}
       {renderLayers(fx, frame, v, 'front', litable, clock)}
-      {renderGlows(fx.glows, frame, v)}
+      {renderGlows(fx.glows, frame, v, clock !== undefined)}
       {clock && renderSmoke(fx.smoke, v)}
       {clock && renderOrbits(fx.orbits, frame, v, 'f')}
-      {clock && renderArcs(fx.arcs, v)}
+      {clock && renderArcs(arcColors, v)}
       {clock && renderParts(fx.parts, frame, v, ['ember', 'mote', 'star', 'feather'])}
-      {clock && renderTwinkles(fx.twinkles, frame, v)}
-      {clock && fx.lightning && renderLightning(fx.lightning.color, v)}
+      {clock && renderSpots('T', v, 'twinkle', fx.twinkles, frame, 1.8)}
+      {clock && fx.lightning && renderLightning(fx.lightning, frame, v)}
     </Group>
   );
 }

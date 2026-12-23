@@ -258,7 +258,7 @@ half4 main(float2 xy){
  * jedes Bild einzeln abholt — auf Stufe 10 fast die halbe Dauerlast des Dorfs.
  * u_p = [x, y, Größe, Deckkraft] je Platz (Deckkraft 0 = leer), u_r = Drehung.
  */
-export type SparkKind = 'ember' | 'mote' | 'star' | 'rain' | 'feather' | 'orbit' | 'twinkle';
+export type SparkKind = 'ember' | 'mote' | 'star' | 'rain' | 'feather' | 'orbit' | 'twinkle' | 'glow' | 'window' | 'impact';
 
 const SPARK_LIB = `
 float cov(float x){ return clamp(x / 0.6 + 0.5, 0.0, 1.0); }
@@ -297,6 +297,16 @@ const SPARK_SHAPES: Record<SparkKind, { reach: number; body: string }> = {
     float r = u_size * s;
     float g = max(0.0, 1.0 - length(d) / (r * 1.5));
     return over(ink(float3(1.0), star(d, r)), ink(col, 0.667 * g));` },
+  // Lampen- und Fensterschein (size = Radius), Einschlag-Glühen eines Blitzes
+  glow: { reach: 0, body: `
+    float t = length(d) / size;
+    return ink(col, t < 0.35 ? mix(0.8, 0.333, t / 0.35) : 0.333 * max(0.0, 1.0 - t) / 0.65);` },
+  window: { reach: 0, body: `
+    float t = length(d) / size;
+    return ink(col, t < 0.45 ? mix(0.667, 0.25, t / 0.45) : 0.25 * max(0.0, 1.0 - t) / 0.55);` },
+  impact: { reach: 11, body: `
+    float t = length(d) / 11.0;
+    return t < 0.35 ? ink(mix(float3(1.0), col, t / 0.35), mix(0.933, 0.533, t / 0.35)) : ink(col, 0.533 * max(0.0, 1.0 - t) / 0.65);` },
   twinkle: { reach: 0, body: `
     float g = max(0.0, 1.0 - length(d) / (size * 1.1));
     return over(ink(float3(1.0), star(d, size * 1.35 * s)), ink(col, 0.6 * g));` },
@@ -314,7 +324,7 @@ export function sparkEffect(kind: SparkKind, slots: number): SkRuntimeEffect | n
   let fx = sparkCache.get(key);
   if (fx === undefined) {
     const { reach, body } = SPARK_SHAPES[kind];
-    const own = kind === 'twinkle'; // eigene Farbe und Größe je Stern
+    const own = kind === 'twinkle' || kind === 'glow' || kind === 'window'; // eigene Farbe und Größe je Platz
     const turns = sparkTurns(kind);
     fx = compile(`
 uniform float4 u_p[${slots}];
