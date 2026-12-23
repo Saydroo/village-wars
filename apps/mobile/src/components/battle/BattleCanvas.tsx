@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useRef } from 'react';
+import React, { useCallback, useEffect, useMemo, useRef } from 'react';
 import { StyleSheet, View } from 'react-native';
 import { Canvas, Group, PaintStyle, Picture, Skia, StrokeCap, createPicture, type SkPicture } from '@shopify/react-native-skia';
 import { useDerivedValue, useSharedValue, type SharedValue } from 'react-native-reanimated';
@@ -17,7 +17,7 @@ import { playCue } from '../../rendering/effects';
 import { ZoomControls } from '../village/ZoomControls';
 import { TICK_CALM_MS, shakeOffset, useBattleFx } from '../../rendering/effects/battleFx';
 
-interface Props {
+export interface BattleCanvasProps {
   width: number;
   height: number;
   gridWidth: number;
@@ -146,7 +146,7 @@ export function BattleCanvas({
   army,
   hud,
   onTapTile,
-}: Props): React.ReactElement {
+}: BattleCanvasProps): React.ReactElement {
   // Jahreszeit der Karte: einmal je Kampf, wechselt nie mittendrin.
   // eslint-disable-next-line react-hooks/exhaustive-deps
   const season = useMemo(() => mapSeasonAt(effects.map_season, new Date()), []);
@@ -219,6 +219,16 @@ export function BattleCanvas({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
   camApi.current = camera;
+  // Feste Verweise, damit die Zoom-Knöpfe nicht bei jeder Server-Meldung neu entstehen.
+  const lookRef = useRef(lookAtVillage);
+  lookRef.current = lookAtVillage;
+  const { subscribe, getTransform } = camera;
+  const zoomCamera = useMemo(
+    () => ({ subscribe, getTransform, zoomBy: (f: number) => camApi.current?.zoomBy(f) }),
+    [subscribe, getTransform],
+  );
+  const onOverview = useCallback(() => lookRef.current(view.zoom), [view.zoom]);
+  const onCloser = useCallback(() => lookRef.current(Math.min(VILLAGE_ZOOM_MAX, view.zoom * 1.8)), [view.zoom]);
 
   const hpById = useMemo(() => {
     const m = new Map<string, { hp: number; max_hp: number; alive: boolean }>();
@@ -385,12 +395,12 @@ export function BattleCanvas({
     </View>
       {/* Außerhalb der Pan-View: Tipps auf die Knöpfe setzen keine Einheiten ab. */}
       <ZoomControls
-        camera={camera}
+        camera={zoomCamera}
         minZoom={minZoom}
         maxZoom={VILLAGE_ZOOM_MAX}
         overviewZoom={view.zoom}
-        onOverview={() => lookAtVillage(view.zoom)}
-        onHome={() => lookAtVillage(Math.min(VILLAGE_ZOOM_MAX, view.zoom * 1.8))}
+        onOverview={onOverview}
+        onHome={onCloser}
         homeHint="Mitte des Dorfs"
         homeIcon="suche"
         bottom={hud.bottom + 8}

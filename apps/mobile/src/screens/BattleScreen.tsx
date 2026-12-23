@@ -1,10 +1,11 @@
 import React, { useEffect, useMemo, useState } from 'react';
+import { useShallow } from 'zustand/react/shallow';
 import { ActivityIndicator, StyleSheet, View, type LayoutChangeEvent } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { getBuildingMaxLevel } from '@village-wars/shared';
 import { useAppStore } from '../store';
 import { colors, gradient, radius, space } from '../theme';
-import { BattleCanvas } from '../components/battle/BattleCanvas';
+import { BattleCanvas, type BattleCanvasProps } from '../components/battle/BattleCanvas';
 import { BattleResultOverlay } from '../components/battle/BattleResultOverlay';
 import { DEPLOY_BAR, DeployBar } from '../components/battle/DeployBar';
 import { Bar, Chip } from '../components/ui/Bits';
@@ -18,6 +19,43 @@ function fmtTime(seconds: number): string {
   const s = Math.max(0, Math.floor(seconds));
   return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`;
 }
+
+/** Kampfkarte am Live-Stand. Nur sie erneuert sich bei jeder Server-Meldung (5/s), nicht die Bedienung. */
+function LiveCanvas(props: Omit<BattleCanvasProps, 'update'>): React.ReactElement {
+  const update = useAppStore((s) => s.battleUpdate);
+  return <BattleCanvas {...props} update={update} />;
+}
+
+/**
+ * Gegner, Restzeit und Zerstörung. Hängt nur an der Sekunde: Die Zerstörung rückt mit der Uhr
+ * vor (1/s), denn jede Änderung hier zeichnet das ganze Fenster neu und kostet Leistung.
+ */
+const BattleTop = React.memo(function BattleTop({ name, info, duration, fighting, onSurrender }: {
+  name: string; info: string; duration: number; fighting: boolean; onSurrender: () => void;
+}): React.ReactElement {
+  const insets = useSafeAreaInsets();
+  const seconds = useAppStore((s) => Math.floor(s.battleUpdate?.timer ?? duration));
+  const destruction = useAppStore.getState().battleUpdate?.destruction_pct ?? 0;
+  return (
+    <View style={[styles.top, { paddingTop: insets.top + 6 }]} pointerEvents="box-none">
+      <View style={styles.topRow} pointerEvents="box-none">
+        <View style={styles.names}>
+          <Txt v="heading" tone="white" edge numberOfLines={1}>{name}</Txt>
+          <Txt v="small" tone="blueSoft" edge numberOfLines={1}>{info}</Txt>
+        </View>
+        <View style={styles.timer} accessible accessibilityLabel={`Restzeit ${fmtTime(seconds)}`}>
+          <Icon name="zeit" size={24} />
+          <Txt v="title" tone={seconds <= 30 && fighting ? 'gold' : 'white'} edge style={styles.timerText}>{fmtTime(seconds)}</Txt>
+        </View>
+        {fighting ? <GameButton title="Aufgeben" icon="fahne" tone="red" size="sm" onPress={onSurrender} /> : null}
+      </View>
+      <View style={styles.destruction} pointerEvents="none">
+        <Icon name="zerstoerung" size={28} />
+        <Bar value={destruction} max={100} height={22} color="#F2711C" label={`Zerstörung ${destruction} %`} style={styles.bar} />
+      </View>
+    </View>
+  );
+});
 
 /** Obere Bedienung und Vorbereitungs-Fenster ohne Geräterand. */
 const TOP = 92;
@@ -46,7 +84,6 @@ export function BattleScreen(): React.ReactElement {
     army,
     battlePhase,
     battleSetup,
-    battleUpdate,
     battleEnded,
     deployReserve,
     selectedDeployType,
@@ -59,7 +96,27 @@ export function BattleScreen(): React.ReactElement {
     leaveBattle,
     reduceEffects,
     activeSkins,
-  } = useAppStore();
+  } = useAppStore(
+    useShallow((s) => ({
+      config: s.config,
+      player: s.player,
+      army: s.army,
+      battlePhase: s.battlePhase,
+      battleSetup: s.battleSetup,
+      battleEnded: s.battleEnded,
+      deployReserve: s.deployReserve,
+      selectedDeployType: s.selectedDeployType,
+      battleError: s.battleError,
+      cancelMatchmaking: s.cancelMatchmaking,
+      startBattle: s.startBattle,
+      setDeployType: s.setDeployType,
+      deployAt: s.deployAt,
+      surrenderBattle: s.surrenderBattle,
+      leaveBattle: s.leaveBattle,
+      reduceEffects: s.reduceEffects,
+      activeSkins: s.activeSkins,
+    })),
+  );
 
   // Schon während der Gegnersuche laden, damit der Kampf ohne Ladepause startet.
   const armyTypes = army?.units.map((u) => u.unit_type).join('|') ?? '';
@@ -101,21 +158,18 @@ export function BattleScreen(): React.ReactElement {
     return <Notice icon="fahne" title="Kampf nicht mehr aktiv" hint={battleError ?? 'Der Server kennt diesen Kampf nicht mehr.'} button="Zurück zum Dorf" onPress={leaveBattle} />;
   }
 
-  const timer = battleUpdate?.timer ?? battleSetup.duration_seconds;
-  const destruction = battleUpdate?.destruction_pct ?? 0;
   const maxLevelFor = (type: string) => getBuildingMaxLevel(config, type) ?? 10;
   const faction = config.factions[battleSetup.defender_faction as keyof typeof config.factions]?.display_name ?? battleSetup.defender_faction;
 
   return (
     <View style={styles.container} onLayout={onLayout}>
       {size ? (
-        <BattleCanvas
+        <LiveCanvas
           width={size.w}
           height={size.h}
           gridWidth={battleSetup.grid_width}
           gridHeight={battleSetup.grid_height}
           buildings={battleSetup.buildings}
-          update={battleUpdate}
           effects={config.effects}
           reduceEffects={reduceEffects}
           maxLevelFor={maxLevelFor}
@@ -129,23 +183,13 @@ export function BattleScreen(): React.ReactElement {
         />
       ) : null}
 
-      <View style={[styles.top, { paddingTop: insets.top + 6 }]} pointerEvents="box-none">
-        <View style={styles.topRow} pointerEvents="box-none">
-          <View style={styles.names}>
-            <Txt v="heading" tone="white" edge numberOfLines={1}>{battleSetup.defender_username}</Txt>
-            <Txt v="small" tone="blueSoft" edge numberOfLines={1}>{faction}{battleSetup.is_bot ? ' · Übungsgegner' : ''}</Txt>
-          </View>
-          <View style={styles.timer} accessible accessibilityLabel={`Restzeit ${fmtTime(timer)}`}>
-            <Icon name="zeit" size={24} />
-            <Txt v="title" tone={timer <= 30 && battlePhase === 'fighting' ? 'gold' : 'white'} edge style={styles.timerText}>{fmtTime(timer)}</Txt>
-          </View>
-          {battlePhase === 'fighting' ? <GameButton title="Aufgeben" icon="fahne" tone="red" size="sm" onPress={surrenderBattle} /> : null}
-        </View>
-        <View style={styles.destruction} pointerEvents="none">
-          <Icon name="zerstoerung" size={28} />
-          <Bar value={destruction} max={100} height={22} color="#F2711C" label={`Zerstörung ${destruction} %`} style={styles.bar} />
-        </View>
-      </View>
+      <BattleTop
+        name={battleSetup.defender_username}
+        info={`${faction}${battleSetup.is_bot ? ' · Übungsgegner' : ''}`}
+        duration={battleSetup.duration_seconds}
+        fighting={battlePhase === 'fighting'}
+        onSurrender={surrenderBattle}
+      />
 
       {setup ? (
         <View style={[styles.setup, { paddingBottom: insets.bottom + space.md }]}>

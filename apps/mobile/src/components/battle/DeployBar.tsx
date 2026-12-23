@@ -23,7 +23,7 @@ interface Props {
 }
 
 /** Untere Leiste im Kampf: Einheit wählen, dann aufs Feld tippen. */
-export function DeployBar({ config, faction, reserve, selectedType, onSelect, hero }: Props): React.ReactElement {
+export const DeployBar = React.memo(function DeployBar({ config, faction, reserve, selectedType, onSelect, hero }: Props): React.ReactElement {
   const insets = useSafeAreaInsets();
   const nameOf = (type: string) =>
     hero && type === hero.unit_type ? hero.display_name : (findUnitDefinition(config, type, faction)?.display_name ?? type);
@@ -60,7 +60,7 @@ export function DeployBar({ config, faction, reserve, selectedType, onSelect, he
       </ScrollView>
     </View>
   );
-}
+});
 
 const styles = StyleSheet.create({
   wrap: {

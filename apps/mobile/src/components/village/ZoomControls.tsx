@@ -10,7 +10,7 @@ const STEP = 1.35;
 const EPS = 0.01;
 
 interface Props {
-  camera: WorldCamera;
+  camera: Pick<WorldCamera, 'subscribe' | 'getTransform'> & { zoomBy: (factor: number) => void };
   minZoom: number;
   maxZoom: number;
   /** Zoom, bei dem das ganze Dorf ins Bild passt. */
@@ -29,7 +29,7 @@ interface Props {
  * sich ein Knopfzustand ändert (Grenze erreicht, Übersicht aktiv), nicht bei
  * jeder Kamerabewegung.
  */
-export function ZoomControls({ camera, minZoom, maxZoom, overviewZoom, onOverview, onHome, homeHint = 'Zum Rathaus', homeIcon = 'haus', bottom = 12 }: Props): React.ReactElement {
+export const ZoomControls = React.memo(function ZoomControls({ camera, minZoom, maxZoom, overviewZoom, onOverview, onHome, homeHint = 'Zum Rathaus', homeIcon = 'haus', bottom = 12 }: Props): React.ReactElement {
   const state = useSyncExternalStore(camera.subscribe, () => {
     const z = camera.getTransform().zoom;
     return `${z >= maxZoom - EPS ? 1 : 0}${z <= minZoom + EPS ? 1 : 0}${z <= overviewZoom + EPS ? 1 : 0}`;
@@ -44,7 +44,7 @@ export function ZoomControls({ camera, minZoom, maxZoom, overviewZoom, onOvervie
       <ZoomButton icon={overview ? homeIcon : 'karte'} hint={overview ? homeHint : 'Ganzes Dorf zeigen'} onPress={overview ? onHome : onOverview} />
     </View>
   );
-}
+});
 
 function ZoomButton({ icon, hint, disabled = false, onPress }: { icon: IconName; hint: string; disabled?: boolean; onPress: () => void }): React.ReactElement {
   return (

@@ -7,7 +7,8 @@
 
 **Stand 2026-12-23:** Alle 6 Briefing-Phasen und das Programm „CoC-Level" (P1–P9) fertig.
 Grafik im Anime-Look: alle 15 Menschen-Gebäude mit je 10 Stufen, Baustelle, Ruinen, Boden (Insel), Milizionär, Bogenschütze und Ritter fertig; als Nächstes weitere Menschen-Einheiten.
-Tests: Shared 279, Server 191 (`npm test`, `npm run test:server`, `npm run test:types`). DB-Migration 021.
+Interface seit 2026-12-23 komplett neu (siehe „Interface" unten).
+Tests: Shared 283, Server 196 (`npm test`, `npm run test:server`, `npm run test:types`). DB-Migration 021.
 
 ---
 
@@ -81,7 +82,7 @@ Gradle 9.4.1, NDK 27.1, compileSdk 37. Voller Neubau ~6 min. Das Config-Plugin
 
 - **Gebäude:** alle 15 Menschen-Typen (mit Handelsposten) im Anime-Look mit eigenem Bild je Stufe; Spezialgebäude der anderen Fraktionen noch Vektor-Optik. Footprints in
   `packages/shared/src/game/footprints.ts`, Bild und Anker in `apps/mobile/src/assets/factions/humans/manifest.json`.
-  Grid 44×44, Zoom im Kampf 0,5–1,5×, im Dorf bis 2× und heraus bis zur Gesamtübersicht (Knöpfe + / − / Übersicht);
+  Grid 44×44, Zoom in Dorf und Kampf bis 2× und heraus bis zur Gesamtübersicht (zwei Finger oder Knöpfe + / − / Übersicht), der Kampf startet mit Blick auf das ganze Dorf;
   gemeinsamer Weltmaßstab in `packages/shared/src/game/worldScale.ts`.
 - **Blender-Skripte je Gebäude (Stufen 1–10):** Rathaus 1–10 (v03, `town_hall_anime.py`), Goldtresor (v01) und
   Wachturm (v04) 1–10 (`gebaeude_anime.py`, nutzt das Rathaus-Skript als Baukasten), Kanone 1–10 (v03, `kanone_anime.py`),
@@ -141,6 +142,11 @@ Gradle 9.4.1, NDK 27.1, compileSdk 37. Voller Neubau ~6 min. Das Config-Plugin
   - Messwerte Emulator (100 % = 1 Kern): Dorf 98 → 15–24 je nach Stufe (`last_dorf.sh`), Kampf gegen 80 Gebäude 178 → 43 (5 Einheiten)
     bzw. 65–72 (36 Einheiten),
     Hänger beim Kampfstart 4,4 → 0,1 s. Messskripte: `C:\Users\Ufuk\Claude Code\Werkzeuge\messung`.
+- **Interface** (neu 2026-12-23): Farben, Abstände und Schriftgrößen nur in `apps/mobile/src/theme/index.ts`, Bausteine in
+  `components/ui/` (`ScreenFrame` = Rahmen jedes Bildschirms, `Card`, `GameButton`, `Tabs`, `Bar`, `TaskCard`, `Field`, `Sheet`, `Txt`, `Icon`).
+  Keine Emojis: 61 eigene Symbole aus `design/blender/_scripts/ui_symbole.py` → `tools/build_ui_icons.py`; Köpfe und Gebäudebilder → `tools/build_ui_portraits.py`
+  (nach neuen Einheiten oder Gebäuden erneut ausführen). Der Kampfbildschirm hängt die Bedienung NICHT an `battleUpdate` (5/s), nur `LiveCanvas` tut das.
+  Schwerster Kampf (65 Einheiten, Stufe 10): 75 (vorher 65 bei näherem Blick). Der Dungeon-Kampf zeigt noch Punkte statt Figuren.
 - **Einheiten im Anime-Look** (Regeln: ART_STYLE.md, Blender-Skripte unter `design/blender/_scripts/`):
   - Milizionär: Sheet v09, Posen v01. Bogenschütze: Sheet v12, Posen v10. Ritter: Sheet v01, Posen v01.
   - Bewegungen v02 (alle drei): Stehen 8, Laufen 12, Angriff 30–32 (zwei Angriffe), Sieg 14, Umfallen 9 Bilder je Richtung.
