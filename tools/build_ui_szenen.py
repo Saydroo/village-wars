@@ -1,10 +1,10 @@
-"""Baut die App-Bilder der Gegnersuche aus den Blender-Renders (suche_szene.py, suche_inseln.py).
+"""Baut die App-Bilder der Gegnersuche und den Dungeon-Kampfplatz aus den Blender-Renders (suche_szene.py, suche_inseln.py, dungeon_arena.py).
 
   python tools/build_ui_szenen.py
 Quelle: design/blender/ui/szenen/ui_szene_<name>_vNN.png (es zaehlt die hoechste Fassung), dazu der abgenommene
         Bogenschuetze als Spaeher. Ziel: apps/mobile/src/assets/ui/szene/*.webp und components/battle/sceneSources.ts
 """
-import glob, os, re
+import ast, glob, os, re
 from PIL import Image
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
@@ -51,6 +51,14 @@ for key in "abc":
             orte.append([typ, round((x - l) / w, 4), round((y - t) / hh, 4), round(1.414 * s * KACHEL / w, 4)])
         inseln.setdefault(key, {})[season] = (round(w / hh, 4), orte)
 
+# Kampfplatz im Dungeon: deckend mit Hintergrund, unten verschwindet der Fels im Dunkeln
+code = open(os.path.join(ROOT, "design/blender/_scripts/dungeon_arena.py"), encoding="utf-8").read()
+AB, AH = map(int, re.search(r"BREITE, HOEHE = (\d+), (\d+)", code).groups()); AM = AH / 2 + int(re.search(r"MITTE_Y = (\d+)", code).group(1))
+feuer = [(round((y - x) * 32), round((x + y) * 16 - z * 39.2)) for x, y, z in ast.literal_eval(re.search(r"^FEUER = (\[.*\])", code, re.M).group(1))]
+im = Image.open(quelle["arena"]).convert("RGBA"); g = Image.new("RGBA", im.size, "#1B1436"); g.alpha_composite(im); n = im.height
+dunkel = Image.new("L", (1, n)); dunkel.putdata([round(235 * max(0, min(1, (y / n - 0.70) / 0.26)) ** 1.2) for y in range(n)])
+g.paste(Image.new("RGBA", im.size, "#120D28"), (0, 0), dunkel.resize(im.size)); g.convert("RGB").save(os.path.join(DST, "arena.webp"), quality=84, method=6)
+
 # Grosse Rathausbilder fuer Suche und Gegenueberstellung; Standbreite der kleinen Gebaeudebilder (Anteil ihrer Kante)
 rathaus, breite = {}, {}
 for n in range(1, 11):
@@ -74,10 +82,12 @@ for season in ZEITEN.values():
         ratio, orte = inseln[key][season]
         z.append(f"    {{ src: require('{pfad}insel_{key}_{season}.webp') as number, ratio: {ratio}, slots: [" + ", ".join(f"['{o[0]}', {o[1]}, {o[2]}, {o[3]}]" for o in orte) + "] },")
     z.append("  ],")
-z += ["};", "", "/** Rathaus je Stufe, Bildkante = Kante der Zeichnung. */", "export const TOWN_HALLS: readonly ScenePart[] = ["]
+z += ["};", "", "/** Kampfplatz im Dungeon in Weltpixeln: Groesse, Bodenmitte (Abstand von oben), Flammen ab Bodenmitte (die letzten zwei am Tor). */",
+      f"export const ARENA = {{ src: require('{pfad}arena.webp') as number, w: {AB}, h: {AH}, floor: {AM:g}, fires: {[list(f) for f in feuer]} }} as const;"]
+z += ["", "/** Rathaus je Stufe, Bildkante = Kante der Zeichnung. */", "export const TOWN_HALLS: readonly ScenePart[] = ["]
 z += [f"  {{ src: require('{pfad}rathaus_{n}.webp') as number, w: {w}, h: {hh} }}," for n, (w, hh) in rathaus.items()]
 z += ["];", "", "/** Breite der Zeichnung im quadratischen Gebaeudebild (Anteil der Kante), unten mittig. */", "export const PICTURE_WIDTH: Readonly<Record<string, number>> = {"]
 typen = sorted({n.rsplit("_", 1)[0] for n in breite})
 z += ["  " + " ".join(f"{t}_{n}: {breite[f'{t}_{n}']}," for n in range(1, 11)) for t in typen] + ["};"]
 open(os.path.join(ROOT, "apps/mobile/src/components/battle/sceneSources.ts"), "w", encoding="utf-8", newline="\n").write("\n".join(z) + "\n")
-print(len(eintraege) + 22, "Bilder,", sum(os.path.getsize(f) for f in glob.glob(DST + "/*.webp")) // 1024, "KB")
+print(len(eintraege) + 23, "Bilder,", sum(os.path.getsize(f) for f in glob.glob(DST + "/*.webp")) // 1024, "KB")

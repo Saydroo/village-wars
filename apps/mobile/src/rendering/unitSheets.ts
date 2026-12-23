@@ -65,6 +65,9 @@ const PX_PER_FIGURE_UNIT = unitDisplayWidth(512 / 3.1);
 const known = (types: readonly string[]) => [...new Set(types)].filter((t) => t in SOURCES).sort();
 const sourcesOf = (types: readonly string[]) => types.flatMap((t) => Object.values(SOURCES[t]!));
 
+/** Gibt es für diesen Typ schon eigene Bewegungsbilder? */
+export const hasUnitSheet = (type: string): boolean => type in SOURCES;
+
 /** Bilder dieser Typen vorab laden, damit der Kampf fertig bebildert startet. */
 export function preloadUnitSheets(types: readonly string[]): void {
   void preloadImages(sourcesOf(known(types)));

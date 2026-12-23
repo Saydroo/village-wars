@@ -42,6 +42,9 @@ export const ISLANDS: Record<MapSeason, readonly Island[]> = {
   ],
 };
 
+/** Kampfplatz im Dungeon in Weltpixeln: Groesse, Bodenmitte (Abstand von oben), Flammen ab Bodenmitte (die letzten zwei am Tor). */
+export const ARENA = { src: require('../../assets/ui/szene/arena.webp') as number, w: 660, h: 1240, floor: 710, fires: [[-50, -230], [254, -128], [-288, -49], [-6, 92], [139, -236], [277, -168]] } as const;
+
 /** Rathaus je Stufe, Bildkante = Kante der Zeichnung. */
 export const TOWN_HALLS: readonly ScenePart[] = [
   { src: require('../../assets/ui/szene/rathaus_1.webp') as number, w: 400, h: 397 },

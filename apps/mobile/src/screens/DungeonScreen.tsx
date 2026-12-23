@@ -1,7 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 import { findUnitDefinition, type FactionId, type GameConfig } from '@village-wars/shared';
-import { DungeonBattleView } from '../components/battle/DungeonBattleView';
+import { DungeonBattleView, preloadDungeonBattle } from '../components/battle/DungeonBattleView';
 import { AmountRow, Bar, Chip } from '../components/ui/Bits';
 import { GameButton } from '../components/ui/GameButton';
 import { Icon, UnitPicture } from '../components/ui/Icon';
@@ -63,6 +63,12 @@ export function DungeonScreen(): React.ReactElement {
   useEffect(() => {
     void loadDungeon();
   }, [loadDungeon]);
+
+  // Kampfplatz und Figuren laden schon hier, dann beginnt die Welle ohne Wartezeit.
+  const units = useAppStore((s) => s.army?.units);
+  const pool = config?.dungeon.wave_generation.enemy_pool;
+  const types = [...(units ?? []).filter((u) => u.quantity > 0), ...(pool ?? [])].map((u) => u.unit_type).join('|');
+  useEffect(() => preloadDungeonBattle(types.split('|')), [types]);
 
   if (!config || !player) return <ScreenFrame title="Dungeon" icon="dungeon" art="dungeon"><Loading /></ScreenFrame>;
 

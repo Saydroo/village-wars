@@ -46,7 +46,7 @@ const BODY_Y = -16;
 /** So weit (Anteil der Strecke) trägt die Blickrichtung den Pfeil, bevor er zum Ziel zieht. */
 const LAUNCH = 0.4;
 /** Blickrichtung auf dem Schirm (Iso-Raster). */
-const LOOK: Record<UnitFacing, readonly [number, number]> = { az45: [-0.89, 0.45], az135: [0.89, -0.45], az225: [-0.89, -0.45], az315: [0.89, 0.45] };
+export const LOOK: Record<UnitFacing, readonly [number, number]> = { az45: [-0.89, 0.45], az135: [0.89, -0.45], az225: [-0.89, -0.45], az315: [0.89, 0.45] };
 const SHADOW = rgba('#00000044');
 /** Pfeil und Hiebfunken zeichnet derselbe Code wie die Bolzen der Türme. */
 const ARROW: SceneWeapon = { sheets: [], turn: 0, cols: 1, motion: null, kind: 'bolt', color: rgba('#ffffff'), core: rgba('#ffffff'), r: 7, muzzles: [[0, 0]], seed: 0 };
