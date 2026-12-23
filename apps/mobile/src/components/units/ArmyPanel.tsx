@@ -2,6 +2,7 @@ import React, { useMemo } from 'react';
 import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import type { ArmyResponse, Building, GameConfig, Player } from '@village-wars/shared';
 import { armyCapacity, getTrainCost, housingUsed, unitsForFaction } from '@village-wars/shared';
+import { Countdown, formatSeconds } from '../ui/Countdown';
 
 interface Props {
   config: GameConfig;
@@ -23,14 +24,10 @@ function shortNum(n: number): string {
 export function ArmyPanel({ config, player, army, buildings, onTrain, onDisband, onClose }: Props): React.ReactElement {
   const units = useMemo(() => unitsForFaction(config, player.faction), [config, player.faction]);
   const readyByType = useMemo(() => new Map((army?.units ?? []).map((u) => [u.unit_type, u])), [army]);
-  const trainingByType = useMemo(() => {
-    const m: Record<string, number> = {};
-    for (const t of army?.training ?? []) m[t.unit_type] = (m[t.unit_type] ?? 0) + t.quantity;
-    return m;
-  }, [army]);
+  const training = army?.training ?? [];
   // Einheiten in Ausbildung belegen ihren Platz schon.
   const capacity = armyCapacity(config, player.village_level);
-  const used = housingUsed(config, [...(army?.units ?? []), ...(army?.training ?? [])]);
+  const used = housingUsed(config, [...(army?.units ?? []), ...training]);
   const free = Math.max(0, capacity - used);
   const maxLevel = player.village_level >= config.town_hall_levels.max_level;
 
@@ -55,6 +52,13 @@ export function ArmyPanel({ config, player, army, buildings, onTrain, onDisband,
         <Text style={styles.spaceHint}>
           {maxLevel ? 'Größte Armee erreicht.' : `Rathaus ${player.village_level + 1}: ${armyCapacity(config, player.village_level + 1)} ⌂.`} Entlassene Einheiten geben keine Rohstoffe zurück.
         </Text>
+        {training.length > 0 ? (
+          <Countdown
+            until={training.map((t) => t.finish_at)}
+            prefix={`⏱ ${training.reduce((sum, t) => sum + t.quantity, 0)} in Ausbildung · alle fertig in `}
+            style={styles.time}
+          />
+        ) : null}
       </View>
 
       <ScrollView contentContainerStyle={styles.list}>
@@ -65,7 +69,8 @@ export function ArmyPanel({ config, player, army, buildings, onTrain, onDisband,
           const ready = stock?.quantity ?? 0;
           const fits = Math.floor(free / u.housing_space);
           const many = fits >= 2 ? Math.min(5, fits) : 5;
-          const inTraining = trainingByType[u.id] ?? 0;
+          const inTraining = training.filter((t) => t.unit_type === u.id);
+          const duration = (n: number) => formatSeconds(getTrainCost(config, u.id, n, player.faction, buildings)?.train_time_seconds ?? 0);
           const costStr = cost
             ? [
                 cost.wood ? `${shortNum(cost.wood)} 🪵` : '',
@@ -84,12 +89,16 @@ export function ArmyPanel({ config, player, army, buildings, onTrain, onDisband,
                 </Text>
                 <Text style={styles.meta}>
                   {locked ? `🔒 ab Rathaus ${u.unlock_town_hall_level}` : costStr}
-                  {`  ·  ⏱ ${cost?.train_time_seconds ?? u.train_time_seconds}s  ·  ⌂${u.housing_space}`}
+                  {`  ·  ⌂${u.housing_space}`}
                 </Text>
-                <Text style={styles.stock}>
-                  Bereit: {ready}
-                  {inTraining > 0 ? `   ·   im Training: ${inTraining}` : ''}
-                </Text>
+                <Text style={styles.stock}>Bereit: {ready}</Text>
+                {inTraining.length > 0 ? (
+                  <Countdown
+                    until={inTraining.map((t) => t.finish_at)}
+                    prefix={`⏱ ${inTraining.reduce((sum, t) => sum + t.quantity, 0)} in Ausbildung · `}
+                    style={styles.time}
+                  />
+                ) : null}
               </View>
               <View style={styles.actions}>
                 {stock && ready > 0 ? (
@@ -103,6 +112,7 @@ export function ArmyPanel({ config, player, army, buildings, onTrain, onDisband,
                   style={[styles.trainBtn, (locked || fits < 1) && styles.btnDisabled]}
                 >
                   <Text style={styles.trainText}>+1</Text>
+                  <Text style={[styles.trainText, styles.duration]}>{duration(1)}</Text>
                 </Pressable>
                 <Pressable
                   disabled={locked || fits < many}
@@ -110,6 +120,7 @@ export function ArmyPanel({ config, player, army, buildings, onTrain, onDisband,
                   style={[styles.trainBtnAlt, (locked || fits < many) && styles.btnDisabled]}
                 >
                   <Text style={styles.trainTextAlt}>+{many}</Text>
+                  <Text style={[styles.trainTextAlt, styles.duration]}>{duration(many)}</Text>
                 </Pressable>
               </View>
             </View>
@@ -140,12 +151,14 @@ const styles = StyleSheet.create({
   name: { color: '#fff', fontSize: 15, fontWeight: '700' },
   meta: { color: '#8b949e', fontSize: 11, marginTop: 3 },
   stock: { color: '#c9d1d9', fontSize: 12, marginTop: 4, fontWeight: '600' },
+  time: { color: '#f0c040', fontSize: 12, marginTop: 3, fontWeight: '700' },
   actions: { flexDirection: 'row', gap: 8 },
-  trainBtn: { backgroundColor: '#f0c040', borderRadius: 8, paddingVertical: 8, paddingHorizontal: 14 },
+  trainBtn: { backgroundColor: '#f0c040', borderRadius: 8, paddingVertical: 6, minWidth: 54, alignItems: 'center', justifyContent: 'center' },
   trainText: { color: '#1a1a1a', fontWeight: '800' },
-  trainBtnAlt: { backgroundColor: '#21262d', borderRadius: 8, paddingVertical: 8, paddingHorizontal: 14, borderWidth: 1, borderColor: '#f0c040' },
+  duration: { fontSize: 10, marginTop: 1 },
+  trainBtnAlt: { backgroundColor: '#21262d', borderRadius: 8, paddingVertical: 6, minWidth: 62, alignItems: 'center', justifyContent: 'center', borderWidth: 1, borderColor: '#f0c040' },
   trainTextAlt: { color: '#f0c040', fontWeight: '800' },
-  disbandBtn: { backgroundColor: '#21262d', borderRadius: 8, paddingVertical: 8, paddingHorizontal: 12, borderWidth: 1, borderColor: '#f85149' },
+  disbandBtn: { backgroundColor: '#21262d', borderRadius: 8, paddingHorizontal: 12, justifyContent: 'center', borderWidth: 1, borderColor: '#f85149' },
   disbandText: { color: '#f85149', fontWeight: '800' },
   btnDisabled: { opacity: 0.4 },
 });

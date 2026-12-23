@@ -10,6 +10,7 @@ import {
 } from 'react-native';
 import { highestLevel } from '@village-wars/shared';
 import { useAppStore } from '../store';
+import { formatSeconds } from '../components/ui/Countdown';
 
 /**
  * Helden-Screen (Roadmap P6). Zeigt den Fraktions-Helden mit Level,
@@ -50,15 +51,6 @@ export function HeroScreen(): React.ReactElement {
   function secondsLeft(iso: string | null): number {
     if (!iso) return 0;
     return Math.max(0, Math.floor((new Date(iso).getTime() - now) / 1000));
-  }
-
-  function fmtTime(secs: number): string {
-    const h = Math.floor(secs / 3600);
-    const m = Math.floor((secs % 3600) / 60);
-    const s = secs % 60;
-    if (h > 0) return `${h}h ${m}m`;
-    if (m > 0) return `${m}m ${s}s`;
-    return `${s}s`;
   }
 
   const nextLevelCost = config?.heroes?.level_costs?.find(
@@ -120,7 +112,7 @@ export function HeroScreen(): React.ReactElement {
               {isLeveling && (
                 <View style={styles.statusBox}>
                   <Text style={styles.statusLabel}>⬆️ Upgrade läuft…</Text>
-                  <Text style={styles.statusTime}>{fmtTime(secondsLeft(hero.leveling_until))}</Text>
+                  <Text style={styles.statusTime}>{formatSeconds(secondsLeft(hero.leveling_until))}</Text>
                   <Pressable style={styles.cancelBtn} onPress={handleCancelLevelUp}>
                     <Text style={styles.cancelBtnText}>Abbrechen</Text>
                   </Pressable>
@@ -130,7 +122,7 @@ export function HeroScreen(): React.ReactElement {
               {isRegen && !isLeveling && (
                 <View style={[styles.statusBox, styles.regenBox]}>
                   <Text style={styles.statusLabel}>💤 Regeneriert…</Text>
-                  <Text style={styles.statusTime}>{fmtTime(secondsLeft(hero.regenerates_until))}</Text>
+                  <Text style={styles.statusTime}>{formatSeconds(secondsLeft(hero.regenerates_until))}</Text>
                 </View>
               )}
 

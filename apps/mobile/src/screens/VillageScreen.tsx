@@ -16,6 +16,7 @@ import { PlacementBar } from '../components/village/PlacementBar';
 import { BuildingInfoSheet } from '../components/village/BuildingInfoSheet';
 import { DungeonPortal } from '../components/village/DungeonPortal';
 import { ArmyPanel } from '../components/units/ArmyPanel';
+import { Countdown } from '../components/ui/Countdown';
 import { SettingsSheet } from '../components/ui/SettingsSheet';
 import { JuicyButton } from '../components/ui/JuicyButton';
 import { MenuSheet, type MenuItem } from '../components/ui/MenuSheet';
@@ -26,6 +27,19 @@ function buildingName(config: GameConfig, type: string, faction: FactionId): str
   if (common && typeof common === 'object' && common.display_name) return common.display_name;
   const ex = config.factions_exclusive_content[faction]?.exclusive_buildings.find((b) => b.id === type);
   return ex?.display_name ?? type;
+}
+
+/**
+ * Lädt nach, sobald der nächste Zeitpunkt erreicht ist (der Server schließt Fälliges beim Abruf ab).
+ * Geht die Uhr des Geräts etwas vor, wird kurz nachgefasst; größere Abweichungen fängt der 30-s-Takt.
+ */
+function refreshWhenDue(times: ReadonlyArray<string | null>, refresh: () => Promise<void>): (() => void) | undefined {
+  const now = Date.now();
+  const waits = times.flatMap((t) => (t ? [Date.parse(t) - now] : [])).filter((ms) => ms > -20_000);
+  if (waits.length === 0) return undefined;
+  const next = Math.min(...waits);
+  const id = setTimeout(() => void refresh(), next > 0 ? next + 500 : 3_000);
+  return () => clearTimeout(id);
 }
 
 export function VillageScreen(): React.ReactElement {
@@ -59,6 +73,7 @@ export function VillageScreen(): React.ReactElement {
     commitInventoryPlaceAt,
     trainUnit,
     disbandUnit,
+    refreshArmy,
     startMatchmaking,
     setScreen,
     dungeonStatus,
@@ -100,19 +115,12 @@ export function VillageScreen(): React.ReactElement {
     return () => clearInterval(id);
   }, [refreshAll, loadDungeon]);
 
-  // Genau dann nachladen, wenn der nächste Ausbau fertig ist (der Server schließt ihn beim Abruf ab).
-  // Geht die Uhr des Geräts etwas vor, wird kurz nachgefasst; größere Abweichungen fängt der 30-s-Takt.
-  useEffect(() => {
-    const now = Date.now();
-    const waits = buildings
-      .filter((b) => b.is_upgrading && b.upgrade_finish_at)
-      .map((b) => new Date(b.upgrade_finish_at as string).getTime() - now)
-      .filter((ms) => ms > -20_000);
-    if (waits.length === 0) return;
-    const next = Math.min(...waits);
-    const id = setTimeout(() => void refreshAll(), next > 0 ? next + 500 : 3_000);
-    return () => clearTimeout(id);
-  }, [buildings, refreshAll]);
+  // Genau dann nachladen, wenn der nächste Ausbau bzw. die nächste Ausbildung fertig ist.
+  useEffect(
+    () => refreshWhenDue(buildings.map((b) => (b.is_upgrading ? b.upgrade_finish_at : null)), refreshAll),
+    [buildings, refreshAll],
+  );
+  useEffect(() => refreshWhenDue((army?.training ?? []).map((t) => t.finish_at), refreshArmy), [army, refreshArmy]);
 
   if (!config || !player) {
     return (
@@ -164,7 +172,12 @@ export function VillageScreen(): React.ReactElement {
             }}
             style={styles.iconBtn}
           >
-            <Text style={styles.iconBtnText}>🛡 {army?.units.reduce((s, u) => s + u.quantity, 0) ?? 0}</Text>
+            <Text style={styles.iconBtnText}>
+              🛡 {army?.units.reduce((s, u) => s + u.quantity, 0) ?? 0}
+              {army?.training.length ? (
+                <Countdown until={army.training.map((t) => t.finish_at)} prefix="  ⏱ " style={styles.iconBtnTime} />
+              ) : null}
+            </Text>
           </JuicyButton>
           <JuicyButton
             cue="button"
@@ -356,6 +369,7 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
   },
   iconBtnText: { color: '#c9d1d9', fontSize: 13, fontWeight: '800' },
+  iconBtnTime: { color: '#f0c040' },
   modeBar: { backgroundColor: '#1d3a5a', paddingVertical: 8, paddingHorizontal: 12 },
   modeText: { color: '#9ecbff', fontSize: 12, fontWeight: '600' },
   canvasWrap: { flex: 1, overflow: 'hidden' },
