@@ -7,7 +7,7 @@
 
 **Stand 2026-12-23:** Alle 6 Briefing-Phasen und das Programm „CoC-Level" (P1–P9) fertig.
 Grafik im Anime-Look: alle 15 Menschen-Gebäude mit je 10 Stufen, Baustelle, Ruinen, Boden (Insel), Milizionär, Bogenschütze und Ritter fertig; als Nächstes weitere Menschen-Einheiten.
-Tests: Shared 268, Server 191 (`npm test`, `npm run test:server`, `npm run test:types`). DB-Migration 021.
+Tests: Shared 274, Server 191 (`npm test`, `npm run test:server`, `npm run test:types`). DB-Migration 021.
 
 ---
 
@@ -73,7 +73,9 @@ Gradle 9.4.1, NDK 27.1, compileSdk 37. Voller Neubau ~6 min. Das Config-Plugin
   (`packages/shared/src/game/buildingEffects.ts`, Werte in der Config, Tabellen im Briefing §5/§6). Es zählt die höchste
   fertige Stufe im Dorf. Mauern lassen sich alle auf einmal ausbauen; Mauer-HP wachsen jetzt wie im Briefing um 30 % je Stufe.
 - **Kampf (Dez. 2026):** Nahkämpfer greifen an der Gebäudekante an, Verteidigungsreichweite ab der Grundfläche;
-  Karte ziehen im Kampf ohne Neu-Render; kein App-Hänger mehr, wenn der Server den Kampf nicht mehr kennt.
+  Wegsuche der Angreifer in `packages/shared/src/game/pathing.ts` (eine Wegkarte je Einheitentyp, neu nur wenn ein Gebäude
+  fällt oder eine Einheit dazukommt): offene Wege und erreichbare Gebäude zuerst, Mauern nur einschlagen, wenn es sich lohnt
+  (`combat.wall_breach_weight`), Fernkämpfer schießen über Mauern. Karte ziehen im Kampf ohne Neu-Render; kein App-Hänger mehr, wenn der Server den Kampf nicht mehr kennt.
 
 ## 5. Grafik (Stand)
 
@@ -155,6 +157,8 @@ Gradle 9.4.1, NDK 27.1, compileSdk 37. Voller Neubau ~6 min. Das Config-Plugin
 - **Bauen:** `placeBuilding` prüft nur die Ursprungskachel, nicht den Footprint — nötig, sobald Spieler frei bauen.
 - **Config-Lücken:** keine mehr, jedes Gebäude hat Ausbaukosten bis Stufe 10. Neue Werte nie erfinden, mit Ufuk klären.
   `defense_building_cost_multiplier` (Orks) und `attack_speed_multiplier` (Elfen) stehen in der Config, wirken aber noch nicht.
+- **Mauern zählen zur Zerstörung:** Ihre Lebenspunkte stecken in den Prozenten. Stehen nur noch Mauern, schlagen die Truppen
+  sie bis zum Kampfende ein. Vorschlag an Ufuk (2026-12-23): Mauern nicht mitzählen, Kampf endet mit dem letzten Gebäude.
 - **Nicht simuliert:** textuelle Einheiten-Spezialfähigkeiten (Regen, Dodge, Rage, Slow, Auren …),
   Fishfolk-Wasserbonus (kein Wasser-Tile), Clan-Krieg-Bot-Fallback.
 - **Vor einem Release:** echte IAP-Prüfung (`services/iap/verify.ts`, `IAP_ALLOW_SANDBOX=false`),

@@ -395,6 +395,9 @@ export interface GameConfig {
     building_hp: Record<string, number | string>;
     building_hp_growth_per_level_percent: number;
     defense_dps_growth_per_level_percent: number;
+    /** Anteil, mit dem die Durchbruchszeit einer Mauer gegen den Umweg zählt (pathing.ts). */
+    wall_breach_weight: number;
+    wall_breach_note?: string;
     /** Reichweite, ab der Angreifer einen Clan-Burg-Verteidiger angreifen (Phase 4). */
     defender_aggro_radius_tiles: number;
     defender_aggro_note?: string;

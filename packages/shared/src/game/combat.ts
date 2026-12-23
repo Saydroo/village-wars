@@ -12,6 +12,7 @@ import type {
 import { effectValue, exclusiveBuilding } from './buildingEffects';
 import { mod } from './factions';
 import { footprintAim, footprintCenter } from './footprints';
+import { navOf, planStep, type Nav, type PathStep } from './pathing';
 import { getUnitCombatStats } from './units';
 
 /**
@@ -22,14 +23,6 @@ import { getUnitCombatStats } from './units';
  */
 
 const EPS = 1e-6;
-
-/**
- * Distanz (Tiles), ab der eine Einheit eine offene Lücke als „passiert" wertet und
- * wieder auf ihr Endziel umschwenkt. Rein geometrische Toleranz für das
- * Bresche-Ansteuern (Option A) — kein Balance-Wert (analog zu EPS / den 0.5-Tile-
- * Toleranzen im übrigen Code).
- */
-const GAP_PASS_DIST = 1.0;
 
 function dist(ax: number, ay: number, bx: number, by: number): number {
   const dx = ax - bx;
@@ -43,8 +36,7 @@ function dist(ax: number, ay: number, bx: number, by: number): number {
  * damit eine FLÄCHE, keine Ursprungskachel: Einheiten greifen an der ihnen
  * zugewandten Kante an, statt quer durch die (mittig auf dem Footprint
  * gezeichnete) Grundfläche zur hinteren Ecke (gx+0.5, gy+0.5) zu laufen.
- * Für 1×1 (Mauern) ist der Punkt exakt (gx+0.5, gy+0.5) → Mauer-/Bresche-
- * Verhalten unverändert. Deterministisch, rein geometrisch.
+ * Für 1×1 (Mauern) ist der Punkt exakt (gx+0.5, gy+0.5). Deterministisch, rein geometrisch.
  */
 function buildingAimPoint(b: BattleBuilding, x: number, y: number): { x: number; y: number } {
   return footprintAim(b.building_type, b.gx, b.gy, x, y);
@@ -291,6 +283,7 @@ export function initBattleState(config: GameConfig, p: InitBattleParams): Battle
     destruction_pct: 0,
     elapsed_seconds: 0,
     duration_seconds: config.pvp.match_duration_seconds,
+    wall_breach_weight: config.combat.wall_breach_weight,
     finished: false,
     result: null,
   };
@@ -345,7 +338,7 @@ export function deployUnit(
     target_id: null,
     alive: true,
     target_priority: getTargetPriority(config, input.unit_type),
-    breach_id: null,
+    waypoint: null,
   };
   state.units.push(unit);
   state.reserve[input.unit_type] = remaining - 1;
@@ -366,33 +359,6 @@ function nearestBuilding(state: BattleState, x: number, y: number): BattleBuildi
     }
   }
   return best;
-}
-
-/**
- * Wählt das Zielgebäude gemäß Ziel-Priorität (Roadmap P5).
- * Zeigt zuerst auf das nächste lebende Gebäude der bevorzugten Kategorie;
- * gibt es kein solches mehr, Fallback auf das nächste beliebige Gebäude.
- */
-function priorityTarget(
-  state: BattleState,
-  x: number,
-  y: number,
-  priority: TargetPriority,
-): BattleBuilding | null {
-  if (priority !== 'nearest') {
-    let best: BattleBuilding | null = null;
-    let bestD = Infinity;
-    for (const b of state.buildings) {
-      if (!b.alive || b.category !== priority) continue;
-      const d = distToBuilding(x, y, b);
-      if (d < bestD) {
-        bestD = d;
-        best = b;
-      }
-    }
-    if (best) return best;
-  }
-  return nearestBuilding(state, x, y);
 }
 
 function nearestInList(
@@ -501,13 +467,10 @@ function damageBuilding(b: BattleBuilding, amount: number): void {
   }
 }
 
-// --- Bresche-Ansteuern (Option A) --------------------------------------------
-// Einheiten laufen nicht mehr stur ins jeweils nächste (Mauer-)Segment: Endziel ist
-// bevorzugt ein Nicht-Mauer-Gebäude; blockiert eine lebende Mauer den direkten Weg,
-// steuert die Einheit die beste Durchbruchsstelle bzw. eine bereits offene Lücke an.
-// Bewusst KEIN vollwertiges Pathfinding / kein Belegungs-Grid für alle Gebäude /
-// keine Line-of-Sight — nur Mauern zählen als Hindernis. Deterministisch: feste
-// Array-Reihenfolge, strikt-kleinerer Score gewinnt, keine Set-Iteration.
+// --- Zielwahl und Weg ---------------------------------------------------------
+// Ziel ist das am schnellsten erreichbare Gebäude, Mauern sind nur Hindernis: Einheiten
+// laufen durch Lücken und außen herum und schlagen eine Mauer nur ein, wenn es keinen
+// offenen Weg gibt oder der Umweg länger dauert als der Durchbruch (pathing.ts).
 
 /** Nächstes lebendes Gebäude, das ein Prädikat erfüllt (Distanz zur Grundfläche). */
 function nearestWhere(
@@ -529,118 +492,34 @@ function nearestWhere(
   return best;
 }
 
+const isNoWall = (b: BattleBuilding): boolean => b.category !== 'wall';
+
 /**
- * Endziel einer Angreifer-Einheit. Bevorzugt ein Nicht-Mauer-Gebäude (nach
- * Ziel-Priorität), damit die Mauer nur Hindernis auf dem Weg ist, kein Dauerziel.
- * Rammbock (priority 'wall') zielt weiter auf Mauern; sind nur noch Mauern übrig,
- * ebenfalls (sonst könnte der Kampf nicht enden).
+ * Nächster Schritt eines Angreifers: Gebäude angreifen/ansteuern oder zu einem Wegpunkt
+ * laufen. Bevorzugt die Zielart der Einheit (P5), sonst jedes Gebäude außer Mauern.
+ * Mauern sind nur dann selbst Ziel, wenn die Einheit darauf aus ist (Rammbock) oder
+ * nichts anderes mehr steht (sonst könnte der Kampf nicht enden).
  */
-function pickEndTarget(state: BattleState, u: BattleUnit): BattleBuilding | null {
-  if (u.target_priority === 'wall') return priorityTarget(state, u.x, u.y, 'wall');
-  if (u.target_priority === 'defense' || u.target_priority === 'resource') {
-    const pref = nearestWhere(state, u.x, u.y, (b) => b.category === u.target_priority);
-    if (pref) return pref;
+function nextStep(state: BattleState, nav: Nav, u: BattleUnit, speed: number): PathStep | null {
+  const want = u.target_priority;
+  if (want === 'wall') {
+    const wall = nearestWhere(state, u.x, u.y, (b) => b.category === 'wall') ?? nearestBuilding(state, u.x, u.y);
+    return wall && { target: wall };
   }
-  return nearestWhere(state, u.x, u.y, (b) => b.category !== 'wall') ?? nearestBuilding(state, u.x, u.y);
+  if (want === 'defense' || want === 'resource') {
+    const wanted = (b: BattleBuilding): boolean => b.category === want;
+    const near = nearestWhere(state, u.x, u.y, wanted);
+    if (near) return planStep(state, nav, u, near, want, wanted, speed) ?? { target: near };
+  }
+  const near = nearestWhere(state, u.x, u.y, isNoWall);
+  if (near) return planStep(state, nav, u, near, 'any', isNoWall, speed) ?? { target: near };
+  const last = nearestBuilding(state, u.x, u.y);
+  return last && { target: last };
 }
 
 /**
- * Lebende Mauer-Tiles dieses Ticks als Lookup-Set (`"gx,gy"`). Bewusst 1× pro Tick
- * gebaut und über den Tick konstant (früh im Tick gefallene Segmente zählen erst
- * nächsten Tick als Lücke) — das ist deterministisch und reihenfolgeunabhängig.
- * Rückgabe null, wenn es keine lebende Mauer gibt → Bresche-Logik entfällt ganz.
- */
-function buildLiveWallTiles(state: BattleState): Set<string> | null {
-  let tiles: Set<string> | null = null;
-  for (const b of state.buildings) {
-    if (b.alive && b.category === 'wall') {
-      (tiles ??= new Set<string>()).add(`${b.gx},${b.gy}`);
-    }
-  }
-  return tiles;
-}
-
-/**
- * Supercover-Linien-Scan: true, wenn die Strecke (x0,y0)→(x1,y1) ein Tile berührt,
- * auf dem ein lebendes Mauersegment liegt. Deterministisch (feste Schrittzahl,
- * nur Set-Lookups — keine Iteration über das Set). Das Start-Tile der Einheit wird
- * ausgenommen, damit eine Einheit, die selbst in/an einem Mauer-Tile steht, nicht
- * fälschlich als „blockiert" gilt.
- */
-function lineHitsLiveWall(
-  wallTiles: Set<string>,
-  x0: number,
-  y0: number,
-  x1: number,
-  y1: number,
-): boolean {
-  const dx = x1 - x0;
-  const dy = y1 - y0;
-  const len = Math.sqrt(dx * dx + dy * dy);
-  if (len < EPS) return false;
-  const startKey = `${Math.floor(x0)},${Math.floor(y0)}`;
-  const steps = Math.max(1, Math.ceil(len * 3)); // 3 Samples/Tile → lückenlos genug
-  for (let i = 0; i <= steps; i++) {
-    const t = i / steps;
-    const key = `${Math.floor(x0 + dx * t)},${Math.floor(y0 + dy * t)}`;
-    if (key !== startKey && wallTiles.has(key)) return true;
-  }
-  return false;
-}
-
-/**
- * Kosten einer Durchgangsstelle: Umweg (Einheit→Segment→Endziel) plus — falls das
- * Segment noch lebt — die als Weg-Äquivalent gerechnete Durchbruchszeit
- * (HP/DPS × Tempo). Eine bereits offene Lücke (totes Segment) kostet 0 Durchbruch
- * und wird daher bevorzugt.
- */
-function passageScore(u: BattleUnit, w: BattleBuilding, ex: number, ey: number): number {
-  const wx = w.gx + 0.5;
-  const wy = w.gy + 0.5;
-  const detour = dist(u.x, u.y, wx, wy) + dist(wx, wy, ex, ey);
-  const breach = w.alive ? (w.hp / Math.max(u.dps, EPS)) * u.speed : 0;
-  return detour + breach;
-}
-
-/** Beste Durchgangsstelle über alle Mauersegmente (min Score; Tie-Break = Array-Reihenfolge). */
-function pickPassage(state: BattleState, u: BattleUnit, ex: number, ey: number): BattleBuilding | null {
-  let best: BattleBuilding | null = null;
-  let bestScore = Infinity;
-  for (const b of state.buildings) {
-    if (b.category !== 'wall') continue;
-    const s = passageScore(u, b, ex, ey);
-    if (s < bestScore) {
-      bestScore = s;
-      best = b;
-    }
-  }
-  return best;
-}
-
-/**
- * Wie pickPassage, aber stabil (Anti-Zappel): eine committete Bresche
- * (`u.breach_id`) wird gehalten — ein lebendes Segment, bis es durchbrochen ist;
- * eine durchbrochene Lücke, bis die Einheit sie passiert hat. Erst dann wird neu
- * gewählt. Verhindert das Springen des Zwischenziels in konkaven Ecken.
- */
-function resolvePassage(state: BattleState, u: BattleUnit, ex: number, ey: number): BattleBuilding | null {
-  if (u.breach_id) {
-    const cur = state.buildings.find((b) => b.id === u.breach_id);
-    if (cur && cur.category === 'wall') {
-      if (cur.alive) return cur; // noch am Durchbrechen → halten
-      if (dist(u.x, u.y, cur.gx + 0.5, cur.gy + 0.5) > GAP_PASS_DIST) return cur; // Lücke noch nicht passiert
-    }
-    u.breach_id = null; // ungültig / passiert → neu bewerten
-  }
-  const w = pickPassage(state, u, ex, ey);
-  u.breach_id = w ? w.id : null;
-  return w;
-}
-
-/**
- * Bewegt die Einheit auf ein Zielgebäude zu und schlägt es in Reichweite (inkl.
- * Splash). Kapselt die bisherige Inline-Bewegungslogik, damit sie sowohl fürs
- * Endziel als auch fürs Durchbrechen einer Bresche gilt.
+ * Bewegt die Einheit auf ein Zielgebäude (oder eine Mauer im Weg) zu und schlägt es
+ * in Reichweite (inkl. Splash).
  */
 function attackMoveBuilding(
   config: GameConfig,
@@ -650,6 +529,7 @@ function attackMoveBuilding(
   dt: number,
 ): void {
   u.target_id = target.id;
+  u.waypoint = null;
   // Nächster Punkt der Grundfläche: auf einem konvexen Rechteck bleibt er auf dem
   // geraden Weg dorthin derselbe → die Einheit läuft gerade an die Kante.
   const aim = buildingAimPoint(target, u.x, u.y);
@@ -682,21 +562,19 @@ function attackMoveBuilding(
   }
 }
 
-/**
- * Läuft als Wegpunkt zur offenen Lücke (kein Angriff) — der eigentliche Durchtritt
- * zum Endziel erfolgt, sobald die direkte Linie frei ist (spätestens, wenn die
- * Einheit die Lücke erreicht hat und resolvePassage die Bresche freigibt).
- */
-function moveThroughGap(u: BattleUnit, gap: BattleBuilding, dt: number): void {
+/** Läuft zu einem Wegpunkt (kein Angriff). Er bleibt fest, bis er erreicht ist (kein Zappeln). */
+function walkTo(u: BattleUnit, p: { x: number; y: number }, dt: number): void {
   u.target_id = null;
-  const tx = gap.gx + 0.5;
-  const ty = gap.gy + 0.5;
-  const d = dist(u.x, u.y, tx, ty);
-  if (d <= EPS) return;
+  const d = dist(u.x, u.y, p.x, p.y);
   const step = u.speed * dt;
-  const f = step >= d ? 1 : step / d;
-  u.x += (tx - u.x) * f;
-  u.y += (ty - u.y) * f;
+  if (step >= d) {
+    u.x = p.x;
+    u.y = p.y;
+    u.waypoint = null;
+    return;
+  }
+  u.x += ((p.x - u.x) / d) * step;
+  u.y += ((p.y - u.y) / d) * step;
 }
 
 /** Ein Simulationsschritt um dt Sekunden. Mutiert und liefert den State zurück. */
@@ -704,17 +582,17 @@ export function stepBattle(config: GameConfig, state: BattleState, dt: number): 
   if (state.finished) return state;
   state.elapsed_seconds += dt;
 
-  // Lebende Mauer-Tiles einmal pro Tick (für das Bresche-Ansteuern der Angreifer).
-  const liveWallTiles = buildLiveWallTiles(state);
+  // Stehende Mauern einmal pro Tick: Was in diesem Tick fällt, ist erst im nächsten offen.
+  const nav = navOf(state);
 
   // Kanalschleuse: Angreifer im Umkreis sind für diesen Tick langsamer (danach wieder normal).
   const slowAuras = liveAuras(state, 'slow');
-  const slowed: Array<[BattleUnit, number]> = [];
+  const slowed = new Map<BattleUnit, number>();
   if (slowAuras.length > 0) {
     for (const u of state.units) {
       const slow = u.alive ? strongestAura(slowAuras, u.x, u.y, u.unit_type) : 0;
       if (slow <= 0) continue;
-      slowed.push([u, u.speed]);
+      slowed.set(u, u.speed);
       u.speed *= 1 - slow / 100;
     }
   }
@@ -759,39 +637,20 @@ export function stepBattle(config: GameConfig, state: BattleState, dt: number): 
       }
     }
 
-    // Ziel + Bewegung mit Bresche-Ansteuern (Option A): Endziel bevorzugt ein
-    // Nicht-Mauer-Gebäude; blockiert eine lebende Mauer den direkten Weg, wird die
-    // beste Durchbruchsstelle bzw. eine bereits offene Lücke angesteuert, statt die
-    // intakte Mauerlinie seitwärts abzuklopfen.
-    const end = pickEndTarget(state, u);
-    if (!end) {
+    // Unterwegs zu einem Wegpunkt? Weiterlaufen, solange sich an den Mauern nichts geändert hat.
+    if (u.waypoint && u.waypoint.version === nav.version) {
+      walkTo(u, u.waypoint, dt);
+      continue;
+    }
+    const next = nextStep(state, nav, u, slowed.get(u) ?? u.speed);
+    if (!next) {
       u.target_id = null;
-      u.breach_id = null;
-      continue;
-    }
-    if (end.category === 'wall') {
-      // Endziel ist selbst eine Mauer (Rammbock oder nur noch Mauern übrig): direkt.
-      u.breach_id = null;
-      attackMoveBuilding(config, state, u, end, dt);
-      continue;
-    }
-    const aim = buildingAimPoint(end, u.x, u.y);
-    const ex = aim.x;
-    const ey = aim.y;
-    if (!liveWallTiles || !lineHitsLiveWall(liveWallTiles, u.x, u.y, ex, ey)) {
-      // Freie Bahn zum Endziel (keine Mauern oder direkte Linie ungehindert).
-      u.breach_id = null;
-      attackMoveBuilding(config, state, u, end, dt);
-      continue;
-    }
-    // Mauer blockiert den direkten Weg: stabile Durchgangsstelle wählen/halten.
-    const passage = resolvePassage(state, u, ex, ey);
-    if (!passage) {
-      attackMoveBuilding(config, state, u, end, dt); // Fallback (sollte nicht eintreten)
-    } else if (passage.alive) {
-      attackMoveBuilding(config, state, u, passage, dt); // schwächste Stelle durchbrechen
+      u.waypoint = null;
+    } else if ('target' in next) {
+      attackMoveBuilding(config, state, u, next.target, dt);
     } else {
-      moveThroughGap(u, passage, dt); // offene Lücke durchlaufen → nächster Tick aufs Endziel
+      u.waypoint = { ...next.via, version: nav.version };
+      walkTo(u, u.waypoint, dt);
     }
   }
 
@@ -959,7 +818,7 @@ export function defenderTrophyDelta(attackerDelta: number, defenderTrophies: num
 
 // --- Anim-Zustand + Blickrichtung (rein visuell, für die Client-Sprite-Wahl) --
 // Deterministisch aus dem BESTEHENDEN Kampf-State abgeleitet (Ziel, Position,
-// Reichweite, committete Bresche) — KEINE neue Kampf-Logik, keine State-Historie.
+// Reichweite, Wegpunkt) — KEINE neue Kampf-Logik, keine State-Historie.
 // Läuft im selben Tick wie toStateUpdate und spiegelt das Verhalten dieses Ticks.
 
 /** Ruhende Einheit blickt zur Kamera (vorn-rechts). */
@@ -994,8 +853,8 @@ function targetPos(state: BattleState, u: BattleUnit): { x: number; y: number } 
 
 /**
  * Leitet Anim-Zustand + Blickrichtung einer Einheit ab. Greift sie ein Ziel in
- * Reichweite an → attack (Blick zum Ziel); läuft sie auf ein Ziel bzw. eine offene
- * Mauerbresche zu → walk (Blick in Laufrichtung); sonst idle (Default-Blick). Die
+ * Reichweite an → attack (Blick zum Ziel); läuft sie auf ein Ziel bzw. einen Wegpunkt
+ * zu → walk (Blick in Laufrichtung); sonst idle (Default-Blick). Die
  * Reichweiten-Schwelle ist exakt die der Simulation (moveAndStrike/attackMove).
  */
 export function deriveUnitVisual(
@@ -1010,36 +869,27 @@ export function deriveUnitVisual(
     const facing = d > EPS ? quantizeFacing(dx, dy) : DEFAULT_FACING;
     return d <= u.range + EPS ? { state: 'attack', facing, target_id: u.target_id! } : { state: 'walk', facing };
   }
-  // Kein aktives Ziel, aber auf dem Weg durch eine committete (offene) Bresche →
-  // die Einheit läuft (moveThroughGap setzt target_id=null, hält aber breach_id).
-  if (u.breach_id) {
-    const w = state.buildings.find((o) => o.id === u.breach_id);
-    if (w) {
-      const dx = w.gx + 0.5 - u.x;
-      const dy = w.gy + 0.5 - u.y;
-      if (Math.abs(dx) > EPS || Math.abs(dy) > EPS) {
-        return { state: 'walk', facing: quantizeFacing(dx, dy) };
-      }
-    }
-  }
+  // Kein Ziel in Reichweite, aber unterwegs zu einem Wegpunkt → Blick in Laufrichtung.
+  if (u.waypoint) return { state: 'walk', facing: quantizeFacing(u.waypoint.x - u.x, u.waypoint.y - u.y) };
   // ANTI-FLACKER: In dem Tick, in dem die Einheit ihr Ziel ZERSTÖRT (target_id
   // zeigt kurz auf ein totes Gebäude) oder frisch deployt ist (noch kein Ziel),
   // liefert targetPos null. Ohne diesen Fallback blitzte die Einheit für genau
   // einen Frame auf idle+Default-Blick (az315) auf — eine feuernde Einheit
   // (Rücken) sprang sichtbar auf die lockere Vorderansicht, während die
   // Schadenszahl lief. Die Einheit steuert aber im nächsten Tick sofort das
-  // nächste lebende Gebäude an; das nehmen wir hier visuell vorweg (attack, wenn
+  // nächste Ziel an; das nehmen wir hier visuell vorweg (attack, wenn
   // es schon in Reichweite ist, sonst walk). Rein visuell, deterministisch aus
   // dem State — keine neue Kampf-Logik (die echte Zielwahl trifft stepBattle).
-  const nb = nearestBuilding(state, u.x, u.y);
-  if (nb) {
-    const aim = buildingAimPoint(nb, u.x, u.y);
+  const next = u.side === 'attacker' ? nextStep(state, navOf(state), u, u.speed) : null;
+  if (next) {
+    const nb = 'target' in next ? next.target : null;
+    const aim = 'target' in next ? buildingAimPoint(next.target, u.x, u.y) : next.via;
     const dx = aim.x - u.x;
     const dy = aim.y - u.y;
     const d = Math.sqrt(dx * dx + dy * dy);
     const facing = d > EPS ? quantizeFacing(dx, dy) : DEFAULT_FACING;
     // Ziel mitmelden: Sonst flöge der Pfeil noch zur Ruine, während der Schütze schon weiterschaut.
-    return d <= u.range + EPS ? { state: 'attack', facing, target_id: nb.id } : { state: 'walk', facing };
+    return nb && d <= u.range + EPS ? { state: 'attack', facing, target_id: nb.id } : { state: 'walk', facing };
   }
   // Wirklich nichts mehr anzusteuern (keine lebenden Gebäude) → Ruhehaltung.
   return { state: 'idle', facing: DEFAULT_FACING };

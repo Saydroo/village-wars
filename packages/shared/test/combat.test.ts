@@ -399,7 +399,7 @@ test('toStateUpdate: Ziel zerstört → gemeldet wird das Gebäude, zu dem die E
   assert.equal(s.target_id, 'w1');
 });
 
-// --- Bresche-Ansteuern (Option A) ---
+// --- Wegsuche: Mauern sind Hindernis, kein Ziel (pathing.ts) ---
 
 /** Horizontale Mauerlinie y=wy über x=[x0..x1] als einzelne 1×1-Segmente. */
 function wallRow(wy: number, x0: number, x1: number): DefenderBuildingInput[] {
@@ -438,21 +438,98 @@ test('stepBattle: Einheit nutzt vorhandene Bresche statt das intakte Segment auf
   assert.equal(directSeg.hp, directSeg.max_hp, 'intaktes Segment (15,10) bleibt unberührt (Lücke genutzt)');
 });
 
-test('stepBattle: geschlossene Mauer wird durchbrochen (kein Dauer-Stillstand an der Mauer)', () => {
-  // Voll intakte Mauerlinie zwischen Armee und Rathaus: die Einheiten müssen ein
-  // Segment durchbrechen und das Rathaus erreichen, statt ewig davor zu stehen.
-  const walls = wallRow(10, 13, 17);
-  const state = initState({
-    army: { militia: 30 },
-    defenderBuildings: [townHall(15, 5), ...walls],
-  });
-  const th = state.buildings.find((b) => b.building_type === 'town_hall')!;
-  for (let i = 0; i < 30; i++) deployUnit(cfg, state, { unit_type: 'militia', x: 15, y: 15 });
-  runTicks(state, 1500);
+/** Geschlossener Mauerring [lo..hi]×[lo..hi]. */
+function wallRing(lo: number, hi: number, level = 1): DefenderBuildingInput[] {
+  const out: DefenderBuildingInput[] = [];
+  for (let x = lo; x <= hi; x++) for (let y = lo; y <= hi; y++) {
+    if (x === lo || x === hi || y === lo || y === hi) out.push({ id: `w${x}_${y}`, building_type: 'wall', level, grid_x: x, grid_y: y });
+  }
+  return out;
+}
+const isWall = (b: { building_type: string }): boolean => b.building_type === 'wall';
+const byId = (s: BattleState, id: string) => s.buildings.find((b) => b.id === id)!;
+/** Läuft, bis `stop` zutrifft (oder der Kampf endet), und meldet, ob es dazu kam. */
+function runUntil(state: BattleState, maxTicks: number, stop: () => boolean): boolean {
+  const dt = 1 / cfg.combat.tick_rate_per_second;
+  for (let i = 0; i < maxTicks && !state.finished && !stop(); i++) stepBattle(cfg, state, dt);
+  return stop();
+}
 
-  const breached = walls.some((w) => !state.buildings.find((b) => b.id === w.id)!.alive);
-  assert.ok(breached, 'mindestens ein Mauersegment muss durchbrochen werden');
-  assert.ok(th.hp < th.max_hp, 'Rathaus wird nach dem Durchbruch erreicht/beschädigt');
+test('stepBattle: geschlossene Mauer wird durchbrochen (kein Dauer-Stillstand an der Mauer)', () => {
+  // Rathaus in einem lückenlosen Ring: die Einheiten müssen ein Segment einschlagen
+  // und das Rathaus erreichen, statt ewig davor zu stehen.
+  const state = initState({ army: { militia: 30 }, defenderBuildings: [townHall(15, 15), ...wallRing(12, 21)] });
+  for (let i = 0; i < 30; i++) deployUnit(cfg, state, { unit_type: 'militia', x: 16, y: 26 });
+  assert.ok(runUntil(state, 1500, () => !byId(state, 'th').alive), 'Rathaus wird nach dem Durchbruch zerstört');
+  const broken = state.buildings.filter((b) => isWall(b) && !b.alive).length;
+  assert.ok(broken >= 1 && broken <= 2, `gemeinsam an einer Stelle durchbrechen, gefallen sind ${broken}`);
+});
+
+test('stepBattle: offene Mauerreihe → außen herum laufen, keine Mauer anfassen', () => {
+  const state = initState({ army: { militia: 3 }, defenderBuildings: [townHall(15, 5), ...wallRow(10, 13, 17)] });
+  for (let i = 0; i < 3; i++) deployUnit(cfg, state, { unit_type: 'militia', x: 15, y: 15 });
+  assert.ok(runUntil(state, 600, () => byId(state, 'th').hp < byId(state, 'th').max_hp), 'Rathaus wird erreicht');
+  assert.ok(state.buildings.filter(isWall).every((b) => b.hp === b.max_hp), 'alle Mauern bleiben heil');
+});
+
+test('stepBattle: erreichbares Gebäude geht vor, auch wenn eines hinter der Mauer näher liegt', () => {
+  const state = initState({
+    army: { militia: 4 },
+    defenderBuildings: [
+      { id: 'innen', building_type: 'barracks', level: 1, grid_x: 15, grid_y: 15 },
+      ...wallRing(13, 19, 5),
+      { id: 'aussen', building_type: 'barracks', level: 1, grid_x: 27, grid_y: 21 },
+    ],
+  });
+  for (let i = 0; i < 4; i++) deployUnit(cfg, state, { unit_type: 'militia', x: 16, y: 21 });
+  assert.ok(runUntil(state, 1500, () => !byId(state, 'aussen').alive), 'das freie Gebäude fällt');
+  assert.ok(state.buildings.filter(isWall).every((b) => b.hp === b.max_hp), 'bis dahin keine Mauer angegriffen');
+});
+
+test('stepBattle: Bogenschützen schießen über die Mauer, wenn das Gebäude in Reichweite ist', () => {
+  const state = initState({
+    army: { archer: 4 },
+    // Das Rathaus steht weit weg, damit am Ende nicht nur noch Mauern übrig sind.
+    defenderBuildings: [{ id: 'innen', building_type: 'barracks', level: 1, grid_x: 15, grid_y: 15 }, ...wallRing(13, 19), townHall(36, 36)],
+  });
+  for (let i = 0; i < 4; i++) deployUnit(cfg, state, { unit_type: 'archer', x: 16, y: 26 });
+  assert.ok(runUntil(state, 1500, () => !byId(state, 'innen').alive), 'das Gebäude fällt');
+  assert.ok(state.buildings.filter(isWall).every((b) => b.hp === b.max_hp), 'keine Mauer beschädigt');
+});
+
+test('stepBattle: keine Einheit schlüpft durch eine geschlossene Mauer oder schräg an einer Ecke vorbei', () => {
+  const state = initState({ army: { militia: 12 }, defenderBuildings: [townHall(15, 15), ...wallRing(12, 21, 10)] });
+  for (const [x, y] of [[16, 26], [26, 16], [7, 16], [16, 7], [25, 25], [8, 8]]) {
+    for (let i = 0; i < 2; i++) assert.ok(deployUnit(cfg, state, { unit_type: 'militia', x: x!, y: y! }).ok);
+  }
+  runUntil(state, 400, () => state.buildings.some((b) => !b.alive));
+  assert.ok(state.buildings.every((b) => b.alive), 'Stufe-10-Mauern halten in dieser Zeit');
+  for (const u of state.units) assert.ok(!(u.x > 12 && u.x < 22 && u.y > 12 && u.y < 22), `Einheit steht im Ring: ${u.x},${u.y}`);
+});
+
+test('toStateUpdate: Einheit auf dem Weg um die Mauer läuft und blickt in Laufrichtung', () => {
+  const state = initState({ army: { militia: 1 }, defenderBuildings: [townHall(15, 5), ...wallRow(10, 13, 17)] });
+  const u = deployUnit(cfg, state, { unit_type: 'militia', x: 15, y: 12 }).unit!;
+  const dt = 1 / cfg.combat.tick_rate_per_second;
+  stepBattle(cfg, state, dt);
+  assert.ok(u.waypoint, 'die Einheit hat einen Wegpunkt');
+  const vis = deriveUnitVisual(state, u);
+  assert.equal(vis.state, 'walk');
+  assert.equal(vis.target_id, undefined);
+});
+
+test('stepBattle: Anzeige ändert den Kampfverlauf nicht (toStateUpdate dazwischen = gleicher Verlauf)', () => {
+  const run = (show: boolean): string => {
+    const s = initState({ army: { militia: 6, archer: 6 }, defenderBuildings: [townHall(15, 15), ...wallRing(12, 21)] });
+    const dt = 1 / cfg.combat.tick_rate_per_second;
+    for (let i = 0; i < 300; i++) {
+      if (i % 10 === 0 && i < 120) deployUnit(cfg, s, { unit_type: i % 20 === 0 ? 'militia' : 'archer', x: 16, y: 26 });
+      stepBattle(cfg, s, dt);
+      if (show) toStateUpdate(s);
+    }
+    return JSON.stringify([s.units.map((u) => [u.x, u.y, u.hp]), s.buildings.map((b) => b.hp)]);
+  };
+  assert.equal(run(true), run(false));
 });
 
 test('stepBattle: Determinismus — zwei identische Läufe ergeben bitgleiche Positionen (Bresche)', () => {

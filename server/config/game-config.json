@@ -585,6 +585,8 @@
     },
     "building_hp_growth_per_level_percent": 12,
     "defense_dps_growth_per_level_percent": 10,
+    "wall_breach_weight": 0.25,
+    "wall_breach_note": "Wegsuche der Angreifer: Die Zeit zum Durchbrechen einer Mauer zählt nur mit diesem Anteil gegen die Zeit für einen Umweg. 1 = reine Zeitrechnung (Truppen laufen unter Beschuss weit außen herum), 0 = Mauern werden kaum beachtet. 0.25 brachte in Vergleichskämpfen (Stufe 1–10) die meisten zerstörten Gebäude und Siege.",
     "defender_aggro_radius_tiles": 5,
     "defender_aggro_note": "Clan-Burg-Verteidiger (Phase 4): Angreifer-Einheiten greifen einen stationierten Verteidiger an, sobald er innerhalb dieser Reichweite ist (sonst zielen sie auf Gebäude). Verteidiger verfolgen den nächsten Angreifer und sterben, wenn ihre HP 0 erreichen — gefallene Verteidiger werden aus clan_castle_defenders abgezogen.",
     "destruction_note": "Zerstörungs-Prozent = zerstörte Gebäude-HP / Gesamt-Gebäude-HP × 100 (gefloored). Kein Gebäudetyp wird gesondert gewichtet.",

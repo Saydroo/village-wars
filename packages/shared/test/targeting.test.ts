@@ -39,6 +39,7 @@ function makeCfg(overrideUnitPriorities: Record<string, string> = {}): GameConfi
       building_hp: { default: 100, cannon: 200, wall: 50 },
       building_hp_growth_per_level_percent: 10,
       defense_dps_growth_per_level_percent: 10,
+      wall_breach_weight: 0.25,
       defender_aggro_radius_tiles: 3,
     },
     pvp: {

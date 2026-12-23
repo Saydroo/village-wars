@@ -57,12 +57,11 @@ export interface BattleUnit {
   /** Ziel-Priorität dieser Einheit (Roadmap P5). Default 'nearest'. */
   target_priority: TargetPriority;
   /**
-   * Committete Durchbruchsstelle (Mauersegment-id) für das Bresche-Ansteuern
-   * (Option A). Wird stabil gehalten, bis das Segment fällt bzw. die Lücke
-   * passiert ist — verhindert Zwischenziel-Zappeln. Nur Angreifer; fehlt/null =
-   * keine aktive Bresche.
+   * Wegpunkt auf dem Weg um Mauern herum bzw. durch eine Lücke; bleibt fest, bis er
+   * erreicht ist oder sich an den Mauern etwas ändert (`version`, siehe pathing.ts).
+   * Nur Angreifer.
    */
-  breach_id?: string | null;
+  waypoint?: { x: number; y: number; version: string } | null;
 }
 
 /**
@@ -135,6 +134,8 @@ export interface BattleState {
   destruction_pct: number;
   elapsed_seconds: number;
   duration_seconds: number;
+  /** Gewicht der Durchbruchszeit in der Wegsuche (combat.wall_breach_weight). */
+  wall_breach_weight: number;
   finished: boolean;
   result: BattleResult | null;
 }
