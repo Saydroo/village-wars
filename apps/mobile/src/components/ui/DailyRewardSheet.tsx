@@ -79,7 +79,7 @@ function Day({ tier, today, done, wide }: { tier: DailyRewardView; today: boolea
       <View style={[styles.dayItems, wide && styles.dayItemsWide]}>
         {shown.map((k) => (
           <View key={k} style={styles.dayItem}>
-            <Icon name={AMOUNT_ICONS[k]} size={wide ? 26 : 20} />
+            <Icon name={AMOUNT_ICONS[k]} size={wide ? 22 : 20} />
             <Txt v={wide ? 'label' : 'tiny'}>{fmt(tier[k])}</Txt>
           </View>
         ))}
@@ -107,8 +107,8 @@ const styles = StyleSheet.create({
   dayDone: { opacity: 0.6 },
   dayHead: { paddingVertical: 3, backgroundColor: colors.cardDim },
   dayHeadToday: { backgroundColor: '#45A833' },
-  dayItems: { flex: 1, flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'center', columnGap: 7, rowGap: 1, padding: 4 },
-  dayItemsWide: { columnGap: space.md },
+  dayItems: { flexGrow: 1, flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'center', columnGap: 7, rowGap: 1, padding: 4 },
+  dayItemsWide: { columnGap: space.sm, paddingVertical: space.sm },
   dayItem: { flexDirection: 'row', alignItems: 'center', gap: 2 },
   check: { position: 'absolute', right: 2, bottom: 2 },
   got: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: space.sm, backgroundColor: '#EFFBE6', borderRadius: radius.md, padding: space.sm },

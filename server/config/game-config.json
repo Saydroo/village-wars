@@ -18,8 +18,8 @@
       "theme": "Grasland, Burgen, Flüsse",
       "bonus": null,
       "malus": null,
-      "bonus_description": "Keiner – Allrounder-Fraktion, dient als 100%-Baseline für alle anderen Werte.",
-      "malus_description": "Keiner.",
+      "bonus_description": "Ausgewogen in allem, ideal für den Anfang.",
+      "malus_description": "Keine.",
       "modifiers": {
         "build_time_multiplier": 1.0,
         "build_cost_multiplier": 1.0,
@@ -36,8 +36,8 @@
     "fishfolk": {
       "display_name": "Fischmenschen",
       "theme": "Küsten-/Sumpfdorf, Stege, Wasserkanäle",
-      "bonus_description": "+15% Ressourcenproduktion bei Gebäuden, die an Wasserkanal-Tiles angrenzen.",
-      "malus_description": "-15% Mauer-HP (schwächere Landverteidigung).",
+      "bonus_description": "+15 % Rohstoffe aus Gebäuden, die an Wasser grenzen.",
+      "malus_description": "-15 % Leben für Mauern.",
       "modifiers": {
         "build_time_multiplier": 1.0,
         "build_cost_multiplier": 1.0,
@@ -55,8 +55,8 @@
     "giants": {
       "display_name": "Riesen",
       "theme": "Grobe Steinhütten, große Bauplätze",
-      "bonus_description": "+20% HP und +15% Schaden auf alle Einheiten.",
-      "malus_description": "+20% Bauzeit und +15% Baukosten auf alle Gebäude/Upgrades.",
+      "bonus_description": "+20 % Leben und +15 % Schaden für alle Einheiten.",
+      "malus_description": "+20 % Bauzeit und +15 % Baukosten.",
       "modifiers": {
         "build_time_multiplier": 1.20,
         "build_cost_multiplier": 1.15,
@@ -73,8 +73,8 @@
     "dwarves": {
       "display_name": "Zwerge",
       "theme": "Bergbau-Siedlung, Stollen, Schmieden",
-      "bonus_description": "-15% Gebäude-Upgrade-Kosten, +15% Stein-/Goldabbau.",
-      "malus_description": "-20% Schaden für Fernkampf-Einheiten.",
+      "bonus_description": "-15 % Ausbaukosten, +15 % Stein und Gold.",
+      "malus_description": "-20 % Schaden für Fernkämpfer.",
       "modifiers": {
         "build_time_multiplier": 1.0,
         "build_cost_multiplier": 1.0,
@@ -93,8 +93,8 @@
     "elves": {
       "display_name": "Elfen",
       "theme": "Waldlichtung, Baumhäuser",
-      "bonus_description": "+20% Bewegungsgeschwindigkeit und +15% Angriffsgeschwindigkeit (Angriffe pro Sekunde) im Kampf.",
-      "malus_description": "-15% Gebäude-HP (leichter zu zerstören).",
+      "bonus_description": "Einheiten laufen 20 % schneller und greifen 15 % schneller an.",
+      "malus_description": "-15 % Leben für Gebäude.",
       "modifiers": {
         "build_time_multiplier": 1.0,
         "build_cost_multiplier": 1.0,
@@ -113,8 +113,8 @@
     "undead": {
       "display_name": "Untote",
       "theme": "Friedhof, verfallene Ruinen",
-      "bonus_description": "-15% Ressourcenkosten für Einheiten, ausgewählte Einheiten regenerieren HP im Kampf (siehe unit_special_abilities).",
-      "malus_description": "-15% Basis-Ressourcenproduktion (Holz/Stein).",
+      "bonus_description": "-15 % Kosten für Einheiten, manche heilen sich im Kampf.",
+      "malus_description": "-15 % Holz und Stein aus der Produktion.",
       "modifiers": {
         "build_time_multiplier": 1.0,
         "build_cost_multiplier": 1.0,
@@ -132,8 +132,8 @@
     "orcs": {
       "display_name": "Orks",
       "theme": "Lagerfeste, Palisaden, Kriegszelte",
-      "bonus_description": "+20% Nahkampfschaden.",
-      "malus_description": "+20% Baukosten für Verteidigungsgebäude.",
+      "bonus_description": "+20 % Schaden im Nahkampf.",
+      "malus_description": "+20 % Baukosten für Verteidigung.",
       "modifiers": {
         "build_time_multiplier": 1.0,
         "build_cost_multiplier": 1.0,
@@ -151,8 +151,8 @@
     "dragonfolk": {
       "display_name": "Drachenmenschen",
       "theme": "Vulkanische Klippen, Drachenhorste, Obsidian-Festungen",
-      "bonus_description": "+20% Fernkampfschaden (feuriger Drachenodem).",
-      "malus_description": "+20% Rekrutierungskosten für alle Einheiten (mächtige Drachenwesen sind teuer).",
+      "bonus_description": "+20 % Schaden im Fernkampf.",
+      "malus_description": "+20 % Kosten für Einheiten.",
       "modifiers": {
         "build_time_multiplier": 1.0,
         "build_cost_multiplier": 1.0,

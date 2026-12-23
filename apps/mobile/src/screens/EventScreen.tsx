@@ -39,7 +39,7 @@ export function EventScreen(): React.ReactElement {
         <Empty icon="event" dark>Gerade läuft kein Event. Schau bald wieder vorbei!</Empty>
       ) : (
         <>
-          <Card tone="gold" style={styles.banner}>
+          <Card tone="gold" style={[styles.banner, iconFromEmoji(ev.icon, 'event') === 'schnee' && styles.bannerWinter]}>
             <Icon name={iconFromEmoji(ev.icon, 'event')} size={76} />
             <View style={styles.text}>
               <Txt v="title" tone="white" edge>{ev.name}</Txt>
@@ -68,5 +68,6 @@ export function EventScreen(): React.ReactElement {
 
 const styles = StyleSheet.create({
   banner: { flexDirection: 'row', alignItems: 'center', gap: space.md, backgroundColor: '#F2711C', backgroundImage: gradient('#FFA63F', '#E45A17') },
+  bannerWinter: { backgroundColor: '#2F7FC4', backgroundImage: gradient('#6CC4F2', '#2A6DB8') },
   text: { flex: 1, gap: 4 },
 });

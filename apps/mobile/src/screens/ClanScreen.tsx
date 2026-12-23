@@ -220,7 +220,7 @@ function UnitPicker({ config, player, units, verb, onPick }: {
         return (
           <JuicyButton key={u.id} onPress={() => onPick(u.unit_type)} style={styles.unit} accessibilityRole="button" accessibilityLabel={`${name} ${verb}, ${u.quantity} vorhanden`}>
             <UnitPicture type={u.unit_type} role={def?.role} size={50} />
-            <Txt v="tiny" center numberOfLines={1}>{name}</Txt>
+            <Txt v="tiny" center numberOfLines={1} adjustsFontSizeToFit>{name}</Txt>
             <Chip tone="blue" style={styles.unitCount}>{u.quantity}</Chip>
           </JuicyButton>
         );
@@ -257,7 +257,7 @@ function CastleTab({ config, player, castle }: { config: GameConfig; player: Pla
             {castle.defenders.map((d) => (
               <View key={d.id} style={styles.unit} accessible accessibilityLabel={`${d.quantity} ${unitName(d.unit_type)} in der Burg`}>
                 <UnitPicture type={d.unit_type} role={findUnitDefinition(config, d.unit_type, player.faction)?.role} size={50} />
-                <Txt v="tiny" center numberOfLines={1}>{unitName(d.unit_type)}</Txt>
+                <Txt v="tiny" center numberOfLines={1} adjustsFontSizeToFit>{unitName(d.unit_type)}</Txt>
                 <Chip tone="gold" style={styles.unitCount}>{d.quantity}</Chip>
               </View>
             ))}

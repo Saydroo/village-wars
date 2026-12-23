@@ -57,9 +57,11 @@ export function LeaderboardScreen(): React.ReactElement {
           ) : null}
           {totalPages > 1 ? (
             <View style={styles.pager}>
-              <GameButton title="‹" size="sm" tone="blue" label="Vorherige Seite" disabled={page <= 1} onPress={() => setPage((p) => Math.max(1, p - 1))} />
+              <GameButton icon="zurueck" size="sm" tone="blue" label="Vorherige Seite" disabled={page <= 1} onPress={() => setPage((p) => Math.max(1, p - 1))} />
               <Txt v="label" tone="blueSoft">Seite {data?.page ?? page} von {totalPages}</Txt>
-              <GameButton title="›" size="sm" tone="blue" label="Nächste Seite" disabled={page >= totalPages} onPress={() => setPage((p) => Math.min(totalPages, p + 1))} />
+              <GameButton size="sm" tone="blue" label="Nächste Seite" disabled={page >= totalPages} onPress={() => setPage((p) => Math.min(totalPages, p + 1))}>
+                <Icon name="zurueck" size={20} style={styles.forward} />
+              </GameButton>
             </View>
           ) : null}
         </View>
@@ -118,6 +120,7 @@ const styles = StyleSheet.create({
   rank: { minWidth: 36, height: 36, borderRadius: 18, paddingHorizontal: 4, alignItems: 'center', justifyContent: 'center', backgroundColor: colors.cardDim },
   text: { flex: 1 },
   points: { flexDirection: 'row', alignItems: 'center', gap: 4 },
+  forward: { transform: [{ rotate: '180deg' }] },
   footer: { gap: space.sm },
   me: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
   pager: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },

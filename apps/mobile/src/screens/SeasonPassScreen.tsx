@@ -118,7 +118,7 @@ const styles = StyleSheet.create({
   badgeReached: { backgroundColor: '#7446CF', borderColor: colors.gold },
   cell: { flex: 1, minHeight: 78, alignItems: 'center', justifyContent: 'center', gap: 5, padding: space.sm, borderRadius: radius.md, backgroundColor: colors.card, borderWidth: 1.5, borderColor: colors.line },
   cellPremium: { backgroundColor: '#FFF0C2', borderColor: colors.gold },
-  cellDone: { opacity: 0.7 },
+  cellDone: { backgroundColor: colors.cardDim, borderColor: '#BFA36C' },
   amounts: { justifyContent: 'center' },
   mid: { alignSelf: 'center' },
 });

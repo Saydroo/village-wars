@@ -41,7 +41,7 @@ function Units({ config, faction, units }: { config: GameConfig; faction: Factio
         return (
           <View key={type} style={styles.unit} accessible accessibilityLabel={`${n} ${def?.display_name ?? type}`}>
             <UnitPicture type={type} role={def?.role} size={40} />
-            <Txt v="tiny" center numberOfLines={1}>{n}× {def?.display_name ?? type}</Txt>
+            <Txt v="tiny" center numberOfLines={1} adjustsFontSizeToFit>{n}× {def?.display_name ?? type}</Txt>
           </View>
         );
       })}

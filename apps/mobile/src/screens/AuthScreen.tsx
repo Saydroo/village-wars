@@ -45,12 +45,12 @@ export function AuthScreen(): React.ReactElement {
   };
 
   return (
+    <View style={styles.page}>
     <ScrollView
-      style={styles.page}
       keyboardShouldPersistTaps="handled"
       contentContainerStyle={[styles.wrap, { paddingTop: insets.top + space.lg, paddingBottom: insets.bottom + space.xl }]}
     >
-      <BuildingPicture type="town_hall" level={5} size={190} />
+      <BuildingPicture type="town_hall" level={5} size={register ? 108 : 190} />
       <Txt v="display" tone="white" edge center style={styles.title}>Village Wars</Txt>
       <View style={styles.card}>
         <Tabs tabs={[{ id: 'register', title: 'Neues Konto' }, { id: 'login', title: 'Anmelden' }]} active={mode} onChange={setMode} />
@@ -79,17 +79,18 @@ export function AuthScreen(): React.ReactElement {
         <GameButton title={register ? 'Los geht’s' : 'Anmelden'} size="lg" loading={busy} onPress={() => void submit()} />
       </View>
     </ScrollView>
+    </View>
   );
 }
 
 const styles = StyleSheet.create({
   page: { flex: 1, backgroundColor: colors.navy, backgroundImage: gradient('#5B93E6', '#173768') },
   wrap: { flexGrow: 1, alignItems: 'center', justifyContent: 'center', paddingHorizontal: space.lg },
-  title: { marginTop: -space.sm, marginBottom: space.md },
-  card: { width: '100%', maxWidth: 440, gap: space.md, padding: space.lg, borderRadius: radius.xl, backgroundColor: colors.paper, borderWidth: 3, borderColor: colors.gold },
+  title: { marginTop: -space.sm, marginBottom: space.sm },
+  card: { width: '100%', maxWidth: 440, gap: space.sm, padding: space.md, borderRadius: radius.xl, backgroundColor: colors.paper, borderWidth: 3, borderColor: colors.gold },
   block: { gap: 5 },
   factions: { flexDirection: 'row', flexWrap: 'wrap', gap: 6 },
   factionWrap: { width: '48.8%' },
-  faction: { minHeight: 42, justifyContent: 'center', paddingHorizontal: 6, borderRadius: radius.md, backgroundColor: colors.card, borderWidth: 1.5, borderBottomWidth: 4, borderColor: colors.line },
+  faction: { minHeight: 40, justifyContent: 'center', paddingHorizontal: 6, borderRadius: radius.md, backgroundColor: colors.card, borderWidth: 1.5, borderBottomWidth: 4, borderColor: colors.line },
   factionOn: { backgroundColor: colors.royal, borderColor: '#1B3F7C' },
 });
