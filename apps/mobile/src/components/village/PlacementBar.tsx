@@ -84,7 +84,7 @@ export function PlacementBar({ config, player, placementType, onSelect }: Props)
         })}
       </ScrollView>
       {placementType ? (
-        <Text style={styles.hint}>Tippe auf ein freies Feld, um „{placementType}" zu platzieren · nochmal tippen zum Abbrechen</Text>
+        <Text style={styles.hint}>Tippe auf ein freies Feld, um „{items.find((i) => i.id === placementType)?.name ?? placementType}" zu platzieren · nochmal tippen zum Abbrechen</Text>
       ) : null}
     </View>
   );

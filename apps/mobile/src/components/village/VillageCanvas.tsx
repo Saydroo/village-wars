@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useRef } from 'react';
+import React, { useCallback, useEffect, useMemo, useRef } from 'react';
 import { View } from 'react-native';
 import { Canvas, Group, Circle, Picture, vec, type Transforms3d } from '@shopify/react-native-skia';
 import type { Building, EffectsConfig } from '@village-wars/shared';
@@ -6,6 +6,7 @@ import { gridToScreen, screenToGrid, wallPredicate, wallConnectionAt, wallPiece,
 import { BuildingSprite } from '../../rendering/buildingSprite';
 import { WallSprite } from '../../rendering/wallSprite';
 import { useBuildingLevelSprites } from '../../rendering/humanBuildingAssets';
+import { siteLook } from '../../rendering/constructionSite';
 import { useWorldCamera } from '../../rendering/useWorldCamera';
 import { ZoomControls } from './ZoomControls';
 import { useDerivedValue, useSharedValue } from 'react-native-reanimated';
@@ -100,15 +101,21 @@ export function VillageCanvas({
   // Mauern: welches Bildteil auf die Kachel gehört, folgt aus den Nachbarn (shared/wallConnect).
   const looks = useMemo(() => {
     const isWall = wallPredicate(buildings.filter((b) => b.building_type === 'wall'));
-    return buildings.map((b) => ({
+    const now = Date.now();
+    return buildings.map((b) => siteLook(b, now) ?? {
       building_type: b.building_type === 'wall'
         ? wallPiece(wallConnectionAt(isWall, b.grid_x, b.grid_y), b.grid_x, b.grid_y)
         : b.building_type,
       level: b.level,
-    }));
+    });
   }, [buildings]);
-  const lookById = useMemo(() => new Map(buildings.map((b, i) => [b.id, looks[i]!.building_type])), [buildings, looks]);
-  const levelSprite = useBuildingLevelSprites(looks);
+  const lookById = useMemo(() => new Map(buildings.map((b, i) => [b.id, looks[i]!])), [buildings, looks]);
+  const spriteOfLook = useBuildingLevelSprites(looks);
+  /** Bild eines Gebäudes: Stufenbild, Mauerteil oder Baustelle. */
+  const spriteFor = useCallback((b: Building) => {
+    const look = lookById.get(b.id)!;
+    return spriteOfLook(look.building_type, look.level);
+  }, [spriteOfLook, lookById]);
 
   // Kurze Ereignisse („LEVEL UP!", Funken, Pop-In) laufen auf dem UI-Thread: Ein Ereignis
   // baut die Karte nicht neu auf (früher 30× je Sekunde über React, 5 s Stillstand bei 64 Mauern).
@@ -200,7 +207,7 @@ export function VillageCanvas({
     // Dieselbe Größen-/Anker-Rechnung wie der Renderer (buildingSprite.tsx).
     const boxes: typeof spriteBoxes.current = [];
     for (const b of buildings) {
-      const sprite = levelSprite(lookById.get(b.id)!, b.level);
+      const sprite = spriteFor(b);
       if (!sprite) continue; // lädt noch oder Vektor-Optik → Kachel-Ecke genügt
       const dispW = sprite.displayWidth;
       const dispH = dispW * (sprite.image.height() / (sprite.image.width() || 1));
@@ -225,7 +232,7 @@ export function VillageCanvas({
     // Kein Sprite geladen (leeres Dorf / Sprites noch am Dekodieren) → volles Grid.
     if (!Number.isFinite(minX)) { minX = gridMinX; maxX = gridMaxX; minY = gridMinY; maxY = gridMaxY; }
     return { minX, maxX, minY, maxY };
-  }, [gridWidth, gridHeight, buildings, levelSprite, lookById, placing]);
+  }, [gridWidth, gridHeight, buildings, spriteFor, placing]);
   // Zoom-Grenzen wachsen mit dem Dorf: so weit raus, dass alles ins Bild passt.
   const overviewZoom = Math.min(VILLAGE_ZOOM_MAX, fitZoom(worldBounds, { width, height }, OVERVIEW_MARGIN));
   const minZoom = Math.min(ZOOM_MIN, overviewZoom);
@@ -359,7 +366,7 @@ export function VillageCanvas({
             // Vorderecke versetzt zu überlappen. Gemeinsamer Helfer mit dem Hit-Test.
             const [cgx, cgy] = footprintCenter(b.building_type, b.grid_x, b.grid_y);
             const c = gridToScreen(cgx, cgy);
-            const lvSprite = levelSprite(lookById.get(b.id)!, b.level);
+            const lvSprite = spriteFor(b);
             if (b.building_type === 'wall') {
               return (
                 <WallSprite
@@ -382,7 +389,7 @@ export function VillageCanvas({
                 cx={c.x}
                 cy={c.y}
                 selected={b.id === selectedId}
-                isUpgrading={b.is_upgrading}
+                isUpgrading={b.is_upgrading && b.level > 0}
                 idle={effects.idle}
                 reduceEffects={reduceEffects}
                 skin={activeSkins.buildings[b.building_type]}

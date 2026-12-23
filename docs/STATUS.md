@@ -6,7 +6,7 @@
 > `git show a92f466:docs/STATUS.md`.
 
 **Stand 2026-12-23:** Alle 6 Briefing-Phasen und das Programm „CoC-Level" (P1–P9) fertig.
-Grafik im Anime-Look: alle 15 Menschen-Gebäude mit je 10 Stufen, Milizionär und Bogenschütze fertig; als Nächstes weitere Menschen-Einheiten.
+Grafik im Anime-Look: alle 15 Menschen-Gebäude mit je 10 Stufen, Baustelle, Boden (Insel), Milizionär und Bogenschütze fertig; als Nächstes weitere Menschen-Einheiten.
 Tests: Shared 265, Server 191 (`npm test`, `npm run test:server`, `npm run test:types`). DB-Migration 021.
 
 ---
@@ -77,7 +77,7 @@ Gradle 9.4.1, NDK 27.1, compileSdk 37. Voller Neubau ~6 min. Das Config-Plugin
 
 ## 5. Grafik (Stand)
 
-- **Gebäude:** alle 15 Menschen-Typen (mit Handelsposten) im Anime-Look mit eigenem Bild je Stufe; Spezialgebäude der anderen Fraktionen und Baustellen (Stufe 0) noch Vektor-Optik. Footprints in
+- **Gebäude:** alle 15 Menschen-Typen (mit Handelsposten) im Anime-Look mit eigenem Bild je Stufe; Spezialgebäude der anderen Fraktionen noch Vektor-Optik. Footprints in
   `packages/shared/src/game/footprints.ts`, Bild und Anker in `apps/mobile/src/assets/factions/humans/manifest.json`.
   Grid 44×44, Zoom im Kampf 0,5–1,5×, im Dorf bis 2× und heraus bis zur Gesamtübersicht (Knöpfe + / − / Übersicht);
   gemeinsamer Weltmaßstab in `packages/shared/src/game/worldScale.ts`.
@@ -87,6 +87,11 @@ Gradle 9.4.1, NDK 27.1, compileSdk 37. Voller Neubau ~6 min. Das Config-Plugin
   Bauteile wie Waffen, Statue und Glaskolben in `militaer_teile.py`), Clanburg (`clanburg_anime.py`), Goldmine und
   Steinbruch (`bergbau_anime.py`), Holzfällerlager und Holzlager (`holz_anime.py`), Steinlager (`steinlager_anime.py`), Handelsposten (`handelsposten_anime.py`;
   alle v01, gemeinsame Bauteile wie Fels, Stämme, Kräne und Loren in `wirtschaft_teile.py`).
+- **Baustelle (v01, `baustelle_anime.py`):** Neubauten (Stufe 0) zeigen je nach Bauzeit Baugrube, Rohbau oder Dachstuhl.
+  Im Manifest Typ `site_2`/`site_3` (Grundfläche) mit den „Stufen" 1–3, Auswahl in `rendering/constructionSite.ts`.
+- **Boden (v01):** Insel mit Wald, Klippe, Steg und Meer, im Dorf und im Kampf. `boden_anime.py` rendert Deko, Küste und
+  Karte, `boden_export.py` packt den Atlas und schreibt `groundLayout.ts`; Wiese und Meer zeichnet `groundShader.ts`
+  (Farben je Palette dort). Vorschau am PC: `boden_vorschau.mjs`. Dorf-Themes färben Wiese und Deko um.
 - **Mauer 1–10 (v01, `mauer_anime.py`):** acht Bildteile je Stufe (gerade, Laterne, Turm; je Richtung), Auswahl über
   `wallPiece()` in shared. Export je Teil mit `--typ=wall_…`, Übersichtsbogen mit `mauer_bogen.py`.
   - Export: `town_hall_export.py <ordner> <tag> --typ=<typ>` schreibt App-Bilder, Manifest `building_levels` und die
@@ -105,7 +110,7 @@ Gradle 9.4.1, NDK 27.1, compileSdk 37. Voller Neubau ~6 min. Das Config-Plugin
   - „LEVEL UP!", Funken und Pop-In im Dorf laufen über dieselbe Effekt-Ebene wie im Kampf (`useBattleFx`).
   - Vollbild-Canvas mit `opaque` (direkter Anzeigeweg), Umgebungs-Uhr 20 Bilder/s, Pause hinter Menü und Armee.
   - Bilder nur über `imageCache.ts` laden (ein Neuaufbau statt einem je Bild).
-  - Messwerte Emulator (100 % = 1 Kern): Dorf 98 → 13, Kampf gegen 80 Gebäude 178 → 101, Hänger beim Kampfstart
+  - Messwerte Emulator (100 % = 1 Kern): Dorf 98 → 15, Kampf gegen 80 Gebäude 178 → 38, Hänger beim Kampfstart
     4,4 → 0,3 s. Messskripte: `C:\Users\Ufuk\Claude Code\Werkzeuge\messung`.
 - **Einheiten im Anime-Look** (Regeln: ART_STYLE.md, Blender-Skripte unter `design/blender/_scripts/`):
   - Milizionär: Sheet v09, Posen v01, Bildfolgen v01 — in master.

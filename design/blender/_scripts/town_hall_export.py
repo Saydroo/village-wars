@@ -1,6 +1,7 @@
 """Gebaeude-Stufen aus den 2560er-Renders von town_hall_anime.py / gebaeude_anime.py fuer die App aufbereiten.
 
   python design/blender/_scripts/town_hall_export.py <render_dir> <tag> [stufen] [--typ=storage_gold] [--entwurf]
+  Baustelle: --typ=site_3 | site_2 (drei Bauabschnitte)
   Mauer: einmal je Teil, --typ=wall_run_n | wall_run_w | wall_lamp_n | wall_lamp_w | wall_tower[_n|_w|_nw]
 
 Ohne --typ das Rathaus. --entwurf schreibt nur Design-Master und Uebersichtsbogen (nichts in der App) und
@@ -53,6 +54,11 @@ K = OUT_RES / FRAME_DW    # Bildpixel je Weltpixel
 WPX_PER_TILE = FRAME_DW / ORTHO
 THEMES = {1: "Holz", 2: "Stein", 3: "Metall", 4: "Magie", 5: "Legendär", 6: "Himmel", 7: "Sturm", 8: "Sonne",
           9: "Kosmos", 10: "Göttlich"}
+
+
+BAUSTELLE = TYP.startswith("site_")       # drei Bauabschnitte statt zehn Stufen (baustelle_anime.py)
+if BAUSTELLE:
+    THEMES = {1: "Baugrube", 2: "Rohbau", 3: "Dachstuhl"}
 
 
 def load_small(path):
@@ -356,7 +362,7 @@ def sheet(rests, tag):
         for t in row:
             w = max(t.width, cw)
             out.alpha_composite(t, (x + (w - t.width) // 2, y + 20 + hh - 90 - t.height))
-            d.text((x + w / 2, y + hh - 40), f"Stufe {L} · {THEMES[L]}", fill=(60, 50, 40, 255), font=font, anchor="mm")
+            d.text((x + w / 2, y + hh - 40), f"{'Abschnitt' if BAUSTELLE else 'Stufe'} {L} · {THEMES[L]}", fill=(60, 50, 40, 255), font=font, anchor="mm")
             x += w + 20
             L += 1
         y += hh
@@ -381,7 +387,7 @@ def compare_size(entries):
 
 def main():
     src, tag = ARGS[0], ARGS[1]
-    alle = list(range(1, 11))
+    alle = sorted(THEMES)
     levels = [int(x) for x in ARGS[2].split(",")] if len(ARGS) > 2 else alle
     os.makedirs(DESIGN_DIR, exist_ok=True)
     entries, all_files, rests = {}, [], []

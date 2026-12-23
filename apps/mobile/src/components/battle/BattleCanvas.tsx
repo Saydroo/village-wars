@@ -54,9 +54,9 @@ function tapTileDiamond(gx: number, gy: number): string {
  * wenn sich Größe oder Sperrzone ändern.
  */
 const BattleView = React.memo(function BattleView({
-  width, height, gridWidth, gridHeight, zonePath, camera, scene, sparks, texts,
+  width, height, gridWidth, gridHeight, zonePath, zoneEdge, camera, scene, sparks, texts,
 }: {
-  width: number; height: number; gridWidth: number; gridHeight: number; zonePath: string;
+  width: number; height: number; gridWidth: number; gridHeight: number; zonePath: string; zoneEdge: string;
   camera: SharedValue<({ translateX: number } | { translateY: number } | { scale: number })[]>;
   scene: SharedValue<SkPicture>; sparks: SharedValue<SkPicture>; texts: SharedValue<SkPicture>;
 }): React.ReactElement {
@@ -67,12 +67,13 @@ const BattleView = React.memo(function BattleView({
         <Terrain variant="battle" />
         {/* Rote Deploy-Sperrzone auf dem Boden (unter Gebäuden/Einheiten).
             Dieselbe geteilte Logik, die der Server autoritativ durchsetzt.
-            Füllung + heller Kachel-Rand je Kachel → deutlich sichtbar auf der
-            Wiese UND zeigt die kachelgenaue Auflösung. */}
+            Leichter Rotton, damit die Wiese sichtbar bleibt; die kachelgenaue
+            Grenze zeigt die kräftige Linie außen herum. */}
         {zonePath ? (
           <Group>
-            <Path path={zonePath} color="#d8142e" opacity={0.56} />
-            <Path path={zonePath} style="stroke" strokeWidth={1} color="#ffcaa0" opacity={0.55} />
+            <Path path={zonePath} color="#ff2a2a" opacity={0.26} />
+            <Path path={zoneEdge} style="stroke" strokeWidth={5} strokeCap="round" color="#7a0f1c" opacity={0.55} />
+            <Path path={zoneEdge} style="stroke" strokeWidth={2.4} strokeCap="round" color="#ff5a4d" />
           </Group>
         ) : null}
         <Picture picture={scene} />
@@ -179,12 +180,24 @@ export function BattleCanvas({
   // Der Tap-Reject in handleTap liest stets den aktuellen Stand über diesen Ref.
   zoneBuildingsRef.current = zoneBuildings;
   // Alle gesperrten Kacheln zu EINEM Skia-Pfad (ein Node, wie die Terrain-Kacheln).
-  const zonePath = useMemo(() => {
-    let p = '';
-    for (const t of deployBlockedTiles(zoneBuildings, gridWidth, gridHeight)) {
-      p += tapTileDiamond(t.gx, t.gy) + ' ';
+  const { zonePath, zoneEdge } = useMemo(() => {
+    const tiles = deployBlockedTiles(zoneBuildings, gridWidth, gridHeight);
+    const blocked = new Set(tiles.map((t) => t.gx * gridHeight + t.gy));
+    const free = (gx: number, gy: number) =>
+      gx < 0 || gy < 0 || gx >= gridWidth || gy >= gridHeight || !blocked.has(gx * gridHeight + gy);
+    let fill = '';
+    let edge = '';
+    for (const { gx, gy } of tiles) {
+      fill += tapTileDiamond(gx, gy) + ' ';
+      // Außenkante: nur Kachelseiten, hinter denen keine gesperrte Kachel mehr liegt.
+      const { x, y } = gridToScreen(gx, gy);
+      const l = `${x - 32} ${y}`, r = `${x + 32} ${y}`, t = `${x} ${y - 16}`, b = `${x} ${y + 16}`;
+      if (free(gx + 1, gy)) edge += `M${r}L${b}`;
+      if (free(gx, gy + 1)) edge += `M${l}L${b}`;
+      if (free(gx - 1, gy)) edge += `M${l}L${t}`;
+      if (free(gx, gy - 1)) edge += `M${t}L${r}`;
     }
-    return p;
+    return { zonePath: fill, zoneEdge: edge };
   }, [zoneBuildings, gridWidth, gridHeight]);
 
   // --- Trigger aus dem Live-Update ableiten (Treffer, Zerstörung, Spawn, Tod) ---
@@ -278,6 +291,7 @@ export function BattleCanvas({
         gridWidth={gridWidth}
         gridHeight={gridHeight}
         zonePath={zonePath}
+        zoneEdge={zoneEdge}
         camera={camTransform}
         scene={scene}
         sparks={fx.sparks}

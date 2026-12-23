@@ -3,6 +3,7 @@ import type { SkImage } from '@shopify/react-native-skia';
 import { footprintTiles } from '@village-wars/shared';
 import { LEVEL_SOURCES } from './buildingLevelSources';
 import { loadImage } from './imageCache';
+import { SITE_PREFIX } from './constructionSite';
 import type { ContentBox } from './spriteContentBox';
 import type { BuildingEffects, EffectLayer, EffectOrbit, EffectParts, EffectSpot, EffectWarp, Vec2 } from './buildingEffects';
 
@@ -238,7 +239,7 @@ function spriteFromCache(entry: LevelEntry): LevelBuildingSprite | null {
     anchor: entry.anchor,
     displayWidth: entry.displayWidth,
     contentBox: entry.contentBox,
-    ringRadius: footprintTiles(entry.type)[0] * RING_PER_TILE,
+    ringRadius: (entry.type.startsWith(SITE_PREFIX) ? Number(entry.type.slice(SITE_PREFIX.length)) : footprintTiles(entry.type)[0]) * RING_PER_TILE,
     effects,
   };
   levelSpriteCache.set(entry, sprite);

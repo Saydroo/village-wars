@@ -39,6 +39,7 @@ def main():
     scale = {k: float(v) for k, v in re.findall(r"(\w+): ([\d.]+)", block)}
     foot_ts = (GAME / "footprints.ts").read_text(encoding="utf-8")
     foot = {k: int(a) * int(b) for k, a, b in re.findall(r"^\s+(\w+): \[(\d+), (\d+)\]", foot_ts, re.M)}
+    foot |= {f"site_{n}": n * n for n in (2, 3)}   # Baustellen (constructionSite.ts)
 
     man = json.loads((ASSETS / "manifest.json").read_text(encoding="utf-8"))
     levels = {t: {int(L): visible(v["file"], v["display_width"], v.get("effects", {}).get("layers", ()))
