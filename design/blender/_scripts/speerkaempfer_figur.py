@@ -134,10 +134,11 @@ WALK_LIFT, WALK_BOB = 0.10, 0.03
 POLE = {}
 PALM_R = None
 # GRIFF = Verschiebung der Faust am Schaft (0 = Referenz, + = weiter oben Richtung Blatt);
-# WIMPEL = Wehrichtung des Wimpels; WEHEN = Versatz der Kopftuch-Baender am Ende (x, y, z)
+# WIMPEL = Wehrichtung des Wimpels; WEHEN = Versatz der Kopftuch-Baender am Ende (x, y, z);
+# WELLE = Phase, mit der Wimpel und Baender in den Bildfolgen flattern
 GRIFF = 0.0
 WIMPEL = (0.95, 0.12, 0.0)
-WEHEN = Vector((0.0, 0.0, 0.0))
+WEHEN, WELLE = Vector((0.0, 0.0, 0.0)), 0.0
 if POSE != "ref":
     P = {
         # Blatt-Breitseite nach +x (wie beim Ritter): in az45 UND az135 nie auf der Kante.
@@ -615,7 +616,7 @@ def band(name, pts, b0, b1, dreh):
             w = -1 + 2 * k / 12; t = i / 40 * (1.0 - 0.13 * (1 - abs(w)))
             p = b3(t); T_ = (b3(min(1, t + 0.01)) - b3(max(0, t - 0.01))).normalized()
             q = Vector((math.cos(dreh), math.sin(dreh), 0)); q = (q - T_ * q.dot(T_)).normalized()
-            r.append(p + q * (w * (b0 + (b1 - b0) * t ** 0.7)) + T_.cross(q) * (0.030 * math.sin(2.2 * math.pi * t + 1.3 * w) * t))
+            r.append(p + q * (w * (b0 + (b1 - b0) * t ** 0.7)) + T_.cross(q) * (0.030 * math.sin(2.2 * math.pi * t + 1.3 * w - WELLE) * t))
         rows.append(r)
     o = netz(name, rows, M["BLUE"], dicke=0.020); o.data.materials.append(M["GOLD"])
     for i_, p_ in enumerate(o.data.polygons):
@@ -879,7 +880,7 @@ def wimpel_pt(q, b):
     """q 0 am Schaft .. 1 Ende, b -1 unten .. 1 oben; weht in Wellen, laeuft in zwei Spitzen aus."""
     w_ = (D_WIMPEL - D_SW * D_WIMPEL.dot(D_SW)).normalized(); q = q * (1.0 - 0.30 * (1.0 - abs(b)))
     m, h = (S_WIMPEL0 + S_WIMPEL1) / 2, (S_WIMPEL1 - S_WIMPEL0) / 2 * (1.0 - 0.22 * q)
-    return sp(m + b * h - 0.10 * q * q) + w_ * (0.030 + 0.66 * q) + D_SW.cross(w_) * (0.060 * math.sin(2 * math.pi * q * 1.05) * q ** 0.5)
+    return sp(m + b * h - 0.10 * q * q) + w_ * (0.030 + 0.66 * q) + D_SW.cross(w_) * (0.060 * math.sin(2 * math.pi * q * 1.05 - WELLE) * q ** 0.5)
 
 
 _w = netz("speer_wimpel", [[wimpel_pt(i / 30, -1 + 2 * k / 12) for k in range(13)] for i in range(31)], M["BLUE"], dicke=0.020)
