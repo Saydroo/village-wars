@@ -65,6 +65,8 @@ export function ScreenFrame({ title, icon, art, subtitle, right, top, footer, fi
   }, [enter, reduce]);
 
   const hero = art !== undefined && !fixed;
+  // Der Inhalt beginnt nach dem Wechsel (Clan: Chat und zurueck) wieder oben.
+  useEffect(() => y.setValue(0), [hero, y]);
   const bar = insets.top + BAR;
   const heroH = bar + ART;
   const shown = hero ? y.interpolate({ inputRange: [ART - 70, ART - 20], outputRange: [0, 1], extrapolate: 'clamp' }) : 1;
@@ -117,7 +119,8 @@ export function ScreenFrame({ title, icon, art, subtitle, right, top, footer, fi
         </Animated.ScrollView>
       )}
 
-      <View style={[styles.head, { height: bar, paddingTop: insets.top }]}>
+      {/* key: Android behaelt sonst nach dem Wechsel den alten Animationswert, und der Titel bleibt unsichtbar. */}
+      <View key={hero ? 'bild' : 'leiste'} style={[styles.head, { height: bar, paddingTop: insets.top }]}>
         <Animated.View style={[StyleSheet.absoluteFill, styles.headFill, { opacity: shown }]} />
         <JuicyButton onPress={back} hitSlop={8} accessibilityRole="button" accessibilityLabel="Zurück" style={styles.back}>
           <Gloss />

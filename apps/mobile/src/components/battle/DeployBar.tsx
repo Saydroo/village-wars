@@ -4,6 +4,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import type { BattleHeroStats, FactionId, GameConfig } from '@village-wars/shared';
 import { findUnitDefinition } from '@village-wars/shared';
 import { colors, gradient, radius, space } from '../../theme';
+import { Gloss } from '../ui/Gloss';
 import { Icon, UnitPicture } from '../ui/Icon';
 import { JuicyButton } from '../ui/JuicyButton';
 import { Txt } from '../ui/Txt';
@@ -49,6 +50,7 @@ export const DeployBar = React.memo(function DeployBar({ config, faction, reserv
               accessibilityState={{ selected: active, disabled }}
               style={[styles.item, isHero && styles.itemHero, active && styles.itemActive, disabled && styles.itemEmpty]}
             >
+              <Gloss r={11} />
               {isHero ? <Icon name="held" size={56} /> : <UnitPicture type={t} role={findUnitDefinition(config, t, faction)?.role} size={62} />}
               <Txt v="heading" tone="white" edge style={styles.count}>×{left}</Txt>
               <View style={styles.nameWrap}>
@@ -65,14 +67,15 @@ export const DeployBar = React.memo(function DeployBar({ config, faction, reserv
 const styles = StyleSheet.create({
   wrap: {
     position: 'absolute', left: 0, right: 0, bottom: 0, zIndex: 6, gap: 6, paddingTop: 6,
-    backgroundColor: colors.glass, borderTopWidth: 2, borderTopColor: '#4A76BC',
+    backgroundColor: 'rgba(18,40,79,0.93)', backgroundImage: gradient('rgba(38,82,150,0.94)', 'rgba(14,32,66,0.96)'), borderTopWidth: 3, borderTopColor: colors.gold,
   },
   content: { paddingHorizontal: space.sm, paddingTop: 2, gap: space.sm, minWidth: '100%', justifyContent: 'center' },
   item: {
-    width: 70, height: 88, borderRadius: radius.md, overflow: 'hidden', alignItems: 'center', justifyContent: 'flex-start',
-    backgroundColor: '#7FA9E6', backgroundImage: gradient('#C6DCFA', '#6E9BDD'), borderWidth: 2.5, borderColor: '#24528F',
+    width: 74, height: 92, borderRadius: radius.md, overflow: 'hidden', alignItems: 'center', justifyContent: 'flex-start',
+    backgroundColor: '#7FA9E6', backgroundImage: gradient('#C6DCFA', '#6E9BDD'), borderWidth: 2.5, borderBottomWidth: 5, borderColor: '#1B3F7C',
   },
-  itemActive: { borderColor: colors.gold, borderWidth: 3.5 },
+  // Gleiche Raender wie sonst, damit beim Auswaehlen nichts springt.
+  itemActive: { borderColor: colors.gold, backgroundColor: '#FFE08A', backgroundImage: gradient('#FFF3C9', '#F3BE48') },
   itemHero: { backgroundColor: '#E9C063', backgroundImage: gradient('#FFE9AE', '#E2AE3E') },
   itemEmpty: { opacity: 0.4 },
   count: { position: 'absolute', top: 1, right: 4 },

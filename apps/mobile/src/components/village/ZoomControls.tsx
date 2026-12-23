@@ -1,7 +1,8 @@
 import React, { useSyncExternalStore } from 'react';
 import { StyleSheet, View } from 'react-native';
 import type { WorldCamera } from '../../rendering/useWorldCamera';
-import { colors, radius, space } from '../../theme';
+import { gradient, radius, space } from '../../theme';
+import { Gloss } from '../ui/Gloss';
 import { Icon, type IconName } from '../ui/Icon';
 import { JuicyButton } from '../ui/JuicyButton';
 
@@ -57,6 +58,7 @@ function ZoomButton({ icon, hint, disabled = false, onPress }: { icon: IconName;
       accessibilityState={{ disabled }}
       style={[styles.btn, disabled && styles.disabled]}
     >
+      <Gloss />
       <Icon name={icon} size={icon === 'plus' || icon === 'minus' ? 20 : 30} />
     </JuicyButton>
   );
@@ -64,6 +66,6 @@ function ZoomButton({ icon, hint, disabled = false, onPress }: { icon: IconName;
 
 const styles = StyleSheet.create({
   wrap: { position: 'absolute', right: space.sm, gap: space.sm, zIndex: 4 },
-  btn: { width: 46, height: 46, borderRadius: radius.md, backgroundColor: colors.glass, borderWidth: 1.5, borderColor: '#4A76BC', alignItems: 'center', justifyContent: 'center' },
+  btn: { width: 46, height: 46, borderRadius: radius.md, backgroundColor: '#2F68BE', backgroundImage: gradient('#6EA8F5', '#2F68BE'), borderWidth: 1.5, borderBottomWidth: 4, borderColor: '#0E2450', alignItems: 'center', justifyContent: 'center' },
   disabled: { opacity: 0.45 },
 });

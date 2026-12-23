@@ -10,6 +10,7 @@ import { BattleResultOverlay } from '../components/battle/BattleResultOverlay';
 import { DEPLOY_BAR, DeployBar } from '../components/battle/DeployBar';
 import { MatchIntro } from '../components/battle/MatchIntro';
 import { Bar, Chip } from '../components/ui/Bits';
+import { confirm } from '../components/ui/ConfirmDialog';
 import { GameButton } from '../components/ui/GameButton';
 import { Icon, type IconName } from '../components/ui/Icon';
 import { ErrorBar } from '../components/ui/Panel';
@@ -165,6 +166,11 @@ export function BattleScreen(): React.ReactElement {
     return <Notice icon="fahne" title="Kampf nicht mehr aktiv" hint={battleError ?? 'Der Server kennt diesen Kampf nicht mehr.'} button="Zurück zum Dorf" onPress={leaveBattle} />;
   }
 
+  const askSurrender = () =>
+    confirm({
+      title: 'Kampf aufgeben?', icon: 'fahne', yes: 'Aufgeben', tone: 'red', no: 'Weiter', onYes: surrenderBattle,
+      text: 'Der Kampf endet sofort. Bis dahin läuft er weiter.',
+    });
   const maxLevelFor = (type: string) => getBuildingMaxLevel(config, type) ?? 10;
   const faction = config.factions[battleSetup.defender_faction as keyof typeof config.factions]?.display_name ?? battleSetup.defender_faction;
 
@@ -195,7 +201,7 @@ export function BattleScreen(): React.ReactElement {
         info={`${faction}${battleSetup.is_bot ? ' · Übungsgegner' : ''}`}
         duration={battleSetup.duration_seconds}
         fighting={battlePhase === 'fighting'}
-        onSurrender={surrenderBattle}
+        onSurrender={askSurrender}
       />
 
       {setup ? (
@@ -239,13 +245,13 @@ const styles = StyleSheet.create({
   },
   topRow: { flexDirection: 'row', alignItems: 'center', gap: space.sm, minHeight: 44 },
   names: { flex: 1 },
-  timer: { flexDirection: 'row', alignItems: 'center', gap: 5, height: 40, paddingHorizontal: 10, borderRadius: radius.full, backgroundColor: colors.glass, borderWidth: 1.5, borderColor: '#4A76BC' },
+  timer: { flexDirection: 'row', alignItems: 'center', gap: 5, height: 40, paddingHorizontal: 10, borderRadius: radius.full, backgroundColor: '#1D3F7C', backgroundImage: gradient('#3568B4', '#16305F'), borderWidth: 2, borderColor: colors.gold },
   timerText: { fontVariant: ['tabular-nums'] },
   destruction: { flexDirection: 'row', alignItems: 'center', gap: 6 },
   bar: { flex: 1, backgroundColor: colors.glass },
   setup: {
     position: 'absolute', left: 0, right: 0, bottom: 0, zIndex: 6, gap: space.md, padding: space.md,
-    backgroundColor: colors.paper, borderTopLeftRadius: radius.xl, borderTopRightRadius: radius.xl, borderTopWidth: 3, borderTopColor: colors.gold,
+    backgroundColor: colors.paper, backgroundImage: gradient('#FFFAEC', '#F1DFB6'), borderTopLeftRadius: radius.xl, borderTopRightRadius: radius.xl, borderWidth: 3, borderBottomWidth: 0, borderColor: colors.gold,
   },
   setupInfo: { flexDirection: 'row', alignItems: 'center', gap: space.sm },
   setupButtons: { flexDirection: 'row', gap: space.sm },
