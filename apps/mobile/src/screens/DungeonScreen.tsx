@@ -101,7 +101,7 @@ export function DungeonScreen(): React.ReactElement {
       title="Dungeon"
       icon="dungeon"
       subtitle={open ? `Offen bis ${fmtDate(dungeonStatus?.closes_at ?? null)}` : `Öffnet ${fmtDate(dungeonStatus?.opens_at ?? null)}`}
-      right={<Chip tone={open ? 'green' : 'red'}>{open ? 'Offen' : 'Geschlossen'}</Chip>}
+      right={<Chip tone={open ? 'green' : 'red'} style={styles.chip}>{open ? 'Offen' : 'Geschlossen'}</Chip>}
       top={p5Error ? <ErrorBar message={p5Error} onClose={() => useAppStore.setState({ p5Error: null })} /> : undefined}
     >
       {result?.finished ? (
@@ -158,7 +158,7 @@ export function DungeonScreen(): React.ReactElement {
             onPress={() => void doDungeonWave()}
           />
         </Card>
-      ) : !open ? (
+      ) : result?.finished ? null : !open ? (
         <Card style={styles.head}>
           <Icon name="schloss" size={52} />
           <View style={styles.flex}>
@@ -168,8 +168,8 @@ export function DungeonScreen(): React.ReactElement {
         </Card>
       ) : dungeonStatus?.completed_this_week ? (
         <Card style={styles.head}>
-          <Icon name="haken" size={48} />
-          <Txt v="heading" style={styles.flex}>Für dieses Wochenende hast du den Dungeon geschafft. Bis nächste Woche!</Txt>
+          <Icon name="mond" size={48} />
+          <Txt v="heading" style={styles.flex}>Dein Dungeon-Lauf für diese Woche ist vorbei. Nächsten Samstag geht es weiter.</Txt>
         </Card>
       ) : (
         <Card>
@@ -216,6 +216,7 @@ function Wave({ label, done, next, boss }: { label: string; done: boolean; next:
 
 const styles = StyleSheet.create({
   battle: { flex: 1, backgroundColor: colors.night },
+  chip: { alignSelf: 'center' },
   flex: { flex: 1, gap: 2 },
   head: { flexDirection: 'row', alignItems: 'center', gap: space.md },
   units: { flexDirection: 'row', flexWrap: 'wrap', gap: 6 },
