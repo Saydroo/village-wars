@@ -64,6 +64,8 @@ export interface BattleUnit {
    * Nur Angreifer.
    */
   waypoint?: { x: number; y: number; version: string } | null;
+  /** Gelaufene Felder seit dem letzten Treffer (Anlauf für den Ansturm, siehe matchups.ts). */
+  run_tiles?: number;
 }
 
 /**

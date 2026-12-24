@@ -608,6 +608,7 @@ Jede Einheit passt zu anderen Zielen (`unit_matchups` in der Config, Entscheidun
 | Schildträgerin | halber Schaden durch Wachtürme und Kanonen | −50 % Schaden gegen Mauern, Lager und Rohstoffgebäude |
 | Armbrustschütze (2 Plätze) | +50 % Schaden gegen Verteidigung | −50 % Schaden gegen Mauern, +50 % Schaden durch Wachtürme |
 | Ritter | −50 % Schaden durch Wachtürme | −25 % Schaden gegen Lager und Rohstoffgebäude |
+| Lanzenreiterin | Ansturm: nach 3 Feldern Anlauf bringt der erste Stoß 3 Sekunden Schaden extra (auch im Dungeon); halber Schaden durch Kanonen | −50 % Schaden gegen Mauern |
 | Katapult | +100 % Schaden gegen Mauern, +50 % gegen Verteidigung | +50 % Schaden durch Wachtürme |
 
 ### Exklusiv-Einheiten pro Fraktion
@@ -619,7 +620,7 @@ Jede Einheit passt zu anderen Zielen (`unit_matchups` in der Config, Entscheidun
 | Axtkämpfer | 3 | 2 | 95 | 16 | 60 Holz | 40s | Mauerbrecher |
 | Schildträgerin | 3 | 2 | 150 | 7 | 70 Holz, 20 Stein | 60s | fängt Schüsse ab |
 | Armbrustschütze | 3 | 2 | 45 | 18 | 70 Holz | 45s | Turmknacker, Reichweite 4 |
-| Lanzenreiterin | 5 | 4 | 180 | 26 | 220 Holz, 70 Stein | 150s | schnell, Ansturm (noch nicht im Kampf) |
+| Lanzenreiterin | 5 | 4 | 180 | 26 | 220 Holz, 70 Stein | 150s | schnell, Ansturm |
 | Magier | 8 | 4 | 70 | 26 | 220 Holz, 40 Gold | 150s | Flächenschaden, Reichweite 5 |
 | Erzengel | 10 | 8 | 400 | 36 | 500 Holz, 200 Stein, 120 Gold | 300s | Flächenschaden, Heil-Aura (noch nicht im Kampf) |
 

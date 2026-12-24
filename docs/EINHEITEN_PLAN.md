@@ -61,5 +61,5 @@ Insgesamt 82 Einheiten, 7 fertig, 75 offen.
 3. Ein anderes Volk behält Milizionär, Bogenschütze, Ritter, Katapult und Heiler, bis seine eigenen Einheiten fertig sind.
 4. Werte und Freischaltung je Einheit wie bisher erst simulieren, dann freigeben.
 
-Im Kampf wirken bisher nur Schaden, Heilung, Flächenschaden, Reichweite, Tempo sowie Vor- und Nachteile. Fliegen, Ansturm, Wut,
+Im Kampf wirken bisher nur Schaden, Heilung, Flächenschaden, Reichweite, Tempo, Ansturm sowie Vor- und Nachteile. Fliegen, Wut,
 Ausweichen, Erwecken und Stärken müssen erst gebaut werden, jeweils zusammen mit der ersten Einheit, die sie braucht.

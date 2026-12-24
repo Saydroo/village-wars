@@ -11,7 +11,7 @@ import type {
 } from '../types/combat';
 import { effectValue, exclusiveBuilding } from './buildingEffects';
 import { mod } from './factions';
-import { damageFactorFrom, damageFactorVs } from './matchups';
+import { damageFactorFrom, damageFactorVs, strikeSeconds } from './matchups';
 import { footprintAim, footprintCenter } from './footprints';
 import { navOf, planStep, type Nav, type PathStep } from './pathing';
 import { getUnitCombatStats } from './units';
@@ -430,6 +430,11 @@ function nearestDefender(state: BattleState, x: number, y: number, maxRange: num
   return nearestInList(state.defenders, x, y, maxRange);
 }
 
+/** Zählt den gelaufenen Weg für den Ansturm mit (verbraucht ihn: strikeSeconds). */
+function addRun(u: BattleUnit, tiles: number): void {
+  u.run_tiles = (u.run_tiles ?? 0) + tiles;
+}
+
 /** Bewegt eine Einheit Richtung (tx,ty); greift an, sobald in Reichweite. Liefert true bei Angriff. */
 function moveAndStrike(u: BattleUnit, tx: number, ty: number, dt: number): boolean {
   const d = dist(u.x, u.y, tx, ty);
@@ -438,6 +443,7 @@ function moveAndStrike(u: BattleUnit, tx: number, ty: number, dt: number): boole
   // und greift nie an. Mit + EPS gilt sie als in Reichweite und schlägt zu.
   if (d > u.range + EPS) {
     const step = u.speed * dt;
+    addRun(u, Math.min(step, d - u.range));
     if (step >= d - u.range) {
       const ratio = (d - u.range) / (d || 1);
       u.x += (tx - u.x) * ratio;
@@ -541,6 +547,7 @@ function attackMoveBuilding(
     // Auf das Ziel zubewegen. (+ EPS: sonst bleibt die Einheit durch Float-Rundung
     // exakt auf Reichweite hängen und greift nie an — siehe moveAndStrike.)
     const step = u.speed * dt;
+    addRun(u, Math.min(step, d - u.range));
     if (step >= d - u.range) {
       const ratio = (d - u.range) / (d || 1);
       u.x += (tx - u.x) * ratio;
@@ -550,7 +557,7 @@ function attackMoveBuilding(
       u.y += ((ty - u.y) / (d || 1)) * step;
     }
   } else if (u.dps > 0) {
-    damageBuilding(target, u.dps * dt * damageFactorVs(config, u.unit_type, target.category));
+    damageBuilding(target, u.dps * strikeSeconds(config, u.unit_type, u, dt) * damageFactorVs(config, u.unit_type, target.category));
     if (u.splash) {
       const r = config.combat.splash_radius_tiles;
       for (const b of state.buildings) {
@@ -568,6 +575,7 @@ function walkTo(u: BattleUnit, p: { x: number; y: number }, dt: number): void {
   u.target_id = null;
   const d = dist(u.x, u.y, p.x, p.y);
   const step = u.speed * dt;
+  addRun(u, Math.min(step, d));
   if (step >= d) {
     u.x = p.x;
     u.y = p.y;
@@ -625,7 +633,7 @@ export function stepBattle(config: GameConfig, state: BattleState, dt: number): 
       if (foe) {
         u.target_id = foe.id;
         if (moveAndStrike(u, foe.x, foe.y, dt)) {
-          const hit = u.dps * dt * damageFactorVs(config, u.unit_type, 'unit');
+          const hit = u.dps * strikeSeconds(config, u.unit_type, u, dt) * damageFactorVs(config, u.unit_type, 'unit');
           damageUnit(foe, hit);
           if (u.splash) {
             const r = config.combat.splash_radius_tiles;
@@ -685,7 +693,7 @@ export function stepBattle(config: GameConfig, state: BattleState, dt: number): 
     }
     d.target_id = foe.id;
     if (moveAndStrike(d, foe.x, foe.y, dt) && d.dps > 0) {
-      const hit = d.dps * dt * damageFactorVs(config, d.unit_type, 'unit');
+      const hit = d.dps * strikeSeconds(config, d.unit_type, d, dt) * damageFactorVs(config, d.unit_type, 'unit');
       damageUnit(foe, hit);
       if (d.splash) {
         const r = config.combat.splash_radius_tiles;

@@ -23,6 +23,17 @@ export function damageFactorFrom(config: GameConfig, unitType: string, buildingT
   return factor(config.unit_matchups?.units[unitType]?.damage_from_percent?.[buildingType]);
 }
 
+/**
+ * Sekunden Schaden, die ein Treffer in diesem Tick bringt: normal `dt`, mit genug Anlauf
+ * einmalig mehr (Ansturm, z. B. Lanzenreiterin). Jeder Treffer verbraucht den Anlauf.
+ */
+export function strikeSeconds(config: GameConfig, unitType: string, u: { run_tiles?: number }, dt: number): number {
+  const charge = config.unit_matchups?.units[unitType]?.charge;
+  const ready = charge !== undefined && (u.run_tiles ?? 0) >= charge.run_tiles;
+  u.run_tiles = 0;
+  return ready ? dt + charge.bonus_seconds : dt;
+}
+
 /** Ein Vor- oder Nachteil als Text für Armee (`text`) und Kampfleiste (`short`). */
 export interface UnitTrait {
   good: boolean;
@@ -62,6 +73,10 @@ export function unitTraits(config: GameConfig, unitType: string, faction: Factio
   const out: UnitTrait[] = [];
   const range = findUnitDefinition(config, unitType, faction)?.range_tiles;
   if (range) out.push({ good: true, text: `Trifft aus ${range} Feldern Entfernung`, short: 'Reichweite' });
+  if (m.charge) {
+    const { run_tiles, bonus_seconds } = m.charge;
+    out.push({ good: true, text: `Ansturm: Nach ${run_tiles} Feldern Anlauf trifft der erste Stoß mit ${bonus_seconds} Sekunden Schaden extra`, short: 'Ansturm' });
+  }
   for (const [percent, keys] of byPercent(m.damage_vs_percent)) {
     const names = keys.map((k) => TARGET_NAMES[k as MatchupTarget]);
     out.push({ good: percent > 0, text: `${signed(percent)} Schaden gegen ${joinWords(names.map((n) => n.text))}`, short: names.map((n) => n.short).join(', ') });

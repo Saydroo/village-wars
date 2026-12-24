@@ -43,12 +43,41 @@ test('Schaden gegen Gebäude folgt der Zielart', () => {
 });
 
 test('Schaden durch Wachturm und Kanone folgt der Einheit', () => {
-  for (const [unit, building] of [['knight', 'watchtower'], ['axeman', 'watchtower'], ['shieldbearer', 'watchtower'], ['shieldbearer', 'cannon'], ['crossbowman', 'watchtower'], ['archer', 'cannon'], ['militia', 'cannon']] as const) {
+  for (const [unit, building] of [['knight', 'watchtower'], ['axeman', 'watchtower'], ['shieldbearer', 'watchtower'], ['shieldbearer', 'cannon'], ['crossbowman', 'watchtower'], ['archer', 'cannon'], ['militia', 'cannon'], ['lancer', 'cannon']] as const) {
     const f = damageFactorFrom(cfg, unit, building);
     assert.notEqual(f, 1);
     assert.ok(approx(treffer(cfg, unit, building).ein, treffer(ohne, unit, building).ein * f), `${unit} von ${building}`);
   }
   assert.equal(damageFactorFrom(cfg, 'knight', 'cannon'), 1);
+});
+
+test('Ansturm: erst nach genug Anlauf, nur beim ersten Treffer, auch gegen Einheiten', () => {
+  const { run_tiles, bonus_seconds } = m.lancer!.charge!;
+  // Lebenspunkte eines Gebäudes, Tick für Tick; die Reiterin startet `weg` Felder vor der Kante.
+  const verlauf = (unit: string, weg: number): number[] => {
+    const state = initBattleState(cfg, {
+      battleId: 'b', attackerId: 'a', attackerFaction: 'humans', defenderId: 'd', defenderFaction: 'humans', isBot: true,
+      defenderBuildings: [{ id: 'g', building_type: 'town_hall', level: 10, grid_x: 20, grid_y: 20 }], army: { [unit]: 1 },
+    });
+    const u = deployUnit(cfg, state, { unit_type: unit, x: 20 - weg, y: 21 }).unit!;
+    const b = state.buildings[0]!;
+    const out: number[] = [];
+    for (let i = 0; i < 400 && out.length < 5; i++) {
+      const vor = b.hp;
+      stepBattle(cfg, state, dt);
+      if (b.hp < vor) out.push((vor - b.hp) / (u.dps * damageFactorVs(cfg, unit, 'other')));
+    }
+    return out;
+  };
+  const lang = verlauf('lancer', run_tiles + 3);
+  assert.ok(approx(lang[0]!, dt + bonus_seconds), 'erster Stoß mit Ansturm');
+  for (const s of lang.slice(1)) assert.ok(approx(s, dt), 'danach normaler Schaden');
+  assert.ok(verlauf('lancer', 1).every((s) => approx(s, dt)), 'ohne Anlauf kein Ansturm');
+  assert.ok(verlauf('knight', run_tiles + 3).every((s) => approx(s, dt)), 'andere Einheiten haben keinen');
+
+  // Im Dungeon stehen sich die Gruppen weit genug gegenüber.
+  const sek = (config: GameConfig) => simulateDungeonWave(config, { playerArmy: { lancer: 3 }, playerFaction: 'humans', enemyGroups: [{ unit_type: 'knight', count: 1, damage_multiplier: 0, hp_multiplier: 8 }], enemyFaction: 'humans' }).elapsed_seconds;
+  assert.ok(sek(cfg) < sek(ohne) - bonus_seconds / 2, 'Ansturm wirkt im Dungeon');
 });
 
 test('Schaden gegen Mauern geht in die Wegsuche ein', () => {
@@ -79,11 +108,12 @@ test('unitTraits: Vorteile zuerst, Werte aus der Config, Held ohne Eintrag', () 
     const traits = unitTraits(cfg, unit, 'humans');
     const range = findUnitDefinition(cfg, unit, 'humans')!.range_tiles ? 1 : 0;
     const zeilen = (w?: object) => new Set(Object.values(w ?? {})).size; // gleiche Prozentwerte teilen sich eine Zeile
-    assert.equal(traits.length, range + zeilen(v.damage_vs_percent) + zeilen(v.damage_from_percent));
+    assert.equal(traits.length, range + (v.charge ? 1 : 0) + zeilen(v.damage_vs_percent) + zeilen(v.damage_from_percent));
     assert.deepEqual(traits.map((t) => t.good), [...traits.map((t) => t.good)].sort((a, b) => Number(b) - Number(a)));
   }
   assert.ok(unitTraits(cfg, 'knight', 'humans').some((t) => t.good && t.text.includes('durch Wachtürme')), 'weniger Schaden durch Türme ist ein Vorteil');
   assert.ok(unitTraits(cfg, 'archer', 'humans').some((t) => !t.good && t.text.includes('Mauern und Verteidigung')), 'gleiche Werte in einer Zeile');
   assert.ok(unitTraits(cfg, 'shieldbearer', 'humans').some((t) => !t.good && t.text.endsWith('gegen Mauern, Lager und Rohstoffgebäude')), 'Aufzählung mit einem einzigen „und“');
+  assert.ok(unitTraits(cfg, 'lancer', 'humans').some((t) => t.good && t.short === 'Ansturm'));
   assert.deepEqual(unitTraits(cfg, 'hero', 'humans'), []);
 });

@@ -1,6 +1,6 @@
 import type { DungeonDifficulty, FactionId, GameConfig } from '../types/gameConfig';
 import type { DungeonReplay, DungeonReplayFrame } from '../types/api';
-import { damageFactorVs } from './matchups';
+import { damageFactorVs, strikeSeconds } from './matchups';
 import { getUnitLevel } from './research';
 import { getUnitCombatStats } from './units';
 
@@ -30,6 +30,8 @@ interface Fighter {
   speed: number;
   splash: boolean;
   alive: boolean;
+  /** Anlauf für den Ansturm (siehe matchups.ts). */
+  run_tiles?: number;
 }
 
 function dist(ax: number, ay: number, bx: number, by: number): number {
@@ -322,6 +324,7 @@ export function simulateDungeonWave(
         // Auf den Gegner zubewegen (höchstens bis auf Reichweite). + EPS: sonst bleibt
         // die Einheit exakt auf Reichweite durch Float-Rundung hängen und greift nie an.
         const step = u.speed * dt;
+        u.run_tiles = (u.run_tiles ?? 0) + Math.min(step, d - u.range);
         if (step >= d - u.range) {
           const ratio = (d - u.range) / (d || 1);
           u.x += (foe.x - u.x) * ratio;
@@ -332,7 +335,7 @@ export function simulateDungeonWave(
         }
       } else if (u.dps > 0) {
         // In Reichweite: angreifen (+ optional Flächenschaden).
-        damage(foe, u.dps * dt);
+        damage(foe, u.dps * strikeSeconds(config, u.type, u, dt));
         if (u.splash) {
           for (const o of fighters) {
             if (!o.alive || o.side === u.side || o === foe) continue;

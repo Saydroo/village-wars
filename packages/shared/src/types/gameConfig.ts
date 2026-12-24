@@ -249,6 +249,8 @@ export interface UnitMatchup {
   damage_vs_percent?: Partial<Record<BuildingCategory | 'unit', number>>;
   /** Mehr/weniger erlittener Schaden je Verteidigungsgebäude (building_type). */
   damage_from_percent?: Record<string, number>;
+  /** Ansturm: Nach so viel Weg ohne Angriff bringt der erste Treffer einmalig so viele Sekunden Schaden extra. */
+  charge?: { run_tiles: number; bonus_seconds: number };
 }
 
 /** Vor- und Nachteile aller Einheiten; ohne Eintrag gibt es keine. */

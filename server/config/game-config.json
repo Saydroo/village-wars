@@ -349,6 +349,7 @@
       "shieldbearer": { "damage_vs_percent": { "wall": -50, "resource": -50 }, "damage_from_percent": { "watchtower": -50, "cannon": -50 } },
       "crossbowman": { "damage_vs_percent": { "wall": -50, "defense": 50 }, "damage_from_percent": { "watchtower": 50 } },
       "knight":   { "damage_vs_percent": { "resource": -25 },              "damage_from_percent": { "watchtower": -50 } },
+      "lancer":   { "charge": { "run_tiles": 3, "bonus_seconds": 3 }, "damage_vs_percent": { "wall": -50 }, "damage_from_percent": { "cannon": -50 } },
       "catapult": { "damage_vs_percent": { "wall": 100, "defense": 50 },   "damage_from_percent": { "watchtower": 50 } }
     }
   },
@@ -1052,7 +1053,7 @@
         { "id": "axeman", "display_name": "Axtkämpfer", "unlock_town_hall_level": 3, "role": "melee_aggressive", "housing_space": 2, "hp": 95, "damage_per_second": 16, "speed": "medium", "cost": { "wood": 60 }, "train_time_seconds": 40 },
         { "id": "shieldbearer", "display_name": "Schildträgerin", "unlock_town_hall_level": 3, "role": "melee_tank", "housing_space": 2, "hp": 150, "damage_per_second": 7, "speed": "slow", "special_trait": "Hohe HP, fängt Schaden für dahinterstehende Einheiten ab (Frontlinie).", "cost": { "wood": 70, "stone": 20 }, "train_time_seconds": 60 },
         { "id": "crossbowman", "display_name": "Armbrustschütze", "unlock_town_hall_level": 3, "role": "ranged_basic", "housing_space": 2, "hp": 45, "damage_per_second": 18, "range_tiles": 4, "speed": "medium", "cost": { "wood": 70 }, "train_time_seconds": 45 },
-        { "id": "lancer", "display_name": "Lanzenreiterin", "unlock_town_hall_level": 5, "role": "cavalry_lance", "housing_space": 4, "hp": 180, "damage_per_second": 26, "speed": "fast", "special_trait": "Ansturm: erster Treffer nach Bewegung verursacht erhöhten Schaden.", "cost": { "wood": 220, "stone": 70 }, "train_time_seconds": 150 },
+        { "id": "lancer", "display_name": "Lanzenreiterin", "unlock_town_hall_level": 5, "role": "cavalry_lance", "housing_space": 4, "hp": 180, "damage_per_second": 26, "speed": "fast", "special_trait": "Ansturm: Nach 3 Feldern Anlauf bringt der erste Stoß sofort 3 Sekunden Schaden extra.", "cost": { "wood": 220, "stone": 70 }, "train_time_seconds": 150 },
         { "id": "mage", "display_name": "Magier", "unlock_town_hall_level": 8, "role": "magic_caster", "housing_space": 4, "hp": 70, "damage_per_second": 26, "range_tiles": 5, "splash_damage": true, "speed": "medium", "cost": { "wood": 220, "gold": 40 }, "train_time_seconds": 150 },
         { "id": "archangel", "display_name": "Erzengel", "unlock_town_hall_level": 10, "role": "magic_elite", "housing_space": 8, "hp": 400, "damage_per_second": 36, "range_tiles": 4, "splash_damage": true, "speed": "medium", "special_ability": "Erzengel-Aura: heilt Verbündete und schlägt mit heiligem Flächenschaden.", "cost": { "wood": 500, "stone": 200, "gold": 120 }, "train_time_seconds": 300 }
       ]
