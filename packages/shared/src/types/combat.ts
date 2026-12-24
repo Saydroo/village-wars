@@ -66,6 +66,8 @@ export interface BattleUnit {
   waypoint?: { x: number; y: number; version: string } | null;
   /** Gelaufene Felder seit dem letzten Treffer (Anlauf für den Ansturm, siehe matchups.ts). */
   run_tiles?: number;
+  /** Nur reine Heilerinnen: Punkt, dem sie folgen, und ob sie in diesem Tick gelaufen sind (für die Animation). */
+  follow?: { x: number; y: number; moving: boolean } | null;
 }
 
 /**

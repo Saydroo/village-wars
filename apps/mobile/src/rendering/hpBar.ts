@@ -4,16 +4,16 @@ import { rgba, type Rgba } from './effects/battleFx';
 
 /**
  * LEBENSBALKEN IM KAMPF (Gebäude, Mauern, Einheiten; auch im Dungeon). Sie sind die einzige
- * Schadensanzeige: Ein Balken erscheint beim Treffer, sinkt weich und verschwindet wieder,
- * sobald eine Weile nichts mehr trifft. Kein Aufblitzen, keine Zahlen (Entscheidung 2026-12-23).
+ * Schadensanzeige: Ein Balken erscheint beim Treffer (und bei Heilung), wandert weich mit und
+ * verschwindet wieder, sobald sich eine Weile nichts mehr ändert. Kein Aufblitzen, keine Zahlen (Entscheidung 2026-12-23).
  */
 export interface HpBar { to: number; shown: number; hit: number; t: number }
 
-/** So lange bleibt der Balken nach dem letzten Treffer stehen, dann blendet er aus. */
+/** So lange bleibt der Balken nach der letzten Änderung stehen, dann blendet er aus. */
 const HOLD_MS = 2000;
 const FADE_MS = 400;
 export const BAR_MS = HOLD_MS + FADE_MS;
-/** Trägheit beim Sinken. */
+/** Trägheit beim Sinken und Steigen. */
 const EASE_MS = 110;
 const EDGE = rgba('#101a33');
 const TRACK = rgba('#33405f');
@@ -24,7 +24,7 @@ export function drawHpBar(
 ): void {
   'worklet';
   const b = (bars[id] ??= { to: 1, shown: 1, hit: -1e6, t });
-  if (ratio < b.to) b.hit = t;
+  if (ratio !== b.to) b.hit = t;
   b.to = ratio;
   b.shown += (ratio - b.shown) * (1 - Math.exp((b.t - t) / EASE_MS));
   b.t = t;

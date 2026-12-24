@@ -36,6 +36,7 @@ function makeCfg(overrideUnitPriorities: Record<string, string> = {}): GameConfi
       melee_range_tiles: 1,
       splash_radius_tiles: 1.5,
       healer_range_tiles: 3,
+      healer_follow: { distance_tiles: 2, unhurt_extra_tiles: 6 },
       building_hp: { default: 100, cannon: 200, wall: 50 },
       building_hp_growth_per_level_percent: 10,
       defense_dps_growth_per_level_percent: 10,

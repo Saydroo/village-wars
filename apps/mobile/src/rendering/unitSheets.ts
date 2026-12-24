@@ -21,6 +21,8 @@ export interface UnitClip {
   arrow: boolean;
   /** Wirft Steinkugeln: Abflugpunkt relativ zum Fußpunkt (Weltpixel), sonst null. */
   stone: readonly [number, number] | null;
+  /** Heilt statt anzugreifen: je Zeitpunkt der Startpunkt des Lichts relativ zum Fußpunkt (Weltpixel), sonst null. */
+  heal: readonly (readonly [number, number])[] | null;
 }
 export interface UnitSheet {
   image: SkImage;
@@ -44,7 +46,9 @@ const DATA = require('../assets/factions/humans/units/bewegung.json') as Record<
   oben?: number; schatten?: number; stich?: number; abstand?: number; platz?: number;
   clips: Record<string, { fps: number; n: number; loop: boolean; schuss?: number[]; pfeil?: boolean;
     /** Wie viele Takte jedes Bild steht (fehlt = je einen); Abflugpunkt der Steinkugel in Figur-Einheiten. */
-    takte?: number[]; stein?: Record<UnitFacing, readonly [number, number]> }>;
+    takte?: number[]; stein?: Record<UnitFacing, readonly [number, number]>;
+    /** Startpunkte des Heil-Lichts je Zeitpunkt in `schuss`, in Figur-Einheiten. */
+    heil?: Record<UnitFacing, readonly (readonly [number, number])[]> }>;
   richtungen: Record<UnitFacing, Record<string, Frame[]>>;
 }>;
 
@@ -138,13 +142,14 @@ function build(types: readonly string[]): UnitSheets {
         stand: (abstand ?? 0) * PX_PER_FIGURE_UNIT,
         clips: Object.fromEntries(Object.entries(frames).map(([name, list]) => {
           const c = clips[name]!;
-          const { takte, stein } = c;
+          const { takte, stein, heil } = c;
           const from = stein?.[facing];
           return [name, {
             fps: c.fps, loop: c.loop, hits: c.schuss ?? [], arrow: c.pfeil === true,
             // Ruhige Stellen halten ein Bild mehrere Takte lang: dasselbe Teilbild steht dann mehrmals in der Folge.
             frames: takte ? list.flatMap((f, i) => Array<Frame>(takte[i]!).fill(f)) : list,
             stone: from ? [from[0] * PX_PER_FIGURE_UNIT, from[1] * PX_PER_FIGURE_UNIT] : null,
+            heal: heil?.[facing].map(([x, y]) => [x * PX_PER_FIGURE_UNIT, y * PX_PER_FIGURE_UNIT] as const) ?? null,
           }];
         })),
       };

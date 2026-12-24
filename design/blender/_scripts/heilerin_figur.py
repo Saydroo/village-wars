@@ -111,7 +111,11 @@ DZ = 0.0
 WALK_LIFT, WALK_BOB = 0.10, 0.03
 POLE = {}
 PALM_R = None
-WEHEN, WEHEN_U, WELLE = Vector((0.0, 0.0, 0.0)), Vector((0.0, 0.0, 0.0)), 0.0
+WEHEN, WEHEN_U, WELLE = Vector((0.0, 0.0, 0.0)), Vector((0.0, 0.0, 0.0)), 0.0      # Schleier, Gewandsaum
+WEHEN_Z, WEHEN_B = Vector((0.0, 0.0, 0.0)), Vector((0.0, 0.0, 0.0))                 # Zopf, Baender am Stab
+GRIFF = 0.0                       # Griffstelle am Stab (+ = naeher am Ring)
+LOT = Vector((0.0, 0.0, 1.0))     # senkrecht nach oben: Trank, Aermel und Baender richten sich danach
+ZOPF_M = Matrix.Identity(4)       # Lage der Brust vom Kopf aus: Zopf und Schleiersaum bleiben auf dem Koerper liegen
 
 
 def line_pt(side, t):
@@ -164,6 +168,18 @@ for side in ("R", "L"):
         ch += [(_E.lerp(ANCHOR[side], q), r) for q, r in FORE_R]
     ch.append((ANCHOR[side], END_R))
     ARM_CHAIN[side] = ch
+
+
+def arm_pt(side, t):
+    """Punkt und Richtung auf der Armachse, t Anteil der Armlaenge; der Ellbogen ist ausgerundet."""
+    A_, F_ = SH[side], FIST_C[side]
+    if side not in ELBOW:
+        return A_.lerp(F_, t), (F_ - A_).normalized()
+    E_ = ELBOW[side]; a, b = (E_ - A_).length, (F_ - E_).length; u, v = (E_ - A_) / a, (F_ - E_) / b; s, r = t * (a + b) - a, 0.055
+    if abs(s) >= r:
+        return (E_ + u * s, u) if s < 0 else (E_ + v * s, v)
+    q = (s + r) / (2 * r)
+    return (E_ - u * r).lerp(E_, q).lerp(E_.lerp(E_ + v * r, q), q), u.lerp(v, q).normalized()
 
 # === KOERPER ==================================================================
 # v02 Gambeson-Rumpf: breitere, gepolsterte Brust + leichter Bauch. Die cp-
@@ -573,8 +589,8 @@ for sg in (1, -1):                                   # lange Seitenstraehnen rah
     strang(f"bueschel_kotelett_{sg}", [(p, Vector((sg * 0.86, 0.50, 0.0))) for p in kurve([a_ * 1.03, b_ * 1.07, (b_.x * 1.07, b_.y + 0.020, -0.230 if sg > 0 else -0.100), (b_.x * 1.00, b_.y + 0.030, -0.440 if sg > 0 else -0.200)], 48)],
            0.092, 0.050, curl=0.30, hl_t=0.44, ol_t=0.10, lines=LN2, teeth=3)
 # ZOPF: vom Nacken links ueber die Schulter nach vorn auf die Brust
-ZP = [lokal(-0.330, -0.215, 1.820), lokal(-0.545, 0.000, 1.830), lokal(-0.500, 0.660, 1.660), lokal(-0.330, 0.560, 0.940)]
-ZP = [q + WEHEN * (k / 3) for k, q in enumerate(ZP)]
+ZP = [lokal(*Vector(p).lerp(ZOPF_M @ Vector(p), w)) for p, w in (((-0.330, -0.215, 1.820), 0.0), ((-0.545, 0.000, 1.830), 0.35), ((-0.500, 0.660, 1.660), 1.0), ((-0.330, 0.560, 0.940), 1.0))]
+ZP = [q + WEHEN_Z * (k / 3) ** 1.5 for k, q in enumerate(ZP)]
 flechte("zopf", ZP, 7, 0.136, 0.098, 0.10, 0.76, 0.52, quer=(0.7, 0.7, 0.0), aussen=(-0.45, 0.80, 0.30), hl=0.46)
 def zopfring(name, p, t, r, h, material):
     """Metallring um einen Zopf an der Stelle t."""
@@ -613,12 +629,16 @@ def blatt(name, fuss, laengs, quer, normale, laenge, breite, material, dicke=0.0
 SL_R, SL_L, SL_K = 1.40, 2 * math.pi - 1.46, 0.0    # vordere Kanten rechts/links, ab SL_K faellt das Tuch frei
 
 
+_KL = Matrix.Translation((0, 0, HEAD_CZ)) @ Matrix.Scale(HEAD_S, 4); _KB = _KL.inverted() @ ZOPF_M @ _KL
+
+
 def schleier_pt(q, t, off=0.0):
     """q 0 rechte .. 1 linke Vorderkante, t 0 Kranz .. 1 Saum (Saum an den Schultern kurz, hinten lang)."""
     u = SL_R + (SL_L - SL_R) * q; hinten = max(0.0, -math.cos(u)) ** 0.8; z0 = kranz_z(u) - 0.004; z = z0 + (-0.36 - 0.66 * hinten - z0) * t
     f = min(1.0, max(0.0, (SL_K - z) / 0.60)); o_ = 0.088 + 0.020 * math.cos(9 * u + 0.6 - WELLE) * max(0.0, t - 0.55) / 0.45 + off
     p_ = tuch_pt(u, max(z, SL_K), o_)
-    return Vector((p_.x * (1 + 0.05 * f), p_.y * (1 + 0.05 * f), min(z, p_.z) if z < SL_K else p_.z)) + WEHEN * (t ** 2)
+    p_ = Vector((p_.x * (1 + 0.05 * f), p_.y * (1 + 0.05 * f), min(z, p_.z) if z < SL_K else p_.z))
+    return p_.lerp(_KB @ p_, 0.80 * t ** 1.5) + WEHEN * (t ** 2)
 
 
 hut = []
@@ -785,10 +805,10 @@ for _o in bpy.data.objects:                          # blaue Schaerpe: teilt die
 # === GLOCKENAERMEL: weit, blau mit Goldsaum, weiss gefuettert, haengen nach unten durch =====
 def aermel_pt(side, q, a, off=0.0):
     """q 0 Oberarm .. 1 Saum vor dem Handgelenk, a Winkel um den Arm (0 = unten)."""
-    A_, E_ = (SH[side], FIST_C[side]); T_ = (E_ - A_).normalized(); U_ = (Vector((0, 0, -1)) + T_ * T_.z).normalized(); Q_ = T_.cross(U_)
-    k = q ** 1.35; r = 0.130 + 0.062 * k + off
+    T_ = arm_pt(side, 0.250 + 0.4175 * q)[1]; U_ = T_ * T_.dot(LOT) - LOT; h_ = min(1.0, U_.length / 0.60); U_.normalize(); Q_ = T_.cross(U_)
+    k = q ** 1.35; r = 0.130 + 0.062 * k + off; k *= h_                                      # h_: am senkrechten Arm haengt nichts durch
     unten = 0.5 + 0.5 * math.cos(a)                  # unten laenger und weiter
-    c = A_.lerp(E_, 0.250 + (0.375 + 0.085 * unten) * q) + U_ * (0.075 * k)
+    c = arm_pt(side, 0.250 + (0.375 + 0.085 * unten) * q)[0] + U_ * (0.075 * k)
     return c + U_ * (math.cos(a) * r * (1 + 0.28 * k * unten)) + Q_ * (math.sin(a) * r)
 
 
@@ -798,7 +818,7 @@ for side in ("R", "L"):
     for i_, p_ in enumerate(o.data.polygons):
         p_.material_index = 1 if i_ // 56 >= 24 else 0
     netz(f"armschiene_{side}_futter", [[aermel_pt(side, i / 12, 2 * math.pi * k / 40, -0.020) for k in range(40)] for i in range(6, 13)], M["WEISS"], closed=True)
-    cp.tube([(line_pt(side, t), r) for t, r in ((0.700, 0.096), (0.730, 0.102), (0.765, 0.100))], f"armschiene_{side}_buendchen", M["GOLD"], bevres=10)
+    cp.tube([(arm_pt(side, t)[0], r) for t, r in ((0.700, 0.096), (0.730, 0.102), (0.765, 0.100))], f"armschiene_{side}_buendchen", M["GOLD"], bevres=10)
 
 # === KOLLER + SCHULTERKAPPEN: weisser Stoff mit Goldrand ======================================
 def koller_pt(u, t, off=0.0):
@@ -812,7 +832,10 @@ netz("kragen_koller", [[koller_pt(2 * math.pi * k / 72, i / 14) for k in range(7
 _ks = cp.tube([(koller_pt(2 * math.pi * k / 72, 1.0, 0.004), 0.020) for k in range(72)], "kragen_koller_saum", M["GOLD"], bevres=6); _ks.data.splines[0].use_cyclic_u = True; _ks.data.use_fill_caps = False
 PLATTE_MIT = 0.55                                    # so weit dreht die Kappe mit dem Oberarm mit
 for side, sx in (("R", 1), ("L", -1)):
-    ax_ = Vector((sx * 0.62, 0.0, 0.78)).normalized(); R_ = Vector((0, 0, 1)).rotation_difference(ax_).to_matrix().to_4x4()
+    ax_ = Vector((sx * 0.62, 0.0, 0.78)).normalized()
+    if side in ELBOW:
+        ax_ = Quaternion().slerp(Vector((sx * 0.556, 0.0, -0.831)).rotation_difference((ELBOW[side] - SH[side]).normalized()), PLATTE_MIT) @ ax_
+    R_ = Vector((0, 0, 1)).rotation_difference(ax_).to_matrix().to_4x4()
     c_, r_, zc = (sx * 0.440, 0.0, 1.350), 0.215, 0.020
     o = uv_sphere(f"platte_{side}_0", (0, 0, 0), (r_, r_, r_ * 0.92), M["WEISS"], segs=56, rings=36)
     bisect_keep(o, (0, 0, zc), (0, 0, 1), keep_positive=True); o.data.transform(Matrix.Translation(c_) @ R_)
@@ -889,7 +912,7 @@ SF = FIST_C["R"]
 
 def sp(s, w=0.0, n=0.0):
     """Punkt am Stab: s laengs, w quer in der Ringebene, n senkrecht dazu."""
-    return SF + D_SW * s + W_SW * w + N_SW * n
+    return SF + D_SW * (s - GRIFF) + W_SW * w + N_SW * n
 
 
 cp.tube([(sp(S_FUSS + 0.05), SCHAFT_R), (sp(0.0), SCHAFT_R), (sp(S_HALS), SCHAFT_R)], "stab_schaft", M["LEATH"], bevres=10)
@@ -928,11 +951,14 @@ def kristall(name, c, r, h):
 kristall("stab_kristall", sp(S_RING + 0.010), 0.108, 0.185)
 
 
+_FALL = Vector((0, 0, 1)).rotation_difference(LOT).to_matrix()
+
+
 def stab_band(name, w0, laenge, phase):
     """Blaues Band am Stabhals: haengt herab und weht leicht nach aussen."""
     a0 = sp(S_HALS - 0.020, w0, 0.0); rows = []
     for i in range(29):
-        t = i / 28; c = a0 + Vector((0.13 * t + 0.030 * math.sin(6.0 * t + phase - WELLE) * t, -0.10 * t, -laenge * t)) + WEHEN * t; b = 0.030 + 0.030 * t
+        t = i / 28; c = a0 + _FALL @ Vector((0.13 * t + 0.030 * math.sin(6.0 * t + phase - WELLE) * t, -0.10 * t, -laenge * t)) + WEHEN_B * t; b = 0.030 + 0.030 * t
         rows.append([c + W_SW * (b * q) + Vector((0, 0, 0.055 * (1 - abs(q)) * (1 if i == 28 else 0))) for q in (-1, -0.5, 0, 0.5, 1)])
     o = netz(name, rows, M["BLUE"], dicke=0.016); o.data.materials.append(M["GOLD"])
     for i_, p_ in enumerate(o.data.polygons):
@@ -950,7 +976,7 @@ cp.tube([(fp(0.185), 0.060), (fp(0.215), 0.066), (fp(0.240), 0.058)], "flasche_l
 cp.tube([(fp(0.235), 0.044), (fp(0.300), 0.052), (fp(0.312), 0.040)], "flasche_kork", M["LEATH"], bevres=10)
 cp.tube([(fp(-0.250), 0.066), (fp(-0.222), 0.074), (fp(-0.196), 0.064)], "flasche_kragen", M["GOLD"], bevres=10)
 for nm_, mt_, oben in (("flasche_trank", "TRANK", False), ("flasche_glas", "GLAS", True)):
-    o = uv_sphere(nm_, (0, 0, 0), (FL_R, FL_R, FL_R), M[mt_], segs=56, rings=36); bisect_keep(o, (0, 0, 0.050), (0, 0, 1), keep_positive=oben)      # Fluessigkeit steht immer waagrecht
+    o = uv_sphere(nm_, (0, 0, 0), (FL_R, FL_R, FL_R), M[mt_], segs=56, rings=36); bisect_keep(o, LOT * 0.050, LOT, keep_positive=oben)      # Fluessigkeit steht immer waagrecht
     o.data.transform(Matrix.Translation(FL_M))
 for d_, r_ in (((-0.25, 0.80, 0.52), (0.030, 0.018, 0.044)), ((-0.10, 0.96, 0.16), (0.014, 0.010, 0.018)), ((-0.86, 0.10, 0.50), (0.018, 0.028, 0.040))):
     g_ = uv_sphere("glanz_flasche", (0, 0, 0), r_, M["WHITE"], segs=20, rings=12); g_.data.transform(Matrix.Translation(FL_M + Vector(d_).normalized() * (FL_R - 0.004)))
@@ -1495,6 +1521,7 @@ def shoot(target, el_deg, az_deg, path):
     print("RENDERED", path)
 
 
+# === BILDFOLGEN-EXPORT: ab hier nur Referenz-Bilder; Posen und Bewegungen rendert einheit_bewegung.py ===
 if stage == "sheet":
     sc.render.resolution_x = sc.render.resolution_y = 768
     sc.cycles.samples = 128

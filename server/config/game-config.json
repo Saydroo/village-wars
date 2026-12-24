@@ -584,6 +584,7 @@
     "deploy_note": "Einheiten ohne range_tiles gelten als Nahkampf und nutzen melee_range_tiles. Einheiten mit range_tiles feuern aus dieser Distanz.",
     "splash_radius_tiles": 2.0,
     "healer_range_tiles": 3.0,
+    "healer_follow": { "distance_tiles": 2.0, "unhurt_extra_tiles": 6.0, "note": "Einheiten, die heilen und nie angreifen (Heilerin), folgen der nächsten kämpfenden Einheit und halten distance_tiles Abstand. Unverletzte zählen dabei als unhurt_extra_tiles weiter weg, darum geht sie zuerst zu Verletzten. Geheilt wird im Umkreis von healer_range_tiles der am schwersten Verletzte; zwei heilen nie gleichzeitig dieselbe Einheit." },
     "building_hp": {
       "default": 500,
       "town_hall": 2000,
@@ -604,7 +605,7 @@
     "defender_aggro_radius_tiles": 5,
     "defender_aggro_note": "Clan-Burg-Verteidiger (Phase 4): Angreifer-Einheiten greifen einen stationierten Verteidiger an, sobald er innerhalb dieser Reichweite ist (sonst zielen sie auf Gebäude). Verteidiger verfolgen den nächsten Angreifer und sterben, wenn ihre HP 0 erreichen — gefallene Verteidiger werden aus clan_castle_defenders abgezogen.",
     "destruction_note": "Zerstörungs-Prozent = zerstörte Gebäude-HP / Gesamt-Gebäude-HP × 100 (gefloored). Mauern zählen nicht mit; der Kampf endet, sobald alle Gebäude außer den Mauern zerstört sind. Sonst wird kein Gebäudetyp gesondert gewichtet.",
-    "deferred_unit_specials_note": "Numerisch in der Config hinterlegte Spezialfähigkeiten werden simuliert (Heiler heal_per_second, splash_damage via splash_radius_tiles). Rein textuelle Einheiten-Spezialfähigkeiten (Skelett-Regeneration, Geist-Dodge, Berserker-Rage, Netzwerfer-Slow, Hauptmann-Moral-Aura, Runenschmied-HP-Buff, Steinriese-Doppelschaden-gegen-Mauern) sind bewusst noch NICHT modelliert (keine erfundenen Zahlen) und werden ergänzt, sobald ihre Werte hier definiert sind."
+    "deferred_unit_specials_note": "Numerisch in der Config hinterlegte Spezialfähigkeiten werden simuliert (Heilerin heal_per_second, splash_damage via splash_radius_tiles). Rein textuelle Einheiten-Spezialfähigkeiten (Skelett-Regeneration, Geist-Dodge, Berserker-Rage, Netzwerfer-Slow, Hauptmann-Moral-Aura, Runenschmied-HP-Buff, Steinriese-Doppelschaden-gegen-Mauern) sind bewusst noch NICHT modelliert (keine erfundenen Zahlen) und werden ergänzt, sobald ihre Werte hier definiert sind."
   },
 
   "dungeon": {
@@ -1007,12 +1008,12 @@
       "train_time_seconds": 240
     },
     "healer": {
-      "display_name": "Heiler",
+      "display_name": "Heilerin",
       "unlock_town_hall_level": 7,
       "role": "support",
       "housing_space": 4,
       "hp": 70,
-      "heal_per_second": 12,
+      "heal_per_second": 30,
       "speed": "medium",
       "cost": { "wood": 200, "gold": 20 },
       "train_time_seconds": 180

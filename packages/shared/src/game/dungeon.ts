@@ -1,5 +1,6 @@
 import type { DungeonDifficulty, FactionId, GameConfig } from '../types/gameConfig';
 import type { DungeonReplay, DungeonReplayFrame } from '../types/api';
+import { chooseLeader, choosePatient, isPureHealer } from './healing';
 import { damageFactorVs, strikeSeconds } from './matchups';
 import { getUnitLevel } from './research';
 import { findUnitDefinition, getUnitCombatStats } from './units';
@@ -275,7 +276,8 @@ export function simulateDungeonWave(
   const maxTicks = Math.ceil(maxSeconds * config.combat.tick_rate_per_second);
   const splashRadius = config.combat.splash_radius_tiles;
   const splashShare = config.dungeon.splash_share_percent / 100;
-  const healRange = config.combat.healer_range_tiles;
+  const sides = { player: fighters.filter((f) => f.side === 'player'), enemy: fighters.filter((f) => f.side === 'enemy') };
+  const hpShare = (f: Fighter): number => f.hp / f.maxHp;
 
   // Replay-Aufzeichnung (optional).
   const frames: DungeonReplayFrame[] = [];
@@ -305,23 +307,27 @@ export function simulateDungeonWave(
     const enemyAlive = fighters.some((f) => f.alive && f.side === 'enemy');
     if (!playerAlive || !enemyAlive) break;
 
+    const healed = new Set<Fighter>();
     for (const u of fighters) {
       if (!u.alive) continue;
 
-      // Heiler: heilt nächste beschädigte verbündete Einheit in Reichweite.
       if (u.hps > 0) {
-        let ally: Fighter | null = null;
-        let bestD = Infinity;
-        for (const o of fighters) {
-          if (!o.alive || o.side !== u.side || o === u || o.hp >= o.maxHp) continue;
-          const d = dist(u.x, u.y, o.x, o.y);
-          if (d <= healRange && d < bestD) {
-            bestD = d;
-            ally = o;
-          }
+        const ally = choosePatient(config, u, sides[u.side], hpShare, healed);
+        if (ally) {
+          healed.add(ally);
+          ally.hp = Math.min(ally.maxHp, ally.hp + u.hps * dt);
         }
-        if (ally) ally.hp = Math.min(ally.maxHp, ally.hp + u.hps * dt);
-        if (u.dps <= 0) continue; // reiner Heiler greift nicht an
+        if (isPureHealer(u)) {
+          // Folgt der eigenen Truppe mit etwas Abstand und greift nie an.
+          const leader = chooseLeader(config, u, sides[u.side], hpShare);
+          const d = leader ? dist(u.x, u.y, leader.x, leader.y) : 0;
+          const step = Math.min(u.speed * dt, d - config.combat.healer_follow.distance_tiles);
+          if (leader && step > EPS) {
+            u.x += ((leader.x - u.x) / d) * step;
+            u.y += ((leader.y - u.y) / d) * step;
+          }
+          continue;
+        }
       }
 
       const foe = nearestEnemy(u, fighters);

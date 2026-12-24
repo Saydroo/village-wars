@@ -67,12 +67,17 @@ function joinWords(names: string[]): string {
   return words.length < 2 ? words.join('') : `${words.slice(0, -1).join(', ')} und ${words[words.length - 1]}`;
 }
 
-/** Vor- und Nachteile einer Einheit in Worten (samt Reichweite der Schützen), Vorteile zuerst. */
+/** Vor- und Nachteile einer Einheit in Worten (samt Reichweite der Schützen und Heilung), Vorteile zuerst. */
 export function unitTraits(config: GameConfig, unitType: string, faction: FactionId): UnitTrait[] {
   const m = config.unit_matchups?.units[unitType] ?? {};
   const out: UnitTrait[] = [];
-  const range = findUnitDefinition(config, unitType, faction)?.range_tiles;
-  if (range) out.push({ good: true, text: `Trifft aus ${range} Feldern Entfernung`, short: 'Reichweite' });
+  const def = findUnitDefinition(config, unitType, faction);
+  if (def?.range_tiles) out.push({ good: true, text: `Trifft aus ${def.range_tiles} Feldern Entfernung`, short: 'Reichweite' });
+  if (def && def.heal_per_second > 0) {
+    out.push({ good: true, text: `Heilt im Umkreis von ${config.combat.healer_range_tiles} Feldern den am schwersten Verletzten (${def.heal_per_second} Leben pro Sekunde)`, short: 'Heilung' });
+    if (def.damage_per_second <= 0) out.push({ good: false, text: 'Greift nie an', short: 'kein Angriff' });
+    out.push({ good: false, text: 'Mehrere heilen nie gleichzeitig dieselbe Einheit', short: 'nicht doppelt' });
+  }
   if (m.charge) {
     const { run_tiles, bonus_seconds } = m.charge;
     out.push({ good: true, text: `Ansturm: Nach ${run_tiles} Feldern Anlauf trifft der erste Stoß mit ${bonus_seconds} Sekunden Schaden extra`, short: 'Ansturm' });

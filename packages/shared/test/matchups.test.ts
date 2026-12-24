@@ -129,5 +129,8 @@ test('unitTraits: Vorteile zuerst, Werte aus der Config, Held ohne Eintrag', () 
   assert.ok(unitTraits(cfg, 'archer', 'humans').some((t) => !t.good && t.text.includes('Mauern und Verteidigung')), 'gleiche Werte in einer Zeile');
   assert.ok(unitTraits(cfg, 'shieldbearer', 'humans').some((t) => !t.good && t.text.endsWith('gegen Mauern, Lager und Rohstoffgebäude')), 'Aufzählung mit einem einzigen „und“');
   assert.ok(unitTraits(cfg, 'lancer', 'humans').some((t) => t.good && t.short === 'Ansturm'));
+  const heilerin = unitTraits(cfg, 'healer', 'humans');
+  assert.deepEqual(heilerin.map((t) => t.good), [true, false, false], 'heilt | greift nie an, heilt nicht doppelt');
+  assert.ok(heilerin[0]!.text.includes(`${findUnitDefinition(cfg, 'healer', 'humans')!.heal_per_second} Leben`), 'Heilwert aus der Config');
   assert.deepEqual(unitTraits(cfg, 'hero', 'humans'), []);
 });

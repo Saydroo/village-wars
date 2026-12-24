@@ -3,7 +3,7 @@ import { StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Canvas, Picture, createPicture, type SkImage, type SkPicture } from '@shopify/react-native-skia';
 import { useDerivedValue, useFrameCallback, useSharedValue } from 'react-native-reanimated';
-import { findUnitDefinition, spreadUnits, type DungeonReplay, type UnitShift } from '@village-wars/shared';
+import { choosePatient, findUnitDefinition, isPureHealer, spreadUnits, type DungeonReplay, type UnitShift } from '@village-wars/shared';
 import { rgba } from '../../rendering/effects/battleFx';
 import { FALL_MS } from '../../rendering/battleUnits';
 import { drawArena, facingFor, toArena, type ArenaKit, type ArenaMemory, type ArenaUnit, type View as ArenaView } from '../../rendering/dungeonScene';
@@ -80,6 +80,11 @@ export function DungeonBattleView({ width, height, replay, isBoss, waveLabel, un
     () => Object.fromEntries(types.map((t) => [t, ICONS[roleIcon(config && faction ? findUnitDefinition(config, t, faction)?.role : undefined)]])),
     [types, config, faction],
   );
+  /** Heilerinnen: Sie zielen auf Verletzte der eigenen Seite statt auf den nächsten Gegner. */
+  const healers = useMemo(() => new Set(types.filter((t) => {
+    const def = config && faction ? findUnitDefinition(config, t, faction) : null;
+    return def && isPureHealer({ dps: def.damage_per_second, hps: def.heal_per_second });
+  })), [types, config, faction]);
   const sources = useMemo(() => [ARENA.src, ...new Set(Object.values(iconOf))], [iconOf]);
   const images = useImages(sources);
   const kit = useMemo<ArenaKit | null>(() => {
@@ -141,6 +146,9 @@ export function DungeonBattleView({ width, height, replay, isBoss, waveLabel, un
       const list = frames[index]!.units;
       const places = new Map(list.map((u) => [u.id, toArena(u.x, u.y)] as const));
       const settled = new Set<string>();
+      // Wen eine Heilerin heilt, steht nicht in der Aufzeichnung: dieselbe Regel wie beim Server.
+      const fighters = healers.size > 0 ? list.map((u) => ({ ...u, alive: true })) : [];
+      const healed = new Set<(typeof fighters)[number]>();
       for (const r of list) {
         const [x, y] = places.get(r.id)!;
         const old = known.get(r.id);
@@ -152,6 +160,12 @@ export function DungeonBattleView({ width, height, replay, isBoss, waveLabel, un
           if (o.side === r.side) continue;
           const d = (o.x - r.x) ** 2 + (o.y - r.y) ** 2;
           if (d < near) { near = d; foe = o.id; }
+        }
+        const heals = healers.has(r.unit_type);
+        if (heals && config) {
+          const patient = choosePatient(config, fighters.find((u) => u.id === r.id)!, fighters.filter((u) => u.side === r.side), (u) => u.hp, healed);
+          if (patient) { healed.add(patient); foe = patient.id; }
+          else foe = '';
         }
         const dx = was ? x - was[0] : 0;
         const dy = was ? y - was[1] : 0;

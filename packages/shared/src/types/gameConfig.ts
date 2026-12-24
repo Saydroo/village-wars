@@ -415,6 +415,8 @@ export interface GameConfig {
     melee_range_tiles: number;
     splash_radius_tiles: number;
     healer_range_tiles: number;
+    /** Abstand der Heilerin zur Truppe; Unverletzte zählen beim Folgen als so viele Felder weiter weg (healing.ts). */
+    healer_follow: { distance_tiles: number; unhurt_extra_tiles: number; note?: string };
     building_hp: Record<string, number | string>;
     building_hp_growth_per_level_percent: number;
     defense_dps_growth_per_level_percent: number;

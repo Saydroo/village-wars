@@ -17,6 +17,7 @@ export * from './dailyRewards';
 export * from './achievements';
 export * from './research';
 export * from './matchups';
+export * from './healing';
 export * from './quests';
 export * from './heroes';
 export * from './seasonPass';

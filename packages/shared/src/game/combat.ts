@@ -13,8 +13,9 @@ import { effectValue, exclusiveBuilding } from './buildingEffects';
 import { mod } from './factions';
 import { damageFactorFrom, damageFactorVs, strikeSeconds } from './matchups';
 import { footprintAim, footprintCenter } from './footprints';
-import { navOf, planStep, type Nav, type PathStep } from './pathing';
-import { getUnitCombatStats } from './units';
+import { chooseLeader, choosePatient, isPureHealer } from './healing';
+import { lineIsFree, navOf, planStep, type Nav, type PathStep } from './pathing';
+import { findUnitDefinition, getUnitCombatStats } from './units';
 
 /**
  * Reine, deterministische Echtzeit-Kampfsimulation (Phase 3). Server-autoritativ:
@@ -586,6 +587,49 @@ function walkTo(u: BattleUnit, p: { x: number; y: number }, dt: number): void {
   u.y += ((p.y - u.y) / d) * step;
 }
 
+const hpShare = (u: BattleUnit): number => u.hp / u.max_hp;
+
+/** Heilt den am schwersten Verletzten in Reichweite. `healed` = in diesem Tick schon versorgt. */
+function healAlly(config: GameConfig, u: BattleUnit, allies: BattleUnit[], healed: Set<BattleUnit>, dt: number): void {
+  const ally = choosePatient(config, u, allies, hpShare, healed);
+  if (ally) {
+    healed.add(ally);
+    ally.hp = Math.min(ally.max_hp, ally.hp + u.hps * dt);
+  }
+  if (isPureHealer(u)) u.target_id = ally ? ally.id : null; // für Animation und Lichtstrahl
+}
+
+/**
+ * Reine Heilerin: folgt der Truppe mit etwas Abstand und geht nie allein auf ein Gebäude los.
+ * Steht eine Mauer dazwischen, nimmt sie denselben Weg wie die Truppe oder wartet, bis eine
+ * Bresche da ist. `nav` fehlt bei Verteidigern: Sie laufen wie alle Verteidiger geradeaus.
+ */
+function followTroop(config: GameConfig, state: BattleState, u: BattleUnit, allies: BattleUnit[], dt: number, nav?: Nav, speed = u.speed): void {
+  const leader = chooseLeader(config, u, allies, hpShare);
+  if (!leader) {
+    u.follow = u.waypoint = null;
+    return;
+  }
+  const d = dist(u.x, u.y, leader.x, leader.y);
+  const rest = d - config.combat.healer_follow.distance_tiles;
+  if (rest <= EPS || !nav || lineIsFree(nav, u.x, u.y, leader.x, leader.y)) {
+    u.waypoint = null;
+    u.follow = { x: leader.x, y: leader.y, moving: rest > EPS };
+    if (rest <= EPS) return;
+    const step = Math.min(u.speed * dt, rest);
+    u.x += ((leader.x - u.x) / d) * step;
+    u.y += ((leader.y - u.y) / d) * step;
+    return;
+  }
+  if (!u.waypoint || u.waypoint.version !== nav.version) {
+    const next = nextStep(state, nav, { ...u, target_priority: leader.target_priority }, speed);
+    u.waypoint = next && 'via' in next ? { ...next.via, version: nav.version } : null;
+  }
+  const p = u.waypoint;
+  u.follow = { x: (p ?? leader).x, y: (p ?? leader).y, moving: p !== null };
+  if (p) walkTo(u, p, dt);
+}
+
 /** Ein Simulationsschritt um dt Sekunden. Mutiert und liefert den State zurück. */
 export function stepBattle(config: GameConfig, state: BattleState, dt: number): BattleState {
   if (state.finished) return state;
@@ -607,23 +651,14 @@ export function stepBattle(config: GameConfig, state: BattleState, dt: number): 
   }
 
   // 1) Einheiten: Ziel wählen, bewegen, angreifen / heilen.
+  const healed = new Set<BattleUnit>();
   for (const u of state.units) {
     if (!u.alive) continue;
 
-    // Heiler: heilt nächste verbündete, beschädigte Einheit in Reichweite.
-    if (u.hps > 0) {
-      const healRange = config.combat.healer_range_tiles;
-      let ally: BattleUnit | null = null;
-      let bestD = Infinity;
-      for (const o of state.units) {
-        if (!o.alive || o.id === u.id || o.hp >= o.max_hp) continue;
-        const d = dist(u.x, u.y, o.x, o.y);
-        if (d <= healRange && d < bestD) {
-          bestD = d;
-          ally = o;
-        }
-      }
-      if (ally) ally.hp = Math.min(ally.max_hp, ally.hp + u.hps * dt);
+    if (u.hps > 0) healAlly(config, u, state.units, healed, dt);
+    if (isPureHealer(u)) {
+      followTroop(config, state, u, state.units, dt, nav, slowed.get(u) ?? u.speed);
+      continue;
     }
 
     // Clan-Burg-Verteidiger zuerst: kämpfende Einheiten greifen einen nahen
@@ -670,20 +705,10 @@ export function stepBattle(config: GameConfig, state: BattleState, dt: number): 
   for (const d of state.defenders) {
     if (!d.alive) continue;
 
-    // Verteidiger-Heiler: heilt nächste beschädigte verbündete Verteidiger-Einheit.
-    if (d.hps > 0) {
-      const healRange = config.combat.healer_range_tiles;
-      let ally: BattleUnit | null = null;
-      let bestD = Infinity;
-      for (const o of state.defenders) {
-        if (!o.alive || o.id === d.id || o.hp >= o.max_hp) continue;
-        const dd = dist(d.x, d.y, o.x, o.y);
-        if (dd <= healRange && dd < bestD) {
-          bestD = dd;
-          ally = o;
-        }
-      }
-      if (ally) ally.hp = Math.min(ally.max_hp, ally.hp + d.hps * dt);
+    if (d.hps > 0) healAlly(config, d, state.defenders, healed, dt);
+    if (isPureHealer(d)) {
+      followTroop(config, state, d, state.defenders, dt);
+      continue;
     }
 
     const foe = nearestUnit(state, d.x, d.y, Infinity);
@@ -744,9 +769,14 @@ function allBuildingsDestroyed(state: BattleState): boolean {
   return state.buildings.every((b) => !b.alive || !isNoWall(b));
 }
 
-function noOffenseLeft(state: BattleState): boolean {
-  const liveUnits = state.units.some((u) => u.alive);
-  const reserveLeft = Object.values(state.reserve).some((n) => n > 0);
+/** Kann niemand mehr angreifen? Reine Heilerinnen zählen nicht: Allein stünden sie nur bis zum Zeitende herum. */
+function noOffenseLeft(config: GameConfig, state: BattleState): boolean {
+  const fights = (unitType: string): boolean => {
+    const def = findUnitDefinition(config, unitType, state.attacker_faction);
+    return !def || !isPureHealer({ dps: def.damage_per_second, hps: def.heal_per_second });
+  };
+  const liveUnits = state.units.some((u) => u.alive && !isPureHealer(u));
+  const reserveLeft = Object.entries(state.reserve).some(([unitType, n]) => n > 0 && fights(unitType));
   return !liveUnits && !reserveLeft;
 }
 
@@ -755,7 +785,7 @@ export function maybeFinish(config: GameConfig, state: BattleState): void {
   if (state.finished) return;
   const timeUp = state.elapsed_seconds >= state.duration_seconds;
   const wiped = allBuildingsDestroyed(state) || state.total_building_hp === 0;
-  const stuck = noOffenseLeft(state) && state.units.length > 0;
+  const stuck = noOffenseLeft(config, state) && state.units.length > 0;
 
   if (wiped || timeUp || stuck) {
     state.finished = true;
@@ -869,12 +899,19 @@ function targetPos(state: BattleState, u: BattleUnit): { x: number; y: number } 
  * Reichweite an → attack (Blick zum Ziel); läuft sie auf ein Ziel bzw. einen Wegpunkt
  * zu → walk (Blick in Laufrichtung); sonst idle (Default-Blick). Die
  * Reichweiten-Schwelle ist exakt die der Simulation (moveAndStrike/attackMove).
+ * Reine Heilerinnen: `attack` heißt heilen (Blick zum Verletzten, target_id = Verletzter).
  */
 export function deriveUnitVisual(
   state: BattleState,
   u: BattleUnit,
 ): { state: UnitVisualState; facing: UnitFacing; target_id?: string } {
   const tp = targetPos(state, u);
+  if (isPureHealer(u)) {
+    const look = u.follow?.moving ? u.follow : (tp ?? u.follow);
+    const facing = look && dist(u.x, u.y, look.x, look.y) > EPS ? quantizeFacing(look.x - u.x, look.y - u.y) : DEFAULT_FACING;
+    if (u.follow?.moving) return { state: 'walk', facing };
+    return tp ? { state: 'attack', facing, target_id: u.target_id! } : { state: 'idle', facing };
+  }
   if (tp) {
     const dx = tp.x - u.x;
     const dy = tp.y - u.y;

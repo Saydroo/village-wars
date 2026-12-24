@@ -5,7 +5,7 @@
  *  TEIL=0.5 rechnet mit halb voller Armee (volle Armeen schaffen oft 100 %, dann sieht man keinen Unterschied).
  *  PLAETZE=2 rechnet probeweise mit so vielen Armeeplaetzen je Stueck.
  *  Ausgabe je Vorschlag: Prozent Zerstoerung / Prozent der Truppen, die am Ende noch leben.
- *  Gegner ist das Dorf von botfull auf Stufe L, Truppen auf Dorfstufe; Mittel aus zwei Einsetz-Orten. */
+ *  Gegner ist das Dorf von botfull auf Stufe L, Truppen auf Dorfstufe; Mittel aus acht Einsetz-Orten. */
 import fs from 'node:fs'; import * as C from '../../packages/shared/src/index';
 const P = 'C:/Users/Ufuk/Claude Code/Village-Wars/'; const mit = JSON.parse(fs.readFileSync(P + 'server/config/game-config.json', 'utf8'));
 const [einheit, ...stufen] = process.argv.slice(2) as [string, ...string[]];
@@ -17,7 +17,8 @@ const alle: Record<string, number> = {};                          // Einheit -> 
 (function such(o: any, k = '') { if (o && typeof o === 'object') { if (o.housing_space) alle[o.id ?? k] = o.housing_space; for (const [n, x] of Object.entries(o)) such(x, n); } })(mit);
 if (process.env.PLAETZE) alle[einheit] = Number(process.env.PLAETZE);
 const plaetze = (u: string) => { if (!alle[u]) throw new Error('unbekannte Einheit: ' + u); return alle[u]; };
-const orte = [[[22, 41], [23, 41], [21, 41]], [[22, 42], [2, 22], [42, 22], [22, 2]]];
+const um = (x: number, y: number) => [[x, y], [x + 1, y], [x - 1, y], [x, y + 1]];
+const orte = [um(22, 41), um(22, 3), um(3, 22), um(41, 22), um(8, 38), um(36, 38), um(8, 8), um(36, 8)];   // Seiten und Ecken
 function kampf(cfg: any, L: number, army: Record<string, number>, sp: number[][]) {
   const s = C.initBattleState(cfg, { battleId: 'b', attackerId: 'a', attackerFaction: 'humans', defenderId: 'd', defenderFaction: 'humans', isBot: true, defenderBuildings: base.filter((b) => ab(b.building_type) <= L).map((b) => ({ ...b, level: L })), army, attackerUnitLevels: Object.fromEntries(Object.keys(army).map((u) => [u, L])) } as any);
   let n = 0; for (const [t, c] of Object.entries(army)) for (let i = 0; i < c; i++) { const p = sp[n++ % sp.length]!; C.deployUnit(cfg, s, { unit_type: t, x: p[0]!, y: p[1]! }); }
