@@ -19,7 +19,7 @@ Die Ideen der anderen Völker stammen aus Ufuks Übersichtsbildern (`design/refe
 | Ritter | 4 | zäher Nahkämpfer | dunkelhäutiger Mann um die 40, schwarzer Vollbart | fertig |
 | Lanzenreiterin | 5 | schnell, Ansturm | Brasilianerin, bronzefarbene Haut, Locken | fertig |
 | Katapult | 6 | Belagerung aus der Ferne | zwei Bediener: brasilianischer Mann und arabischer Mann | fertig |
-| Heilerin (heißt noch Heiler) | 7 | Heilung | asiatische Frau | offen |
+| Heilerin (heißt noch Heiler) | 7 | Heilung | asiatische Frau | Entwurf v01, wartet auf Abnahme |
 | Magier | 8 | Flächenschaden | dunkelhäutiger Mann | offen |
 | Erzengel | 10 | stärkste Einheit, heilt und schlägt zu | hellhäutige Frau | offen |
 
