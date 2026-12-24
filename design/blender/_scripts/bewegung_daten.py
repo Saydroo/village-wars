@@ -20,6 +20,8 @@ Bogenschuetze: ba bo  Bogenachse, Kruemmung (Tragen)   tau  Griff-Lage   ca  Kip
 Armbrustschuetze: sw n  Schaftrichtung und Oberseite im KOERPERRAUM (Drehen und Beugen verreissen sie nicht), siehe _ziel()
   gl lp zw  linke Faust: Stelle am Schaft, 0 stuetzt von unten .. 1 greift die Sehne, 0 frei .. 1 an der Armbrust    la li  freie linke Faust
   sp  Sehne 1 in der Nuss .. 0 entspannt    zieht  Sehne folgt der linken Faust    pf  Bolzen liegt auf    hb  Bolzen in der linken Faust
+Lanzenreiterin: sw im RAUM (Drehen, Beugen und Steigen verreissen den Stoss nicht), dazu das Pferd (ph pn ps pr bVR.. hg kg oR oL wm ws wd),
+  siehe reiter_geruest.py. h v s d gelten fuer die Reiterin im Sattel, kipp legt beide auf die linke Seite
 Nicht genannte Werte gelten weiter wie im Schluesselbild davor.
 """
 import math
@@ -44,7 +46,16 @@ GRUND = {
     "crossbowman": dict(_ALLG, R=(0.94, 0.06, 0.88), L=(-0.79, 0.10, 0.80), pR=(0.3, -1.0, 0.0), pL=(-0.5, -1.0, 0.0),
                         sw=(0.42, 0.03, 0.91), n=(1.0, 0.0, 0.0), pc=(0.0, 0.866, -0.5), la=(0.0, 0.0, -1.0), li=(0.707, -0.707, 0.0),
                         gl=0.50, lp=0.0, zw=0.0, sp=1.0, zieht=False, pf=True, hb=False),
+    "lancer": dict(_ALLG, R=(0.93, 0.15, 0.91), L=(-0.40, 0.56, 0.99), pR=(0.4, -1.0, 0.0), pL=(-1.0, -0.5, -0.4),
+                   sw=(0.20, -0.11, 0.97), n=(-1.0, 0.0, 0.0), pc=(0.0, -0.866, 0.5), gr=0.0, wi=(0.52, -0.85, 0.0),
+                   ph=(0, 0, 0), pn=0.0, ps=0.0, pr=0.0, hg=(0, 0), kg=(0, 0), oR=0.0, oL=0.0, bkV=0.0, bkH=0.0,
+                   bVR=(0, 0, 0), bVL=(0, 0, 0), bHR=(0, 0, 0), bHL=(0, 0, 0), wm=(0, 0, 0), ws=(0, 0, 0), wd=(0, 0, 0)),
 }
+
+
+# Nur wo die App von den Grundwerten abweicht: ppu App-Pixel je Figur-Einheit; in Figur-Einheiten: oben Scheitel im Bild
+# (die aufrechte Waffe zaehlt nicht), schatten halbe Breite des Bodenschattens, stich Reichweite des Treffers
+ANZEIGE = {"lancer": dict(ppu=84, oben=3.10, schatten=0.62, stich=1.9)}
 
 
 def gang(p, weit=0.36, hoch=0.17):
@@ -116,6 +127,51 @@ def _speer_ruhe(t):
     return dict(R=(0.95, 0.16, 1.05 + 0.012 * s), L=(-0.90, 0.14, 0.98 + 0.015 * s), sw=(0.20 + 0.012 * c, -0.02, 0.98),
                 d=2.5 * c, v=1.0 + 1.4 * s, s=1.4 * c, k=(4.0 * c, 1.3 * s, 0), h=(0.015 * c, 0.0, -0.022 + 0.012 * s),
                 fR=(0.05, -0.05, 0), fL=(-0.05, 0.07, 0), wind=(0.05 * c, -0.05, 0.02 * s))
+
+
+# --- Lanzenreiterin -----------------------------------------------------------
+def _buckel(t, a, b):
+    """0 ausserhalb von a..b, dazwischen ein weicher Hoecker bis 1."""
+    return math.sin(math.pi * (t - a) / (b - a)) ** 2 if a < t < b else 0.0
+
+
+def _reit_ruhe(t):
+    """Wartet ungeduldig: das Pferd schnaubt, spielt mit den Ohren, schlaegt mit dem Schweif und scharrt; sie sieht sich um."""
+    w = 2 * math.pi * t; s, c = math.sin(w), math.cos(w)
+    nick, sch = _buckel(t, 0.10, 0.48), _buckel(t, 0.50, 0.92)
+    return dict(ph=(0.010 * c, 0.0, 0.004 + 0.012 * s), pn=0.6 * s, pr=0.8 * c, hg=(3.0 + 9.0 * nick - 3.0 * sch, 3.0 * c), kg=(-2.0 - 12.0 * nick + 3.0 * sch, 7.0 * s),
+                oR=26.0 * _buckel(t, 0.30, 0.62), oL=26.0 * _buckel(t, 0.62, 0.90), ws=(0.24 * s, -0.02, 0.05 + 0.05 * abs(s)),
+                bVL=(0.05 * sch - 0.10 * _buckel(t, 0.68, 0.98), 0.17 * sch, 38.0 * sch),
+                R=(0.93, 0.15, 0.91 + 0.014 * s), sw=(0.20 + 0.015 * c, -0.11 + 0.020 * s, 0.97), L=(-0.40, 0.56 + 0.03 * nick, 0.99 - 0.02 * nick),
+                d=2.0 * c, v=1.0 + 1.4 * s, s=-1.2 * c, k=(8.0 * c, 1.5 * s, 0), h=(0.0, 0.0, 0.006 + 0.006 * s), wind=(0.03 * c, -0.03, 0.0))
+
+
+def _huf(p, vor=0.36, rueck=-0.42, hoch=0.30, stand=0.30):
+    """Ein Galoppsprung je Huf: p 0 = setzt vorn auf, bis `stand` schiebt er nach hinten durch, danach faltet er sich nach vorn."""
+    p %= 1.0
+    if p < stand:
+        q = p / stand
+        return (vor + (rueck - vor) * q, 0.0, 28.0 * max(0.0, (q - 0.60) / 0.40) ** 1.5)
+    q = (p - stand) / (1 - stand); g = q * q * (3 - 2 * q)
+    z = hoch * math.sin(math.pi * q ** 0.85) ** 0.9
+    a = 28.0 + 50.0 * math.sin(math.pi * min(1.0, q / 0.55) / 2) if q < 0.55 else 78.0 * (1 - (q - 0.55) / 0.45) ** 1.2
+    return (rueck + (vor - rueck) * g, z, a)
+
+
+def _reit_lauf(t):
+    """Galopp: Hinterhand, Vorhand, Schwebephase. Sie steht im Buegel und faengt jeden Sprung mit Huefte und Knien ab."""
+    w = 2 * math.pi * t; nick = math.cos(w - 0.55); auf = math.cos(w - 5.55)      # nick: + Vorderhand hoch, auf: hoechster Punkt in der Schwebe
+    return dict(bHL=_huf(t, 0.40, -0.40, 0.24), bHR=_huf(t - 0.11, 0.40, -0.40, 0.24), bVL=_huf(t - 0.42, 0.40, -0.38, 0.28), bVR=_huf(t - 0.53, 0.40, -0.38, 0.28),
+                ph=(0, 0.02, 0.010 + 0.075 * auf), pn=6.5 * nick, hg=(9.0 - 9.0 * nick, 0), kg=(5.0 + 7.0 * nick, 0), oR=22.0, oL=26.0,
+                ws=(0.05 * math.sin(w), -0.34, 0.42 + 0.06 * auf), wm=(0, -0.11, 0.09), wd=(0, -0.08, 0.12 + 0.03 * auf),
+                R=(0.78, 0.14 + 0.03 * nick, 1.00 - 0.03 * auf), sw=(0.13, 0.98, -0.01 + 0.05 * nick), pR=(0.7, -1.0, 0.1), wi=(0.12, -1.0, -0.80 + 0.25 * math.sin(2 * w)),
+                L=(-0.42, 0.53 - 0.04 * nick, 1.10 - 0.02 * auf), d=-3.0, v=16.0 + 5.5 * nick, s=0.0, k=(0, 5.0 + 2.5 * nick, 0),
+                h=(0, 0.03, 0.055 - 0.045 * auf), wind=(0.0, -0.17, 0.13), q=1.0 + 0.012 * auf)
+
+
+# Lanze unter dem Arm eingelegt: `bereit` zurueckgenommen, `stoss` ganz durchgestreckt
+_BEREIT = dict(R=(0.74, 0.06, 1.00), sw=(0.05, 0.99, 0.04), pR=(0.7, -1.0, 0.1))
+_STOSS = dict(R=(0.78, 0.53, 1.26), sw=(-0.03, 1.0, -0.05), pR=(0.8, -0.6, -0.4))
 
 
 # --- Bogenschuetze ------------------------------------------------------------
@@ -250,6 +306,68 @@ _GEZOGEN = dict(zw=1.0, lp=1.0, gl=0.28, pL=(-0.98, 0.18, 1.17))
 
 
 CLIPS = {
+    "lancer": {
+        "idle": dict(basis="idle", n=12, fps=7, formel=_reit_ruhe),
+        "walk": dict(basis="walk", n=12, fps=17, ortho=7.4, formel=_reit_lauf, wellen=2),
+        # 0..0.5 Ansturm: sammeln, Sprung nach vorn, Stoss mit dem ganzen Gewicht. 0.5..1 Steigen: das Pferd geht hoch,
+        # die Vorhufe schlagen, dann stoesst die Lanze von oben herab, waehrend es wieder aufsetzt
+        "attack": dict(basis="attack", n=32, fps=16, ortho=9.6, schuss=(0.235, 0.775), stoss=((0.170, 0.250), (0.715, 0.790)), wellen=2,
+                       start=dict(L=(-0.42, 0.52, 1.08), wi=(0.15, -0.8, -0.80), wind=(0.0, -0.04, 0.0), **_BEREIT),
+                       keys=[
+            (0.000, dict(ph=(0, -0.03, -0.02), pn=2, hg=(-2, 0), kg=(-4, 0), oR=12, oL=12, v=6, k=(0, 0, 0), h=(0, 0, 0.01), bVR=(0.06, 0, 0), bHL=(-0.06, 0, 0))),
+            (0.075, dict(R=(0.76, -0.06, 1.04), sw=(0.06, 0.99, 0.09), ph=(0, -0.13, -0.09), pn=5, hg=(-13, 0), kg=(-12, 0), oR=34, oL=34, v=-3, h=(0, -0.04, -0.01), k=(0, -3, 0), q=0.965, bHL=(0.02, 0, 0), bHR=(0.08, 0, 0), ws=(0, 0.02, 0))),
+            (0.135, dict(sw=(0.05, 0.99, 0.07), ph=(0, 0.02, 0.05), ps=15, pn=0, o=(0, 0.12), hg=(-4, 0), kg=(0, 0), v=12, h=(0, 0.02, 0.05), q=1.035, mund=True, bkV=0.75,
+                         bVR=(0.16, 0.20, 62), bVL=(0.08, 0.26, 78), bHL=(-0.14, 0, 8), bHR=(-0.08, 0, 4), ws=(0, -0.16, 0.20))),
+            (0.190, dict(R=(0.75, 0.32, 1.16), sw=(0.00, 1.0, 0.02), o=(0, 0.46), j=0.13, ph=(0, 0.04, 0.05), ps=3, pn=1, hg=(12, 0), kg=(12, 0), v=20, k=(0, 2, 0), bkV=0.2,
+                         bVR=(0.40, 0.10, 6), bVL=(0.34, 0.17, 26), bHL=(-0.46, 0.05, 44), bHR=(-0.42, 0.02, 36), wm=(0, -0.10, 0.08), ws=(0, -0.34, 0.40), wind=(0, -0.16, 0.12))),
+            (0.235, dict(**_STOSS, o=(0, 0.66), j=0.0, ph=(0, 0.02, -0.02), ps=0, pn=-4, hg=(20, 0), kg=(16, 0), v=26, d=12, k=(0, 2, 0), h=(0, 0.06, 0.03), q=0.975, bkV=0.0,
+                         bVR=(0.30, 0.0, -6), bVL=(0.18, 0.0, 0), bHL=(-0.30, 0.10, 52), bHR=(-0.22, 0.14, 58))),
+            (0.285, dict(o=(0, 0.70), ph=(0, -0.02, -0.08), pn=-6, hg=(14, 0), kg=(6, 0), v=22, q=0.955, bVR=(0.22, 0, 0), bVL=(0.10, 0, 0), bHL=(0.10, 0.06, 22), bHR=(0.16, 0.10, 30), wm=(0, -0.02, 0.02), ws=(0, -0.12, 0.14), wind=(0, -0.04, 0.02))),
+            (0.335, dict(o=(0, 0.64), ph=(0, -0.05, -0.05), pn=0, v=14, d=8, q=1.0, bHL=(0.20, 0, 0), bHR=(0.24, 0, 0), mund=False, h=(0, 0.02, 0.01))),
+            (0.400, dict(R=(0.76, 0.20, 1.06), sw=(0.05, 0.98, 0.10), o=(0, 0.40), ph=(0, 0, 0.0), pn=2, hg=(-4, 0), kg=(-6, 0), v=4, d=0, k=(0, 0, 0), h=(0, 0, 0.02),
+                         bVR=(0.02, 0.13, 34), bVL=(0.10, 0, 0), bHL=(0.02, 0.10, 26), bHR=(0.12, 0, 0), ws=(0, 0.0, 0.04))),
+            (0.460, dict(o=(0, 0.17), ph=(0, 0, 0.0), pn=0, bVR=(-0.10, 0, 0), bVL=(0.0, 0.13, 32), bHL=(-0.08, 0, 0), bHR=(0.0, 0.10, 24), v=3)),
+            (0.520, dict(R=(0.78, 0.00, 1.08), sw=(0.06, 0.98, 0.10), o=(0, 0.03), ph=(0, -0.06, -0.09), pn=-3, hg=(9, 0), kg=(4, 0), v=9, q=0.955, bVR=(0.04, 0, 0), bVL=(0.0, 0, 0), bHL=(0.04, 0, 0), bHR=(0.10, 0, 0))),
+            (0.590, dict(R=(0.84, -0.08, 1.24), sw=(0.07, 0.95, 0.26), o=(0, 0.0), ph=(0, 0.02, 0.02), ps=24, pn=0, hg=(-9, 0), kg=(-8, 0), oR=36, oL=36, v=16, h=(0, 0.02, 0.02), k=(0, 4, 0), q=1.03, bkV=1.0, mund=True,
+                         bVR=(0.10, 0.22, 66), bVL=(0.16, 0.30, 82), bHL=(-0.02, 0, 0), bHR=(0.04, 0, 0), ws=(0, 0.06, 0.24))),
+            (0.640, dict(ps=35, ph=(0, 0.03, 0.03), v=22, h=(0, 0.03, 0.03), hg=(-5, 0), kg=(-12, 0), bVR=(0.26, 0.32, 34), bVL=(0.04, 0.20, 84), ws=(0, 0.08, 0.36))),
+            (0.690, dict(R=(0.84, -0.12, 1.30), sw=(0.07, 0.95, 0.24), ps=36, v=24, hg=(0, 0), kg=(-2, 0), bVR=(0.06, 0.18, 84), bVL=(0.28, 0.34, 30))),
+            (0.735, dict(R=(0.80, 0.30, 1.26), sw=(0.02, 0.98, 0.02), ps=17, ph=(0, 0.06, 0.02), o=(0, 0.14), v=24, d=8, hg=(12, 0), kg=(10, 0), bkV=0.6, bVR=(0.28, 0.20, 34), bVL=(0.30, 0.24, 20), wm=(0, -0.06, 0.10))),
+            (0.775, dict(**{**_STOSS, "sw": (-0.03, 0.95, -0.24)}, ps=0, pn=-5, ph=(0, 0.03, -0.06), o=(0, 0.24), v=27, d=13, h=(0, 0.06, 0.03), k=(0, 4, 0), hg=(20, 0), kg=(12, 0), q=0.955, bkV=0.0,
+                         bVR=(0.24, 0, 0), bVL=(0.14, 0, 0), bHL=(0.02, 0, 10), bHR=(0.08, 0, 14), ws=(0, -0.12, 0.30))),
+            (0.835, dict(ph=(0, 0.0, -0.09), pn=-6, v=23, q=0.965, hg=(15, 0), kg=(4, 0), ws=(0, -0.04, 0.12), wm=(0, 0, 0.02))),
+            (0.905, dict(R=(0.76, 0.26, 1.08), sw=(0.03, 0.99, 0.03), o=(0, 0.14), ph=(0, -0.02, -0.02), pn=0, v=10, d=4, h=(0, 0.02, 0.01), k=(0, 0, 0), hg=(2, 0), kg=(-4, 0), q=1.01, mund=False,
+                         bVR=(0.12, 0.10, 26), bVL=(0.04, 0, 0), bHL=(-0.02, 0, 0), bHR=(0.02, 0.07, 18), oR=20, oL=20)),
+            (1.000, dict(**_BEREIT, o=(0, 0), ph=(0, -0.03, -0.02), pn=2, hg=(-2, 0), kg=(-4, 0), oR=12, oL=12, v=6, d=0, h=(0, 0, 0.01), q=1.0, bVR=(0.06, 0, 0), bVL=(0, 0, 0), bHL=(-0.06, 0, 0), bHR=(0, 0, 0), ws=(0, 0, 0), wm=(0, 0, 0), wind=(0, -0.04, 0))),
+        ]),
+        # Jubel: das Pferd steigt, die Lanze geht in den Himmel, dann ein uebermuetiger Hopser
+        "victory": dict(basis="victory", richtungen=(45, 315), n=16, fps=14, ortho=9.2, wellen=2,
+                        start=dict(L=(-0.42, 0.52, 1.08), pR=(0.8, -0.6, -0.6), mund=True, wi=(0.45, -0.9, 0.0)),
+                        keys=[
+            (0.00, dict(R=(0.92, 0.10, 1.40), sw=(0.22, -0.04, 0.97), v=2, hg=(-4, 0), kg=(-6, 0), ph=(0, 0, -0.01))),
+            (0.11, dict(R=(0.90, 0.16, 1.18), sw=(0.20, 0.06, 0.97), ph=(0, -0.06, -0.10), pn=-3, v=9, hg=(8, 0), kg=(2, 0), q=0.955, k=(0, -4, 0), bHL=(0.05, 0, 0), bHR=(0.09, 0, 0))),
+            (0.24, dict(R=(0.90, 0.08, 1.62), sw=(0.24, 0.06, 0.97), ps=27, pn=0, ph=(0, 0.02, 0.03), v=17, h=(0, 0.02, 0.03), hg=(-9, 0), kg=(-10, 0), oR=10, oL=10, q=1.03, k=(0, 8, 0), bkV=1.0,
+                         bVR=(0.12, 0.24, 66), bVL=(0.20, 0.32, 80), ws=(0, 0.06, 0.26))),
+            (0.34, dict(ps=37, v=22, bVR=(0.28, 0.34, 30), bVL=(0.04, 0.20, 84), ws=(0, 0.08, 0.38), k=(-6, 9, 0))),
+            (0.44, dict(R=(0.91, 0.12, 1.64), sw=(0.20, 0.12, 0.97), ps=38, v=23, bVR=(0.05, 0.20, 84), bVL=(0.30, 0.35, 28), k=(4, 9, 0))),
+            (0.55, dict(R=(0.90, 0.10, 1.55), sw=(0.22, 0.04, 0.97), ps=19, v=13, bkV=0.6, bVR=(0.18, 0.20, 50), bVL=(0.24, 0.22, 34), hg=(2, 0), kg=(0, 0))),
+            (0.64, dict(R=(0.89, 0.15, 1.24), sw=(0.18, 0.05, 0.98), ps=0, pn=-4, ph=(0, 0.02, -0.09), v=8, h=(0, 0, 0), hg=(12, 0), kg=(3, 0), q=0.955, bkV=0.0, bVR=(0.14, 0, 0), bVL=(0.06, 0, 0), k=(0, -3, 0), ws=(0, -0.05, 0.16))),
+            (0.77, dict(R=(0.90, 0.10, 1.50), sw=(0.24, 0.0, 0.97), pn=5, ph=(0, 0, 0.05), j=0.10, v=0, hg=(-6, 0), kg=(-8, 0), q=1.02, bVR=(0.10, 0.12, 40), bVL=(0.02, 0.05, 20), bHL=(-0.04, 0.02, 20), bHR=(0.0, 0.0, 14), k=(6, 5, 0), h=(0, 0, 0.04))),
+            (0.88, dict(R=(0.88, 0.12, 1.32), sw=(0.16, 0.0, 0.98), pn=-1, ph=(0, 0, -0.06), j=0.0, v=5, hg=(4, 0), kg=(-2, 0), q=0.975, bVR=(0.02, 0, 0), bVL=(0.0, 0, 0), bHL=(0, 0, 0), bHR=(0, 0, 0), k=(2, 0, 0), h=(0, 0, 0), ws=(0, 0, 0.06))),
+            (1.00, dict(R=(0.92, 0.10, 1.40), sw=(0.22, -0.04, 0.97), v=2, pn=0, hg=(-4, 0), kg=(-6, 0), oR=0, oL=0, ph=(0, 0, -0.01), q=1.0, k=(0, 0, 0), ws=(0, 0, 0))),
+        ]),
+        # Besiegt: getroffen, das Pferd steigt schief an, knickt ein und faellt mit ihr auf die Seite
+        "death": dict(basis="victory", ortho=9.6, n=10, fps=14, loop=False,
+                      start=dict(L=(-0.44, 0.48, 1.12), mund=True, wi=(0.4, -0.8, 0.2), pR=(0.8, -0.6, -0.3)),
+                      keys=[
+            (0.00, dict(R=(0.94, 0.12, 1.02), sw=(0.30, -0.06, 0.95), ps=6, v=-12, hg=(-14, 6), kg=(12, 0), oR=34, oL=34, k=(0, 10, 0), bVR=(0.06, 0.08, 40), bVL=(0.0, 0.0, 10))),
+            (0.22, dict(R=(1.02, 0.12, 1.22), sw=(0.48, 0.02, 0.88), ps=20, pr=-4, v=-16, d=-10, s=-6, hg=(-18, 10), kg=(16, 0), k=(-8, 14, 0), kipp=9, bkV=1.0, bVR=(0.18, 0.24, 60), bVL=(0.10, 0.16, 74), ws=(0, 0.05, 0.24))),
+            (0.48, dict(R=(0.94, 0.30, 1.20), sw=(0.34, 0.58, 0.72), ps=10, v=-4, s=-10, kipp=40, j=0.10, bkH=0.8, bHL=(0.10, 0.10, 40), bHR=(0.02, 0.06, 30), bVR=(0.20, 0.22, 66), bVL=(0.08, 0.14, 80), hg=(4, 6), kg=(4, 0))),
+            (0.74, dict(R=(0.84, 0.42, 1.16), sw=(-0.12, 0.93, 0.30), ps=2, v=8, s=-6, kipp=79, j=0.26, bkH=1.0, bHL=(0.14, 0.05, 36), bHR=(-0.10, 0.10, 40), bVR=(0.24, 0.12, 50), bVL=(0.04, 0.12, 70), hg=(18, 0), kg=(-4, 0), k=(0, -10, 0), q=0.97, ws=(0, -0.1, 0.3))),
+            (0.87, dict(sw=(-0.20, 0.93, 0.26), kipp=74, j=0.28, hg=(12, 0), kg=(2, 0), q=1.0, bHR=(-0.06, 0.16, 46), bVR=(0.26, 0.18, 44))),
+            (1.00, dict(R=(0.80, 0.45, 1.12), sw=(-0.28, 0.93, 0.24), kipp=79, j=0.26, hg=(20, 0), kg=(-6, 0), v=11, k=(0, -14, 0), bHR=(-0.12, 0.08, 38), bVR=(0.20, 0.10, 54))),
+        ]),
+    },
     "crossbowman": {
         "idle": dict(basis="idle", n=8, fps=6, formel=_arm_ruhe),
         "walk": dict(basis="walk", n=12, fps=15, formel=_arm_lauf, wellen=2),

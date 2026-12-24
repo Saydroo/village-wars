@@ -122,7 +122,7 @@ ROT = {
 }
 
 # === POSEN ====================================================================
-# Folgen nach der Abnahme des Referenz-Sheets (ART_STYLE 4.1).
+# Die Bewegungen kommen aus bewegung_daten.py: einheit_bewegung.py ruft _EINSATZ auf und setzt Faeuste, Lanze, Hals, Kopf und Haare.
 LU, LF = 0.28, 0.46
 STRIDE = {"R": 0.0, "L": 0.0}     # Fuss-Versatz nach vorn (+y) am Boden
 SPREAD = 0.0                      # Fuss-Versatz nach aussen am Boden
@@ -134,8 +134,12 @@ POLE = {}
 # WEHEN = Versatz der Lockenspitzen, WEHEN_U = Versatz von Umhang- und Rocksaum, WELLE = Phase der Falten
 WEHEN, WEHEN_U, WELLE = Vector((0.0, 0.0, 0.0)), Vector((0.0, 0.0, 0.0)), 0.0
 YAW = 0.0
-POSEN = {}
-assert POSE == "ref", "Posen folgen nach der Abnahme des Sheets"
+# Pferd: HALS_G Hals (+ = vor und tief, + = nach rechts), KOPF_G Kopf (+ = Nase hoch, + = nach rechts), OHR (+ = angelegt), alles in Grad
+HALS_G, KOPF_G, OHR = (0.0, 0.0), (0.0, 0.0), {1: 0.0, -1: 0.0}
+# Versatz der Spitzen: WEHEN_M Maehne, WEHEN_S Schweif. WIMPEL Wehrichtung, GRIFF Griffstelle an der Lanze
+WEHEN_M, WEHEN_S = Vector((0.0, 0.0, 0.0)), Vector((0.0, 0.0, 0.0))
+WIMPEL, GRIFF = Vector((0.52, -0.85, 0.0)), 0.0
+assert POSE == "ref" or "_EINSATZ" in globals(), "Bewegungen nur ueber einheit_bewegung.py"
 
 def line_pt(side, t):
     return SH[side].lerp(FIST_C[side], t)
@@ -906,7 +910,7 @@ def ring_rohr(name, pts, r, material, bevres=6):
 
 
 # === LANZE (rechte Faust): blau-weisse Spirale, Handschutz, Stahlspitze, Wimpel =====================
-GR = FIST_C["R"]
+GR = FIST_C["R"] - AX_LA * GRIFF
 LA_E1 = AX_LA.orthogonal().normalized(); LA_E2 = AX_LA.cross(LA_E1)
 LA_UNTEN, LA_OBEN = -0.390, 2.640                       # Enden ab Griff
 
@@ -932,7 +936,7 @@ for q_, r_ in ((0.565, 0.102), (2.105, 0.064)):
 netz("lanze_spitze", [[la_pt(2.120 + 0.520 * t, 0.112 * f * (abs(math.cos(a)) ** 1.6 * 1.0 + abs(math.sin(a)) ** 1.6 * 0.42), a) for a in [2 * math.pi * k / 32 for k in range(32)]]
                       for t, f in ((0.0, 0.0), (0.0, 0.42), (0.10, 0.44), (0.30, 1.0), (0.45, 0.88), (0.72, 0.48), (1.0, 0.0))], M["STEEL"], closed=True)
 # Wimpel: weht nach hinten aussen, Schwalbenschwanz, Goldrand
-WI_R = Vector((0.52, -0.85, 0.0)).normalized(); WI_Q = WI_R.cross(AX_LA).normalized()
+WI_R = WIMPEL.normalized(); WI_Q = WI_R.cross(AX_LA).normalized()
 
 
 def wimpel_pt(u, v):
@@ -1009,7 +1013,7 @@ def decke_pt(u, b, off=0.0):
     y = DE_Y + (DE_B + 0.050 * q + f + off * k) * k * Y; taille = 1 - 0.060 * math.exp(-((y + 0.10) / 0.35) ** 2)
     x = (DE_A * taille + 0.060 * q + f + off * k) * k * X
     z = DE_M + (DE_H + off) * zz + (0.060 * math.exp(-((y - 0.52) / 0.22) ** 2) + 0.045 * math.exp(-((y + 0.72) / 0.26) ** 2)) * zz - (DE_M - DE_S) * q - 0.030 * q * w
-    return pf(x, y, z) + WEHEN_U * (0.25 * q)
+    return pf(x, y, z)
 
 
 NU_D, NB_D = 192, 60
@@ -1051,6 +1055,10 @@ for nm_, (bx, by) in PF_BEIN.items():
 
 # --- Hals: kraeftiger Bogen, unten in Blau mit Goldrand
 HA_C = [Vector(p) for p in ((0, 0.430, 1.060), (0, 0.660, 1.340), (0, 0.860, 1.660), (0, 1.000, 1.960), (0, 1.060, 2.080))]
+_hr = [Matrix.Rotation(math.radians(-HALS_G[1] * w_), 3, 'Z') @ Matrix.Rotation(math.radians(-HALS_G[0] * w_), 3, 'X') for w_ in (0.35, 0.75, 1.0, 1.0)]
+_hd = [q_ - p_ for p_, q_ in zip(HA_C, HA_C[1:])]                                     # Hals knickt von der Brust an weich mit
+for _i, (_r, _s) in enumerate(zip(_hr, _hd)):
+    HA_C[_i + 1] = HA_C[_i] + _r @ _s
 _hx, _ht_ = cp._steffen_eval([(0.0, 0.320), (0.30, 0.285), (0.62, 0.215), (0.88, 0.180), (1.0, 0.150)]), cp._steffen_eval([(0.0, 0.420), (0.30, 0.350), (0.62, 0.270), (0.88, 0.225), (1.0, 0.180)])
 HA_K = kurve(HA_C, 60)
 
@@ -1070,6 +1078,8 @@ ring_rohr("decke_hals_rand", [hals_pt(0.600, 2 * math.pi * k / 48, 0.046) for k 
 # --- Kopf: gross wie bei allen Figuren, breite Ganaschen, rundes Maul
 KO_0, KO_D, KO_L = Vector((0, 1.030, 2.060)), Vector((0, 0.780, -0.626)).normalized(), 0.940
 KO_N = Vector((0, 0.626, 0.780)).normalized()                                       # Nasenruecken-Seite
+KO_R = Matrix.Rotation(math.radians(-HALS_G[1] - KOPF_G[1]), 3, 'Z') @ Matrix.Rotation(math.radians(-HALS_G[0] + KOPF_G[0]), 3, 'X')
+KO_0, KO_D, KO_N, KO_X = HA_C[4] + _hr[3] @ Vector((0, -0.030, -0.020)), KO_R @ KO_D, KO_R @ KO_N, KO_R @ Vector((1, 0, 0))
 _kx = cp._steffen_eval([(0.0, 0.150), (0.10, 0.225), (0.28, 0.250), (0.45, 0.220), (0.62, 0.178), (0.80, 0.182), (0.92, 0.150), (0.98, 0.085), (1.0, 0.040)])
 _kd = cp._steffen_eval([(0.0, 0.130), (0.10, 0.180), (0.28, 0.200), (0.45, 0.172), (0.62, 0.142), (0.80, 0.138), (0.92, 0.108), (0.98, 0.060), (1.0, 0.030)])
 _kv = cp._steffen_eval([(0.0, 0.170), (0.10, 0.250), (0.28, 0.285), (0.45, 0.225), (0.62, 0.160), (0.80, 0.168), (0.92, 0.132), (0.98, 0.075), (1.0, 0.035)])
@@ -1078,7 +1088,7 @@ _kv = cp._steffen_eval([(0.0, 0.170), (0.10, 0.250), (0.28, 0.285), (0.45, 0.225
 def kopf_pt(t, a, off=0.0):
     """t 0 Genick .. 1 Maul, a Winkel (0 = Nasenruecken, 90 Grad = rechts +x)."""
     ca, sa = math.cos(a), math.sin(a); e_ = 2 / 2.25; h = _kd(t) if ca >= 0 else _kv(t)
-    q = KO_0 + KO_D * (KO_L * t) + Vector((1, 0, 0)) * ((_kx(t) + off) * math.copysign(abs(sa) ** e_, sa)) + KO_N * ((h + off) * math.copysign(abs(ca) ** e_, ca))
+    q = KO_0 + KO_D * (KO_L * t) + KO_X * ((_kx(t) + off) * math.copysign(abs(sa) ** e_, sa)) + KO_N * ((h + off) * math.copysign(abs(ca) ** e_, ca))
     return pf(*q)
 
 
@@ -1093,7 +1103,7 @@ for p_ in _ko.data.polygons:
 
 for sx in (1, -1):
     # grosses Anime-Auge: dunkler Rand, Iris in zwei Toenen, zwei Lichter, kraeftiger Lidstrich
-    te, ae = 0.340, sx * math.radians(64); n_ = kopf_n(te, ae); c_ = kopf_pt(te, ae); lang_ = (KO_D - n_ * KO_D.dot(n_)).normalized(); auf_ = n_.cross(lang_); auf_ = auf_ if auf_.z > 0 else -auf_
+    te, ae = 0.340, sx * math.radians(64); n_ = kopf_n(te, ae); c_ = kopf_pt(te, ae); lang_ = (KO_D - n_ * KO_D.dot(n_)).normalized(); auf_ = n_.cross(lang_); auf_ = auf_ if auf_.dot(KO_N) > 0 else -auf_
     B_ = Matrix((lang_, auf_, n_)).transposed().to_4x4()
     for nm_, (dx, dy, dz), (rx, ry, rz), mt_ in (("rand", (0, 0, 0.0), (0.094, 0.112, 0.040), "AUGE_D"), ("iris", (0.004, -0.006, 0.012), (0.076, 0.090, 0.038), "AUGE_M"), ("iris_h", (0.008, -0.040, 0.021), (0.054, 0.045, 0.031), "AUGE_H"),
                                                  ("pupille", (0.004, 0.008, 0.024), (0.040, 0.054, 0.032), "AUGE_D"), ("licht", (-0.026, 0.042, 0.040), (0.027, 0.029, 0.020), "WHITE"), ("licht_k", (0.034, -0.042, 0.040), (0.013, 0.014, 0.014), "WHITE")):
@@ -1104,7 +1114,8 @@ for sx in (1, -1):
     o_.data.transform(Matrix.Translation(kopf_pt(tn, an)) @ Matrix((l2, n2.cross(l2), n2)).transposed().to_4x4())
     cp.tube([(kopf_pt(0.800 + 0.155 * q, sx * math.radians(116 - 14 * q), 0.002), 0.0085 * math.sin(math.pi * (0.12 + 0.85 * q))) for q in [k / 10 for k in range(11)]], f"pferd_naht_{sx}", M["AUGE_D"], bevres=4)
     # Ohren: spitze Blaetter, innen dunkler
-    o0 = kopf_pt(0.045, sx * math.radians(42), -0.030); oa = Vector((sx * 0.26, -0.10, 1.0)).normalized(); oq = Vector((1, 0, 0)) * 0.94 + Vector((0, sx * 0.30, 0)); oq = (oq - oa * oq.dot(oa)).normalized(); on = oq.cross(oa); on = on if on.y > 0 else -on
+    o0 = kopf_pt(0.045, sx * math.radians(42), -0.030); oa = Matrix.Rotation(math.radians(OHR[sx]), 3, 'X') @ Vector((sx * 0.26, -0.10, 1.0)).normalized(); oq = Vector((1, 0, 0)) * 0.94 + Vector((0, sx * 0.30, 0)); oq = (oq - oa * oq.dot(oa)).normalized(); on = oq.cross(oa); on = on if on.y > 0 else -on
+    oa, oq, on = KO_R @ oa, KO_R @ oq, KO_R @ on
     pr_ = ((0.0, 0.060), (0.15, 0.080), (0.40, 0.086), (0.65, 0.064), (0.85, 0.034), (1.0, 0.004))
     loft(f"pferd_ohr_{sx}", [[o0 + oa * (0.300 * t) + oq * (r_ * math.cos(a)) + on * (r_ * 0.62 * math.sin(a)) for a in [2 * math.pi * k / 28 for k in range(28)]] for t, r_ in pr_], M["FELL"])
     loft(f"pferd_naht_ohr_{sx}", [[o0 + oa * (0.040 + 0.215 * t) + on * (0.034 * (1 - 0.72 * t) + 0.012) + oq * (r_ * 0.58 * math.cos(a)) + on * (r_ * 0.22 * math.sin(a)) for a in [2 * math.pi * k / 20 for k in range(20)]] for t, r_ in pr_], M["FELL_D"])
@@ -1131,9 +1142,18 @@ for sx in (1, -1):
     n3 = kopf_n(0.785, sx * math.radians(98)); _geb[sx] = kopf_pt(0.785, sx * math.radians(98), 0.030); l3 = n3.orthogonal().normalized(); m3 = n3.cross(l3)
     ring_rohr(f"pferd_ring_{sx}", [_geb[sx] + (l3 * math.cos(a) + m3 * math.sin(a)) * 0.046 for a in [2 * math.pi * k / 24 for k in range(24)]], 0.014, M["GOLD"])
     o_ = uv_sphere(f"pferd_ring_knopf_{sx}", (0, 0, 0), (0.034, 0.034, 0.018), M["GOLD"], segs=24, rings=14); n4 = kopf_n(0.655, sx * math.radians(99)); o_.data.transform(Matrix.Translation(kopf_pt(0.655, sx * math.radians(99), 0.032)) @ Vector((0, 0, 1)).rotation_difference(n4).to_matrix().to_4x4())
+_GEB0 = Vector((0.0, 1.58403, 0.8514))                                                # Ruhelage des Mauls (Mitte der Zaumringe)
 ZH = FIST_C["L"]
-cp.tube([(p, 0.0165) for p in kurve([_geb[-1], pf(-0.385, 1.270, 1.500), pf(-0.470, 0.960, 1.560), ZH + AX_ZU * 0.120 + Vector((0, 0.050, 0)), ZH + AX_ZU * 0.030], 40)], "zuegel_L", M["BLUE_D"], bevres=6)
-cp.tube([(p, 0.0165) for p in kurve([_geb[1], pf(0.385, 1.270, 1.510), pf(0.440, 0.960, 1.640), pf(0.330, 0.640, 1.880), pf(0.020, 0.530, 2.010), ZH + AX_ZU * 0.150 + Vector((0.070, 0.010, 0)), ZH + AX_ZU * 0.030], 60)], "zuegel_R", M["BLUE_D"], bevres=6)
+must(POSE != "ref" or (sum((_geb[s_] for s_ in (1, -1)), Vector()) / 2 - _GEB0).length < 1e-3, "Ruhelage des Mauls stimmt nicht mehr (_GEB0)")
+
+
+def zug(p, w):
+    """Zwischenpunkt der Zuegel: geht mit Anteil w mit dem Maul und mit 1 - w mit der Zuegelhand mit."""
+    return p + (sum((_geb[s_] for s_ in (1, -1)), Vector()) / 2 - _GEB0) * w + (ZH - Vector((-0.400, 0.560, 0.990))) * (1 - w)
+
+
+cp.tube([(p, 0.0165) for p in kurve([_geb[-1], zug(pf(-0.385, 1.270, 1.500), 0.70), zug(pf(-0.470, 0.960, 1.560), 0.35), ZH + AX_ZU * 0.120 + Vector((0, 0.050, 0)), ZH + AX_ZU * 0.030], 40)], "zuegel_L", M["BLUE_D"], bevres=6)
+cp.tube([(p, 0.0165) for p in kurve([_geb[1], zug(pf(0.385, 1.270, 1.510), 0.75), zug(pf(0.440, 0.960, 1.640), 0.50), zug(pf(0.330, 0.640, 1.880), 0.28), zug(pf(0.020, 0.530, 2.010), 0.12), ZH + AX_ZU * 0.150 + Vector((0.070, 0.010, 0)), ZH + AX_ZU * 0.030], 60)], "zuegel_R", M["BLUE_D"], bevres=6)
 cp.tube([(p, 0.0165) for p in kurve([ZH - AX_ZU * 0.030, ZH - AX_ZU * 0.170, ZH - AX_ZU * 0.230 + Vector((0.030, 0.050, 0)), ZH - AX_ZU * 0.170 + Vector((0.075, 0.060, 0))], 24)], "zuegel_ende", M["BLUE_D"], bevres=6)
 
 
@@ -1152,13 +1172,13 @@ NM = 9
 for j in range(NM):
     t_ = 0.985 - 0.560 * j / (NM - 1)
     for sx in (1, -1):
-        l_ = 1.0 - 0.10 * (j % 2) + 0.06 * (sx > 0); w_ = WEHEN * 0.5
+        l_ = 1.0 - 0.10 * (j % 2) + 0.06 * (sx > 0); w_ = WEHEN_M
         pf_haar(f"pferd_maehne_{sx}_{j}", [hals_pt(t_, 0.0, -0.020), hals_pt(t_ - 0.02, sx * math.radians(34), 0.055), hals_pt(t_ - 0.06, sx * math.radians(62 * l_), 0.075) + w_ * 0.3, hals_pt(max(0.05, t_ - 0.13), sx * math.radians(92 * l_), 0.070) + w_], hals_aussen, 0.092, 0.046, hl_t=0.42 + 0.04 * (j % 2))
 for j, (q, l_) in enumerate(((-0.75, 0.15), (0.70, 0.17), (0.0, 0.13))):
     pf_haar(f"pferd_schopf_{j}", [kopf_pt(-0.020 + 0.02, math.radians(20 * q), 0.010), kopf_pt(0.070, math.radians(30 * q), 0.085), kopf_pt(0.050 + l_ * 0.6, math.radians(36 * q), 0.085), kopf_pt(0.040 + l_, math.radians(34 * q), 0.062)], lambda p: KO_N, 0.066, 0.034, hl_t=0.5)
 SW_0 = pf(0, -1.030, 1.190)
 for j, (sx_, tief, hin, dr) in enumerate(((0.0, 0.40, 0.42, 0.0), (0.13, 0.50, 0.36, 0.5), (-0.13, 0.48, 0.36, -0.5), (0.20, 0.72, 0.26, 0.9), (-0.20, 0.70, 0.26, -0.9), (0.07, 0.36, 0.28, 0.3), (-0.07, 0.34, 0.28, -0.3))):
-    pf_haar(f"pferd_schweif_{j}", [SW_0 + Vector((sx_ * 0.15, 0.02, 0)), SW_0 + Vector((sx_ * 0.35, -hin * 0.55, 0.055)), SW_0 + Vector((sx_ * 0.9, -hin * 0.98, -0.180)) + WEHEN * 0.3, SW_0 + Vector((sx_ * 1.15, -hin * 1.05, -0.480)) + WEHEN * 0.7, pf(sx_ * 1.0, -1.030 - hin * 0.90, tief - 0.10) + WEHEN],
+    pf_haar(f"pferd_schweif_{j}", [SW_0 + Vector((sx_ * 0.15, 0.02, 0)), SW_0 + Vector((sx_ * 0.35, -hin * 0.55, 0.055)), SW_0 + Vector((sx_ * 0.9, -hin * 0.98, -0.180)) + WEHEN_S * 0.3, SW_0 + Vector((sx_ * 1.15, -hin * 1.05, -0.480)) + WEHEN_S * 0.7, pf(sx_ * 1.0, -1.030 - hin * 0.90, tief - 0.10) + WEHEN_S],
             lambda p, dr=dr: Vector((dr, -1.0, 0.25)).normalized(), 0.135, 0.075, hl_t=0.36)
 ring_rohr("pferd_ring_schweif", [SW_0 + Vector((0, -0.125, 0.036)) + Vector((1, 0, 0)) * (0.168 * math.cos(a)) + Vector((0, 0.30, 0.95)) * (0.128 * math.sin(a)) for a in [2 * math.pi * k / 28 for k in range(28)]], 0.030, M["GOLD"], bevres=8)
 

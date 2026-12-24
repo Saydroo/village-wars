@@ -29,6 +29,7 @@ from mathutils.bvhtree import BVHTree
 HIER = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HIER)
 import bewegung_daten as daten
+import reiter_geruest as reiter
 
 argv = sys.argv[sys.argv.index("--") + 1:]
 EINHEIT, OUT = argv[0], argv[1]
@@ -38,8 +39,11 @@ FACINGS = tuple(int(a) for a in _opt["az"].split(",")) if "az" in _opt else None
 NUR_PRUEFEN = "nurpruefen" in argv
 AUFTRAG = [(c, int(i)) for a in argv[2:] if ":" in a and "=" not in a
            for c, l in [a.split(":")] for i in l.split(",")]
-SKRIPT = {"knight": "ritter_figur.py", "militia": "militia_figur.py", "archer": "archer_figur.py", "spearman": "speerkaempfer_figur.py", "axeman": "axtkaempfer_figur.py", "shieldbearer": "schildtraegerin_figur.py", "crossbowman": "armbrustschuetze_figur.py"}[EINHEIT]
+SKRIPT = {"knight": "ritter_figur.py", "militia": "militia_figur.py", "archer": "archer_figur.py", "spearman": "speerkaempfer_figur.py", "axeman": "axtkaempfer_figur.py", "shieldbearer": "schildtraegerin_figur.py", "crossbowman": "armbrustschuetze_figur.py", "lancer": "lanzenreiterin_figur.py"}[EINHEIT]
+REITET = EINHEIT == "lancer"
 ORTHO, ZIEL = 5.2, Vector((0.0, 0.0, 1.15))      # weite Clips (Hiebspur, Sturz) nennen im Clip ein groesseres `ortho`
+if REITET:
+    ORTHO_G, ZIEL = 6.4, Vector((0.0, 0.25, 2.05))
 # SPIEL-Facing -> (Kamera-Azimut, gespiegelt), wie im bisherigen Export
 GAME_VIEW = {45: (315, True), 135: (135, False), 225: (225, True), 315: (45, False)}
 os.makedirs(OUT, exist_ok=True)
@@ -130,9 +134,16 @@ def kopf_m(st):
 
 def wurzel_m(st):
     """Ganze Figur: Ort, Sprung, Drehung, Umfallen, Stauchen (Volumen bleibt)."""
+    if REITET:
+        return reiter.wurzel_m(st)
     q = st["q"]
     return (tr((st["o"][0], st["o"][1], st["j"])) @ rz(st["y"]) @ tr((0, -0.12, 0)) @ rx(st["kipp"]) @ tr((0, 0.12, 0))
             @ Matrix.Diagonal((q ** -0.5, q ** -0.5, q, 1.0)))
+
+
+def koerper_m(st):
+    """Weltmatrix der Brust; im Sattel geht sie mit dem Pferd mit."""
+    return wurzel_m(st) @ (reiter.pferd_m(st) if REITET else Matrix.Identity(4)) @ rumpf_m(st, 1.0, 1.0)
 
 
 def fuss_m(st, side):
@@ -221,6 +232,9 @@ def setze(g, st):
             if v.length > m + 0.03:
                 print(f"HINWEIS Faust {s} {v.length:.3f} > {m:.3f} (gekuerzt)")
             g["FIST_C"][s] = sh + v * (m / v.length)
+    if REITET:
+        reiter.setze(g, st, cp)
+        return
     if EINHEIT == "archer":
         daten.setze_bogen(g, st, cp)
         return
@@ -335,6 +349,8 @@ def verforme(o, f):
 
 
 def bewege(g, st):
+    if REITET:
+        return reiter.bewege(g, st)
     bpy.context.view_layer.update()
     # Rumpf unter der Kleidung: beim Fallen/Beugen darf keine nackte Haut durchblitzen
     for o in bpy.data.objects:
@@ -489,18 +505,20 @@ def spur(vl, t, lang):
         bm = bmesh.new(); la = bm.verts.layers.float.new("a"); rows = []
         for i in range(N + 1):
             q = i / N; tt = t0 + (t1 - t0) * q
-            st = vl.bei(tt)
-            M = wurzel_m(st) @ rumpf_m(st, 1.0, 1.0)
-            D = Vector(st["sw"]).normalized(); F = Vector(st["R"])
+            st = vl.bei(t1 if REITET else tt)                 # Lanze: die Flamme liegt gerade auf dem Schaft
+            M = koerper_m(st)
+            D = reiter.lanze_d(st) if REITET else Vector(st["sw"]).normalized(); F = Vector(st["R"])
             # Sichel: vorn so breit wie die halbe Klinge, hinten spitz auslaufend
             innen = 1.56 - 0.66 * min(1.0, q * 1.25) ** 0.8
             p0, p1 = M @ (F + D * innen * lang / 1.60), M @ (F + D * lang)
-            if EINHEIT == "spearman":
+            if EINHEIT in ("spearman", "lancer"):
                 L_ = lang - st["gr"]
                 p0, p1 = M @ (F + D * (L_ - 0.75 * min(1.0, q * 1.25) ** 0.8)), M @ (F + D * (L_ - 0.04))
                 if stoss:
-                    W_ = Vector(st["n"]).cross(D).normalized() * (0.235 * math.sin(math.pi * q ** 1.7) ** 0.75)
+                    W_ = Vector(st["n"]).cross(D).normalized() * ((0.32 if REITET else 0.235) * math.sin(math.pi * q ** 1.7) ** 0.75)
                     mitte = F + D * (L_ - 0.95 + 1.13 * q)
+                    if REITET:
+                        mitte = F + D * (L_ + 0.22 - (0.50 + 1.10 * min(1.0, (t1 - a) / (b - a))) * (1 - q))
                     p0, p1 = M @ (mitte + W_), M @ (mitte - W_)
                 p0, p1 = (p + Vector((-0.11, 0, -0.07)) for p in (p0, p1))      # hinter dem Speer, von beiden Kameras aus
             if EINHEIT == "axeman":                          # Sichel so breit wie die Schneide, hinten spitz
@@ -548,7 +566,7 @@ AUGE_KANTE = 62.0                                          # Grad zwischen Augen
 
 def auge_am_rand(st, haupt, cam_az):
     """Ein Auge, das die Kamera nur noch von der Kante sieht, stuende als weisser Fleck ueber den Gesichtsrand hinaus: ausblenden."""
-    kopf = kopf_m(st); dreh = haupt.matrix_world.to_3x3() @ kopf.to_3x3(); zurueck = kopf.inverted()
+    kopf = (reiter.pferd_m(st) if REITET else Matrix.Identity(4)) @ kopf_m(st); dreh = haupt.matrix_world.to_3x3() @ kopf.to_3x3(); zurueck = kopf.inverted()
     a, e = math.radians(cam_az), math.radians(30); kam = Vector((math.sin(a) * math.cos(e), math.cos(a) * math.cos(e), math.sin(e)))
     for o in bpy.data.objects:
         n_ = o.name.removeprefix("OL_")                    # samt Umrisshuelle, sonst bleibt ein grauer Rand
@@ -591,7 +609,9 @@ LEIB_T = ("rumpf", "tunika", "rock", "guertel", "bein", "stiefel", "beutel")
 def pruefe(clip, i, st):
     """Durchdringungen + Bodenkontakt im bewegten Zustand. Rueckgabe: Liste der Befunde."""
     f = []
-    if EINHEIT == "archer":
+    if REITET:
+        paare = reiter.paare(st)
+    elif EINHEIT == "archer":
         paare = ((("bogen_",), KOPF_T + LEIB_T + ("arm_R", "armschiene_R", "koecher")),
                  (("pfeil_schuss",), KOPF_T + LEIB_T), (("handR_", "armschiene_R"), KOPF_T + LEIB_T),
                  (("koecher", "pfeil_schaft"), KOPF_T))
@@ -646,7 +666,9 @@ def pruefe(clip, i, st):
                 if m:
                     wer.append(f"{x}:{m}")
             f.append(f"{a[0]}~" + ",".join(wer))
-    if st["kipp"] == 0:
+    if REITET and st["kipp"] == 0:
+        f += reiter.boden(st, wurzel_m(st))
+    elif st["kipp"] == 0:
         W = wurzel_m(st)
         zs = {s: min((W @ p).z for p in baum((f"stiefel_sohle_{s}",))[1]) for s in ("R", "L")}
         if min(zs.values()) < -0.02:
@@ -671,6 +693,7 @@ def pruefe(clip, i, st):
 
 
 # === ABLAUF ===================================================================
+reiter.verbinde(globals())
 QUELLE = open(os.path.join(HIER, SKRIPT), encoding="utf-8").read()
 M_MESS, M_KAM, M_EXP, M_ARM = "# === MESSUNG + ASSERTS", "# === KAMERA / LICHT / RENDER", "# === BILDFOLGEN-EXPORT", "def line_pt(side, t):"
 for m_ in (M_MESS, M_KAM, M_EXP, M_ARM):
@@ -777,6 +800,8 @@ def bild(clip, i):
         st["_welle"] = 2 * math.pi * t * vl.c.get("wellen", 1)
         b = inv(kopf_m(st)) @ feder(dutt, vl, t, 20.0, 0.35)
         st["_busch"] = tuple(b * min(1.0, 0.07 / max(b.length, 1e-6)))
+    if REITET:
+        reiter.schwung(vl, t, st)
     bpy.ops.wm.read_factory_settings(use_empty=False)
     sys.argv = ["x", "--", OUT, "bewegung", "anime", f"pose={vl.c['basis']}", "soft"]
     g = {"__name__": "figur", "__file__": os.path.join(HIER, SKRIPT), "_EINSATZ": lambda gl: setze(gl, st)}
@@ -793,7 +818,7 @@ def bild(clip, i):
             if o.name.startswith(("rumpf", "hals") if st["kipp"] else "rumpf") and o.data.materials:
                 for k in range(len(o.data.materials)):
                     o.data.materials[k] = g["M"]["JERKIN"]
-    lang = {"archer": None, "crossbowman": None, "axeman": g.get("S_KOPF"), "shieldbearer": 1.07, "spearman": g.get("S_SCHAFT1", 0) + 0.02 + g.get("BLADE_L", 0)}.get(EINHEIT, g.get("S_GUARD", 0) + 0.02 + g.get("BLADE_L", 0) - 0.02)
+    lang = {"archer": None, "crossbowman": None, "axeman": g.get("S_KOPF"), "shieldbearer": 1.07, "lancer": 2.64, "spearman": g.get("S_SCHAFT1", 0) + 0.02 + g.get("BLADE_L", 0)}.get(EINHEIT, g.get("S_GUARD", 0) + 0.02 + g.get("BLADE_L", 0) - 0.02)
     sp = (spur(vl, t, lang) if lang else None) or ramme(vl, t)
     root = bpy.data.objects.new("wurzel", None); bpy.context.collection.objects.link(root)
     bpy.context.view_layer.update()
@@ -812,7 +837,7 @@ def bild(clip, i):
         if EINHEIT == "shieldbearer":
             bm = bmesh.new(); bm.from_mesh(sp.data); bmesh.ops.subdivide_edges(bm, edges=bm.edges[:], cuts=3, use_grid_fill=True)
             bm.to_mesh(sp.data); bm.free(); roh = [v.co.copy() for v in sp.data.vertices]
-    ortho = vl.c.get("ortho", ORTHO); res = round(RES * ortho / ORTHO)      # Massstab bleibt gleich
+    ortho = vl.c.get("ortho", ORTHO_G if REITET else ORTHO); res = round(RES * ortho / ORTHO)      # Massstab bleibt gleich
     sc = g["sc"]; g["cam_data"].ortho_scale = ortho
     sc.render.resolution_x = sc.render.resolution_y = res
     if hasattr(sc.eevee, "taa_render_samples"):
@@ -826,7 +851,7 @@ def bild(clip, i):
         bpy.context.view_layer.update()
         if sp and EINHEIT == "shieldbearer":
             hinter_kopf(sp, roh, cam_az)
-        if EINHEIT == "crossbowman" and not st["kipp"]:
+        if EINHEIT in ("crossbowman", "lancer") and not st["kipp"]:
             auge_am_rand(st, haupt, cam_az)
         g["shoot"](ZIEL, 60, cam_az, os.path.join(OUT, f"{clip}_{i:02d}_az{az}.png"))
         uv = world_to_camera_view(sc, g["cam"], Vector((0, 0, 0)))

@@ -36,8 +36,9 @@ for typ in sorted(j):
     x, y, w, h, fx, fy = j[typ]["richtungen"]["az45"]["idle"][0]
     fig = Image.open(f"{UNITS}/{typ}_az45.webp").convert("RGBA").crop((x, y, x + w, y + h))
     speichern(fig, f"unit_{typ}"); namen.append(f"unit_{typ}")
-    s = int(h * 0.60); cx = int(fx) if fx < w else w // 2
-    q = Image.new("RGBA", (s, s)); q.paste(fig.crop((max(0, cx - s // 2), 0, min(w, cx + s // 2), s)), (max(0, s // 2 - cx), 0))
+    oben = max(0, round(fy - j[typ]["oben"] * j[typ]["ppu"])) if "oben" in j[typ] else 0      # aufrechte Lanze zaehlt nicht
+    s = int((fy - oben if oben else h) * 0.60); cx = int(fx) if fx < w else w // 2
+    q = Image.new("RGBA", (s, s)); q.paste(fig.crop((max(0, cx - s // 2), oben, min(w, cx + s // 2), oben + s)), (max(0, s // 2 - cx), 0))
     q.resize((PX, PX), Image.LANCZOS).save(f"{DST}/kopf_{typ}.webp", quality=86, method=6, alpha_quality=95); namen.append(f"kopf_{typ}")
 for f in glob.glob(DST + "/*.webp"):
     if os.path.basename(f)[:-5] not in namen: os.remove(f)

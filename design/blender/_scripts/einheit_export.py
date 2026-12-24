@@ -21,7 +21,7 @@ ARBEIT = os.path.join(os.path.dirname(PROJEKT), "Werkzeuge", "Einheiten-Einzelbi
 ZIEL = os.path.join(PROJEKT, "apps", "mobile", "src", "assets", "factions", "humans", "units")
 PARALLEL = 6             # laeuft ein Spiel, wird daraus 1 (tools/leise.py)
 HAPPEN = 6               # Bilder je Blender-Start: so klein, dass ein Spielstart schnell beruecksichtigt wird
-PPU = 96                 # App-Pixel je Figur-Einheit (Anzeige: 45 dp je Einheit im Grundzoom)
+PPU_ALLG = 96            # App-Pixel je Figur-Einheit (Anzeige: 45 dp je Einheit im Grundzoom)
 RAND = 2                 # Luft um jedes Teilbild, damit beim Skalieren nichts vom Nachbarn durchscheint
 BREITE = 2048
 
@@ -57,9 +57,10 @@ def packen(u):
     from PIL import Image
     out = os.path.join(ARBEIT, u)
     meta = {c: json.load(open(os.path.join(out, f"anker_{c}.json"))) for c in daten.CLIPS[u]}
+    anzeige = dict(daten.ANZEIGE.get(u, {})); PPU = anzeige.pop("ppu", PPU_ALLG)
     js_pfad = os.path.join(ZIEL, "bewegung.json")
     js = json.load(open(js_pfad, encoding="utf-8")) if os.path.exists(js_pfad) else {}
-    e = {"ppu": PPU, "clips": {}, "richtungen": {}}
+    e = {"ppu": PPU, "clips": {}, "richtungen": {}, **anzeige}
     for c, k in daten.CLIPS[u].items():
         e["clips"][c] = {"fps": k["fps"], "n": k["n"], "loop": k.get("loop", True)}
         if "schuss" in k:
