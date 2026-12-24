@@ -154,6 +154,8 @@ export const PORTRAITS: Record<string, number> = {
   kopf_archer: require('../../assets/ui/bilder/kopf_archer.webp'),
   unit_axeman: require('../../assets/ui/bilder/unit_axeman.webp'),
   kopf_axeman: require('../../assets/ui/bilder/kopf_axeman.webp'),
+  unit_crossbowman: require('../../assets/ui/bilder/unit_crossbowman.webp'),
+  kopf_crossbowman: require('../../assets/ui/bilder/kopf_crossbowman.webp'),
   unit_knight: require('../../assets/ui/bilder/unit_knight.webp'),
   kopf_knight: require('../../assets/ui/bilder/kopf_knight.webp'),
   unit_militia: require('../../assets/ui/bilder/unit_militia.webp'),

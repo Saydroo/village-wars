@@ -543,6 +543,23 @@ def spur_objekt(bm):
         return o
 
 
+AUGE_KANTE = 62.0                                          # Grad zwischen Augenachse und Kamera, nur in der Rueckansicht
+
+
+def auge_am_rand(st, haupt, cam_az):
+    """Ein Auge, das die Kamera nur noch von der Kante sieht, stuende als weisser Fleck ueber den Gesichtsrand hinaus: ausblenden."""
+    kopf = kopf_m(st); dreh = haupt.matrix_world.to_3x3() @ kopf.to_3x3(); zurueck = kopf.inverted()
+    a, e = math.radians(cam_az), math.radians(30); kam = Vector((math.sin(a) * math.cos(e), math.cos(a) * math.cos(e), math.sin(e)))
+    for o in bpy.data.objects:
+        n_ = o.name.removeprefix("OL_")                    # samt Umrisshuelle, sonst bleibt ein grauer Rand
+        if n_.startswith(("sklera", "iris", "wimper", "glanz", "Braue")) and not n_.startswith("glanz_brille"):
+            if "seite" not in o:
+                m = haupt.matrix_world.inverted() @ o.matrix_world
+                c = zurueck @ (m @ (sum((Vector(k) for k in o.bound_box), Vector()) / 8)); o["seite"] = 1 if c.x > 0 else -1
+            n = dreh @ Vector((o["seite"] * math.sin(math.radians(20)), math.cos(math.radians(20)), 0))
+            o.hide_render = cam_az in (135, 225) and math.degrees(n.angle(kam)) > AUGE_KANTE
+
+
 def hinter_kopf(o, roh, cam_az):
     """Augen und Brauen bleiben frei (ART_STYLE): wo das Leuchtband im Bild den Kopf kreuzt, rueckt es entlang
     der Blickrichtung hinter ihn. Bei der Parallelkamera bleibt sein Verlauf im Bild dabei gleich."""
@@ -809,6 +826,8 @@ def bild(clip, i):
         bpy.context.view_layer.update()
         if sp and EINHEIT == "shieldbearer":
             hinter_kopf(sp, roh, cam_az)
+        if EINHEIT == "crossbowman" and not st["kipp"]:
+            auge_am_rand(st, haupt, cam_az)
         g["shoot"](ZIEL, 60, cam_az, os.path.join(OUT, f"{clip}_{i:02d}_az{az}.png"))
         uv = world_to_camera_view(sc, g["cam"], Vector((0, 0, 0)))
         anker[str(az)] = [uv.x, 1 - uv.y]

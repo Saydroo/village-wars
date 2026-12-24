@@ -32,5 +32,5 @@ BILDSCHIRME FOTOGRAFIEREN
   ui_schnell.py  ui_tour.py  pinch.py  serie.sh  montage.py  symbol_bogen.py
 
 VIDEOS UND VORSCHAUEN
-  bewegung_vorschau.py  bilder.sh  blatt_video.py  vid_bilder.py  vid_crop.py
+  augen_pruefen.py  bewegung_vorschau.py  bilder.sh  blatt_video.py  vid_bilder.py  vid_crop.py
   vid_frames.py  vid_klein.py  vid_schnitt.py  vid_schritt.py
