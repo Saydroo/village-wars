@@ -38,7 +38,7 @@ FACINGS = tuple(int(a) for a in _opt["az"].split(",")) if "az" in _opt else None
 NUR_PRUEFEN = "nurpruefen" in argv
 AUFTRAG = [(c, int(i)) for a in argv[2:] if ":" in a and "=" not in a
            for c, l in [a.split(":")] for i in l.split(",")]
-SKRIPT = {"knight": "ritter_figur.py", "militia": "militia_figur.py", "archer": "archer_figur.py", "spearman": "speerkaempfer_figur.py"}[EINHEIT]
+SKRIPT = {"knight": "ritter_figur.py", "militia": "militia_figur.py", "archer": "archer_figur.py", "spearman": "speerkaempfer_figur.py", "axeman": "axtkaempfer_figur.py"}[EINHEIT]
 ORTHO, ZIEL = 5.2, Vector((0.0, 0.0, 1.15))      # weite Clips (Hiebspur, Sturz) nennen im Clip ein groesseres `ortho`
 # SPIEL-Facing -> (Kamera-Azimut, gespiegelt), wie im bisherigen Export
 GAME_VIEW = {45: (315, True), 135: (135, False), 225: (225, True), 315: (45, False)}
@@ -220,6 +220,9 @@ def setze(g, st):
     pc = st["pc"]
     g["D_SW"], g["W_SW"], g["N_SW"] = D, W, N
     g["PALM_R"] = D * pc[0] + W * pc[1] + N * pc[2]
+    if EINHEIT == "axeman":
+        setze_axt(g, st, cp, D)
+        return
     n = Vector(st["sh"]).normalized(); a = Vector((0, 0, 1)); a = (a - n * a.dot(n)).normalized()
     g["N_SH"], g["G_SH"] = n, a
     g["ROT"] = {"R": cp.orient_matrix(-D, g["PALM_R"], mirror=True), "L": cp.orient_matrix(-a, -n)}
@@ -227,6 +230,34 @@ def setze(g, st):
         g["WEHEN"], g["WELLE"] = Vector(st["_wehen"]), st["_welle"]
     if EINHEIT == "spearman":
         g["GRIFF"], g["WIMPEL"] = st["gr"], st["_wimpel"]
+
+
+def setze_axt(g, st, cp, D):
+    """Axt: rechte Faust bei `gr`, linke Faust gleitet bei `gl` am Schaft (Anteil zw: 0 frei .. 1 am Schaft)."""
+    R, sh, gr, m = g["FIST_C"]["R"], g["SH"]["L"], st["gr"], g["LU"] + g["LF"] - 0.006
+    frei, w = g["FIST_C"]["L"], min(1.0, max(0.0, st["zw"]))
+    q = cp.orient_matrix(Vector(st["la"]), Vector(st["li"])).to_quaternion()
+    if w > 0.001:                                          # naechste erreichbare Griffstelle, mindestens 0.30 unter der rechten Hand
+        stellen = [(-0.58 + 0.01 * i) for i in range(200) if -0.58 + 0.01 * i <= gr - 0.30]
+        weit = lambda x: (R + D * (x - gr) - sh).length
+        def vorm_leib(x):                                  # Faust ausserhalb von Tunika bzw. Fellkragen
+            p = R + D * (x - gr); fell = p.z > 1.13
+            return p.y > 0 and (p.x / (0.76 if fell else 0.62)) ** 2 + (p.y / (0.60 if fell else 0.565)) ** 2 >= 1.0
+        ok = [x for x in stellen if weit(x) <= m and vorm_leib(x)] or [x for x in stellen if weit(x) <= m]
+        x = min(ok, key=lambda x: abs(x - st["gl"])) if ok else min(stellen, key=weit)
+        ziel = R + D * (x - gr)
+        if not ok:
+            if w > 0.98:
+                print(f"HINWEIS linke Hand erreicht den Schaft nicht: {weit(x):.3f} > {m:.3f}")
+            v = ziel - sh; ziel = sh + v * (m / v.length)
+        q2 = g["rot_links"](D, ziel).to_quaternion()
+        if q.dot(q2) < 0:
+            q2.negate()
+        frei, q = frei.lerp(ziel, w), q.slerp(q2, w)
+    g["FIST_C"]["L"] = frei
+    g["ROT"] = {"R": cp.orient_matrix(-D, g["PALM_R"], mirror=True), "L": q.to_matrix()}
+    g["GRIFF"], g["LINKS"] = gr, None
+    g["WEHEN"], g["WEHEN_U"], g["TUCH"], g["WELLE"] = Vector(st["_wehen"]), Vector(st["_umhang"]), Vector(st["_tuch"]), st["_welle"]
 
 
 # === EINSATZ 2: Geruest auf die fertige Figur anwenden =========================
@@ -297,23 +328,23 @@ def bewege(g, st):
             seite = glatt(-0.16, 0.16, sx * P[:, 0])
             vorn = np.where(P[:, 1] * dB[:, 1] > 0, 1.0, 0.55)
             Q = Q + dB * (0.95 * tief * seite * vorn)[:, None]
-        return ueber_bein(Q) if EINHEIT == "spearman" else Q      # kein Umhang: das Knie waere sonst zu sehen
+        return ueber_bein(Q) if EINHEIT in ("spearman", "axeman") else Q      # vorn offen: das Knie waere sonst zu sehen
 
-    def ueber_bein(Q):
+    def ueber_bein(Q, luft=0.0):
         """Rock waagerecht nach aussen schieben, bis er ueber Oberschenkel, Knie und Schiene liegt."""
         mitte = np.array(rumpf_m(st, 0.0) @ Vector((0, 0, 0.70)))
         d = Q - mitte; d[:, 2] = 0; d /= np.maximum(np.linalg.norm(d, axis=1), 1e-6)[:, None]
         weg = np.zeros(len(Q))
         for s, sx in (("R", 1), ("L", -1)):
             h, k, a = (np.array(B[s][i] @ Vector((sx * x, 0, z))) for i, x, z in ((0, 0.19, HUEFT_Z), (0, 0.218, KNIE_Z), (1, 0.245, KNOE_Z)))
-            for p, q, r0, r1 in ((h, k, 0.17, 0.215), (k, a, 0.215, 0.20)):
+            for p, q, r0, r1 in ((h, k, 0.17, 0.235), (k, a, 0.265, 0.285)) if EINHEIT == "axeman" else ((h, k, 0.17, 0.215), (k, a, 0.215, 0.20)):      # Axt: Fellstulpen
                 for u in np.linspace(0, 1, 9):               # Kugelkette statt Kapsel
-                    m, r = p + (q - p) * u, r0 + (r1 - r0) * u
+                    m, r = p + (q - p) * u, r0 + (r1 - r0) * u + luft
                     t = np.einsum("ij,ij->i", m - Q, d)
                     ab = np.linalg.norm(Q + d * t[:, None] - m, axis=1)
                     raus = t + np.sqrt(np.maximum(r * r - ab * ab, 0))
                     weg = np.maximum(weg, raus * (1 - glatt(0.75 * r, 1.25 * r, ab)))
-        return Q + d * np.clip(weg, 0, 0.30)[:, None]
+        return Q + d * np.clip(weg, 0, 0.30 + luft)[:, None]
 
     def f_bein(s, name):
         def f(P):
@@ -331,9 +362,11 @@ def bewege(g, st):
     def f_umhang(P):
         zo, zu = P[:, 2].max(), P[:, 2].min()
         w = 1.0 - 0.62 * np.clip((zo - P[:, 2]) / max(1e-6, zo - zu), 0, 1) ** 0.8
-        return wirbel(P, w)
+        Q = wirbel(P, w)
+        return ueber_bein(Q, 0.13) if EINHEIT == "axeman" else Q
 
-    busch = [o for o in g["head_objs"] if o.name.startswith(("busch", "linie_busch", "bueschel_tolle", "linie_bueschel_tolle") if EINHEIT == "spearman" else ("busch", "linie_busch"))]
+    haare = {"spearman": ("bueschel_tolle", "linie_bueschel_tolle"), "axeman": ("bueschel_v", "linie_bueschel_v")}.get(EINHEIT, ())
+    busch = [o for o in g["head_objs"] if o.name.startswith(("busch", "linie_busch") + haare)]
     bv = np.array(st.get("_busch", (0, 0, 0)), float)
     if busch and np.linalg.norm(bv) > 1e-4:
         zs = [(o.matrix_world @ Vector(c)).z for o in busch for c in o.bound_box]
@@ -357,7 +390,7 @@ def bewege(g, st):
             verforme(o, f_bein(s, n))
         elif n.startswith("rock"):
             verforme(o, f_rock)
-        elif n.startswith("umhang") and EINHEIT == "knight":
+        elif n.startswith("umhang") and EINHEIT in ("knight", "axeman"):
             verforme(o, f_umhang)
         elif n.startswith(WEICH):
             verforme(o, f_weich)
@@ -396,6 +429,9 @@ def spur(vl, t, lang):
                     mitte = F + D * (L_ - 0.95 + 1.13 * q)
                     p0, p1 = M @ (mitte + W_), M @ (mitte - W_)
                 p0, p1 = (p + Vector((-0.11, 0, -0.07)) for p in (p0, p1))      # hinter dem Speer, von beiden Kameras aus
+            if EINHEIT == "axeman":                          # Sichel so breit wie die Schneide, hinten spitz
+                L_ = lang - st["gr"] + 0.06; b_ = 0.40 * min(1.0, q * 1.2) ** 0.7
+                p0, p1 = M @ (F + D * (L_ - b_)), M @ (F + D * (L_ + b_))
             row = []
             for p in (p0, p1):
                 v = bm.verts.new(p); v[la] = q * (1.0 if t <= b else 0.55); row.append(v)
@@ -435,7 +471,7 @@ def baum(pre, ohne=()):
     return (BVHTree.FromPolygons(vs, ps), vs) if ps else (None, vs)
 
 
-KOPF_T = ("kopf", "hut", "haar", "bart", "bueschel", "schnauzer", "kapuze", "nase")
+KOPF_T = ("kopf", "hut", "haar", "bart", "bueschel", "schnauzer", "kapuze", "nase") + (("zopf",) if EINHEIT == "axeman" else ())
 LEIB_T = ("rumpf", "tunika", "rock", "guertel", "bein", "stiefel", "beutel")
 
 
@@ -453,6 +489,12 @@ def pruefe(clip, i, st):
                  (schaft, KOPF_T), (schaft, LEIB_T), (schaft, ("platte_R", "platte_L", "armschiene_R", "arm_L", "handL_") + brett),
                  (("speer_schuh",), LEIB_T + ("armschiene_R",)), (brett, KOPF_T), (brett, LEIB_T), (brett, ("arm_R", "armschiene_R", "handR_")),
                  (("handR_", "armschiene_R"), KOPF_T + LEIB_T))
+    elif EINHEIT == "axeman":
+        klinge, schaft = ("axt_blatt", "axt_tuelle", "axt_dorn"), ("axt_schaft", "axt_knauf", "axt_wicklung")
+        paare = ((klinge, KOPF_T), (klinge, LEIB_T + ("umhang", "fell")), (klinge, ("platte_L", "arm_L", "armschiene_L", "handL_")),
+                 (schaft, KOPF_T), (schaft, LEIB_T + ("umhang", "fell")), (schaft, ("platte_L", "armschiene_R", "armschiene_L") + (() if st["zw"] > 0.5 else ("arm_L",))),
+                 (("handR_", "armschiene_R"), KOPF_T + LEIB_T + ("umhang", "fell")), (("handL_",), KOPF_T + LEIB_T + ("umhang", "fell")), (("armschiene_L",), KOPF_T + (() if st["zw"] > 0.4 else LEIB_T + ("umhang",))),      # beidhaendig liegt der Unterarm am Bauch an
+                 (("handL_",), ("handR_", "armschiene_R")), (("zopf",), LEIB_T + ("umhang",)), (("umhang",), ("rock", "bein", "stiefel", "handR_", "arm_R")))
     else:
         klinge = ("schwert_klinge", "schwert_parier")
         brett = ("schild_brett", "schild_front", "schild_rand")
@@ -482,6 +524,10 @@ def pruefe(clip, i, st):
             f.append(f"Fuss im Boden {min(zs.values()):+.3f}")
         if st["j"] < 0.01 and min(zs.values()) > 0.02:
             f.append(f"schwebt {min(zs.values()):+.3f}")
+        if EINHEIT == "axeman":
+            za = min((W @ p).z for p in baum(("axt_blatt", "axt_dorn", "axt_knauf"))[1])
+            if za < -0.03:
+                f.append(f"Axt im Boden {za:+.3f}")
     print(f"PRUEFUNG {EINHEIT} {clip} {i:02d}: " + ("OK" if not f else " | ".join(f)))
     return f
 
@@ -531,6 +577,31 @@ def bild(clip, i):
         st["_wimpel"] = tuple(Vector(st["wi"]) + (Rb @ feder(fahne, vl, t, 12.0, 0.45)) * 1.1)
         b = Rk @ feder(tolle, vl, t, 19.0, 0.35)
         st["_busch"] = tuple(b * min(1.0, 0.13 / max(b.length, 1e-6)))
+    if EINHEIT == "axeman":
+        def haarende(tt):
+            s = vl.bei(tt); return wurzel_m(s) @ kopf_m(s) @ Vector((0.05, -0.70, 1.55))
+
+        def tuchende(tt):
+            s = vl.bei(tt); return wurzel_m(s) @ rumpf_m(s, 1.0, 1.0) @ (Vector(s["R"]) + Vector(s["sw"]).normalized() * (0.885 - s["gr"]))
+
+        def saum(tt):
+            s = vl.bei(tt); return wurzel_m(s) @ rumpf_m(s, 0.45) @ Vector((0, -0.62, 0.52))
+
+        def maehne(tt):
+            s = vl.bei(tt); return wurzel_m(s) @ kopf_m(s) @ Vector((0.10, 0.10, 2.75))
+        inv = lambda M: (wurzel_m(st) @ M).to_3x3().inverted()
+        wind = Vector(st["wind"]); grenze = lambda v, a, b: tuple(max(p, min(q, x)) for x, p, q in zip(v, a, b))
+        z = inv(kopf_m(st)) @ feder(haarende, vl, t, 10.0, 0.38) * 1.15 + wind * 1.2
+        st["_wehen"] = grenze(z, (-0.40, -0.40, -0.10), (0.40, 0.03, 0.62))
+        if st["kipp"] > 0:                                 # im Fallen legt sich der Zopf neben den Kopf statt in den Boden
+            f = min(1.0, st["kipp"] / 80); st["_wehen"] = tuple(a * (1 - f) + b * f for a, b in zip(st["_wehen"], (0.50, 0.52, 0.80)))
+        u = inv(rumpf_m(st, 0.45)) @ feder(saum, vl, t, 11.0, 0.42) + wind
+        st["_umhang"] = grenze(Vector((u.x, u.y, u.z + 0.35 * abs(u.y))), (-0.26, -0.40, -0.05), (0.26, 0.02, 0.34))
+        k = inv(rumpf_m(st, 1.0, 1.0)) @ feder(tuchende, vl, t, 12.0, 0.45)
+        st["_tuch"] = tuple(k * min(1.0, 0.45 / max(k.length, 1e-6)))
+        st["_welle"] = 2 * math.pi * t * vl.c.get("wellen", 1)
+        b = inv(kopf_m(st)) @ feder(maehne, vl, t, 19.0, 0.35)
+        st["_busch"] = tuple(b * min(1.0, 0.09 / max(b.length, 1e-6)))
     bpy.ops.wm.read_factory_settings(use_empty=False)
     sys.argv = ["x", "--", OUT, "bewegung", "anime", f"pose={vl.c['basis']}", "soft"]
     g = {"__name__": "figur", "__file__": os.path.join(HIER, SKRIPT), "_EINSATZ": lambda gl: setze(gl, st)}
@@ -547,7 +618,7 @@ def bild(clip, i):
             if o.name.startswith(("rumpf", "hals") if st["kipp"] else "rumpf") and o.data.materials:
                 for k in range(len(o.data.materials)):
                     o.data.materials[k] = g["M"]["JERKIN"]
-    lang = {"archer": None, "spearman": g.get("S_SCHAFT1", 0) + 0.02 + g.get("BLADE_L", 0)}.get(EINHEIT, g.get("S_GUARD", 0) + 0.02 + g.get("BLADE_L", 0) - 0.02)
+    lang = {"archer": None, "axeman": g.get("S_KOPF"), "spearman": g.get("S_SCHAFT1", 0) + 0.02 + g.get("BLADE_L", 0)}.get(EINHEIT, g.get("S_GUARD", 0) + 0.02 + g.get("BLADE_L", 0) - 0.02)
     sp = spur(vl, t, lang) if lang else None
     root = bpy.data.objects.new("wurzel", None); bpy.context.collection.objects.link(root)
     bpy.context.view_layer.update()

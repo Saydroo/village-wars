@@ -136,9 +136,55 @@ DZ = 0.0
 WALK_LIFT, WALK_BOB = 0.10, 0.03
 POLE = {}
 PALM_R = None
-GRIFF = 0.0                       # Verschiebung der Faust am Schaft (0 = Referenz)
-WEHEN, WELLE = Vector((0.0, 0.0, 0.0)), 0.0
-assert POSE == "ref", "Posen folgen erst nach der Abnahme des Referenz-Sheets (ART_STYLE 4)"
+# GRIFF = Stelle der rechten Faust am Schaft (0 = Referenz, + = weiter oben Richtung Axtkopf);
+# LINKS = Stelle der linken Faust am Schaft (None = linke Faust frei);
+# WEHEN / WEHEN_U / TUCH = Versatz der Enden von Zopf+Baendern (Kopf), Umhang und Axttuch; WELLE = Flatterphase
+GRIFF, LINKS = 0.0, None
+WEHEN, WEHEN_U, TUCH, WELLE = Vector((0.0, 0.0, 0.0)), Vector((0.0, 0.0, 0.0)), Vector((0.0, 0.0, 0.0)), 0.0
+
+
+def rot_links(d, faust):
+    """linke Faust am Schaft: Griffachse = Schaft, Handflaeche quer zu Schaft und Unterarm nach unten"""
+    return cp.orient_matrix(-d, -d.cross((faust - SH["L"]).normalized()))
+
+
+if POSE != "ref":
+    P = {
+        # Blatt-Breitseite nach vorn/hinten (width y): in az45 UND az135 nie auf der Kante.
+        # Wache: die Axt steht neben ihm auf dem Knauf, linke Faust in die Huefte gestemmt
+        "idle": dict(fist={"R": (0.93, 0.18, 1.07), "L": (-0.70, 0.20, 0.96)}, pole={"R": (0.2, -1.0, -0.3), "L": (-1.0, -0.45, 0.1)},
+                     sword=(0.20, 0.02, 0.98), width=(0.0, 1.0, 0.0), palm=(-1.0, 0.0, 0.3), griff=0.36, achse=(0.25, 0.75, -0.6), innen=(0.9, -0.3, 0.0)),
+        # Lauf: Axt einhaendig schraeg neben dem Kopf, linke Faust schwingt mit, Zopf und Umhang wehen
+        "walk": dict(fist={"R": (0.86, 0.34, 1.14), "L": (-0.74, 0.40, 1.10)}, pole={"R": (0.2, -1.0, -0.3), "L": (-0.6, -0.8, -0.6)},
+                     sword=(0.40, -0.10, 0.90), width=(0.0, 1.0, 0.0), palm=(-0.8, 0.0, 0.5), griff=0.10, achse=(0.2, -0.3, -1.0), innen=(1.0, 0.2, 0.0),
+                     stride={"R": 0.30, "L": -0.30}, wehen=(0.02, -0.26, 0.42), umhang=(0.0, -0.30, 0.16), tuch=(0.0, -0.20, 0.12)),
+        # Angriff: Ausfallschritt, Axt ueber die rechte Schulter ausgeholt, Kampfschrei (der beidhaendige
+        # Schwung steht in bewegung_daten.py: in Ruhe zeigt der Schaft dabei genau zur Kamera)
+        "attack": dict(fist={"R": (0.84, 0.18, 1.62), "L": (-0.66, 0.48, 1.22)}, pole={"R": (0.6, -0.8, -0.6), "L": (-0.6, -0.6, -0.8)},
+                       sword=(0.16, -0.42, 0.90), width=(0.0, 0.9, 0.4), palm=(-1.0, 0.2, 0.0), griff=0.10, achse=(0.2, -0.2, -1.0), innen=(1.0, 0.2, 0.0),
+                       stride={"R": -0.26, "L": 0.30}, spread=0.16, toe=18.0, mouth=True, wehen=(-0.04, -0.14, 0.26), umhang=(-0.03, -0.20, 0.08), tuch=(0.0, -0.12, 0.05)),
+        # Sieg: Axt in den Himmel gereckt, linke Faust geballt oben
+        "victory": dict(fist={"R": (1.045, 0.04, 1.655), "L": (-1.00, 0.12, 1.66)}, pole={"R": (0.3, -0.3, -1.0), "L": (-0.3, -0.3, -1.0)},
+                        sword=(-0.12, -0.05, 1.0), width=(0.0, 1.0, 0.0), palm=(-1.0, 0.0, 0.0), griff=0.0, achse=(0.3, 0.9, -0.2), innen=(1.0, -0.3, 0.0),
+                        mouth=True, wehen=(0.0, -0.06, 0.10), umhang=(0.0, -0.08, 0.02)),
+    }[POSE]
+    GRIFF, LINKS = P["griff"], P.get("links")
+    WEHEN, WEHEN_U, TUCH = (Vector(P.get(k, (0.0, 0.0, 0.0))) for k in ("wehen", "umhang", "tuch"))
+    FIST_C = {k: Vector(v) for k, v in P["fist"].items()}
+    POLE = {k: Vector(v) for k, v in P["pole"].items()}
+    D_SW = Vector(P["sword"]).normalized()
+    _w0 = Vector(P["width"])
+    W_SW = (_w0 - D_SW * _w0.dot(D_SW)).normalized()
+    N_SW = D_SW.cross(W_SW).normalized()
+    PALM_R = Vector(P["palm"])
+    if LINKS is not None:
+        FIST_C["L"] = FIST_C["R"] + D_SW * (LINKS - GRIFF)
+    ROT = {"R": cp.orient_matrix(-D_SW, PALM_R, mirror=True),
+           "L": rot_links(D_SW, FIST_C["L"]) if LINKS is not None else cp.orient_matrix(Vector(P["achse"]), Vector(P["innen"]))}
+    STRIDE = P.get("stride", STRIDE)
+    SPREAD = P.get("spread", 0.0)
+    TOE_OUT_P = P.get("toe")
+    MOUTH_OPEN = P.get("mouth", False)
 
 
 def line_pt(side, t):
@@ -641,10 +687,11 @@ zopfring("zopf_ring", ZP, 0.850, 0.112, 0.046, M["GOLD"]); quaste("zopf", ZP, 0.
 _zc, _zt = zopfring("zopf_wickel", ZP, 0.130, 0.135, 0.060, M["BLUE"])
 
 
-def band(name, pts, b0, b1, dreh):
+def band(name, pts, b0, b1, dreh, wehen=None):
     """Tuchband entlang einer Kurve, wird breiter, Ende als Schwalbenschwanz mit Goldkante."""
+    wehen = WEHEN if wehen is None else wehen
     def b3(t):
-        return bez([Vector(p) + WEHEN * (k / 3) for k, p in enumerate(pts)], t)
+        return bez([Vector(p) + wehen * (k / 3) for k, p in enumerate(pts)], t)
     rows = []
     for i in range(41):
         r = []
@@ -847,7 +894,7 @@ def umhang_pt(a, b):
     b_ = b * lang; q = b_ ** 1.25
     rx, ry = 0.40 + 0.17 * q, 0.345 + 0.30 * q
     falte = 0.030 * q * math.cos(a * 11.0 - WELLE) + 0.030 * q * math.sin(5.0 * b_ - WELLE)
-    return Vector(((rx + falte) * math.cos(f), (ry + falte) * math.sin(f), 1.46 - 0.98 * b_)) + WEHEN * (0.9 * q)
+    return Vector(((rx + falte) * math.cos(f), (ry + falte) * math.sin(f), 1.46 - 0.98 * b_)) + WEHEN_U * (0.9 * q)
 
 
 netz("umhang", [[umhang_pt(-1 + 2 * k / 84, i / 30) for k in range(85)] for i in range(31)], M["BLUE"], dicke=0.022)
@@ -929,6 +976,8 @@ for side in ("R", "L"):
 for side in ("R", "L"):
     if POSE == "ref":
         cp.rod(line_pt(side, 0.262), line_pt(side, 0.300), arm_r_at_t(0.28) + 0.014, M["GOLD"], f"armschiene_{side}_reif", verts=28)
+    else:
+        cp.rod(SH[side].lerp(ELBOW[side], 0.72), SH[side].lerp(ELBOW[side], 0.86), UPPER_R[-1][1] + 0.016, M["GOLD"], f"armreif_{side}", verts=28)
 
 # === DOPPELAXT (rechte Faust) ==================================================
 # Achse s ab Faustmitte: Knauf ueber dem Boden, Schaft durch die Faust, Axtkopf, Dorn
@@ -1001,7 +1050,7 @@ cp.tube([(sp(S_KOPF + 0.17), 0.058), (sp(S_KOPF + 0.24), 0.064), (sp(S_KOPF + 0.
 cp.tube([(sp(0.80), 0.066), (sp(0.84), 0.080), (sp(0.93), 0.080), (sp(0.97), 0.066)], "axt_tuch_wickel", M["BLUE"], bevres=10)
 for j, (d0, d1, l_) in enumerate(((0.95, -0.25, 0.44), (0.60, -0.62, 0.36))):
     a_ = sp(0.885 - 0.03 * j); r_ = Vector((d0, d1, 0)).normalized()
-    band(f"axt_tuch_{j}", (a_ + r_ * 0.05, a_ + r_ * (l_ * 0.45) + Vector((0, 0, 0.05)), a_ + r_ * (l_ * 0.75) - Vector((0, 0, 0.12)), a_ + r_ * l_ - Vector((0, 0, 0.34))), 0.040, 0.085, 1.2 - 0.4 * j)
+    band(f"axt_tuch_{j}", (a_ + r_ * 0.05, a_ + r_ * (l_ * 0.45) + Vector((0, 0, 0.05)), a_ + r_ * (l_ * 0.75) - Vector((0, 0, 0.12)), a_ + r_ * l_ - Vector((0, 0, 0.34))), 0.040, 0.085, 1.2 - 0.4 * j, TUCH)
 
 # === SCHULTERPLATTE: nur links, blaue Schale mit Goldrand und drei Stahldornen ======
 PLATTE_MIT = 0.55                                    # so weit dreht die Platte mit dem Oberarm mit
@@ -1073,7 +1122,7 @@ def clearance(a_prefixes, b_prefixes):
     return res
 
 
-FIG = ("rumpf", "bein", "arm", "schulter", "hals", "kopf", "haar", "bart", "schnauzer", "zopf",
+FIG = ("rumpf", "bein", "arm", "armreif", "schulter", "hals", "kopf", "haar", "bart", "schnauzer", "zopf",
        "kragen", "hand", "sklera", "iris", "nase", "tunika", "rock", "guertel",
        "schnalle", "aermel", "stiefel", "armschiene", "axt", "platte", "bueschel", "band", "fell", "umhang", "ohr")
 allp = obj_pts(FIG)                   # inkl. Waffen (Bild-Rahmung der Posen)
@@ -1156,6 +1205,8 @@ SW_PARTS = ("axt_blatt", "axt_tuelle", "axt_dorn", "axt_stern", "axt_stein", "ax
 BODY_R = ("arm_R", "armschiene_R", "aermel_R", "aermel_kappe_R", "schulter_R", "ohr", "kragen", "hals",
           "rumpf", "tunika", "rock", "guertel", "schnalle", "kopf", "haar", "bart", "schnauzer", "bein", "stiefel", "platte", "bueschel", "zopf", "band", "fell", "umhang",
           "arm_L", "armschiene_L", "aermel_L", "aermel_kappe_L", "schulter_L", "handL_")
+if LINKS is not None:                                 # zweihaendig: linke Faust (und das Armende darin) sitzen am Schaft
+    BODY_R = tuple(b for b in BODY_R if b not in ("arm_L", "handL_"))
 c_sw = clearance(SW_PARTS, BODY_R)
 c_sw_hand = clearance(("axt_blatt", "axt_tuch"), ("handR_",))
 # der Schaft steckt in der Faust, der Arm endet darin -> ohne arm_R pruefen

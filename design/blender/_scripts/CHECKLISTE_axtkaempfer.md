@@ -4,7 +4,7 @@ Skript: `axtkaempfer_figur.py` (abgeleitet aus `speerkaempfer_figur.py`: gleiche
 Fausthaltung, Cel-Shader, Konturen, Prüfungen). Bilder: `design/blender/units/axeman/`.
 Vorgabe: Spielwerte (aggressiver Nahkampf, ab Rathaus 3, 2 Plätze), Fraktionsblatt Menschen (große Axt).
 
-## v01 — Referenz-Sheet (2026-12-24), wartet auf Abnahme
+## v01 — Referenz-Sheet (2026-12-24), abgenommen
 
 Ausrüstung (jede Pose und jeder Skin muss sie zeigen):
 
@@ -33,10 +33,44 @@ Umriss-Test: Axt 17° nach außen und 20° nach vorn geneigt, sonst verschmilzt 
 
 Ohne Umhang und mit Stahlplatte war von der Seite Fell/Stahl größer als Blau.
 
-Offen:
+- [x] Vor- und Nachteile freigegeben und eingetragen (Mauern +100 %, Verteidigung +50 %, Schaden durch Wachtürme +50 %).
+- [ ] Offen: Stufen-Skins nach ART_STYLE 2.8.
 
-- [ ] Abnahme des Sheets durch Ufuk.
-- [ ] Vor- und Nachteile: Vorschlag 2026-12-24 (Mauern +100 %, Verteidigung +50 %, Schaden durch Wachtürme +50 %),
-      erst nach Freigabe in `unit_matchups.units.axeman` eintragen.
-- [ ] Posen, Bewegungen, App-Einbau.
-- [ ] Stufen-Skins nach ART_STYLE 2.8.
+## Posen v01 (2026-12-24), warten auf Abnahme
+
+Aufruf: `axtkaempfer_figur.py -- <ordner> pose pose=idle|walk|attack|victory`. Übersicht: `menschen_axeman_posen_v01.png`.
+
+- [x] **Stehen:** Axt steht rechts neben ihm auf dem Knauf, linke Faust an der Hüfte.
+- [x] **Laufen:** Axt einhändig rechts getragen, linke Faust pumpt, Zopf, Umhang und Tuch wehen nach hinten.
+- [x] **Angriff:** Ausfallschritt, Axt über der rechten Schulter ausgeholt, linke Faust vorn, Kampfschrei.
+- [x] **Sieg:** Axt senkrecht in den Himmel gereckt, linke Faust geballt.
+
+Regeln für jede weitere Pose und die Bildfolgen:
+
+- Axt immer rechts (+x); beidhändig greift die linke Faust mindestens 0,30 unter der rechten und liegt VOR dem Bauch.
+- Ein Schaft nach rechts oben zeigt in az45 und az135 genau zur Kamera: für Standbilder steil halten, Blatt breit entlang ±y.
+- Beidhändig reicht der linke Arm nur bei |Faust − Schulter| ≤ 0,734; `setze_axt` lässt die Hand dafür am Schaft gleiten.
+
+Prüfungen streng, ohne `soft`; Augen und Mund überall 0 von Ausrüstung verdeckt; sprite_qa 8/8 OK.
+
+| Pose | Axt frei | Schaft frei | Umhang frei | Größte Fläche Blau az45 / az135 | Nächstgrößte (Braun, Haut) az45 | Nächstgrößte (Hell) az135 |
+|---|---|---|---|---|---|---|
+| Stehen | +0,227 | +0,074 | +0,025 | 14 % / 21 % | 5 % | 10 % |
+| Laufen | +0,153 | +0,087 | +0,052 | 12 % / 24 % | 10 % | 10 % |
+| Angriff | +0,345 | +0,052 | +0,045 | 12 % / 25 % | 5 % | 9 % |
+| Sieg | +0,327 | +0,023 | +0,047 | 17 % / 23 % | 8 % | 9 % |
+
+## Bewegungen v01 (2026-12-24), warten auf Abnahme
+
+Zeitlinien in `bewegung_daten.py` (`"axeman"`), Export `python einheit_export.py axeman rendern` / `packen`.
+
+- [x] **Stehen** (8 Bilder): stützt sich auf die Axt, atmet, Blick wandert. **Laufen** (12): Sturmlauf, Axt wippt rechts.
+- [x] **Angriff** (30): 1. beidhändiger Rundhieb wie beim Baumfällen; 2. Sprung und Spalthieb von oben.
+- [x] **Jubel** (14): Sprung mit hochgereckter Axt, danach Faust ballen. **Umfallen** (9): die Axt liegt flach neben ihm.
+- [x] Zopf, Bänder, Umhang, Axttuch und Mähne schwingen nach (Federn in `bild()`).
+
+Regeln, die beim Bauen aufgefallen sind:
+
+- Der Rock muss über die Fellstulpen (Knie 0,265, Schaft 0,285), sonst sticht im Sprung Fell durch.
+- Der Umhang wird mit 0,13 Abstand über die Beine geschoben; wo er den Rock berührt, liegt Blau auf Blau.
+- Beim Umfallen legt sich der Zopf neben den Kopf, sonst steckt er im Boden.

@@ -604,6 +604,7 @@ Jede Einheit passt zu anderen Zielen (`unit_matchups` in der Config, Entscheidun
 | Milizionär | +50 % Schaden gegen Lager und Rohstoffgebäude | +25 % Schaden durch Kanonen |
 | Bogenschütze | Reichweite | −50 % Schaden gegen Mauern und Verteidigung, +50 % Schaden durch Kanonen |
 | Speerkämpfer | +50 % Schaden gegen Einheiten (auch im Dungeon) | −25 % Schaden gegen Verteidigung |
+| Axtkämpfer | +100 % Schaden gegen Mauern, +50 % gegen Verteidigung | +50 % Schaden durch Wachtürme |
 | Ritter | −50 % Schaden durch Wachtürme | −25 % Schaden gegen Lager und Rohstoffgebäude |
 | Katapult | +100 % Schaden gegen Mauern, +50 % gegen Verteidigung | +50 % Schaden durch Wachtürme |
 

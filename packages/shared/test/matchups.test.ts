@@ -33,7 +33,7 @@ test('unit_matchups: nur bekannte Einheiten, Zielarten und Verteidigungsgebäude
 });
 
 test('Schaden gegen Gebäude folgt der Zielart', () => {
-  for (const [unit, building, art] of [['militia', 'storage_wood', 'resource'], ['archer', 'cannon', 'defense'], ['knight', 'gold_mine', 'resource'], ['catapult', 'watchtower', 'defense']] as const) {
+  for (const [unit, building, art] of [['militia', 'storage_wood', 'resource'], ['archer', 'cannon', 'defense'], ['knight', 'gold_mine', 'resource'], ['axeman', 'cannon', 'defense'], ['catapult', 'watchtower', 'defense']] as const) {
     const f = damageFactorVs(cfg, unit, art);
     assert.notEqual(f, 1, `${unit} gegen ${art} hat einen Wert`);
     assert.ok(approx(treffer(cfg, unit, building).aus, treffer(ohne, unit, building).aus * f), `${unit} gegen ${building}`);
@@ -43,7 +43,7 @@ test('Schaden gegen Gebäude folgt der Zielart', () => {
 });
 
 test('Schaden durch Wachturm und Kanone folgt der Einheit', () => {
-  for (const [unit, building] of [['knight', 'watchtower'], ['archer', 'cannon'], ['militia', 'cannon']] as const) {
+  for (const [unit, building] of [['knight', 'watchtower'], ['axeman', 'watchtower'], ['archer', 'cannon'], ['militia', 'cannon']] as const) {
     const f = damageFactorFrom(cfg, unit, building);
     assert.notEqual(f, 1);
     assert.ok(approx(treffer(cfg, unit, building).ein, treffer(ohne, unit, building).ein * f), `${unit} von ${building}`);
@@ -54,9 +54,9 @@ test('Schaden durch Wachturm und Kanone folgt der Einheit', () => {
 test('Schaden gegen Mauern geht in die Wegsuche ein', () => {
   const state = initBattleState(cfg, {
     battleId: 'b', attackerId: 'a', attackerFaction: 'humans', defenderId: 'd', defenderFaction: 'humans', isBot: true,
-    defenderBuildings: [{ id: 'g', building_type: 'town_hall', level: 1, grid_x: 20, grid_y: 20 }], army: { archer: 1, catapult: 1 },
+    defenderBuildings: [{ id: 'g', building_type: 'town_hall', level: 1, grid_x: 20, grid_y: 20 }], army: { archer: 1, axeman: 1, catapult: 1 },
   });
-  for (const type of ['archer', 'catapult']) {
+  for (const type of ['archer', 'axeman', 'catapult']) {
     const u = deployUnit(cfg, state, { unit_type: type, x: 5, y: 5 }).unit!;
     assert.ok(approx(u.wall_dps!, u.dps * damageFactorVs(cfg, type, 'wall')), type);
   }

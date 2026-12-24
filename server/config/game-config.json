@@ -347,6 +347,7 @@
       "militia":  { "damage_vs_percent": { "resource": 50 },               "damage_from_percent": { "cannon": 25 } },
       "archer":   { "damage_vs_percent": { "wall": -50, "defense": -50 },  "damage_from_percent": { "cannon": 50 } },
       "spearman": { "damage_vs_percent": { "unit": 50, "defense": -25 } },
+      "axeman":   { "damage_vs_percent": { "wall": 100, "defense": 50 },   "damage_from_percent": { "watchtower": 50 } },
       "knight":   { "damage_vs_percent": { "resource": -25 },              "damage_from_percent": { "watchtower": -50 } },
       "catapult": { "damage_vs_percent": { "wall": 100, "defense": 50 },   "damage_from_percent": { "watchtower": 50 } }
     }

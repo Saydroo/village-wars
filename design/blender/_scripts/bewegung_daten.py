@@ -13,6 +13,7 @@ Alle Werte gelten in Brust-Koordinaten (Blick +y, rechts +x, Masse in Figur-Einh
   o j y    ganze Figur: Ort, Sprung, Drehung   q      Strecken > 1, Stauchen < 1    kipp  Umfallen
   wind     Grundauslenkung des Umhangs         mund   offener Mund (Kampfschrei)
 Speerkaempfer: gr  Griffstelle am Schaft (+ = naeher am Blatt)    wi  Richtung des Wimpels (dazu kommt der Schwung)
+Axtkaempfer:   gr  Griffstelle rechts, gl  links (gleitet), zw  0 linke Faust frei .. 1 am Schaft    la li  freie linke Faust: Griffachse, Innenseite
 Bogenschuetze: ba bo  Bogenachse, Kruemmung (Tragen)   tau  Griff-Lage   ca  Kippung um den Pfeil   el  Zielhoehe
   zielen  Bogen im Anschlag    seil  0..1 Zughand an der Sehne    zug  Auszug    pf  Pfeil auf der Sehne
 Nicht genannte Werte gelten weiter wie im Schluesselbild davor.
@@ -32,6 +33,8 @@ GRUND = {
                    zielen=False, ca=25.0, el=8.0, seil=0.0, zug=0.95, pf=False, mk=-0.010),
     "spearman": dict(_ALLG, R=(0.95, 0.16, 1.04), L=(-0.90, 0.14, 0.98), pR=(0.2, -1.0, -0.3), pL=(-0.5, -1.0, -0.4),
                      sw=(0.20, -0.02, 0.98), n=(-1, 0, 0), pc=(0, 0, 1), sh=(-0.32, 0.95, 0.0), gr=0.30, wi=(1.0, 0.0, 0.0)),
+    "axeman": dict(_ALLG, R=(0.93, 0.18, 1.07), L=(-0.70, 0.20, 0.96), pR=(0.2, -1.0, -0.3), pL=(-1.0, -0.45, 0.1),
+                   sw=(0.20, 0.02, 0.98), n=(-1, 0, 0), pc=(0, 0, 1), gr=0.36, gl=-0.27, zw=0.0, la=(0.25, 0.75, -0.6), li=(0.9, -0.3, 0.0)),
 }
 
 
@@ -108,6 +111,25 @@ def _speer_ruhe(t):
 
 # --- Bogenschuetze ------------------------------------------------------------
 VOLL = 0.95                       # voller Auszug der abgenommenen Zielpose
+
+
+def _axt_ruhe(t):
+    """Auf die Axt gestuetzt: tiefer Atem, Gewicht wandert, der Blick streift umher."""
+    w = 2 * math.pi * t; s, c = math.sin(w), math.cos(w)
+    return dict(R=(0.93, 0.18, 1.08 + 0.012 * s), sw=(0.20, 0.02, 0.98), L=(-0.70 - 0.012 * s, 0.20, 0.96 + 0.018 * s),
+                d=2.5 * c, v=1.5 - 2.0 * s, s=1.6 * c, k=(6 * c, 2.0 * s, 0), h=(0.018 * c, 0, -0.024 + 0.014 * s),
+                fR=(0.05, -0.02, 0), fL=(-0.05, 0.06, 0), q=1.0 + 0.008 * s, wind=(0.05 * c, -0.05, 0.02 + 0.02 * s))
+
+
+def _axt_lauf(t):
+    """Sturmlauf: weit vorgebeugt, die Axt wippt neben dem Kopf, die linke Faust pumpt."""
+    w = 2 * math.pi * t; c, s = math.cos(w), math.sin(w)
+    fR, tR = gang(t, 0.40, 0.21); fL, tL = gang(t + 0.5, 0.40, 0.21)
+    auf = -math.cos(2 * w + 0.5)
+    return dict(R=(0.96, 0.13 - 0.08 * c, 1.13 + 0.03 * auf), sw=(0.40 + 0.05 * s, -0.10 + 0.08 * c, 0.90), gr=0.12,
+                L=(-0.78, 0.31 + 0.23 * c, 1.02 + 0.16 * max(0.0, c) + 0.02 * abs(s)), pL=(-0.55, -1.0, -0.35), la=(0.2, -0.3 - 0.4 * c, -1.0), li=(1.0, 0.2, 0.0),
+                d=-13 * c, v=14 + 3.0 * auf, s=-5.0 * s, k=(0, 3.0 * auf, 2.5 * s),
+                h=(0.040 * s, 0.03, -0.070 + 0.056 * auf), fR=fR, fL=fL, tR=tR, tL=tL, q=1.0 + 0.026 * auf, wind=(0.02, -0.20, 0.16))
 
 
 def setze_bogen(g, st, cp):
@@ -401,6 +423,59 @@ CLIPS = {
             (0.22, dict(R=(1.03, 0.12, 1.52), sw=(0.18, 0.06, 0.97), gr=0.45, L=(-1.00, 0.12, 1.50), v=-20, d=-14, s=6, h=(0, -0.10, -0.03), k=(0, 14, 0), kipp=10, tR=-14, tL=-20, q=1.03)),
             (0.50, dict(R=(1.05, 0.14, 1.55), sw=(0.14, 0.04, 0.98), gr=0.70, v=-16, kipp=48, j=0.20, fL=(-0.10, 0.20, 0.10))),
             (0.74, dict(gr=0.90, v=-6, kipp=84, j=0.47, h=(0, 0, 0), q=0.96, d=-6, k=(8, -16, 0))),
+            (0.86, dict(kipp=78, j=0.50, v=-10, q=1.0)),
+            (1.00, dict(kipp=84, j=0.47, v=-5, k=(14, -14, 0))),
+        ]),
+    },    "axeman": {
+        "idle": dict(basis="idle", n=8, fps=6, formel=_axt_ruhe),
+        "walk": dict(basis="walk", n=12, fps=16, formel=_axt_lauf, wellen=2),
+        # 0..0.46 beidhaendiger Rundhieb wie beim Baumfaellen, 0.46..1 Sprung und Spalthieb von oben
+        "attack": dict(basis="attack", n=30, fps=16, ortho=7.6, wellen=2, schuss=(0.25, 0.70), spur=((0.170, 0.335), (0.615, 0.725)), spur_s=0.16,
+                       start=dict(pR=(0.7, -0.8, -0.5), pL=(-0.6, -0.6, -0.8), la=(0.2, -0.2, -1.0), li=(1.0, 0.2, 0.0), fR=(0.16, -0.16, 0), fL=(-0.16, 0.18, 0),
+                                  wind=(0.0, -0.06, 0.04)),
+                       keys=[
+            (0.00, dict(R=(0.93, 0.16, 1.16), sw=(0.30, -0.06, 0.95), n=(-1, 0, 0), gr=0.12, zw=0.0, L=(-0.70, 0.50, 1.04), d=-6, v=8, h=(0, 0.02, -0.08))),
+            (0.045, dict(R=(0.68, 0.64, 1.24), sw=(0.70, 0.02, 0.70), n=(-0.6, 0.1, 0.8), gr=0.24, gl=-0.22, zw=0.7, d=-16, v=5)),
+            (0.09, dict(R=(0.42, 0.59, 1.24), sw=(0.92, 0.0, 0.40), n=(-0.3, 0.1, 0.95), gr=0.33, zw=1.0, d=-30, v=2, s=5, h=(0.03, -0.06, -0.10), fL=(-0.16, 0.24, 0.08), tL=-12, q=0.98)),
+            (0.165, dict(R=(0.45, 0.58, 1.22), sw=(0.94, -0.02, 0.33), n=(0, 0, 1), d=-54, v=-3, s=7, h=(0.05, -0.10, -0.10), o=(0, -0.05), y=-16, fL=(-0.16, 0.34, 0.12), tL=-18, q=1.03, mund=True)),
+            (0.215, dict(R=(0.45, 0.62, 1.14), sw=(0.98, 0.05, 0.14), d=-2, v=12, s=0, h=(0, 0.06, -0.14), o=(0, 0.14), y=2, fL=(-0.16, 0.42, 0), tL=0, q=1.02)),
+            (0.25, dict(R=(0.44, 0.65, 1.10), sw=(0.98, 0.14, 0.04), d=34, v=18, s=-4, h=(-0.02, 0.13, -0.17), o=(0, 0.24), y=14, tR=20, q=0.96)),
+            (0.30, dict(R=(0.43, 0.66, 1.10), sw=(0.97, 0.17, 0.02), d=50, v=19, h=(-0.02, 0.15, -0.18), o=(0, 0.27), y=22, tR=26, q=0.95, blick=0.95)),
+            (0.36, dict(d=52, v=17, y=25, q=0.97, mund=False)),
+            (0.44, dict(R=(0.44, 0.62, 1.16), sw=(0.96, 0.06, 0.24), n=(-0.2, 0.4, 0.9), d=16, v=14, s=2, h=(0, 0.04, -0.14), o=(0, 0.14), y=10, fL=(-0.16, 0.28, 0), tR=4, q=0.98, blick=0.8)),
+            # Sprung: tief in die Knie, mit beiden Haenden hochreissen, von oben spalten
+            (0.525, dict(R=(0.44, 0.60, 1.22), sw=(0.95, 0.0, 0.32), n=(-0.1, 0.9, 0.33), d=-30, v=18, s=4, h=(0, -0.02, -0.24), o=(0, 0.12), y=-8, fR=(0.16, -0.16, 0), tR=0, q=0.89)),
+            (0.60, dict(R=(0.44, 0.61, 1.51), sw=(0.82, -0.04, 0.57), d=-38, v=-14, s=6, h=(0, 0, 0), j=0.34, o=(0, 0.18), y=-12, q=1.09, fR=(0.10, -0.24, 0.10), fL=(-0.12, 0.16, 0.18), tR=40, tL=8, mund=True)),
+            (0.655, dict(R=(0.42, 0.66, 1.38), sw=(0.90, 0.02, 0.44), d=-8, v=6, s=2, j=0.24, o=(0, 0.26), y=2, q=1.05, fL=(-0.14, 0.32, 0.10), tL=-10)),
+            (0.70, dict(R=(0.44, 0.65, 1.25), sw=(0.97, 0.12, 0.18), d=38, v=26, s=-4, h=(0, 0.12, -0.20), j=0.0, o=(0, 0.32), y=20, q=0.88, fR=(0.16, -0.26, 0), fL=(-0.16, 0.42, 0), tR=22, tL=0)),
+            (0.767, dict(R=(0.44, 0.65, 1.25), sw=(0.97, 0.13, 0.18), d=40, v=26, y=21, h=(0, 0.13, -0.19), q=0.93)),
+            (0.83, dict(R=(0.45, 0.64, 1.22), sw=(0.95, 0.05, 0.30), n=(-0.5, 0.6, 0.5), d=20, v=19, s=0, h=(0, 0.09, -0.17), y=12, q=0.98, tR=12, mund=False)),
+            (0.885, dict(R=(0.68, 0.64, 1.28), sw=(0.78, 0.02, 0.60), n=(-0.8, 0.2, 0.4), gr=0.24, zw=0.6, L=(-0.70, 0.52, 1.04), d=8, v=14, h=(0, 0.06, -0.13), y=6)),
+            (0.94, dict(R=(0.88, 0.30, 1.19), sw=(0.42, -0.03, 0.90), n=(-1, 0.1, 0.1), gr=0.15, zw=0.0, d=0, v=12, h=(0, 0.04, -0.11), o=(0, 0.10), y=3, fL=(-0.16, 0.24, 0), tR=4)),
+            (1.00, dict(R=(0.93, 0.16, 1.16), sw=(0.30, -0.06, 0.95), n=(-1, 0, 0), gr=0.12, L=(-0.70, 0.50, 1.04), d=-6, v=8, h=(0, 0.02, -0.08), fR=(0.16, -0.16, 0), fL=(-0.16, 0.18, 0), tR=0, q=1.0, o=(0, 0), y=0)),
+        ]),
+        # Jubel: Sprung mit hochgereckter Axt, landen, zweimal die linke Faust ballen
+        "victory": dict(basis="victory", richtungen=(45, 315), n=14, fps=14, ortho=6.8, wellen=2,
+                        start=dict(gr=0.05, pR=(0.3, -0.3, -1.0), pL=(-0.3, -0.3, -1.0), la=(0.3, 0.9, -0.2), li=(1.0, -0.3, 0.0), fR=(0.07, 0.02, 0), fL=(-0.07, 0.02, 0), wind=(0, -0.05, 0.03)),
+                        keys=[
+            (0.00, dict(R=(1.00, 0.10, 1.54), sw=(-0.08, -0.05, 0.99), L=(-0.95, 0.18, 1.52), v=2, h=(0, 0, -0.05), mund=True)),
+            (0.15, dict(R=(0.94, 0.22, 1.32), sw=(0.10, 0.04, 0.99), L=(-0.80, 0.36, 1.20), v=13, h=(0, -0.02, -0.19), q=0.92)),
+            (0.27, dict(R=(1.045, 0.02, 1.66), sw=(-0.12, -0.10, 0.99), L=(-1.00, 0.08, 1.68), v=-7, h=(0, 0, 0), j=0.06, q=1.09, tR=34, tL=34)),
+            (0.39, dict(j=0.30, v=-9, k=(0, 5, 0), fR=(0.05, -0.12, 0.13), fL=(-0.05, 0.06, 0.05), tR=36, tL=16, q=1.03)),
+            (0.51, dict(j=0.05, v=-3, k=(0, 2, 0), fR=(0.07, 0.02, 0.0), fL=(-0.07, 0.02, 0.0), tR=12, tL=12, q=1.04)),
+            (0.58, dict(R=(1.00, 0.10, 1.50), sw=(-0.04, -0.04, 0.99), L=(-0.86, 0.28, 1.34), j=0.0, v=11, h=(0, 0, -0.19), q=0.90, tR=0, tL=0)),
+            (0.74, dict(R=(1.03, 0.05, 1.62), sw=(-0.12, -0.08, 0.99), L=(-0.98, 0.14, 1.68), d=-12, s=5, v=-4, h=(-0.02, 0, -0.01), q=1.03)),
+            (0.87, dict(R=(1.01, 0.09, 1.56), L=(-0.95, 0.18, 1.52), d=-4, s=2, v=2, h=(0, 0, -0.04), q=0.99)),
+            (1.00, dict(R=(1.00, 0.10, 1.54), sw=(-0.08, -0.05, 0.99), L=(-0.95, 0.18, 1.52), d=0, s=0, v=2, h=(0, 0, -0.05), q=1.0, k=(0, 0, 0))),
+        ]),
+        # Besiegt: taumelt, faellt auf den Ruecken, die Axt kippt nach aussen und liegt flach neben ihm
+        "death": dict(basis="victory", ortho=8.2, n=9, fps=14, loop=False,
+                      start=dict(gr=0.10, pR=(0.3, -0.6, -0.8), pL=(-0.3, -0.6, -0.8), la=(0.2, 0.3, -1.0), li=(1.0, 0.0, 0.0), fR=(0.10, -0.05, 0), fL=(-0.10, 0.08, 0), mund=True),
+                      keys=[
+            (0.00, dict(R=(0.94, 0.24, 1.22), sw=(0.24, 0.06, 0.97), n=(-1, 0, 0), L=(-0.86, 0.26, 1.10), v=-6, h=(0, -0.03, -0.05), k=(0, -8, 0), q=0.97)),
+            (0.22, dict(R=(1.03, 0.12, 1.50), sw=(0.26, 0.02, 0.96), n=(-0.7, 0.7, 0), L=(-1.00, 0.12, 1.50), v=-20, d=-14, s=6, h=(0, -0.10, -0.03), k=(0, 14, 0), kipp=10, tR=-14, tL=-20, q=1.03)),
+            (0.50, dict(R=(1.08, 0.10, 1.46), sw=(0.26, -0.04, 0.96), n=(0, 1, 0), v=-16, kipp=48, j=0.20, fL=(-0.10, 0.20, 0.10))),
+            (0.74, dict(R=(1.09, 0.02, 1.42), sw=(0.26, -0.08, 0.96), v=-6, kipp=84, j=0.47, h=(0, 0, 0), q=0.96, d=-6, k=(8, -16, 0))),
             (0.86, dict(kipp=78, j=0.50, v=-10, q=1.0)),
             (1.00, dict(kipp=84, j=0.47, v=-5, k=(14, -14, 0))),
         ]),
