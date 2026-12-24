@@ -2,7 +2,7 @@ import React, { useEffect, useMemo, useRef } from 'react';
 import { Skia, createPicture, type SkCanvas, type SkPaint, type SkPicture } from '@shopify/react-native-skia';
 import { useDerivedValue, useSharedValue, type SharedValue } from 'react-native-reanimated';
 import type { BattleBuilding, BattleSide, BattleStateUpdate, EffectsConfig } from '@village-wars/shared';
-import { footprintAim, footprintCenter, gridToScreen, lerpColor, wallConnectionAt, wallPiece, wallPredicate } from '@village-wars/shared';
+import { footprintAim, footprintCenter, gridToScreen, lerpColor, spreadUnits, wallConnectionAt, wallPiece, wallPredicate, type UnitShift } from '@village-wars/shared';
 import { BuildingSprite } from './buildingSprite';
 import { WallSprite } from './wallSprite';
 import { useBuildingLevelSprites } from './humanBuildingAssets';
@@ -196,6 +196,7 @@ function stepGuns(buildings: SceneBuilding[], live: SceneLive, { guns, walkers }
 interface Options {
   buildings: BattleBuilding[];
   update: BattleStateUpdate | null;
+  places: UnitPlaces;
   fx: BattleFx;
   effects: EffectsConfig;
   sheets: UnitSheets;
@@ -210,8 +211,35 @@ interface Options {
   winner: BattleSide | null;
 }
 
+/** Abstand der Figuren in Kacheln, wie weit sie dafür höchstens rücken und wie weit sie im Hieb rutschen dürfen. */
+const UNIT_GAP = 0.8;
+const MAX_SHIFT = 1.6;
+/** Unter der Schwelle, ab der stepUnits den Hieb für ein paar Schritte unterbricht. */
+const SETTLED_STEP = 0.03;
+
+/** Angezeigter Ort je Einheit (Kacheln): der gemeldete, aber so weit auseinandergerückt, dass man jede Figur sieht. */
+export type UnitPlaces = ReadonlyMap<string, { x: number; y: number }>;
+export function useUnitPlaces(update: BattleStateUpdate | null, buildings: readonly BattleBuilding[]): UnitPlaces {
+  const shifts = useRef(new Map<string, UnitShift>());
+  return useMemo(() => {
+    const units = update?.units ?? [];
+    const gone = new Set(update?.buildings.filter((b) => !b.alive).map((b) => b.id));
+    const standing = units.length > 1 ? buildings.filter((b) => !gone.has(b.id)) : [];
+    const byId = new Map(standing.map((b) => [b.id, b]));
+    spreadUnits(
+      units.map((u) => ({ id: u.id, x: u.x, y: u.y, gap: UNIT_GAP, settled: u.state !== 'walk', target: u.target_id ? byId.get(u.target_id) : undefined })),
+      shifts.current,
+      { maxShift: MAX_SHIFT, settledStep: SETTLED_STEP, blocks: standing },
+    );
+    return new Map(units.map((u) => {
+      const [dx, dy] = shifts.current.get(u.id)!;
+      return [u.id, { x: u.x + dx, y: u.y + dy }] as const;
+    }));
+  }, [update, buildings]);
+}
+
 /** Liefert die gezeichnete Szene (Weltkoordinaten). Nach dem Melden der Effekte aufrufen. */
-export function useBattleScene({ buildings, update, fx, effects, sheets, maxLevelFor, faction, unitSkins, anim, over, winner }: Options): SharedValue<SkPicture> {
+export function useBattleScene({ buildings, update, places, fx, effects, sheets, maxLevelFor, faction, unitSkins, anim, over, winner }: Options): SharedValue<SkPicture> {
   const { clock, epoch, marks } = fx;
   const placed = useSharedValue<Scene>({ buildings: [], looks: [] });
   const live = useSharedValue<SceneLive>({ ratio: {}, dead: {}, units: [], targets: {} });
@@ -322,14 +350,15 @@ export function useBattleScene({ buildings, update, fx, effects, sheets, maxLeve
       const goal = u.target_id ? spots.get(u.target_id) : undefined;
       const edge = goal && footprintAim(goal.building_type, goal.gx, goal.gy, u.x, u.y);
       const aim = edge && gridToScreen(edge.x, edge.y);
-      // Fuß exakt auf der Sim-Position, im selben Raster wie die Gebäude-Grundflächen.
-      const p = gridToScreen(u.x, u.y);
+      // Fuß im selben Raster wie die Gebäude-Grundflächen.
+      const at = places.get(u.id) ?? u;
+      const p = gridToScreen(at.x, at.y);
       const r = Math.max(0, u.hp / u.max_hp);
       const defender = u.side === 'defender';
       const cheers = over && u.side === winner;
       const body = defender ? '#e84545' : (unitSkins?.[u.unit_type]?.primary ?? unitColor(u.unit_type));
       return {
-        id: u.id, type: u.unit_type, x: p.x, y: p.y, depth: u.x + u.y, ratio: r, aim: aim ? [aim.x, aim.y] : null, foe: aim ? '' : (u.target_id ?? ''), fell: null,
+        id: u.id, type: u.unit_type, x: p.x, y: p.y, depth: at.x + at.y, ratio: r, aim: aim ? [aim.x, aim.y] : null, foe: aim ? '' : (u.target_id ?? ''), fell: null,
         phase: (u.id.charCodeAt(0) + u.id.charCodeAt(u.id.length - 1)) % 10,
         // Zustand + Blickrichtung kommen vom Server; nach dem Kampf jubelt der Sieger.
         anim: !over ? u.state : cheers ? 'victory' : 'idle',
@@ -349,7 +378,7 @@ export function useBattleScene({ buildings, update, fx, effects, sheets, maxLeve
     units.sort((a, z) => a.depth - z.depth);
     seen.current = units;
     live.value = { ratio, dead, units, targets };
-  }, [update, spots, unitSkins, live, over, winner, epoch]);
+  }, [update, places, spots, unitSkins, live, over, winner, epoch]);
 
   const { spawn_start_scale: spawnFrom, spawn_overshoot_scale: spawnOver } = effects.squash;
   const ambientClock = anim?.clock;

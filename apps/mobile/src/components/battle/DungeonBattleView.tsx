@@ -3,7 +3,7 @@ import { StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Canvas, Picture, createPicture, type SkImage, type SkPicture } from '@shopify/react-native-skia';
 import { useDerivedValue, useFrameCallback, useSharedValue } from 'react-native-reanimated';
-import { findUnitDefinition, type DungeonReplay } from '@village-wars/shared';
+import { findUnitDefinition, spreadUnits, type DungeonReplay, type UnitShift } from '@village-wars/shared';
 import { rgba } from '../../rendering/effects/battleFx';
 import { FALL_MS } from '../../rendering/battleUnits';
 import { drawArena, facingFor, toArena, type ArenaKit, type ArenaMemory, type ArenaUnit, type View as ArenaView } from '../../rendering/dungeonScene';
@@ -48,6 +48,8 @@ const CHEER_MS = 1900;
 const TICK_MS = 30;
 /** So viel Abstand hält jede Figur auf dem Schirm (Weltpixel, in der Tiefe die Hälfte). */
 const GAP = 27;
+/** So weit rutscht eine Figur im Hieb höchstens je Meldung, sonst bricht der Hieb ab (stepUnits). */
+const SETTLED_STEP = 1.4;
 const BOSS_SIZE = 2;
 const OWN_BAR = rgba('#4ADE80');
 const FOE_BAR = rgba('#FF5A5A');
@@ -62,36 +64,6 @@ export function preloadDungeonBattle(types: readonly string[]): void {
 }
 
 interface Force { count: number; hp: number }
-type Shift = [number, number];
-
-/**
- * Der Server lässt Einheiten übereinander stehen. Hier rücken sie auseinander, damit man jede
- * Figur sieht; der Versatz bleibt je Einheit bestehen, sonst zappeln stehende Figuren.
- */
-function spread(list: { id: string; x: number; y: number; gap: number }[], shifts: Map<string, Shift>): void {
-  const at = list.map((u) => {
-    const s = shifts.get(u.id)!;
-    return { s, x: u.x + s[0], y: (u.y + s[1]) * 2, gap: u.gap };
-  });
-  for (let pass = 0; pass < 6; pass++) {
-    for (let i = 0; i < at.length; i++) {
-      for (let j = i + 1; j < at.length; j++) {
-        const a = at[i]!;
-        const b = at[j]!;
-        const need = (a.gap + b.gap) / 2;
-        let dx = b.x - a.x;
-        const dy = b.y - a.y;
-        const far = Math.hypot(dx, dy);
-        if (far >= need) continue;
-        if (far < 0.01) dx = 1;
-        const push = (need - far) / 2 / Math.max(1, far);
-        a.x -= dx * push; a.y -= dy * push;
-        b.x += dx * push; b.y += dy * push;
-      }
-    }
-  }
-  at.forEach((p, i) => { p.s[0] = p.x - list[i]!.x; p.s[1] = p.y / 2 - list[i]!.y; });
-}
 
 export function DungeonBattleView({ width, height, replay, isBoss, waveLabel, unitSkins, onDone }: Props): React.ReactElement {
   const insets = useSafeAreaInsets();
@@ -159,7 +131,7 @@ export function DungeonBattleView({ width, height, replay, isBoss, waveLabel, un
     const speed = Math.max(Math.min(SPEED, Math.max(0.8, lastT / MIN_SECONDS)), lastT / MAX_SECONDS);
     const known = new Map<string, ArenaUnit>();
     const raw = new Map<string, readonly [number, number]>();
-    const shifts = new Map<string, Shift>();
+    const shifts = new Map<string, UnitShift>();
     const skin: Record<string, ArenaUnit['body']> = {};
     let shown = -1;
     let timer: ReturnType<typeof setTimeout>;
@@ -168,6 +140,7 @@ export function DungeonBattleView({ width, height, replay, isBoss, waveLabel, un
       const last = index === frames.length - 1;
       const list = frames[index]!.units;
       const places = new Map(list.map((u) => [u.id, toArena(u.x, u.y)] as const));
+      const settled = new Set<string>();
       for (const r of list) {
         const [x, y] = places.get(r.id)!;
         const old = known.get(r.id);
@@ -183,9 +156,7 @@ export function DungeonBattleView({ width, height, replay, isBoss, waveLabel, un
         const dx = was ? x - was[0] : 0;
         const dy = was ? y - was[1] : 0;
         const moved = Math.hypot(dx, dy) > 0.8;
-        const shift = shifts.get(r.id) ?? [0, 0];
-        if (moved) { shift[0] *= 0.9; shift[1] *= 0.9; }
-        shifts.set(r.id, shift);
+        if (!moved) settled.add(r.id);
         const to = foe ? places.get(foe)! : null;
         const own = r.side === 'player';
         const side = old?.facing ?? (own ? 'az135' : 'az45');
@@ -198,12 +169,17 @@ export function DungeonBattleView({ width, height, replay, isBoss, waveLabel, un
           bar: own ? OWN_BAR : FOE_BAR, body: own ? (skin[r.unit_type] ??= rgba(unitSkins?.[r.unit_type]?.primary ?? OWN_BODY)) : FOE_BODY, head: OWN_BAR, outline: EDGE,
         });
       }
-      spread(list.map((u) => ({ id: u.id, x: places.get(u.id)![0], y: places.get(u.id)![1], gap: known.get(u.id)!.size * GAP })), shifts);
+      // In der Schrägsicht zählt ein Schritt nach hinten auf dem Schirm nur halb, daher y doppelt.
+      spreadUnits(
+        list.map((u) => ({ id: u.id, x: places.get(u.id)![0], y: places.get(u.id)![1] * 2, gap: known.get(u.id)!.size * GAP, settled: settled.has(u.id) })),
+        shifts,
+        { settledStep: SETTLED_STEP },
+      );
       for (const r of list) {
         const u = known.get(r.id)!;
         const s = shifts.get(r.id)!;
         u.x += s[0];
-        u.y += s[1];
+        u.y += s[1] / 2;
         u.depth = u.y;
       }
       for (const [id, u] of known) {

@@ -7,6 +7,7 @@ export * from './render';
 export * from './worldScale';
 export * from './wallConnect';
 export * from './footprints';
+export * from './unitSpacing';
 export * from './deployZone';
 export * from './tierNames';
 export * from './army';

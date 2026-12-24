@@ -5,10 +5,10 @@
 > Die lange Fassung mit dem kompletten Verlauf bis 2026-12-20 (1510 Zeilen) liegt in Git:
 > `git show a92f466:docs/STATUS.md`.
 
-**Stand 2026-12-23:** Alle 6 Briefing-Phasen und das Programm „CoC-Level" (P1–P9) fertig.
+**Stand 2026-12-24:** Alle 6 Briefing-Phasen und das Programm „CoC-Level" (P1–P9) fertig.
 Grafik im Anime-Look: alle 15 Menschen-Gebäude mit je 10 Stufen, Baustelle, Ruinen, Boden (Insel), Milizionär, Bogenschütze, Ritter, Speerkämpfer, Axtkämpfer und Schildträgerin fertig; als Nächstes weitere Menschen-Einheiten.
 Interface seit 2026-12-23 komplett neu (siehe „Interface" unten).
-Tests: Shared 283, Server 196 (`npm test`, `npm run test:server`, `npm run test:types`). DB-Migration 021.
+Tests: Shared 296, Server 198 (`npm test`, `npm run test:server`, `npm run test:types`). DB-Migration 021.
 
 ---
 
@@ -167,6 +167,8 @@ Gradle 9.4.1, NDK 27.1, compileSdk 37. Voller Neubau ~6 min. Das Config-Plugin
     plus `bewegung.json`. Einzelbilder in `Werkzeuge\Einheiten-Einzelbilder`.
   - App: `unitSheets.ts` lädt nur die Typen, die im Kampf vorkommen. `battleUnits.ts` rechnet auf dem UI-Thread den Weg
     zwischen zwei Server-Meldungen (5/s), Treffer, Pfeilflug, Umfallen und Jubel. Alles Optik, der Schaden kommt vom Server.
+    Abstand: `shared/game/unitSpacing.ts` (`spreadUnits`) rückt Figuren auf derselben Stelle auseinander, nur die Anzeige.
+    Kampf (`useUnitPlaces` in `battleScene.tsx`) und Dungeon teilen sie; Pfeile, Balken und Treffer folgen dem angezeigten Ort.
     Nach einem Sieg wartet `BattleScreen` 1,9 s, damit man den Jubel sieht, dann kommt das Ergebnis.
   - Übrige Einheiten haben noch keine Bilder.
 - Checklisten je Einheit: `design/blender/_scripts/CHECKLISTE_<einheit>.md`. QA: `python tools/sprite_qa.py`.

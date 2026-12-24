@@ -4,7 +4,7 @@ import { Canvas, Group, PaintStyle, Picture, Skia, StrokeCap, createPicture, typ
 import { useDerivedValue, useSharedValue, type SharedValue } from 'react-native-reanimated';
 import type { BattleBuilding, BattleSide, BattleStateUpdate, EffectsConfig, DeployZoneBuilding, MapSeason } from '@village-wars/shared';
 import { gridToScreen, screenToGrid, footprintCenter, isDeployBlocked, deployBlockedTiles, mapSeasonAt, fitZoom, VILLAGE_ZOOM_MAX, ZOOM_DEFAULT, ZOOM_MIN } from '@village-wars/shared';
-import { useBattleScene } from '../../rendering/battleScene';
+import { useBattleScene, useUnitPlaces } from '../../rendering/battleScene';
 import { useUnitSheets } from '../../rendering/unitSheets';
 import { FALL_MS } from '../../rendering/battleUnits';
 import { BAR_MS } from '../../rendering/hpBar';
@@ -161,6 +161,7 @@ export function BattleCanvas({
 
   // Bewegungsbilder der Einheiten (Armee + aufgetauchte Verteidiger); ohne Bilder: einfache Spielfigur.
   const units = update?.units ?? [];
+  const places = useUnitPlaces(update, buildings);
   const sheets = useUnitSheets([...army, ...units.map((u) => u.unit_type)]);
   // --- Effekte: laufen auf dem UI-Thread (battleFx), hier werden nur Ereignisse gemeldet. ---
   // Die Uhr läuft dauernd, damit sich das gegnerische Dorf bewegt. Mit „Effekte reduzieren"
@@ -322,7 +323,8 @@ export function BattleCanvas({
     const pu = prevU.current;
     const nu = new Map<string, { hp: number; x: number; y: number }>();
     for (const u of update.units) {
-      const c = gridToScreen(u.x, u.y);
+      const at = places.get(u.id) ?? u;
+      const c = gridToScreen(at.x, at.y);
       if (!pu.has(u.id)) {
         if (u.side === 'attacker') {
           fx.mark('spawn', u.id);
@@ -330,7 +332,7 @@ export function BattleCanvas({
           playCue('deploy');
         }
       }
-      nu.set(u.id, { hp: u.hp, x: u.x, y: u.y });
+      nu.set(u.id, { hp: u.hp, x: at.x, y: at.y });
     }
     // Gefallene Einheiten (waren da, jetzt weg) → kurzer Funke am letzten Ort.
     for (const [id, last] of pu) {
@@ -342,10 +344,10 @@ export function BattleCanvas({
     }
     prevU.current = nu;
     fx.commit();
-  }, [update, buildingPos, fx]);
+  }, [update, places, buildingPos, fx]);
 
   // Gebäude + Einheiten (nach den Triggern, damit Effekt-Startzeiten schon gesetzt sind).
-  const scene = useBattleScene({ buildings, update, fx, effects, sheets, maxLevelFor, faction, unitSkins, anim, over, winner });
+  const scene = useBattleScene({ buildings, update, places, fx, effects, sheets, maxLevelFor, faction, unitSkins, anim, over, winner });
 
   // Kamera auf dem UI-Thread, inklusive Wackeln nach Einschlägen.
   const { transformSV } = camera;
