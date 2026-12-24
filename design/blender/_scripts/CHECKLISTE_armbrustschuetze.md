@@ -34,7 +34,7 @@ MANTEL-FREI +0,041; AUGEN-FREI und PONY-FREI in 0/315/45 je 0 verdeckt; sprite_q
 | Blau | 17 % | 16 % | 22 % | 20 % |
 | Braun (Leder und Holz) | 6 % | 7 % | 5 % | 6 % |
 
-## Posen v01 (2026-12-24, wartet auf Abnahme)
+## Posen v01 (abgenommen 2026-12-24)
 
 Übersicht `menschen_crossbowman_posen_v01.png`, Einzelbilder `…_<pose>-az45/az135_v01.png` (aus den Spielbildern, Sieg nur von vorn: az45/az315).
 
@@ -52,7 +52,7 @@ Regeln für jede weitere Pose und die Bildfolgen:
   (`auge_am_rand` in `einheit_bewegung.py` blendet es aus).
 - Der Köcher liegt schräg am Mantel an (frei schwebend fiel er von der Seite und von hinten auf).
 
-## Bewegungen v01 (2026-12-24, wartet auf Abnahme)
+## Bewegungen v01 (abgenommen 2026-12-24)
 
 Zeitlinien in `bewegung_daten.py` (`"crossbowman"`), Export `python einheit_export.py crossbowman rendern` / `packen`.
 
