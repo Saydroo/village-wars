@@ -675,6 +675,9 @@ export interface DungeonConfig {
   /** Flächenschaden auf umstehende Einheiten in Prozent des Treffers (nur Dungeon). */
   splash_share_percent: number;
   splash_share_note?: string;
+  /** Anderes Tempo einzelner Einheiten nur im Dungeon (Schlüssel aus combat.unit_speed_tiles_per_second). */
+  unit_speed?: Record<string, string>;
+  unit_speed_note?: string;
   default_difficulty: string;
   difficulties: DungeonDifficulty[];
   difficulties_note?: string;

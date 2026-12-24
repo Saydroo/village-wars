@@ -731,6 +731,7 @@ Server → Client:
 - 1 Abschluss-Endboss nach Welle 5
 - Spieler kann zwischen Wellen kurz pausieren
 - Erforschte Truppen kämpfen mit ihrem Level, Flächenschaden trifft umstehende Einheiten im Dungeon nur mit 10 % (`splash_share_percent`)
+- Die Lanzenreiterin reitet im Dungeon im Schritt des Ritters (`dungeon.unit_speed`), im Dorfkampf galoppiert sie
 
 | Schwierigkeit | Stärke der Gegner | Menge der Gegner | Belohnung | Gedacht ab Rathaus |
 |---|---|---|---|---|

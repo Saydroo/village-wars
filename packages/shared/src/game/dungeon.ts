@@ -2,7 +2,7 @@ import type { DungeonDifficulty, FactionId, GameConfig } from '../types/gameConf
 import type { DungeonReplay, DungeonReplayFrame } from '../types/api';
 import { damageFactorVs, strikeSeconds } from './matchups';
 import { getUnitLevel } from './research';
-import { getUnitCombatStats } from './units';
+import { findUnitDefinition, getUnitCombatStats } from './units';
 
 /**
  * Reine, deterministische PvE-Wellen-Simulation (Phase 5, Abschnitt 9). Anders
@@ -180,6 +180,14 @@ export function generateDungeonBoss(
   ];
 }
 
+/** Tempo im Dungeon: wie im Dorfkampf, außer `dungeon.unit_speed` nennt für die Einheit ein anderes. */
+function dungeonSpeed(config: GameConfig, unitType: string, faction: FactionId, speed: number): number {
+  const tiles = config.combat.unit_speed_tiles_per_second;
+  const usual = tiles[findUnitDefinition(config, unitType, faction)?.speed ?? ''];
+  const own = tiles[config.dungeon.unit_speed?.[unitType] ?? ''];
+  return usual && own ? (speed * own) / usual : speed;
+}
+
 /** Spawnt eine Seite als Fighter-Liste um einen Startpunkt (goldener Winkel). */
 function spawnSide(
   config: GameConfig,
@@ -212,7 +220,7 @@ function spawnSide(
         dps: stats.dps * dmgMul * damageFactorVs(config, g.unit_type, 'unit'),
         hps: stats.hps,
         range: stats.range,
-        speed: stats.speed,
+        speed: dungeonSpeed(config, g.unit_type, faction, stats.speed),
         splash: stats.splash,
         alive: true,
       });

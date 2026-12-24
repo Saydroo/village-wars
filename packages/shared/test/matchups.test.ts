@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { damageFactorFrom, damageFactorVs, deployUnit, findUnitDefinition, initBattleState, simulateDungeonWave, stepBattle, unitTraits } from '../src/index';
+import { damageFactorFrom, damageFactorVs, deployUnit, findUnitDefinition, getUnitCombatStats, initBattleState, simulateDungeonWave, stepBattle, unitTraits } from '../src/index';
 import type { GameConfig } from '../src/index';
 import { approx, cfg } from './helpers';
 
@@ -101,6 +101,20 @@ test('Dungeon: Bonus gegen Einheiten, Forschung und Flächenschaden wirken', () 
   const uebrig = (share: number) =>
     simulateDungeonWave({ ...cfg, dungeon: { ...cfg.dungeon, splash_share_percent: share, max_wave_seconds: 12 } }, { playerArmy: { militia: 12 }, playerFaction: 'humans', enemyGroups: [{ unit_type: 'catapult', count: 1, hp_multiplier: 50 }], enemyFaction: 'humans' }).survivors.militia ?? 0;
   assert.ok(uebrig(cfg.dungeon.splash_share_percent) > uebrig(50));
+});
+
+test('Dungeon: die Lanzenreiterin reitet im Schritt des Ritters, im Dorfkampf bleibt sie schnell', () => {
+  const weg = (config: GameConfig, unit: string): number => {
+    const r = simulateDungeonWave(config, { playerArmy: { [unit]: 1 }, playerFaction: 'humans', enemyGroups: [{ unit_type: 'catapult', count: 1, damage_multiplier: 0, hp_multiplier: 50 }], enemyFaction: 'humans', captureReplay: true, replayIntervalTicks: 1, replayMaxFrames: 6 });
+    const x = r.replay!.frames.map((f) => f.units.find((u) => u.side === 'player')!.x);
+    return x[5]! - x[0]!;
+  };
+  const tempo = cfg.combat.unit_speed_tiles_per_second;
+  const frei: GameConfig = { ...cfg, dungeon: { ...cfg.dungeon, unit_speed: {} } };
+  assert.equal(cfg.dungeon.unit_speed!.lancer, findUnitDefinition(cfg, 'knight', 'humans')!.speed);
+  assert.ok(Math.abs(weg(cfg, 'lancer') - weg(cfg, 'knight')) < 0.03, 'gleiches Tempo wie der Ritter');
+  assert.ok(weg(frei, 'lancer') > weg(cfg, 'lancer') * 1.5, 'ohne Eintrag galoppiert sie');
+  assert.equal(getUnitCombatStats(cfg, 'lancer', 'humans')!.speed, tempo.fast);
 });
 
 test('unitTraits: Vorteile zuerst, Werte aus der Config, Held ohne Eintrag', () => {

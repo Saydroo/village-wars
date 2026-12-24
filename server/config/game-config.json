@@ -628,6 +628,8 @@
     "max_wave_seconds": 120,
     "splash_share_percent": 10,
     "splash_share_note": "Flächenschaden auf umstehende Einheiten in Prozent des Treffers, nur im Dungeon (im Dorfkampf 50). Mehr löscht dichte Gruppen mit einem Katapult aus (freigegeben 2026-12-23).",
+    "unit_speed": { "lancer": "slow" },
+    "unit_speed_note": "Anderes Tempo einzelner Einheiten nur im Dungeon. Die Lanzenreiterin reitet dort im Schritt des Ritters: Galoppiert sie voraus, gewinnt jede Armee mit ihr ab Normal immer (freigegeben 2026-12-24).",
     "npc_faction_note": "NPC-Gegner nutzen die Basis-Kampfwerte der genannten Fraktion (Menschen = Baseline) aus units_common, skaliert über Wellen-/Difficulty-Multiplikatoren.",
     "default_difficulty": "normal",
     "difficulties": [
