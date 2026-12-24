@@ -349,6 +349,7 @@
       "spearman": { "damage_vs_percent": { "unit": 50, "defense": -25 } },
       "axeman":   { "damage_vs_percent": { "wall": 100, "defense": 50 },   "damage_from_percent": { "watchtower": 50 } },
       "shieldbearer": { "damage_vs_percent": { "wall": -50, "resource": -50 }, "damage_from_percent": { "watchtower": -50, "cannon": -50 } },
+      "crossbowman": { "damage_vs_percent": { "wall": -50, "defense": 50 }, "damage_from_percent": { "watchtower": 50 } },
       "knight":   { "damage_vs_percent": { "resource": -25 },              "damage_from_percent": { "watchtower": -50 } },
       "catapult": { "damage_vs_percent": { "wall": 100, "defense": 50 },   "damage_from_percent": { "watchtower": 50 } }
     }
@@ -1056,7 +1057,7 @@
         { "id": "kingsguard", "display_name": "Königsgarde", "unlock_town_hall_level": 7, "role": "melee_elite", "housing_space": 5, "hp": 280, "damage_per_second": 24, "speed": "medium", "cost": { "wood": 260, "stone": 100, "gold": 30 }, "train_time_seconds": 170 },
         { "id": "champion", "display_name": "Champion", "unlock_town_hall_level": 9, "role": "melee_elite", "housing_space": 6, "hp": 360, "damage_per_second": 30, "speed": "medium", "cost": { "wood": 350, "stone": 150, "gold": 60 }, "train_time_seconds": 220 },
 
-        { "id": "crossbowman", "display_name": "Armbrustschütze", "unlock_town_hall_level": 3, "role": "ranged_basic", "housing_space": 1, "hp": 45, "damage_per_second": 18, "range_tiles": 4, "speed": "medium", "cost": { "wood": 70 }, "train_time_seconds": 45 },
+        { "id": "crossbowman", "display_name": "Armbrustschütze", "unlock_town_hall_level": 3, "role": "ranged_basic", "housing_space": 2, "hp": 45, "damage_per_second": 18, "range_tiles": 4, "speed": "medium", "cost": { "wood": 70 }, "train_time_seconds": 45 },
         { "id": "longbowman", "display_name": "Langbogenschütze", "unlock_town_hall_level": 4, "role": "ranged_marksman", "housing_space": 2, "hp": 55, "damage_per_second": 20, "range_tiles": 6, "speed": "medium", "cost": { "wood": 100 }, "train_time_seconds": 70 },
         { "id": "gunner", "display_name": "Kanonier", "unlock_town_hall_level": 6, "role": "ranged_heavy", "housing_space": 3, "hp": 70, "damage_per_second": 28, "range_tiles": 5, "speed": "slow", "cost": { "wood": 180, "gold": 20 }, "train_time_seconds": 120 },
         { "id": "siege_archer", "display_name": "Belagerungsschütze", "unlock_town_hall_level": 7, "role": "ranged_siege", "housing_space": 4, "hp": 90, "damage_per_second": 24, "range_tiles": 7, "speed": "slow", "cost": { "wood": 220, "stone": 60 }, "train_time_seconds": 150 },

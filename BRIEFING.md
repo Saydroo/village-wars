@@ -606,6 +606,7 @@ Jede Einheit passt zu anderen Zielen (`unit_matchups` in der Config, Entscheidun
 | Speerkämpfer | +50 % Schaden gegen Einheiten (auch im Dungeon) | −25 % Schaden gegen Verteidigung |
 | Axtkämpfer | +100 % Schaden gegen Mauern, +50 % gegen Verteidigung | +50 % Schaden durch Wachtürme |
 | Schildträgerin | halber Schaden durch Wachtürme und Kanonen | −50 % Schaden gegen Mauern, Lager und Rohstoffgebäude |
+| Armbrustschütze (2 Plätze) | +50 % Schaden gegen Verteidigung | −50 % Schaden gegen Mauern, +50 % Schaden durch Wachtürme |
 | Ritter | −50 % Schaden durch Wachtürme | −25 % Schaden gegen Lager und Rohstoffgebäude |
 | Katapult | +100 % Schaden gegen Mauern, +50 % gegen Verteidigung | +50 % Schaden durch Wachtürme |
 
