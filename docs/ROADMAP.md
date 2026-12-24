@@ -65,7 +65,7 @@
       Assistent reaktiviert den (dormanten) `useImage`-Loader + Manifest-Pipeline + verifiziert am Emulator. Risikofrei:
       fehlt ein Sprite → scharfer Vektor-Fallback bleibt (schrittweise Migration je Gebäude).
 - [x] **P11 — Stärken und Schwächen der Einheiten** *(Idee von Ufuk, eingebaut 2026-12-23)*. Milizionär, Bogenschütze, Speerkämpfer,
-      Axtkämpfer, Schildträgerin, Armbrustschütze, Ritter, Lanzenreiterin (mit Ansturm) und Katapult haben Vor- und Nachteile (`unit_matchups`, BRIEFING.md §7), sichtbar in Armee und Kampf. Die übrigen Einheiten
+      Axtkämpfer, Schildträgerin, Armbrustschütze, Ritter, Lanzenreiterin (mit Ansturm), Katapult und Heilerin haben Vor- und Nachteile (`unit_matchups`, BRIEFING.md §7), sichtbar in Armee und Kampf. Die übrigen Einheiten
       bekommen ihre Werte zusammen mit ihrer Figur (Vorschlag machen, Ufuk gibt frei).
 - [ ] **P12 — Interface und Ladebildschirme je Rasse** *(Idee von Ufuk, 2026-12-24)*. Alle Rassen behalten EIN gemeinsames Layout,
       damit jede Änderung am Menü nur einmal gemacht wird. Je Rasse tauschen wir nur Farben, Rahmen und Symbole aus; dazu

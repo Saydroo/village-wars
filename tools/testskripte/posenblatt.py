@@ -9,7 +9,7 @@ from PIL import Image, ImageDraw, ImageFont
 W = os.path.abspath(os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", ".."))
 u, ver = sys.argv[1:3]; wahl = {k: int(v) for k, v in (a.split("=") for a in sys.argv[3:])}
 Z = os.path.join(os.path.dirname(W), "Werkzeuge", "Einheiten-Einzelbilder", u); U = os.path.join(W, "design", "blender", "units", u, f"menschen_{u}_")
-name = {"idle": "Stehen", "walk": "Fahren" if u == "catapult" else "Laufen", "attack": "Angriff", "victory": "Sieg", "death": "Besiegt"}
+name = {"idle": "Stehen", "walk": "Fahren" if u == "catapult" else "Laufen", "attack": "Heilen" if u == "healer" else "Angriff", "victory": "Sieg", "death": "Besiegt"}
 o = Image.new("RGBA", (20 + 492 * len(wahl), 1190), (236, 230, 215, 255)); d = ImageDraw.Draw(o)
 f1, f2 = ImageFont.truetype("arial.ttf", 26), ImageFont.truetype("arial.ttf", 18); grau = (120, 115, 100)
 for i, (p, b) in enumerate(wahl.items()):

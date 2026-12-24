@@ -4,7 +4,7 @@ Skript: `heilerin_figur.py` (abgeleitet aus der abgenommenen `schildtraegerin_fi
 Fausthaltung, Cel-Shader, Konturen, Prüfungen; Zopf-Bausteine vom Axtkämpfer). Bilder: `design/blender/units/healer/`.
 Vorgabe: `docs/EINHEITEN_PLAN.md` (asiatische Frau, ab Rathaus 7, heilt), ART_STYLE 2.9 (Vielfalt).
 
-## v01 — Referenz-Sheet (2026-12-24), wartet auf Abnahme
+## v01 — Referenz-Sheet (abgenommen 2026-12-24)
 
 Ausrüstung (jede Pose und jeder Skin muss sie zeigen):
 
@@ -31,13 +31,38 @@ ZOPF-FREI +0,043; Augen, Brauen und Mund in 0/315/45 je 0 verdeckt; sprite_qa 4/
 
 Der Farbtest `flaeche3.py` kennt kein schwarzes Haar; bei dunkelhaarigen Figuren Haar eigens messen.
 
-## Vorschlag für Werte und Verhalten (nicht freigegeben, nur simuliert)
+## Werte und Verhalten (freigegeben 2026-12-24)
 
-Heute läuft der Heiler wie ein Angreifer allein zum nächsten Gebäude und steht im Dungeon still.
-
-- Verhalten: folgt den Verletzten, sonst der nächsten kämpfenden Einheit, und bleibt 2 Felder dahinter.
-- Stark: heilt den am schwersten Verletzten im Umkreis von 3 Feldern, 30 statt 12 Leben je Sekunde.
-- Schwach: greift nie an, nur 70 Leben, zwei Heilerinnen heilen nie dieselbe Einheit. Ohne diese Grenze schafft eine
-  Armee mit 11 Heilerinnen schon bei 20 Heilung den Albtraum-Dungeon zu 98 %.
+- Folgt den Verletzten, sonst der nächsten kämpfenden Einheit, und bleibt 2 Felder dahinter (`combat.healer_follow`).
+- Stark: heilt den am schwersten Verletzten im Umkreis von 3 Feldern, 30 Leben je Sekunde.
+- Schwach: greift nie an, nur 70 Leben, zwei Heilerinnen heilen nie gleichzeitig dieselbe Einheit. Ohne diese Grenze
+  schafft eine Armee mit 11 Heilerinnen schon bei 20 Heilung den Albtraum-Dungeon zu 98 %.
+- Sind nur noch Heilerinnen übrig, endet der Kampf. Logik `shared/game/healing.ts`, Tests `healing.test.ts`.
 - Verworfen: „+50 % Schaden durch Wachtürme“ änderte in der Simulation nichts, sie läuft hinter der Truppe.
 - Offen: die Heilung wächst nicht mit der Truppenstufe, nur das Leben (`getUnitCombatStats`).
+
+## Bewegungen v01 (2026-12-24), wartet auf Abnahme
+
+- [x] **Stehen:** ruhiger Atem, der Stab steht am Boden, die Flasche pendelt, Zopf, Schleier und Bänder schwingen nach.
+- [x] **Laufen:** der Stab geht bei jedem zweiten Schritt mit, das Gewand folgt den Schienbeinen.
+- [x] **Heilen 1, Lichtwurf:** Stab weit nach hinten, großer Bogen über den Kopf, die Spitze zeigt zum Verletzten, goldenes Licht löst sich.
+- [x] **Heilen 2, Segen:** Heiltrank schwungvoll von unten in die Höhe, das Licht kommt aus der Flasche, der Stab steht am Boden.
+- [x] **Jubel** und **Umfallen** (auf den Rücken, der Stab fällt daneben).
+
+Regeln:
+
+- **Stab beim Lichtwurf außen herum führen:** Vor dem Körper verdeckt der Ring das Gesicht. Die Hand greift dabei kürzer (`gr=-0.10`),
+  sonst schneidet das Fußende durch den Leib.
+- **Flasche seitlich heben,** sonst steckt sie im Ärmel oder hinter dem Zopf. Die Flüssigkeit bleibt in jeder Pose waagrecht (`LOT`).
+- **Weißes Unterkleid** hängt an der Gewandfläche (`f_unter`, 0,062 darunter), sonst blitzt es durch das Blau.
+- **Heil-Licht:** `licht` in `bewegung_daten.py` zeichnet Schein und Stern an Stab bzw. Flasche. `heil` in `bewegung.json` nennt je Zeitpunkt und
+  Richtung den Startpunkt; die App lässt das Licht von dort zum Verletzten fliegen (`battleHeal.ts`): Ring am Boden, Plus-Zeichen, kein Blitzen, keine Zahlen.
+- **Augenregel** wie bei Ritter und Katapult: Augen, die nur von der Kante zu sehen sind, werden ausgeblendet.
+
+### Export und Prüfung (2026-12-24)
+- 75 Bilder, 268 mit allen Richtungen; sprite_qa 268/268 und 8/8 Posenbilder OK, size_check 257/257 OK, 71 MB im Speicher.
+- Blau ist in jeder Pose die größte zusammenhängende Fläche (14 bis 31 %), schwarzes Haar 5 bis 11 %.
+- Hingenommen, weil unsichtbar: Gewand berührt den Stiefelschaft (Heilen 07/08, Umfallen 04 bis 06), Flasche die Armschiene (Jubel).
+- Das abgenommene Referenz-Blatt ist nach dem Umbau des Skripts pixelgleich.
+- Heil-Licht ohne Emulator ansehen: `node tools/testskripte/heil_vorschau.mjs <ordner>` zeichnet mit dem echten App-Code.
+- Offen: Testkampf auf dem Emulator (Dorf und Dungeon).

@@ -78,9 +78,9 @@ export function drawHeal(canvas: SkCanvas, paint: SkPaint, g: Gun, t: number): v
   for (let i = 0; i < 8; i++) {
     const f = Math.min(1, Math.max(0, (q - i * 0.045) / 0.68));
     if (f <= 0 || f >= 1) continue;
-    const an = i * 2.4 + g.t0 * 0.001 + f * 1.6;
-    const x = x1 + Math.cos(an) * (13 - 3 * f);
-    const y = foot + Math.sin(an) * 5 - f * (34 + ((i * 7) % 11));
+    const an = i * 0.8 + (g.t0 % 7) + f * 1.6;
+    const x = x1 + Math.cos(an) * (15 - 3 * f);
+    const y = foot + Math.sin(an) * 5 - f * (42 + ((i * 7) % 11));
     const s = Math.min(1, f * 6) * (1 - f ** 3);
     if (i % 3 === 0) plus(canvas, paint, x, y, 4.4 * s, 1);
     else canvas.drawCircle(x, y, 1.9 * s, ink(paint, i % 3 === 1 ? LIGHT : BLUE, 1));

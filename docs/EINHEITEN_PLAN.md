@@ -19,7 +19,7 @@ Die Ideen der anderen Völker stammen aus Ufuks Übersichtsbildern (`design/refe
 | Ritter | 4 | zäher Nahkämpfer | dunkelhäutiger Mann um die 40, schwarzer Vollbart | fertig |
 | Lanzenreiterin | 5 | schnell, Ansturm | Brasilianerin, bronzefarbene Haut, Locken | fertig |
 | Katapult | 6 | Belagerung aus der Ferne | zwei Bediener: brasilianischer Mann und arabischer Mann | fertig |
-| Heilerin (heißt noch Heiler) | 7 | Heilung | asiatische Frau | Entwurf v01, wartet auf Abnahme |
+| Heilerin | 7 | Heilung | asiatische Frau | fertig |
 | Magier | 8 | Flächenschaden | dunkelhäutiger Mann | offen |
 | Erzengel | 10 | stärkste Einheit, heilt und schlägt zu | hellhäutige Frau | offen |
 
@@ -52,13 +52,13 @@ Weggefallen (24):
 | Fischmenschen | Gezeitenkämpfer*, Harpunenschütze, Netzwerfer*, Seepferdreiter, Korallenheiler, Wellenrufer, Blasenwerfer, Naga-Krieger, Tiefenlauerer, Krakenmonarch |
 | Drachenmenschen | Drakonier, Schilddrakonier, Drachenbrut*, Kristallschütze, Feuermagier, Kristallzauberer (heilt), Wyvernreiter, Feuerkatapult, Flammendrache*, Drachenlord |
 
-Insgesamt 82 Einheiten, 8 fertig, 74 offen.
+Insgesamt 82 Einheiten, 10 fertig, 72 offen.
 
 ## Reihenfolge
 
 1. Erledigt 2026-12-24: die 24 Menschen-Einheiten sind aus Config, Texten und Tests, die Figur der Langbogenschützin ist gelöscht.
-2. Die 4 offenen Menschen-Figuren bauen, danach Volk für Volk.
-3. Ein anderes Volk behält Milizionär, Bogenschütze, Ritter, Katapult und Heiler, bis seine eigenen Einheiten fertig sind.
+2. Die 2 offenen Menschen-Figuren bauen (Magier, Erzengel), danach Volk für Volk.
+3. Ein anderes Volk behält Milizionär, Bogenschütze, Ritter, Katapult und Heilerin, bis seine eigenen Einheiten fertig sind.
 4. Werte und Freischaltung je Einheit wie bisher erst simulieren, dann freigeben.
 
 Im Kampf wirken bisher nur Schaden, Heilung, Flächenschaden, Reichweite, Tempo, Ansturm sowie Vor- und Nachteile. Fliegen, Wut,
