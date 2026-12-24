@@ -4,7 +4,7 @@ Skript: `langbogenschuetzin_figur.py` (abgeleitet aus der abgenommenen `armbrust
 Körper, Kopf, Fausthaltung, Cel-Shader, Konturen, Prüfungen). Bilder: `design/blender/units/longbowman/`.
 Vorgabe: Spielwerte (Fernkampf, ab Rathaus 4), Fraktionsblatt Menschen, ART_STYLE 2.9 (Vielfalt).
 
-## v01 — Referenz-Sheet (2026-12-24), wartet auf Abnahme
+## v01 — Referenz-Sheet (abgenommen 2026-12-24)
 
 Ausrüstung (jede Pose und jeder Skin muss sie zeigen):
 

@@ -607,6 +607,7 @@ Jede Einheit passt zu anderen Zielen (`unit_matchups` in der Config, Entscheidun
 | Axtkämpfer | +100 % Schaden gegen Mauern, +50 % gegen Verteidigung | +50 % Schaden durch Wachtürme |
 | Schildträgerin | halber Schaden durch Wachtürme und Kanonen | −50 % Schaden gegen Mauern, Lager und Rohstoffgebäude |
 | Armbrustschütze (2 Plätze) | +50 % Schaden gegen Verteidigung | −50 % Schaden gegen Mauern, +50 % Schaden durch Wachtürme |
+| Langbogenschützin (2 Plätze) | größte Reichweite (6 Felder) | −40 % Schaden gegen Einheiten (auch im Dungeon), −50 % gegen Mauern, +50 % Schaden durch Kanonen |
 | Ritter | −50 % Schaden durch Wachtürme | −25 % Schaden gegen Lager und Rohstoffgebäude |
 | Katapult | +100 % Schaden gegen Mauern, +50 % gegen Verteidigung | +50 % Schaden durch Wachtürme |
 
