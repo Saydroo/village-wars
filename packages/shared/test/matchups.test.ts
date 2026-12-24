@@ -84,5 +84,6 @@ test('unitTraits: Vorteile zuerst, Werte aus der Config, Held ohne Eintrag', () 
   }
   assert.ok(unitTraits(cfg, 'knight', 'humans').some((t) => t.good && t.text.includes('durch Wachtürme')), 'weniger Schaden durch Türme ist ein Vorteil');
   assert.ok(unitTraits(cfg, 'archer', 'humans').some((t) => !t.good && t.text.includes('Mauern und Verteidigung')), 'gleiche Werte in einer Zeile');
+  assert.ok(unitTraits(cfg, 'shieldbearer', 'humans').some((t) => !t.good && t.text.endsWith('gegen Mauern, Lager und Rohstoffgebäude')), 'Aufzählung mit einem einzigen „und“');
   assert.deepEqual(unitTraits(cfg, 'hero', 'humans'), []);
 });

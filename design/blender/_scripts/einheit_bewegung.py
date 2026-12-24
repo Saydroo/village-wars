@@ -505,6 +505,19 @@ def spur_objekt(bm):
         return o
 
 
+def hinter_kopf(o, roh, cam_az):
+    """Augen und Brauen bleiben frei (ART_STYLE): wo das Leuchtband im Bild den Kopf kreuzt, rueckt es entlang
+    der Blickrichtung hinter ihn. Bei der Parallelkamera bleibt sein Verlauf im Bild dabei gleich."""
+    a, e = math.radians(cam_az), math.radians(60)
+    V = Vector((math.sin(e) * math.sin(a), math.sin(e) * math.cos(a), math.cos(e)))
+    k = bpy.data.objects["kopf"]; H = k.matrix_world @ (sum((Vector(p) for p in k.bound_box), Vector()) / 8)
+    W, Wi = o.matrix_world, o.matrix_world.inverted()
+    for v, p in zip(o.data.vertices, roh):
+        q = W @ p; z = q - H; tief = z.dot(V); f = min(1.0, max(0.0, (1.05 - (z - V * tief).length) / 0.30))
+        v.co = Wi @ (q - V * (max(0.0, tief + 1.1) * f * f * (3 - 2 * f)))
+    o.data.update()
+
+
 # === PRUEFUNG =================================================================
 def baum(pre, ohne=()):
     dg = bpy.context.evaluated_depsgraph_get(); vs, ps = [], []
@@ -717,6 +730,9 @@ def bild(clip, i):
     haupt.parent = spiegel
     if sp:
         sp.parent = spiegel
+        if EINHEIT == "shieldbearer":
+            bm = bmesh.new(); bm.from_mesh(sp.data); bmesh.ops.subdivide_edges(bm, edges=bm.edges[:], cuts=3, use_grid_fill=True)
+            bm.to_mesh(sp.data); bm.free(); roh = [v.co.copy() for v in sp.data.vertices]
     ortho = vl.c.get("ortho", ORTHO); res = round(RES * ortho / ORTHO)      # Massstab bleibt gleich
     sc = g["sc"]; g["cam_data"].ortho_scale = ortho
     sc.render.resolution_x = sc.render.resolution_y = res
@@ -729,6 +745,8 @@ def bild(clip, i):
         cam_az, mir = GAME_VIEW[az]
         spiegel.matrix_world = Matrix.Diagonal((-1.0 if mir else 1.0, 1, 1, 1)) @ rz(-yaw)
         bpy.context.view_layer.update()
+        if sp and EINHEIT == "shieldbearer":
+            hinter_kopf(sp, roh, cam_az)
         g["shoot"](ZIEL, 60, cam_az, os.path.join(OUT, f"{clip}_{i:02d}_az{az}.png"))
         uv = world_to_camera_view(sc, g["cam"], Vector((0, 0, 0)))
         anker[str(az)] = [uv.x, 1 - uv.y]

@@ -64,3 +64,9 @@ Zeitlinien in `bewegung_daten.py` (`"shieldbearer"`), Export `python einheit_exp
 - [x] **Angriff** (30): 1. Schildstoß mit Druckring; 2. Stampfschritt und Hammerschlag mit dem Kolben.
 - [x] **Jubel** (16): schlägt mit dem Kolben auf den Schild und springt. **Umfallen** (9): Schild und Kolben liegen neben ihr.
 - [x] Strähnen, Dutt und Umhang schwingen nach (Federn in `bild()`). Dreht oder hebt sie den Kopf, heben sich die Strähnen von Schulterplatten und Rücken.
+
+### Export und Prüfung (2026-12-24)
+- 75 Bilder, 268 mit allen Richtungen; sprite_qa 268/268 OK, 72 MB im Speicher.
+- Leuchtband (Hammerschlag, Schildstoß) liegt je Kamera hinter dem Kopf (`hinter_kopf` in `einheit_bewegung.py`): Augen und Brauen bleiben frei.
+- 8 Restbefunde (Umhang~Rock, Schaft~Armschiene, Umhang~Arm; höchstens 62 Punkte) in voller Größe angesehen: im Bild nicht zu erkennen.
+- Emulator: Armee, Kampfleiste und Kampf mit gemischter Armee geprüft; Jubel und Umfallen nur in der Vorschau angesehen.

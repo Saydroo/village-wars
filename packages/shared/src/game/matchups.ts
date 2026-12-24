@@ -50,6 +50,12 @@ function byPercent(values: Record<string, number> | undefined): Map<number, stri
 
 const signed = (percent: number): string => `${percent > 0 ? '+' : '−'}${Math.abs(percent)} %`;
 
+/** „Mauern, Lager und Rohstoffgebäude“: Kommas, nur vor dem letzten Wort „und“ (auch wenn ein Name selbst eins enthält). */
+function joinWords(names: string[]): string {
+  const words = names.flatMap((n) => n.split(' und '));
+  return words.length < 2 ? words.join('') : `${words.slice(0, -1).join(', ')} und ${words[words.length - 1]}`;
+}
+
 /** Vor- und Nachteile einer Einheit in Worten (samt Reichweite der Schützen), Vorteile zuerst. */
 export function unitTraits(config: GameConfig, unitType: string, faction: FactionId): UnitTrait[] {
   const m = config.unit_matchups?.units[unitType] ?? {};
@@ -58,11 +64,11 @@ export function unitTraits(config: GameConfig, unitType: string, faction: Factio
   if (range) out.push({ good: true, text: `Trifft aus ${range} Feldern Entfernung`, short: 'Reichweite' });
   for (const [percent, keys] of byPercent(m.damage_vs_percent)) {
     const names = keys.map((k) => TARGET_NAMES[k as MatchupTarget]);
-    out.push({ good: percent > 0, text: `${signed(percent)} Schaden gegen ${names.map((n) => n.text).join(' und ')}`, short: names.map((n) => n.short).join(', ') });
+    out.push({ good: percent > 0, text: `${signed(percent)} Schaden gegen ${joinWords(names.map((n) => n.text))}`, short: names.map((n) => n.short).join(', ') });
   }
   for (const [percent, keys] of byPercent(m.damage_from_percent)) {
     const names = keys.map((k) => SOURCE_NAMES[k] ?? k);
-    out.push({ good: percent < 0, text: `${signed(percent)} Schaden durch ${names.join(' und ')}`, short: names.join(', ') });
+    out.push({ good: percent < 0, text: `${signed(percent)} Schaden durch ${joinWords(names)}`, short: names.join(', ') });
   }
   return [...out.filter((t) => t.good), ...out.filter((t) => !t.good)];
 }
