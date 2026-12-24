@@ -118,7 +118,7 @@ ROT = {
 }
 
 # === POSEN ====================================================================
-# Folgen nach der Abnahme des Referenz-Sheets (ART_STYLE 4.1).
+# Abgeleitet vom abgenommenen Referenz-Sheet (ART_STYLE 4.2).
 LU, LF = 0.28, 0.46
 STRIDE = {"R": 0.0, "L": 0.0}     # Fuss-Versatz nach vorn (+y) am Boden
 SPREAD = 0.0                      # Fuss-Versatz nach aussen am Boden
@@ -130,8 +130,54 @@ POLE = {}
 # WEHEN = Versatz der Lockenspitzen, WEHEN_U = Versatz von Umhang- und Rocksaum, WELLE = Phase der Falten
 WEHEN, WEHEN_U, WELLE = Vector((0.0, 0.0, 0.0)), Vector((0.0, 0.0, 0.0)), 0.0
 YAW = 0.0
-POSEN = {}
-assert POSE == "ref", "Posen folgen nach der Abnahme des Sheets"
+# Bogen: Laenge, Abstand Sehne -> Griff, TAU_P = Griffstelle (0 unteres Ende .. 1 oberes, None = Spitze knapp ueber dem Boden).
+# NOCK = Punkt der Zughand an der Sehne (gespannt, Sehne als V), PFEIL = (Nock, Richtung) auf der Sehne, HANDPFEIL = (Nock, Richtung, Laenge) in der Hand
+BO_L0, BO_D0, ZUG_RUHE, ZUG_VOLL, PFEIL_L = 2.950, 0.300, 0.300, 0.950, 1.180
+BO_L, BO_D, TAU_P, NOCK, PFEIL, HANDPFEIL = BO_L0, BO_D0, None, None, None, None
+
+
+def anschlag(grip, el, ca, zug, K=Matrix.Identity(3)):
+    """Bogen im Anschlag, Ziel links (-x), el Grad ueber waagerecht, ca = oberes Ende nach vorn gekippt; K dreht vom Koerper- in den Brustraum.
+    Rueckgabe: Schussrichtung, Bogenachse, Seite des Pfeils, Nock, Faustmitte der Zughand."""
+    e = math.radians(el); aim = Vector((-math.cos(e), 0.0, math.sin(e)))
+    ax = Matrix.Rotation(math.radians(ca), 3, aim) @ (Vector((0, 0, 1)) - aim * aim.z).normalized()
+    lat = aim.cross(ax).normalized(); lat = -lat if lat.y < 0 else lat
+    aim, ax, lat = K @ aim, K @ ax, K @ lat
+    nock = grip + ax * 0.215 - aim * zug
+    return aim, ax, lat, nock, nock - aim * 0.040 - ax * 0.030
+
+
+def biegung(zug):
+    """Gespannt biegen sich die Wurfarme: (Laenge, Abstand Sehne -> Griff) beim Auszug zug."""
+    x = min(1.0, max(0.0, (zug - ZUG_RUHE) / (ZUG_VOLL - ZUG_RUHE)))
+    return BO_L0 * (1 - 0.030 * x), BO_D0 + 0.130 * x
+
+
+POSEN = {
+    # Wache: der Bogen steht neben ihr, rechte Hand locker am Koecher vorbei
+    "idle": dict(fist={"R": (0.800, 0.04, 0.780), "L": (-1.040, 0.030, 1.030)}, pole={"R": (0.6, -0.8, 0.0), "L": (-0.4, -1.0, -0.2)},
+                 ax=(-0.240, -0.080, 1.0), aus=(0.050, 1.0, 0.0), tau=0.325),
+    # Lauf: Bogen aufrecht in der Hand, oben nach vorn geneigt
+    "walk": dict(fist={"R": (0.800, 0.10, 0.850), "L": (-0.960, 0.140, 1.120)}, pole={"R": (0.6, -0.8, 0.0), "L": (-0.5, -1.0, -0.2)},
+                 ax=(-0.280, 0.260, 1.0), aus=(0.0, 1.0, 0.0), tau=0.330, stride={"R": -0.09, "L": 0.09}),
+    # Angriff: quer zum Ziel (Ziel bei -x), voller Auszug
+    "attack": dict(fist={"R": (0.0, 0.0, 0.0), "L": (-0.900, 0.500, 1.360)}, pole={"R": (1.0, 0.0, 0.0), "L": (-0.6, -0.5, -1.0)},
+                   zug=0.95, el=14.0, ca=24.0, yaw=90.0, stride={"R": -0.08, "L": 0.10}, spread=0.12),
+    # Sieg: Bogen hochgereckt, rechte Faust in den Himmel
+    "victory": dict(fist={"R": (0.930, 0.14, 1.700), "L": (-1.000, 0.080, 1.330)}, pole={"R": (1.0, -0.3, -0.6), "L": (-1.0, -0.3, -0.6)},
+                    ax=(-0.180, 0.0, 1.0), aus=(0.0, 1.0, 0.0), tau=0.360, mouth=True),
+}
+P = POSEN.get(POSE, {})
+if P:
+    FIST_C, POLE = {k: Vector(v) for k, v in P["fist"].items()}, {k: Vector(v) for k, v in P["pole"].items()}
+    STRIDE, SPREAD, MOUTH_OPEN, YAW = P.get("stride", STRIDE), P.get("spread", 0.0), P.get("mouth", False), P.get("yaw", 0.0)
+    if "zug" in P:
+        AUS_BO, AX_BO, _lat, NOCK, FIST_C["R"] = anschlag(FIST_C["L"], P["el"], P["ca"], P["zug"])
+        TAU_P, PFEIL, (BO_L, BO_D) = 0.45, (NOCK + _lat * 0.050, AUS_BO), biegung(P["zug"])
+        ROT = {"L": cp.orient_matrix(-AX_BO, Vector((0.707, -0.707, 0.0))), "R": cp.orient_matrix(-AX_BO, -_lat, mirror=True)}
+    else:
+        AX_BO = Vector(P["ax"]).normalized(); _a0 = Vector(P["aus"]); AUS_BO, TAU_P = (_a0 - AX_BO * _a0.dot(AX_BO)).normalized(), P["tau"]
+        ROT["L"] = cp.orient_matrix(-AX_BO, Vector((0.5, -0.866, 0.0)))
 
 def line_pt(side, t):
     return SH[side].lerp(FIST_C[side], t)
@@ -864,8 +910,7 @@ for side in ("R", "L"):
 # Mannshoch, schlichtes D ohne Gegenschwung (der Bogenschuetze hat einen kurzen Recurve). AX_BO = Achse nach oben,
 # AUS_BO = Sehne -> Holz; TAU_BO = Griffstelle (0 unteres Ende .. 1 oberes Ende).
 GR = FIST_C["L"]
-BO_L, BO_D = 2.950, 0.300                                # Laenge, Abstand Sehne -> Griff
-TAU_BO = (GR.z - 0.095) / AX_BO.z / BO_L
+TAU_BO = (GR.z - 0.095) / AX_BO.z / BO_L if TAU_P is None else TAU_P
 
 
 def bo_form(tau):
@@ -894,7 +939,10 @@ for a_, b_ in ((0.0, 0.050), (1.0, 0.950)):              # Hornspitzen mit Goldr
 cp.tube([(bogen_pt(TAU_BO - 0.070 + 0.230 * q / 12), bogen_r(TAU_BO) + 0.012) for q in range(13)], "bogen_griff", M["BLUE_D"], bevres=12)   # umwickelter Griff
 for t_ in (TAU_BO - 0.070, TAU_BO + 0.160):
     cp.rod(bogen_pt(t_ - 0.006), bogen_pt(t_ + 0.006), bogen_r(TAU_BO) + 0.018, M["GOLD"], "bogen_band", verts=24)
-cp.rod(bogen_pt(0.028, -0.012), bogen_pt(0.972, -0.012), 0.0165, M["STRING"], "sehne", verts=10)
+if NOCK is None:
+    cp.rod(bogen_pt(0.028, -0.012), bogen_pt(0.972, -0.012), 0.0165, M["STRING"], "sehne", verts=10)
+else:                                                    # gespannt: V von beiden Spitzen zur Zughand
+    cp.rod(bogen_pt(0.028, -0.012), NOCK, 0.0165, M["STRING"], "sehne_u", verts=10); cp.rod(NOCK, bogen_pt(0.972, -0.012), 0.0165, M["STRING"], "sehne_o", verts=10)
 
 
 def profil(name, quer, material, p=3.2, k=28):
@@ -933,6 +981,20 @@ def flicken(name, ecken, abb, material, dicke, n=8):
 
 def pfeilfedern(name, a, d, laenge, breite, e1):
     federn(name, a, d, laenge, breite, e1, M["FEDER"])
+
+
+def pfeil(name, nock, d, laenge=PFEIL_L):
+    """Langer Pfeil mit hellen Federn: nock = hinteres Ende, d = Flugrichtung."""
+    e1 = d.orthogonal().normalized(); e1 = (e1 + d.cross(e1)).normalized()
+    cp.rod(nock - d * 0.030, nock + d * laenge, 0.018, M["WOOD_L"], name, verts=12)
+    spitze(name + "_spitze", nock + d * (laenge - 0.020), d, 0.150, 0.046, M["STEEL_D"])
+    pfeilfedern(name + "_feder", nock + d * 0.085, d, 0.200, 0.058, e1)
+
+
+if PFEIL:
+    pfeil("pfeil_schuss", *PFEIL)
+if HANDPFEIL:
+    pfeil("pfeil_hand", *HANDPFEIL)
 
 
 # === HUEFTKOECHER rechts hinten: lange Pfeile mit grossen hellen Federn, haengt am Schulterriemen ===
@@ -1044,10 +1106,10 @@ def clearance(a_prefixes, b_prefixes):
 
 FIG = ("rumpf", "bein", "arm", "schulter", "hals", "kopf", "haar", "bart", "hut",
        "kragen", "hand", "sklera", "iris", "nase", "tunika", "rock", "guertel",
-       "schnalle", "aermel", "stiefel", "armschiene", "bogen", "sehne", "koecher", "umhang", "riemen", "brosche", "barettfeder", "bueschel", "ohr")
+       "schnalle", "aermel", "stiefel", "armschiene", "bogen", "sehne", "pfeil", "koecher", "umhang", "riemen", "brosche", "barettfeder", "bueschel", "ohr")
 allp = obj_pts(FIG)                   # inkl. Waffen (Bild-Rahmung der Posen)
 # Figurenhoehe OHNE Bogen und Feder (beide ragen ueber den Kopf)
-_bodyp = obj_pts(tuple(p for p in FIG if p not in ("bogen", "sehne", "bueschel", "barettfeder")))
+_bodyp = obj_pts(tuple(p for p in FIG if p not in ("bogen", "sehne", "pfeil", "bueschel", "barettfeder")))
 T = max(p.z for p in _bodyp) - min(p.z for p in _bodyp)
 kopf_haut = obj_pts(("kopf",))
 hut_pts = obj_pts(("hut",))
@@ -1118,7 +1180,7 @@ _bp = obj_pts(("bogen",)); _s = [(p - GR).dot(AX_BO) for p in _bp]; bo_len = max
 print(f"LANGBOGEN: Laenge {bo_len:.3f} = {100 * bo_len / T:.0f}% von T (>= 100%) | z {min(p.z for p in _bp):.3f}..{max(p.z for p in _bp):.3f}")
 assert min(p.z for p in _bp) >= -0.005, "Bogen steckt im Boden"
 _vorn = AUS_BO.y; print(f"BOGEN-RICHTUNG: Holz zeigt nach vorn {_vorn:+.2f} (>= +0.70), Sehne nach hinten")
-assert _vorn >= 0.70, "Bogen falsch herum: Holz muss nach vorn, Sehne nach hinten"
+assert _vorn >= 0.70 or NOCK, "Bogen falsch herum: Holz muss nach vorn, Sehne nach hinten"
 assert bo_len >= 1.00 * T, f"Bogen zu kurz ({100 * bo_len / T:.0f}% von T)"
 
 # --- BOGEN-FREI + SEHNE-FREI: beruehren weder Koerper noch Kleidung, Haar oder Hut; nur der Griff steckt in der Faust
@@ -1534,7 +1596,7 @@ if ANIME:
                 "lippe": 0.005, "ohr": 0.007, "bart": 0.010, "haar": 0.010, "bueschel": 0.008,
                 "hut_barett_band": 0.009, "hut_abzeichen": 0.007, "barettfeder": 0.009, "brosche": 0.007, "kragen_goldrand": 0.008, "riemen": 0.008,
                 "bogen_holz": 0.011, "bogen_ruecken": 0.0, "bogen_band": 0.007, "bogen_horn": 0.009, "sehne": 0.005, "aermel_band": 0.008,
-                "koecher_feder": 0.008, "koecher_pfeil": 0.007, "koecher_rand": 0.009, "mund_hoehle": 0.005}
+                "koecher_feder": 0.008, "koecher_pfeil": 0.007, "pfeil_": 0.007, "koecher_rand": 0.009, "mund_hoehle": 0.005}
     OL_SKIP = ("glanz", "hut_barett_kern", "Braue", "iris", "ohr_innen", "nase_fluegel", "nase_ruecken", "wimper", "bartlinie", "linie_", "bogen_ruecken",
                "mund_zaehne", "mund_zunge")
     _olm = {}
@@ -1560,7 +1622,7 @@ if ANIME:
     # Schnauzer/Lippe/Nase/Brauen/Augen erzeugten zerrissene Flecken im Bart
     for ob in bpy.context.scene.objects:
         if ob.name.startswith(("schnauzer", "lippe", "nase", "Braue", "wimper", "sklera", "iris",
-                               "glanz", "ohr", "bartlinie", "bueschel", "linie_", "mund_", "koecher_feder", "koecher_pfeil", "barettfeder", "brosche", "riemen", "sehne")):
+                               "glanz", "ohr", "bartlinie", "bueschel", "linie_", "mund_", "koecher_feder", "koecher_pfeil", "pfeil_", "barettfeder", "brosche", "riemen", "sehne")):
             ob.visible_shadow = False
     dg = bpy.context.evaluated_depsgraph_get()
     for ob in [o for o in bpy.context.scene.objects if o.type in ('MESH', 'CURVE')]:
