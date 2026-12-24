@@ -1,5 +1,8 @@
 # Checkliste — Archer (Menschen Königreich)
 
+> **Alte Bilder (2026-12-24 entfernt):** Überholte Fassungen und Prüfbilder, die hier noch genannt werden, liegen nur noch in Git.
+> Zurückholen: `git checkout 8b0d243 -- <pfad>`.
+
 Offene, **nicht blockierende** Feinschliff-Punkte am freigegebenen Kopf
 (Kopf abgenommen am 2026-07-07). Bewusst zurückgestellt, beim nächsten
 Kopf-/Sheet-Durchgang mitnehmen — kein Blocker für das v06-Sheet.

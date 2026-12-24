@@ -1,5 +1,8 @@
 # Checkliste — Cartoon-Archer (cartoon_parts.py / figur_check.py)
 
+> **Alte Bilder (2026-12-24 entfernt):** Überholte Fassungen und Prüfbilder, die hier noch genannt werden, liegen nur noch in Git.
+> Zurückholen: `git checkout 8b0d243 -- <pfad>`.
+
 ## ⏸ WO WIR STEHEN (2026-07-14) — nächster Chat startet hier
 
 **ENTSCHIEDEN (Nutzer 2026-07-14): Bracer-Kontakt-Variante.** Die 28°-Bogen-

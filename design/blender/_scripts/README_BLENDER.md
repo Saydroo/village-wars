@@ -147,6 +147,7 @@ $blender = "C:\Users\Ufuk\Claude Code\Werkzeuge\Blender\blender-5.2.6-windows-x6
   per `Start-Process <png>` direkt im Windows-Bildbetrachter öffnen.
 - Outputs: `out_barr_lvl01..15.png` (Kaserne), `out_th_tier1..5.png` (Rathaus),
   Vergleichsbilder `GRID_barracks.png` / `PROGRESSION_*.png`.
+- Diese alten Gebäudebilder (vor dem Anime-Look) sind seit 2026-12-24 entfernt, zurückholen: `git checkout 8b0d243 -- design/blender/buildings/<typ>`.
 - Ältere Iterationen (Referenz): `town_hall.py` (v1), `town_hall_v2.py`, `town_hall_v3.py`.
 
 > **Hinweis Rathaus:** `town_hall_tiered.py` nutzt noch das ALTE 5-Tier-Schema (arg `<tier>`).
