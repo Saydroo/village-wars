@@ -22,6 +22,8 @@ Armbrustschuetze: sw n  Schaftrichtung und Oberseite im KOERPERRAUM (Drehen und 
   sp  Sehne 1 in der Nuss .. 0 entspannt    zieht  Sehne folgt der linken Faust    pf  Bolzen liegt auf    hb  Bolzen in der linken Faust
 Heilerin: R L sw n fl li im KOERPERRAUM (der Stab bleibt am Boden stehen, auch wenn sie atmet)    gr  Griffstelle am Stab (+ = naeher am Ring)
   fl li  Flaschenachse (Korken), Handruecken links    licht  (Quelle stab/flasche, Beginn, Hoehepunkt, Ende, Radius) je Heilzauber, `schuss` = Abflug
+Magier: wie die Heilerin, aber fl Buchflaeche (Seiten zeigen dorthin), li Finger und Buchruecken    bh  Buch hoeher ueber der Hand    bd  Buch dreht sich (Grad)
+  ba  Bart rueckt vor die Brust (0..0.4)    licht "boden" = Ringe am Stabfuss beim Aufstossen, `stern` = Zauberstern fliegt ab
 Lanzenreiterin: sw im RAUM (Drehen, Beugen und Steigen verreissen den Stoss nicht), dazu das Pferd (ph pn ps pr bVR.. hg kg oR oL wm ws wd),
   siehe reiter_geruest.py. h v s d gelten fuer die Reiterin im Sattel, kipp legt beide auf die linke Seite
 Katapult: drei Spuren m a b am Ende dieser Datei, Werte siehe katapult_geruest.py
@@ -51,6 +53,8 @@ GRUND = {
                         gl=0.50, lp=0.0, zw=0.0, sp=1.0, zieht=False, pf=True, hb=False),
     "healer": dict(_ALLG, R=(0.97, 0.18, 0.88), L=(-0.88, 0.33, 0.90), pR=(0.3, -1.0, -0.2), pL=(-0.6, -0.9, -0.2),
                    sw=(0.29, -0.14, 0.95), n=(1, 0, 0), pc=(0, 0.5, -0.866), gr=0.10, fl=(0.08, -0.06, 0.99), li=(-0.90, 0.43, 0.0)),
+    "mage": dict(_ALLG, R=(0.92, 0.17, 0.90), L=(-0.80, 0.40, 0.95), pR=(0.3, -1.0, -0.2), pL=(-0.6, -0.9, -0.3),
+                 sw=(0.20, -0.02, 0.98), n=(-0.38, 0.92, 0.0), pc=(0, -0.789, -0.607), gr=0.10, fl=(-0.20, 0.30, 0.93), li=(-0.80, 0.60, 0.0), bh=0.0, bd=0.0, ba=0.0),
     "lancer": dict(_ALLG, R=(0.93, 0.15, 0.91), L=(-0.40, 0.56, 0.99), pR=(0.4, -1.0, 0.0), pL=(-1.0, -0.5, -0.4),
                    sw=(0.20, -0.11, 0.97), n=(-1.0, 0.0, 0.0), pc=(0.0, -0.866, 0.5), gr=0.0, wi=(0.52, -0.85, 0.0),
                    ph=(0, 0, 0), pn=0.0, ps=0.0, pr=0.0, hg=(0, 0), kg=(0, 0), oR=0.0, oL=0.0, bkV=0.0, bkH=0.0,
@@ -244,6 +248,23 @@ def _heil_lauf(t):
     return dict(_am_stab(0.955, 0.22 + 0.42 * y, (0.720, 0.32 + y, 0.020 + z), 0.12 + 0.02 * c), L=(-0.86, 0.36 + 0.10 * c, 0.95 + 0.03 * auf), pL=(-0.6, -0.8, -0.3),
                 fl=(0.10, -0.10 - 0.16 * s, 0.98), d=-8 * c, v=7 + 2.2 * auf, s=-3.5 * s, k=(0, 2.0 * auf, 2.5 * s),
                 h=(0.035 * s, 0.02, -0.050 + 0.040 * auf), fR=fR, fL=fL, tR=tR, tL=tL, q=1.0 + 0.025 * auf, wind=(0.0, -0.15, 0.10))
+
+
+def _mag_ruhe(t):
+    """Steht wuerdevoll am Stab, atmet; das Buch schwebt auf und ab und dreht sich ein wenig, er liest kurz mit."""
+    w = 2 * math.pi * t; s, c = math.sin(w), math.cos(w)
+    return dict(_am_stab(0.930 + 0.005 * c, 0.17, (0.760, 0.200, 0.010), 0.10), L=(-0.80, 0.41 + 0.010 * c, 0.955 + 0.014 * s), fl=(-0.20 + 0.05 * c, 0.30 + 0.05 * s, 0.93),
+                bh=0.055 * math.sin(w - 0.9), bd=9.0 * math.sin(w - 0.5), d=2.0 * c, v=0.5 + 1.5 * s, s=1.0 * c, k=(5.0 + 5.0 * c, -1.5 * s, 1.0 * c), h=(0.012 * c, 0, -0.018 + 0.010 * s),
+                fR=(0.03, -0.05, 0), fL=(-0.03, 0.06, 0), q=1.0 + 0.006 * s, wind=(0.03 * c, -0.03, 0.01 * s))
+
+
+def _mag_lauf(t):
+    """Schreitet kraeftig aus: der Stab setzt mit dem linken Fuss auf, das Buch schwebt nach, Bart, Hutspitze und Gewand schwingen."""
+    w = 2 * math.pi * t; c, s = math.cos(w), math.sin(w); auf = -math.cos(2 * w + 0.5)
+    fR, tR = gang(t, 0.28, 0.13); fL, tL = gang(t + 0.5, 0.28, 0.13); (_, y, z), _t = gang(t + 0.46, 0.28, 0.15)
+    return dict(_am_stab(0.940, 0.22 + 0.42 * y, (0.780, 0.32 + y, 0.015 + z), 0.12 + 0.02 * c), L=(-0.80, 0.42 + 0.06 * c, 0.97 + 0.02 * auf), pL=(-0.6, -0.8, -0.3),
+                fl=(-0.18, 0.26 - 0.08 * s, 0.94), bh=0.050 * math.sin(2 * w - 0.7), bd=8.0 * math.sin(w - 0.6), d=-8 * c, v=6 + 2.0 * auf, s=-3.0 * s, k=(0, 1.0 + 2.0 * auf, 2.0 * s),
+                h=(0.035 * s, 0.02, -0.050 + 0.038 * auf), fR=fR, fL=fL, tR=tR, tL=tL, q=1.0 + 0.022 * auf, wind=(0.0, -0.15, 0.09), ba=0.06)
 
 
 def setze_bogen(g, st, cp):
@@ -875,6 +896,55 @@ CLIPS = {
             (0.74, dict(R=(1.08, 0.0, 1.30), sw=(0.46, -0.02, 0.89), L=(-1.06, 0.08, 1.24), fl=(0.10, 0.20, 0.97), v=-6, kipp=84, j=0.54, h=(0, 0, 0), q=0.96, d=-5, k=(8, -14, 0))),
             (0.86, dict(kipp=78, j=0.57, v=-10, q=1.0)),
             (1.00, dict(kipp=84, j=0.54, v=-5, k=(14, -12, 0))),
+        ]),
+    },
+    "mage": {
+        "idle": dict(basis="idle", n=8, fps=6, formel=_mag_ruhe),
+        "walk": dict(basis="walk", n=12, fps=14, formel=_mag_lauf, wellen=2),
+        # 0..0.5 Sternenstoss: Stab hoch ueber die Schulter, dann mit Wucht auf den Boden; Ringe laufen aus, der Stern schiesst aus dem Kristall
+        # 0.5..1 Buchzauber: er holt das Buch zu sich, schwingt es wirbelnd seitlich hoch (vor der Brust waere es von hinten verdeckt), der Stern kommt aus den Seiten
+        "attack": dict(basis="attack", n=32, fps=16, ortho=7.4, wellen=2, schuss=(0.3125, 0.7813), stern=True,
+                       licht=(("stab", 0.12, 0.3125, 0.50, 0.58), ("buch", 0.60, 0.7813, 0.97, 0.58), ("boden", 0.28, 0.3125, 0.54, 1.05)),
+                       start=dict(pR=(0.4, -1.0, -0.4), pL=(-0.8, -0.6, -0.5), fR=(0.05, -0.10, 0), fL=(-0.05, 0.12, 0), wind=(0, -0.04, 0.02)),
+                       keys=[
+            (0.00, dict(R=(0.93, 0.18, 0.93), sw=(0.20, -0.02, 0.98), gr=0.10, L=(-0.80, 0.42, 0.98), v=3, h=(0, 0, -0.05))),
+            (0.09, dict(R=(0.93, 0.22, 0.98), sw=(0.22, 0.02, 0.97), gr=0.06, L=(-0.78, 0.44, 0.92), v=9, d=6, h=(0, 0.0, -0.13), q=0.95, bh=-0.04, k=(0, 4, 0))),
+            (0.20, dict(R=(0.98, 0.10, 1.55), sw=(0.24, -0.20, 0.95), gr=0.0, L=(-0.84, 0.36, 1.22), bh=0.10, d=-12, v=-9, s=3, k=(0, -4, 0), h=(0.02, -0.05, 0.0), fL=(-0.05, 0.22, 0.12), tL=10, tR=6, q=1.05, mund=True)),
+            (0.255, dict(R=(0.97, 0.18, 1.56), sw=(0.23, -0.08, 0.97), d=-6, v=-4, h=(0.02, 0.0, 0.0), fL=(-0.05, 0.28, 0.08))),
+            (0.3125, dict(R=(0.97, 0.38, 0.85), sw=(0.24, 0.04, 0.97), gr=0.07, L=(-0.90, 0.24, 1.10), bh=-0.02, bd=0, d=10, v=15, s=-2, k=(0, 9, 0), h=(0, 0.08, -0.17), fL=(-0.05, 0.32, 0), tL=0, tR=14, q=0.93, ba=0.10)),
+            (0.37, dict(R=(0.97, 0.38, 0.86), sw=(0.24, 0.08, 0.97), v=13, h=(0, 0.08, -0.13), q=1.01, bh=0.05)),
+            (0.45, dict(R=(0.97, 0.37, 0.87), v=11, h=(0, 0.07, -0.10), tR=10, q=1.0)),
+            (0.52, dict(R=(0.96, 0.35, 0.87), sw=(0.23, 0.04, 0.97), gr=0.05, L=(-0.84, 0.28, 0.98), d=12, v=8, k=(0, 2, 0), h=(0, 0.04, -0.09), tR=6, mund=False, ba=0.04)),
+            (0.60, dict(R=(0.93, 0.32, 0.86), sw=(0.16, 0.0, 0.98), gr=0.07, L=(-0.72, 0.52, 1.00), fl=(-0.20, 0.22, 0.95), li=(-0.78, 0.62, 0.0), bh=0.0, bd=40, d=-14, v=11, s=4, h=(-0.02, -0.02, -0.14), fL=(-0.05, 0.26, 0), tR=0, q=0.96)),
+            (0.69, dict(R=(0.93, 0.26, 0.93), L=(-0.96, 0.24, 1.36), fl=(-0.18, 0.34, 0.92), li=(-0.90, 0.28, 0.20), bh=0.13, bd=230, d=4, v=-6, s=0, k=(0, 2, 0), h=(0, 0.02, -0.02), q=1.04, mund=True)),
+            (0.7813, dict(R=(0.94, 0.20, 0.90), sw=(0.20, -0.04, 0.98), gr=0.10, L=(-1.02, 0.06, 1.42), fl=(-0.28, 0.76, 0.60), li=(-0.90, -0.20, 0.32), pL=(-0.5, -0.4, -0.9), bh=0.04, bd=360, d=14, v=10, s=-5, k=(0, 7, 0), h=(0, 0.11, -0.11), fL=(-0.05, 0.36, 0), tR=15, q=0.97, ba=0.08)),
+            (0.86, dict(L=(-1.02, 0.07, 1.44), v=9, bh=0.08, h=(0, 0.11, -0.10), tR=13, q=1.0)),
+            (0.93, dict(R=(0.93, 0.20, 0.92), L=(-0.90, 0.30, 1.22), fl=(-0.20, 0.46, 0.86), li=(-0.85, 0.36, 0.15), pL=(-0.8, -0.5, -0.6), bh=0.04, d=6, v=4, s=0, k=(0, 2, 0), h=(0, 0.04, -0.07), fL=(-0.05, 0.20, 0), tR=6, mund=False, ba=0.02)),
+            (1.00, dict(R=(0.93, 0.18, 0.93), sw=(0.20, -0.02, 0.98), L=(-0.80, 0.42, 0.98), fl=(-0.20, 0.30, 0.93), li=(-0.80, 0.60, 0.0), bh=0.0, d=0, v=3, k=(0, 0, 0), h=(0, 0, -0.05), fL=(-0.05, 0.12, 0), tR=0, q=1.0, ba=0.0)),
+        ]),
+        # Jubel: reckt den Stab in die Hoehe, der Kristall strahlt, das Buch wirbelt ueber der erhobenen Hand
+        "victory": dict(basis="victory", richtungen=(45, 315), n=16, fps=12, ortho=7.4, wellen=2, licht=(("stab", 0.30, 0.50, 0.90, 0.66),),
+                        start=dict(pR=(0.6, -0.4, -0.8), pL=(-0.8, -0.4, -0.7), fR=(0.05, 0.0, 0), fL=(-0.05, 0.02, 0), wind=(0, -0.03, 0.04), gr=0.10),
+                        keys=[
+            (0.00, dict(R=(0.93, 0.10, 1.74), sw=(0.20, -0.08, 0.98), L=(-0.96, 0.24, 1.44), fl=(-0.16, 0.26, 0.95), bh=0.06, v=-3, h=(0, 0, -0.03), k=(0, 5, 0), mund=True)),
+            (0.16, dict(R=(0.97, 0.17, 1.30), sw=(0.23, -0.03, 0.97), L=(-0.92, 0.34, 1.12), bh=0.0, bd=0, v=5, h=(0, -0.02, -0.11), q=0.97, k=(0, 0, 0))),
+            (0.29, dict(R=(0.95, 0.22, 1.06), sw=(0.22, 0.0, 0.98), L=(-0.88, 0.38, 1.00), bh=-0.04, bd=40, v=10, h=(0, -0.02, -0.18), q=0.93, mund=False)),
+            (0.44, dict(R=(0.84, 0.06, 1.90), sw=(0.17, -0.10, 0.98), L=(-0.98, 0.18, 1.62), fl=(-0.12, 0.22, 0.97), bh=0.16, bd=250, v=-8, h=(0, 0, 0.03), q=1.06, k=(0, 9, 0), tR=26, tL=26, mund=True)),
+            (0.56, dict(R=(0.84, 0.06, 1.92), bh=0.20, bd=360, v=-9, h=(0, 0, 0.03), q=1.03, tR=22, tL=22)),
+            (0.72, dict(R=(0.94, 0.12, 1.66), sw=(0.21, -0.08, 0.97), L=(-0.97, 0.25, 1.40), bh=0.08, bd=360, v=2, h=(0, 0, -0.10), q=0.96, tR=0, tL=0, k=(0, 3, 0))),
+            (0.86, dict(R=(0.91, 0.08, 1.78), L=(-0.97, 0.22, 1.50), bh=0.08, bd=360, d=6, s=-3, v=-4, h=(-0.02, 0, -0.01), q=1.02, k=(5, 6, 0))),
+            (1.00, dict(R=(0.93, 0.10, 1.74), sw=(0.20, -0.08, 0.98), L=(-0.96, 0.24, 1.44), fl=(-0.16, 0.26, 0.95), bh=0.06, bd=360, d=0, s=0, v=-3, h=(0, 0, -0.03), q=1.0, k=(0, 5, 0))),
+        ]),
+        # Besiegt: taumelt, faellt auf den Ruecken, Stab und Buch sinken neben ihm nieder
+        "death": dict(basis="victory", ortho=8.2, n=9, fps=14, loop=False,
+                      start=dict(pR=(0.4, -1.0, 0.0), pL=(-0.6, -0.6, -0.6), fR=(0.06, -0.05, 0), fL=(-0.06, 0.08, 0), gr=0.10, mund=True),
+                      keys=[
+            (0.00, dict(R=(0.95, 0.22, 1.10), sw=(0.28, 0.04, 0.96), L=(-0.86, 0.36, 1.10), fl=(-0.20, 0.20, 0.96), bh=0.05, v=-6, h=(0, -0.03, -0.05), k=(0, -8, 0), q=0.97)),
+            (0.22, dict(R=(1.02, 0.08, 1.36), sw=(0.34, 0.02, 0.94), L=(-0.96, 0.08, 1.36), fl=(-0.30, 0.10, 0.95), bh=0.12, bd=40, ba=0.18, v=-20, d=-12, s=6, h=(0, -0.10, -0.03), k=(0, 14, 0), kipp=10, tR=-10, tL=-14, q=1.03)),
+            (0.50, dict(R=(1.05, 0.05, 1.40), sw=(0.42, 0.0, 0.91), L=(-1.00, 0.06, 1.34), fl=(-0.30, 0.50, 0.80), li=(-0.80, 0.10, 0.50), bh=0.14, bd=90, ba=0.20, v=-16, kipp=48, j=0.24, fL=(-0.06, 0.20, 0.10))),
+            (0.74, dict(R=(1.08, 0.02, 1.30), sw=(0.46, -0.02, 0.89), L=(-1.03, 0.04, 1.28), fl=(-0.15, 0.97, 0.20), li=(-0.90, -0.05, 0.40), bh=-0.06, bd=110, ba=0.08, v=-6, kipp=84, j=0.54, h=(0, 0, 0), q=0.96, d=-5, k=(8, -14, 0))),
+            (0.86, dict(kipp=78, j=0.57, v=-10, q=1.0, bh=-0.02)),
+            (1.00, dict(kipp=84, j=0.54, v=-5, bh=-0.10, k=(14, -12, 0))),
         ]),
     },
 }

@@ -23,6 +23,8 @@ export interface UnitClip {
   stone: readonly [number, number] | null;
   /** Heilt statt anzugreifen: je Zeitpunkt der Startpunkt des Lichts relativ zum Fußpunkt (Weltpixel), sonst null. */
   heal: readonly (readonly [number, number])[] | null;
+  /** Zaubert: je Zeitpunkt der Startpunkt des Sterns relativ zum Fußpunkt (Weltpixel), sonst null. */
+  star: readonly (readonly [number, number])[] | null;
 }
 export interface UnitSheet {
   image: SkImage;
@@ -48,7 +50,9 @@ const DATA = require('../assets/factions/humans/units/bewegung.json') as Record<
     /** Wie viele Takte jedes Bild steht (fehlt = je einen); Abflugpunkt der Steinkugel in Figur-Einheiten. */
     takte?: number[]; stein?: Record<UnitFacing, readonly [number, number]>;
     /** Startpunkte des Heil-Lichts je Zeitpunkt in `schuss`, in Figur-Einheiten. */
-    heil?: Record<UnitFacing, readonly (readonly [number, number])[]> }>;
+    heil?: Record<UnitFacing, readonly (readonly [number, number])[]>;
+    /** Ebenso für die Zaubersterne des Magiers. */
+    stern?: Record<UnitFacing, readonly (readonly [number, number])[]> }>;
   richtungen: Record<UnitFacing, Record<string, Frame[]>>;
 }>;
 
@@ -105,6 +109,12 @@ const SOURCES: Record<string, Record<UnitFacing, number>> = {
     az225: require('../assets/factions/humans/units/lancer_az225.webp'),
     az315: require('../assets/factions/humans/units/lancer_az315.webp'),
   },
+  mage: {
+    az45: require('../assets/factions/humans/units/mage_az45.webp'),
+    az135: require('../assets/factions/humans/units/mage_az135.webp'),
+    az225: require('../assets/factions/humans/units/mage_az225.webp'),
+    az315: require('../assets/factions/humans/units/mage_az315.webp'),
+  },
   shieldbearer: {
     az45: require('../assets/factions/humans/units/shieldbearer_az45.webp'),
     az135: require('../assets/factions/humans/units/shieldbearer_az135.webp'),
@@ -148,14 +158,16 @@ function build(types: readonly string[]): UnitSheets {
         stand: (abstand ?? 0) * PX_PER_FIGURE_UNIT,
         clips: Object.fromEntries(Object.entries(frames).map(([name, list]) => {
           const c = clips[name]!;
-          const { takte, stein, heil } = c;
+          const { takte, stein, heil, stern } = c;
           const from = stein?.[facing];
+          const starts = (list?: Record<UnitFacing, readonly (readonly [number, number])[]>) =>
+            list?.[facing].map(([x, y]) => [x * PX_PER_FIGURE_UNIT, y * PX_PER_FIGURE_UNIT] as const) ?? null;
           return [name, {
             fps: c.fps, loop: c.loop, hits: c.schuss ?? [], arrow: c.pfeil === true,
             // Ruhige Stellen halten ein Bild mehrere Takte lang: dasselbe Teilbild steht dann mehrmals in der Folge.
             frames: takte ? list.flatMap((f, i) => Array<Frame>(takte[i]!).fill(f)) : list,
             stone: from ? [from[0] * PX_PER_FIGURE_UNIT, from[1] * PX_PER_FIGURE_UNIT] : null,
-            heal: heil?.[facing].map(([x, y]) => [x * PX_PER_FIGURE_UNIT, y * PX_PER_FIGURE_UNIT] as const) ?? null,
+            heal: starts(heil), star: starts(stern),
           }];
         })),
       };

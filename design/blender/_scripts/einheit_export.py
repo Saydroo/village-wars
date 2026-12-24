@@ -116,6 +116,8 @@ def packen(u):
                 e["clips"][c]["pfeil"] = True
             if k.get("stein"):                             # Steinkugel: Abflug je Richtung relativ zum Fusspunkt (Figur-Einheiten)
                 e["clips"][c]["stein"] = {f"az{a}": v for a, v in meta[c]["start"].items()}
+            if k.get("stern"):                             # Zauberstern: je Zeitpunkt ein Startpunkt (Kristall, Buch)
+                e["clips"][c]["stern"] = {f"az{a}": v for a, v in meta[c]["start"].items()}
             if k.get("heil"):                              # Heil-Licht: je Zeitpunkt ein Startpunkt (Stab, Trank)
                 e["clips"][c]["heil"] = {f"az{a}": v for a, v in meta[c]["start"].items()}
     summe = 0; azs = (45, 135, 225, 315)

@@ -111,7 +111,7 @@ WALK_LIFT, WALK_BOB = 0.10, 0.03
 POLE = {}
 PALM_R = None
 WEHEN, WEHEN_U, WELLE = Vector((0.0, 0.0, 0.0)), Vector((0.0, 0.0, 0.0)), 0.0      # Umhang, Gewandsaum
-WEHEN_Z, WEHEN_B = Vector((0.0, 0.0, 0.0)), Vector((0.0, 0.0, 0.0))                 # Bart, Hutspitze und Band am Stab
+WEHEN_Z, WEHEN_B, WEHEN_H = Vector((0.0, 0.0, 0.0)), Vector((0.0, 0.0, 0.0)), Vector((0.0, 0.0, 0.0))      # Bart, Band am Stab, Hutspitze
 GRIFF = 0.0                       # Griffstelle am Stab (+ = naeher am Ring)
 LOT = Vector((0.0, 0.0, 1.0))     # senkrecht nach oben: Aermel und Band richten sich danach
 BUCH_HOCH, BUCH_DREH = 0.0, 0.0   # Schweben: Hoehe ueber der Hand, Drehung um die eigene Achse (Grad)
@@ -601,7 +601,7 @@ _ha = kurve(HUT_ACHSE, 100)
 
 def hut_pt(u, t, off=0.0):
     """Punkt des Kegels: t 0 Krempe .. 1 Spitze, zwei Knautschfalten."""
-    f = max(0.0, min(1.0, t)) * 100; i = min(99, int(f)); w_ = WEHEN_B * (0.9 * t ** 2.5); c = _ha[i].lerp(_ha[i + 1], f - i) + w_
+    f = max(0.0, min(1.0, t)) * 100; i = min(99, int(f)); w_ = WEHEN_H * (0.9 * t ** 2.5); c = _ha[i].lerp(_ha[i + 1], f - i) + w_
     T_ = (_ha[min(100, i + 2)] - _ha[max(0, i - 1)]).normalized().lerp(Vector((0, 0, 1)), max(0.0, 1 - t / 0.16)).normalized()
     k = t * 5; a = min(4, int(k)); r = HUT_RAD[a] + (HUT_RAD[a + 1] - HUT_RAD[a]) * (k - a)
     r *= 1.0 - 0.13 * math.exp(-((t - 0.40) / 0.034) ** 2) - 0.13 * math.exp(-((t - 0.62) / 0.030) ** 2)

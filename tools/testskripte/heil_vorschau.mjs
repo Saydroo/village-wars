@@ -1,4 +1,4 @@
-/** Einheiten samt Pfeil, Steinkugel oder Heil-Licht ohne Emulator ansehen: zeichnet mit dem echten App-Code (battleUnits.ts) am Rechner.
+/** Einheiten samt Pfeil, Steinkugel, Heil-Licht oder Zauberstern ohne Emulator ansehen: zeichnet mit dem echten App-Code (battleUnits.ts) am Rechner.
  *  node heil_vorschau.mjs <ordner> [sekunden=4] [einheit=healer] [ziel=knight]      Einzelbilder b000.png .. mit 30 je Sekunde
  *  Links vorn-, rechts Rueckenansicht; die Einheit steht 2 Felder vom Ziel, dessen Balken steigt (Heilung) bzw. sinkt. */
 import { build } from 'esbuild'; import { createRequire } from 'node:module'; import fs from 'node:fs'; import path from 'node:path'; import { pathToFileURL } from 'node:url';
@@ -21,7 +21,7 @@ const U = A + 'assets/factions/humans/units/', DATA = JSON.parse(fs.readFileSync
 for (const t of new Set([wer, ziel])) for (const f of ['az45', 'az135', 'az225', 'az315']) {
   const { ppu, clips, richtungen, oben, schatten, stich, abstand } = DATA[t], s = E / ppu, fr = richtungen[f];      // wie build() in unitSheets.ts
   sheets[`${t}|${f}`] = { image: Skia.Image.MakeImageFromEncoded(Skia.Data.fromBytes(new Uint8Array(fs.readFileSync(U + `${t}_${f}.webp`)))), scale: s, top: oben ? -oben * E : -fr.idle[0][5] * s, shadow: schatten ? schatten * E : 10, reach: stich ? stich * E : 24, stand: (abstand ?? 0) * E,
-    clips: Object.fromEntries(Object.entries(fr).map(([n, l]) => { const c = clips[n], v = c.stein?.[f]; return [n, { fps: c.fps, loop: c.loop, hits: c.schuss ?? [], arrow: c.pfeil === true, frames: c.takte ? l.flatMap((x, i) => Array(c.takte[i]).fill(x)) : l, stone: v ? [v[0] * E, v[1] * E] : null, heal: c.heil?.[f].map(([x, y]) => [x * E, y * E]) ?? null }]; })) };
+    clips: Object.fromEntries(Object.entries(fr).map(([n, l]) => { const c = clips[n], v = c.stein?.[f]; return [n, { fps: c.fps, loop: c.loop, hits: c.schuss ?? [], arrow: c.pfeil === true, frames: c.takte ? l.flatMap((x, i) => Array(c.takte[i]).fill(x)) : l, stone: v ? [v[0] * E, v[1] * E] : null, heal: c.heil?.[f].map(([x, y]) => [x * E, y * E]) ?? null, star: c.stern?.[f].map(([x, y]) => [x * E, y * E]) ?? null }]; })) };
 }
 const B = 460, H = 230, Z = 2.4, weiss = rgba('#ffffff'), gruen = rgba('#4ADE80'), gras = rgba('#6A994E');
 const paar = (n, x, y, dx, dy, f) => [[`h${n}`, wer, x, y, 'attack', f, `k${n}`], [`k${n}`, ziel, x + dx, y + dy, 'idle', f, '']].map(([id, type, px, py, anim, facing, foe]) => ({ id, type, facing, anim, x: px, y: py, depth: py, ratio: 1, phase: 0, aim: null, foe, fell: null, bar: gruen, body: weiss, head: weiss, outline: weiss, defender: false }));
