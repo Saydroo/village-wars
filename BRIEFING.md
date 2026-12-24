@@ -610,6 +610,7 @@ Jede Einheit passt zu anderen Zielen (`unit_matchups` in der Config, Entscheidun
 | Ritter | −50 % Schaden durch Wachtürme | −25 % Schaden gegen Lager und Rohstoffgebäude |
 | Lanzenreiterin | Ansturm: nach 3 Feldern Anlauf bringt der erste Stoß 3 Sekunden Schaden extra (auch im Dungeon); halber Schaden durch Kanonen | −50 % Schaden gegen Mauern |
 | Katapult | +100 % Schaden gegen Mauern, +50 % gegen Verteidigung | +50 % Schaden durch Wachtürme |
+| Magier | trifft mehrere Gebäude auf einmal (Umkreis 2 Felder, halber Schaden), +50 % Schaden gegen Verteidigung, Lager und Rohstoffgebäude | −50 % Schaden gegen Mauern, nur 70 Leben |
 | Heilerin | heilt im Umkreis von 3 Feldern den am schwersten Verletzten, 30 Leben pro Sekunde (auch im Dungeon) | greift nie an; mehrere heilen nie gleichzeitig dieselbe Einheit |
 
 Die Heilerin folgt der Truppe mit 2 Feldern Abstand (`combat.healer_follow`), Verletzten zuerst, und geht nie allein auf ein Gebäude los. Sind nur noch Heilerinnen übrig, endet der Kampf. Logik: `shared/game/healing.ts`.

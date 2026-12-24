@@ -350,7 +350,8 @@
       "crossbowman": { "damage_vs_percent": { "wall": -50, "defense": 50 }, "damage_from_percent": { "watchtower": 50 } },
       "knight":   { "damage_vs_percent": { "resource": -25 },              "damage_from_percent": { "watchtower": -50 } },
       "lancer":   { "charge": { "run_tiles": 3, "bonus_seconds": 3 }, "damage_vs_percent": { "wall": -50 }, "damage_from_percent": { "cannon": -50 } },
-      "catapult": { "damage_vs_percent": { "wall": 100, "defense": 50 },   "damage_from_percent": { "watchtower": 50 } }
+      "catapult": { "damage_vs_percent": { "wall": 100, "defense": 50 },   "damage_from_percent": { "watchtower": 50 } },
+      "mage":     { "damage_vs_percent": { "wall": -50, "defense": 50, "resource": 50 } }
     }
   },
 

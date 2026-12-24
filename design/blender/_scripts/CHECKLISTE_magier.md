@@ -4,7 +4,7 @@ Skript: `magier_figur.py` (abgeleitet aus der abgenommenen `heilerin_figur.py`: 
 Gewand, Cel-Shader, Konturen, Prüfungen). Bilder: `design/blender/units/mage/`.
 Vorgabe: `docs/EINHEITEN_PLAN.md` (dunkelhäutiger Mann, ab Rathaus 8, Flächenschaden), ART_STYLE 2.9 (Vielfalt).
 
-## v01 — Referenz-Sheet (2026-12-24), wartet auf Abnahme
+## v01 — Referenz-Sheet (abgenommen 2026-12-25)
 
 Ausrüstung (jede Pose und jeder Skin muss sie zeigen):
 
@@ -35,7 +35,7 @@ Regeln:
 - **Glanzpunkte der Augen flach,** als Kugeln stehen sie von der Seite über den Gesichtsrand.
 - **Lesezeichen kurz und blau,** lang und golden sah es von hinten aus wie ein Draht zwischen Buch und Hand.
 
-## Vorschlag Vor- und Nachteile (wartet auf Freigabe, noch nicht in der Config)
+## Vor- und Nachteile (freigegeben 2026-12-25)
 
 `"mage": { "damage_vs_percent": { "defense": 50, "resource": 50, "wall": -50 } }`
 
