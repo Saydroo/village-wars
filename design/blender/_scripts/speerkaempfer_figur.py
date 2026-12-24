@@ -58,7 +58,8 @@ os.makedirs(OUT, exist_ok=True)
 
 bpy.ops.object.select_all(action='SELECT')
 bpy.ops.object.delete()
-cp.COL_HAIR = (0.50, 0.115, 0.028)           # kupferrot
+cp.COL_HAIR = (0.034, 0.021, 0.021)          # schwarzbraun
+cp.COL_SKIN = (0.375, 0.165, 0.066)          # warmes Braun (v02: junger Inder, ART_STYLE 2.9)
 M = cp.make_materials()
 # Stahl #A9AEB6 (linear), matt — kein Chrom (ART_STYLE 2.3)
 # matt (ART_STYLE 2.3: kein Chrom) -> wenig Metallic, damit die weisse Welt
@@ -324,7 +325,8 @@ haar = uv_sphere("haar", (0, 0, 0), (HR * HSX * 1.02, HR * HSY * 1.02, HR * HSZ 
 bisect_keep(haar, (0, 0, -0.045), (0, -0.66, 1), keep_positive=True)
 head_objs.append(haar)
 # === GESICHT: jung, glatt rasiert ============================================
-M["NOSE"] = cp.mat("nose", (0.81, 0.46, 0.32), rough=0.95)
+M["NOSE"] = cp.mat("nose", (0.315, 0.120, 0.055), rough=0.95)
+M["LIP"] = cp.mat("lippe", (0.330, 0.092, 0.066), rough=0.9)
 
 
 def drop(prefixes):
@@ -335,7 +337,7 @@ def drop(prefixes):
 
 drop(("sklera", "iris", "glanz", "Braue_", "nase", "MundDecal", "ohr"))
 LIP_Z = -0.236
-head_objs.append(cp.sphere("lippe", (0, cp.yface(0, LIP_Z) + 0.016, LIP_Z), 0.052, M["NOSE"], scale=(1.0, 0.45, 0.34)))
+head_objs.append(cp.sphere("lippe", (0, cp.yface(0, LIP_Z) + 0.016, LIP_Z), 0.058, M["LIP"], scale=(1.0, 0.45, 0.36)))
 # Grinsen: gezeichneter Mundstrich, ein Winkel hochgezogen
 _mp = [(-0.095 + 0.20 * k / 14, -0.196 + 1.9 * (-0.095 + 0.20 * k / 14) ** 2 + 0.16 * (-0.095 + 0.20 * k / 14)) for k in range(15)]
 head_objs.append(cp.tube([(Vector((x_, cp.yface(x_, z_) + 0.004, z_)), 0.0115 * max(0.25, math.sin(math.pi * (k + 0.6) / 15.2)) ** 0.6) for k, (x_, z_) in enumerate(_mp)],
@@ -362,7 +364,7 @@ if ANIME:
     M["BROW"] = cp.mat("hair_brow", tuple(c * 0.62 for c in cp.COL_HAIR), rough=0.95)
     AEX, AEZ = 0.168, 0.030
     ARX, ARY, ARZ = 0.124, 0.058, 0.130
-    LID_SLOPE, LID_H = 0.30, 0.50          # Lidkante: Steigung nach aussen, Hoehe (x ARZ)
+    LID_SLOPE, LID_H = 0.20, 0.56          # Lidkante: Steigung nach aussen, Hoehe (x ARZ)
     for sgn in (1, -1):
         sd = 'R' if sgn > 0 else 'L'
         ex = sgn * AEX
@@ -409,8 +411,8 @@ if ANIME:
         for i in range(13):
             xn = -1 + 2 * i / 12
             x = sgn * (0.170 + 0.130 * xn)
-            z = 0.130 + 0.038 * xn - 0.014 * xn ** 2
-            r = 0.026 * (1.0 - 0.80 * (xn + 1) / 2) + 0.004
+            z = 0.142 + 0.022 * xn - 0.026 * xn ** 2 + (-0.006 if sgn > 0 else 0.014 + 0.004 * xn)      # eine Braue keck hochgezogen
+            r = 0.031 * (1.0 - 0.76 * (xn + 1) / 2) + 0.004
             bpts.append((Vector((x, cp.yface(x, z) + 0.004, z)), r))
         head_objs.append(cp.tube(bpts, f"Braue_anime_{sd}", M["BROW"], bevres=6))
     # === v07 ANIME-HAAR AUS BUESCHELN (Nutzer: Haare "sehen noch nicht so gut
@@ -515,10 +517,13 @@ if ANIME:
                                           (-2.76, -0.370, -0.05, 0.12), (-2.46, -0.400, 0.06, 0.13), (-2.18, -0.320, -0.08, 0.10))):
         bueschel(f"bueschel_hinten_{j}", u0, 0.120, u0 + sw * 0.6, z1, 0.125, flick=fl, sway=sw, th0=0.040, hl_t=0.42, ol_t=0.15,
                  lines=((-0.40, 0.36, 0.92), (0.28, 0.46, 0.95)), dk_t=0.26)
-    # kleine Anime-Nase
-    _nz = -0.070
+    # kurzer Kinnbart eines jungen Mannes
+    for j, (u0, u1, z1, w0, o1) in enumerate(((0.13, 0.07, -0.440, 0.052, 0.030), (-0.13, -0.07, -0.440, 0.052, 0.030), (0.0, 0.0, -0.462, 0.066, 0.052))):
+        bueschel(f"bart_kinn_{j}", u0, -0.306, u1, z1, w0, th0=0.034, off0=0.004, off1=o1, hl_t=0.42, ol_t=0.0, lines=((0.0, 0.25, 0.90),) if j == 2 else (), teeth=2)
+    # Nase (v02: etwas laenger und kraeftiger)
+    _nz = -0.066
     head_objs.append(cp.sphere("nase", (0, cp.yface(0, _nz) - 0.010, _nz), 1.0, M["NOSE"],
-                               scale=(0.050, 0.060, 0.056)))
+                               scale=(0.054, 0.072, 0.066)))
 
 # --- KOPFTUCH (kopf-lokal) -----------------------------------------------------
 TU_R = (HR * HSX + 0.052, HR * HSY + 0.052, HR * HSZ + 0.050)
@@ -1432,8 +1437,9 @@ if ANIME:
     CEL_THR = 0.30            # Licht-Schwelle (0..1 bei senkrechtem Lichteinfall)
     # Schattenton = Lokalfarbe x Tint (Anime: Haut rosig, Stoff/Metall kuehl)
     CEL = {
-        "skin":  dict(tint=(0.88, 0.64, 0.62), hi=0.0, rim=0.10, thr=0.10),
-        "nose":  dict(tint=(0.88, 0.64, 0.62), hi=0.0, rim=0.10, thr=0.10),
+        "skin":  dict(tint=(0.70, 0.52, 0.60), hi=0.16, hi_thr=0.55, rim=0.26, thr=0.10),
+        "nose":  dict(tint=(0.70, 0.52, 0.60), hi=0.0, rim=0.20, thr=0.10),
+        "lippe": dict(tint=(0.72, 0.55, 0.62), hi=0.55, hi_thr=0.50, rim=0.0, thr=0.10),
         # Haar/Bart: niedrigere Licht-Schwelle -> Bart-Vorderseite liegt im Licht,
         # Schatten nur unter Kinn/Krempe (sonst war der ganze Bart ein dunkler Block)
         "hair":  dict(tint=(0.52, 0.46, 0.58), hi=0.0, rim=0.0, band=True, thr=0.10),
@@ -1509,7 +1515,7 @@ if ANIME:
             lt.inputs[1].default_value = 0.030; L.new(ab.outputs[0], lt.inputs[0])
             bl = N.new("ShaderNodeMath"); bl.operation = 'MULTIPLY'
             L.new(lt.outputs[0], bl.inputs[0]); L.new(lit.outputs[0], bl.inputs[1])
-            hc = Vector([min(1.0, c * 2.1 + 0.07) for c in base])
+            hc = Vector((0.200, 0.105, 0.062))               # schwarzbraunes Haar: warmer Glanz
             mixb = N.new("ShaderNodeMix"); mixb.data_type = 'RGBA'
             L.new(bl.outputs[0], mixb.inputs["Factor"]); L.new(col, mixb.inputs["A"])
             mixb.inputs["B"].default_value = (*hc, 1)
@@ -1547,9 +1553,9 @@ if ANIME:
         L.new(sx.outputs["Z"], mr.inputs["Value"])
         rp = N.new("ShaderNodeValToRGB"); rp.color_ramp.interpolation = 'CONSTANT'
         e = rp.color_ramp.elements
-        e[0].position, e[0].color = 0.0, (0.10, 0.62, 0.58, 1)
-        e[1].position, e[1].color = 0.38, (0.018, 0.25, 0.27, 1)
-        e3 = e.new(0.78); e3.color = (0.006, 0.070, 0.090, 1)
+        e[0].position, e[0].color = 0.0, (0.52, 0.235, 0.050, 1)
+        e[1].position, e[1].color = 0.38, (0.205, 0.080, 0.020, 1)
+        e3 = e.new(0.78); e3.color = (0.045, 0.018, 0.009, 1)
         L.new(mr.outputs["Result"], rp.inputs[0])
         em = N.new("ShaderNodeEmission"); L.new(rp.outputs[0], em.inputs["Color"])
         L.new(em.outputs[0], N["Material Output"].inputs["Surface"])

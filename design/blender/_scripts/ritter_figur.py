@@ -5,7 +5,7 @@ Gleicher Koerper, Kopf, Fausthaltung, Cel-Shader, Konturen und Pruefungen wie de
 abgenommene Milizionaer (militia_figur.py). Eigen:
   * HELM: Stahl, umschliesst Hinterkopf und Wangen, offenes Gesicht mit Goldrand,
     hochgeklapptes Visier, blauer HELMBUSCH (Signatur-Accessoire)
-  * GESICHT: blaue Augen, honigblonder Schnauzer mit hochgezogenen Spitzen, Kinnbart
+  * GESICHT (v02, ART_STYLE 2.9): dunkelhaeutiger Mann um die 40, dunkelbraune Augen, schwarzer Vollbart
   * RUESTUNG: Schulterplatten, Arm- und Beinschienen, Panzerhandschuhe aus Stahl,
     darueber langer koenigsblauer Waffenrock mit Goldsaum und blauer Umhang
   * LANGSCHWERT rechts, grosser DREIECKSCHILD links (blau, Goldkreuz, Stahlrand)
@@ -58,7 +58,8 @@ os.makedirs(OUT, exist_ok=True)
 
 bpy.ops.object.select_all(action='SELECT')
 bpy.ops.object.delete()
-cp.COL_HAIR = (0.36, 0.165, 0.045)           # honigblond
+cp.COL_HAIR = (0.024, 0.017, 0.017)          # schwarz
+cp.COL_SKIN = (0.160, 0.051, 0.025)          # sehr dunkles Braun (Schildtraegerin: 0.215, 0.066, 0.028)
 M = cp.make_materials()
 # Stahl #A9AEB6 (linear), matt — kein Chrom (ART_STYLE 2.3)
 # matt (ART_STYLE 2.3: kein Chrom) -> wenig Metallic, damit die weisse Welt
@@ -324,7 +325,8 @@ haar = uv_sphere("haar", (0, 0, 0), (HR * HSX * 1.02, HR * HSY * 1.02, HR * HSZ 
 bisect_keep(haar, (0, 0, 0.17), (0, -0.30, 1), keep_positive=True)
 head_objs.append(haar)
 # === GESICHT: Schnauzer mit hochgezogenen Spitzen, Unterlippe ================
-M["NOSE"] = cp.mat("nose", (0.81, 0.46, 0.32), rough=0.95)
+M["NOSE"] = cp.mat("nose", (0.128, 0.039, 0.021), rough=0.95)
+M["LIP"] = cp.mat("lippe", (0.185, 0.050, 0.044), rough=0.9)
 
 
 def drop(prefixes):
@@ -334,13 +336,13 @@ def drop(prefixes):
 
 
 drop(("sklera", "iris", "glanz", "Braue_", "nase", "MundDecal", "ohr"))
-SCHN = [(0.000, -0.140, 0.040), (0.050, -0.147, 0.053), (0.105, -0.164, 0.051), (0.160, -0.176, 0.041),
-        (0.208, -0.166, 0.030), (0.246, -0.138, 0.018), (0.266, -0.106, 0.007)]
+SCHN = [(0.000, -0.150, 0.026), (0.040, -0.150, 0.036), (0.088, -0.163, 0.040), (0.134, -0.188, 0.038),
+        (0.172, -0.222, 0.034), (0.200, -0.262, 0.028), (0.214, -0.300, 0.020)]     # laeuft in den Vollbart
 for sgn in (1, -1):
     head_objs.append(cp.tube([(Vector((sgn * x, cp.yface(sgn * x, z) + 0.012 - 0.06 * x, z)), r) for x, z, r in SCHN],
                              f"schnauzer_{'R' if sgn > 0 else 'L'}0", M["HAIR"], bevres=8))
-LIP_Z = -0.222
-head_objs.append(cp.sphere("lippe", (0, cp.yface(0, LIP_Z) + 0.016, LIP_Z), 0.070, M["NOSE"], scale=(1.0, 0.50, 0.40)))
+LIP_Z = -0.226
+head_objs.append(cp.sphere("lippe", (0, cp.yface(0, LIP_Z) + 0.016, LIP_Z), 0.080, M["LIP"], scale=(1.0, 0.46, 0.42)))
 
 # === v06 ANIME-GESICHT (nur mit Argument "anime") ============================
 # Scharfe Anime-Augen: Augapfel oben schraeg abgeschnitten (innen tiefer ->
@@ -355,7 +357,7 @@ if ANIME:
     M["BROW"] = cp.mat("hair_brow", tuple(c * 0.62 for c in cp.COL_HAIR), rough=0.95)
     AEX, AEZ = 0.168, 0.030
     ARX, ARY, ARZ = 0.122, 0.058, 0.118
-    LID_SLOPE, LID_H = 0.38, 0.42          # Lidkante: Steigung nach aussen, Hoehe (x ARZ)
+    LID_SLOPE, LID_H = 0.14, 0.36          # Lidkante: Steigung nach aussen, Hoehe (x ARZ)
     for sgn in (1, -1):
         sd = 'R' if sgn > 0 else 'L'
         ex = sgn * AEX
@@ -402,8 +404,8 @@ if ANIME:
         for i in range(13):
             xn = -1 + 2 * i / 12
             x = sgn * (0.170 + 0.130 * xn)
-            z = 0.118 + 0.047 * xn - 0.012 * xn ** 2
-            r = 0.030 * (1.0 - 0.80 * (xn + 1) / 2) + 0.004
+            z = 0.132 + 0.016 * xn - 0.026 * xn ** 2
+            r = 0.034 * (1.0 - 0.66 * (xn + 1) / 2) + 0.004
             bpts.append((Vector((x, cp.yface(x, z) + 0.004, z)), r))
         head_objs.append(cp.tube(bpts, f"Braue_anime_{sd}", M["BROW"], bevres=6))
     # === v07 ANIME-HAAR AUS BUESCHELN (Nutzer: Haare "sehen noch nicht so gut
@@ -491,27 +493,23 @@ if ANIME:
             head_objs.append(cp.tube(pts, f"linie_{name}_{li}", M["HAIR_LINE"], bevres=3))
         return o
 
-    # Pony (u = 0 vorne): Mitte am laengsten, Spitzen ueber den Brauen
-    PONY = ((0.05, -0.04, 0.165, 0.125, 0.00), (0.44, 0.30, 0.200, 0.120, 0.05),
-            (-0.40, -0.27, 0.212, 0.118, -0.05), (0.86, 0.78, 0.240, 0.105, 0.05),
-            (-0.84, -0.74, 0.248, 0.105, -0.05))
-    LN2 = ((-0.38, 0.40, 0.90), (0.30, 0.50, 0.94))
-    for j, (u0, u1, z1, w0, sw) in enumerate(PONY):
-        bueschel(f"bueschel_pony_{j}", u0, 0.420, u1, z1, w0, sway=sw, hl_t=0.64, ol_t=0.50,
-                 lines=LN2, dk_t=0.36)
-    # v08 Deckschicht: kuerzere Straehnen zwischen den Pony-Buescheln, liegen
-    # obenauf -> Haar in Lagen statt einer Reihe Zacken
-    for j, (u0, z1, sw) in enumerate(((0.245, 0.232, 0.03), (-0.175, 0.226, -0.03),
-                                      (0.650, 0.262, 0.05), (-0.620, 0.268, -0.05))):
-        bueschel(f"bueschel_pony_deck_{j}", u0, 0.410, u0 + sw, z1, 0.080, off0=0.016, off1=0.046,
-                 th0=0.024, sway=sw, hl_t=0.60, ol_t=0.40, lines=((0.05, 0.45, 0.90),), teeth=2)
-    for sgn in (1, -1):         # Schlaefenstraehnen am Helmrand
-        bueschel(f"bueschel_schlaefe_{'R' if sgn > 0 else 'L'}", sgn * 1.00, 0.330, sgn * 1.03, -0.020, 0.075, sway=sgn * 0.04,
-                 hl_t=0.45, ol_t=0.20, lines=((0.10, 0.30, 0.90),), dk_t=0.20)
-    # Kinnbart: ein langes Bueschel in der Mitte, zwei kurze daneben
-    for j, (u0, u1, z1, w0, o1) in enumerate(((0.21, 0.13, -0.475, 0.075, 0.050), (-0.21, -0.13, -0.475, 0.075, 0.050),
-                                              (0.0, 0.0, -0.500, 0.100, 0.105))):
-        bueschel(f"bart_kinn_{j}", u0, -0.285, u1, z1, w0, th0=0.045, off0=0.006, off1=o1, hl_t=0.40, ol_t=0.0,
+    # Kurzes schwarzes Haar: nur der Haaransatz ("haar") unter dem Helmrand, Koteletten gehen in den Bart ueber
+    for sgn in (1, -1):
+        bueschel(f"bueschel_schlaefe_{'R' if sgn > 0 else 'L'}", sgn * 1.05, 0.300, sgn * 1.03, -0.090, 0.055, off1=0.016, th0=0.020,
+                 hl_t=0.45, ol_t=0.10, dk_t=0.20)
+
+    # Vollbart: Straehnen entlang der Wangenlinie, zum Kinn laenger, alle zur Mitte gekaemmt
+    def wange(u):
+        return -0.292 + 0.250 * min(1.0, abs(u) / 1.02) ** 1.9
+
+    for lage, (us, lg, w0, o1) in enumerate((((1.02, 0.80, 0.58, 0.38), 0.235, 0.112, 0.040), ((0.91, 0.69, 0.47, 0.27), 0.150, 0.080, 0.050))):
+        for j, u in enumerate(us):
+            for sgn in (1, -1):
+                bueschel(f"bart_backe_{lage}{j}_{'R' if sgn > 0 else 'L'}", sgn * u, wange(u) + 0.030, sgn * (u - 0.13), max(-0.485, wange(u) - lg), w0,
+                         th0=0.036, off0=0.004 + 0.008 * lage, off1=o1, sway=sgn * 0.03, hl_t=0.42, ol_t=0.12, lines=((0.05, 0.25, 0.90),), teeth=2)
+    for j, (u0, u1, z1, w0, o1) in enumerate(((0.21, 0.12, -0.478, 0.092, 0.060), (-0.21, -0.12, -0.478, 0.092, 0.060),
+                                              (0.0, 0.0, -0.492, 0.112, 0.088))):
+        bueschel(f"bart_kinn_{j}", u0, -0.285, u1, z1, w0, th0=0.050, off0=0.010, off1=o1, hl_t=0.40, ol_t=0.0,
                  lines=((0.0, 0.25, 0.92),) if j < 2 else ((-0.35, 0.22, 0.90), (0.35, 0.22, 0.90)), teeth=2)
     for sgn in (1, -1):         # gezeichnete Straehnenlinien im Schnauzer
         for li, th_ in enumerate((0.50, -0.35)):
@@ -524,7 +522,7 @@ if ANIME:
     # kleine Anime-Nase
     _nz = -0.070
     head_objs.append(cp.sphere("nase", (0, cp.yface(0, _nz) - 0.010, _nz), 1.0, M["NOSE"],
-                               scale=(0.050, 0.060, 0.056)))
+                               scale=(0.070, 0.062, 0.056)))
 
 # --- HELM (kopf-lokal) ----------------------------------------------------------
 HE_C, HE_R = Vector((0.0, -0.030, 0.030)), (0.578, 0.578, 0.578)
@@ -1502,8 +1500,9 @@ if ANIME:
     CEL_THR = 0.30            # Licht-Schwelle (0..1 bei senkrechtem Lichteinfall)
     # Schattenton = Lokalfarbe x Tint (Anime: Haut rosig, Stoff/Metall kuehl)
     CEL = {
-        "skin":  dict(tint=(0.88, 0.64, 0.62), hi=0.0, rim=0.10, thr=0.10),
-        "nose":  dict(tint=(0.88, 0.64, 0.62), hi=0.0, rim=0.10, thr=0.10),
+        "skin":  dict(tint=(0.70, 0.52, 0.60), hi=0.30, hi_thr=0.55, rim=0.26, thr=0.10),
+        "nose":  dict(tint=(0.70, 0.52, 0.60), hi=0.0, rim=0.20, thr=0.10),
+        "lippe": dict(tint=(0.72, 0.55, 0.62), hi=0.55, hi_thr=0.50, rim=0.0, thr=0.10),
         # Haar/Bart: niedrigere Licht-Schwelle -> Bart-Vorderseite liegt im Licht,
         # Schatten nur unter Kinn/Krempe (sonst war der ganze Bart ein dunkler Block)
         "hair":  dict(tint=(0.52, 0.46, 0.58), hi=0.0, rim=0.0, band=True, thr=0.10),
@@ -1616,9 +1615,9 @@ if ANIME:
         L.new(sx.outputs["Z"], mr.inputs["Value"])
         rp = N.new("ShaderNodeValToRGB"); rp.color_ramp.interpolation = 'CONSTANT'
         e = rp.color_ramp.elements
-        e[0].position, e[0].color = 0.0, (0.13, 0.36, 0.70, 1)
-        e[1].position, e[1].color = 0.38, (0.035, 0.13, 0.38, 1)
-        e3 = e.new(0.78); e3.color = (0.010, 0.035, 0.12, 1)
+        e[0].position, e[0].color = 0.0, (0.255, 0.092, 0.030, 1)
+        e[1].position, e[1].color = 0.38, (0.092, 0.031, 0.013, 1)
+        e3 = e.new(0.78); e3.color = (0.030, 0.012, 0.008, 1)
         L.new(mr.outputs["Result"], rp.inputs[0])
         em = N.new("ShaderNodeEmission"); L.new(rp.outputs[0], em.inputs["Color"])
         L.new(em.outputs[0], N["Material Output"].inputs["Surface"])

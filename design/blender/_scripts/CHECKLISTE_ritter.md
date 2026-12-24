@@ -5,6 +5,17 @@ Kopf, Fausthaltung, Cel-Shader, Konturen, Prüfungen). Bilder: `design/blender/u
 Vorgabe: BRIEFING (Nahkampf-Tank, ab Rathaus 4, langsam), Fraktionsblatt Menschen (Plattenrüstung,
 Schwert, blauer Schild mit Goldkreuz).
 
+## v02 — neue Person (2026-12-24), wartet auf Abnahme
+
+Nur Haut, Gesicht und Haar sind neu (ART_STYLE 2.9, Vorschlag von Ufuk freigegeben), Ausrüstung wie v01:
+
+- [ ] **Person:** dunkelhäutiger Mann um die 40, tiefbraune Haut, ruhiger, ernster Blick.
+- [ ] **Gesicht:** dunkelbraune Augen, flache kräftige Brauen, breite Nase, volle Unterlippe.
+- [ ] **Bart:** schwarzer Vollbart bis zu den Koteletten, am Kinn spitz; Haar kurz, unter dem Helm nur der Ansatz.
+
+Prüfungen streng: LIPPE-SICHTBAR 18/27/27 % vom Schnauzer (höchstens 50); Augen und Brauen frei; sprite_qa 4/4 OK.
+Blau als größte Fläche: Front 23 %, 3/4 14 %, Seite 31 %, Rücken 34 %. Die Bilder im Spiel zeigen bis zur Abnahme noch v01.
+
 ## v01 — Referenz-Sheet (abgenommen 2026-12-23)
 
 Ausrüstung (jede Pose und jeder Skin muss sie zeigen):
@@ -14,7 +25,7 @@ Ausrüstung (jede Pose und jeder Skin muss sie zeigen):
 - [x] **Helmbusch** königsblau, 5 Büschel, nach hinten geschwungen = das EINE Signatur-Accessoire.
 - [x] **Helmdecke**: blauer Stoff unter dem Goldreif über Hinterkopf und Nacken, gezackter
       Goldsaum. Nicht weglassen: ohne sie ist von der Seite und in 3/4 Stahl die größte Fläche (2.2).
-- [x] **Gesicht**: blaue Anime-Augen, honigblonder Schnauzer mit hochgezogenen Spitzen, Kinnbart.
+- [x] **Gesicht**: bis v01 blaue Augen, honigblonder Schnauzer und Kinnbart; **ab v02 siehe unten**.
 - [x] **Rüstung** aus Stahl: gestufte Schulterplatten, Armschienen, Panzerhandschuhe mit
       ausgestellter Stulpe, Plattenstiefel; Goldränder.
 - [x] **Waffenrock** königsblau mit Goldkreuz auf der Brust und Goldsaum, dunkelblaue Schärpe mit

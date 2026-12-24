@@ -4,15 +4,26 @@ Skript: `speerkaempfer_figur.py` (abgeleitet aus `ritter_figur.py`: gleicher Kö
 Fausthaltung, Cel-Shader, Konturen, Prüfungen). Bilder: `design/blender/units/spearman/`.
 Vorgabe: Spielwerte (Nahkampf, ab Rathaus 2, Bonus gegen Reiter), Fraktionsblatt Menschen (langer Speer).
 
+## v02 — neue Person (2026-12-24), wartet auf Abnahme
+
+Nur Haut, Gesicht und Haarfarbe sind neu (ART_STYLE 2.9, Vorschlag von Ufuk freigegeben), Ausrüstung und Frisur wie v01:
+
+- [ ] **Person:** junger Inder, warme braune Haut, keckes Grinsen mit einer hochgezogenen Braue.
+- [ ] **Gesicht:** bernsteinbraune Augen, kräftige schwarze Brauen, etwas längere Nase, kurzer Kinnbart.
+- [ ] **Haar:** schwarzbraun mit warmem Glanz.
+
+Prüfungen streng: Augen und Brauen frei; sprite_qa 4/4 OK. Blau als größte Fläche: Front 23 %, 3/4 15 %, Seite 21 %,
+Rücken 41 %. Die Bilder im Spiel zeigen bis zur Abnahme noch v01.
+
 ## v01 — Referenz-Sheet (abgenommen 2026-12-23)
 
 Ausrüstung (jede Pose und jeder Skin muss sie zeigen):
 
 - [x] **Kopftuch** königsblau mit Stirnplatte aus Stahl (Goldstern, zwei Goldnieten), hinten geknotet,
       zwei lange flatternde Bänder mit Goldkante = das EINE Signatur-Accessoire.
-- [x] **Haar** kupferrot: wilde Tolle über der Stirnplatte, alle Spitzen zur selben Seite geschwungen,
+- [x] **Haar** (v01 kupferrot, ab v02 schwarzbraun): wilde Tolle über der Stirnplatte, alle Spitzen zur selben Seite geschwungen,
       eine Strähne fällt über die Platte; Zacken an Schläfen und Nacken.
-- [x] **Gesicht**: jung, glatt rasiert, türkise Anime-Augen, Grinsen.
+- [x] **Gesicht**: bis v01 glatt rasiert, türkise Augen, Grinsen; **ab v02 siehe unten**.
 - [x] **Flügelspeer** rechts: 125 % der Körperhöhe, Stahlblatt mit Grat, Goldflügel, blauer Wimpel
       mit Goldkante, Stahlschuh am Boden.
 - [x] **Turmschild** links: hoch, gewölbt, blau mit Goldstern und goldener Innenlinie, Stahlrand; hinten Holz.
