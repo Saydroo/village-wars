@@ -24,8 +24,13 @@ export interface UnitSheet {
   image: SkImage;
   /** Bildpixel → Weltpixel. */
   scale: number;
-  /** Oberkante der stehenden Figur über dem Fußpunkt (Weltpixel). */
+  /** Oberkante der stehenden Figur über dem Fußpunkt (Weltpixel), ohne aufrecht getragene Lanze. */
   top: number;
+  /** Halbe Breite des Bodenschattens und Reichweite eines Hiebs (Weltpixel). */
+  shadow: number;
+  reach: number;
+  /** So weit weicht die Figur beim Schlagen zurück (Weltpixel). */
+  stand: number;
   clips: Record<string, UnitClip>;
 }
 /** Schlüssel: `typ|blickrichtung`. */
@@ -33,11 +38,16 @@ export type UnitSheets = Record<string, UnitSheet>;
 
 const DATA = require('../assets/factions/humans/units/bewegung.json') as Record<string, {
   ppu: number;
+  /** Nur wo eine Einheit vom Üblichen abweicht (Reiterin), in Figur-Einheiten: Scheitel, Schatten, Reichweite, Abstand beim Schlagen; platz = Platzbedarf (Fußsoldat 1). */
+  oben?: number; schatten?: number; stich?: number; abstand?: number; platz?: number;
   clips: Record<string, { fps: number; n: number; loop: boolean; schuss?: number[]; pfeil?: boolean }>;
   richtungen: Record<UnitFacing, Record<string, Frame[]>>;
 }>;
 
 /** `require()` braucht feste Texte, deshalb steht jedes Bild einzeln hier. */
+/** Platzbedarf neben anderen Figuren, Fußsoldat = 1: Ein Pferd braucht mehr. */
+export const unitRoom = (type: string): number => DATA[type]?.platz ?? 1;
+
 const SOURCES: Record<string, Record<UnitFacing, number>> = {
   archer: {
     az45: require('../assets/factions/humans/units/archer_az45.webp'),
@@ -68,6 +78,12 @@ const SOURCES: Record<string, Record<UnitFacing, number>> = {
     az135: require('../assets/factions/humans/units/militia_az135.webp'),
     az225: require('../assets/factions/humans/units/militia_az225.webp'),
     az315: require('../assets/factions/humans/units/militia_az315.webp'),
+  },
+  lancer: {
+    az45: require('../assets/factions/humans/units/lancer_az45.webp'),
+    az135: require('../assets/factions/humans/units/lancer_az135.webp'),
+    az225: require('../assets/factions/humans/units/lancer_az225.webp'),
+    az315: require('../assets/factions/humans/units/lancer_az315.webp'),
   },
   shieldbearer: {
     az45: require('../assets/factions/humans/units/shieldbearer_az45.webp'),
@@ -100,14 +116,16 @@ export function preloadUnitSheets(types: readonly string[]): void {
 function build(types: readonly string[]): UnitSheets {
   const out: UnitSheets = {};
   for (const type of types) {
-    const { ppu, clips, richtungen } = DATA[type]!;
+    const { ppu, clips, richtungen, oben, schatten, stich, abstand } = DATA[type]!;
     const scale = PX_PER_FIGURE_UNIT / ppu;
     for (const [facing, source] of Object.entries(SOURCES[type]!) as [UnitFacing, number][]) {
       const image = cachedImage(source);
       if (!image) continue;
       const frames = richtungen[facing];
       out[`${type}|${facing}`] = {
-        image, scale, top: -frames.idle![0]![5] * scale,
+        image, scale, top: oben ? -oben * PX_PER_FIGURE_UNIT : -frames.idle![0]![5] * scale,
+        shadow: schatten ? schatten * PX_PER_FIGURE_UNIT : 10, reach: stich ? stich * PX_PER_FIGURE_UNIT : 24,
+        stand: (abstand ?? 0) * PX_PER_FIGURE_UNIT,
         clips: Object.fromEntries(Object.entries(frames).map(([name, list]) => {
           const c = clips[name]!;
           return [name, { fps: c.fps, loop: c.loop, frames: list, hits: c.schuss ?? [], arrow: c.pfeil === true }];

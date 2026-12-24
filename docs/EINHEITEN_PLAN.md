@@ -17,7 +17,7 @@ Die Ideen der anderen Völker stammen aus Ufuks Übersichtsbildern (`design/refe
 | Schildträgerin | 3 | fängt Schüsse ab | dunkelhäutige Frau, gedrehte Strähnen | fertig |
 | Armbrustschütze | 3 | Turmknacker | asiatischer Mann, schwarzes Haar | fertig |
 | Ritter | 4 | zäher Nahkämpfer | hellhäutiger Mann, blonder Bart, blaue Augen | fertig |
-| Lanzenreiterin | 5 | schnell, Ansturm | Brasilianerin, bronzefarbene Haut, Locken | Entwurf v01 |
+| Lanzenreiterin | 5 | schnell, Ansturm | Brasilianerin, bronzefarbene Haut, Locken | Bewegungen v01, warten auf Abnahme |
 | Katapult | 6 | Belagerung aus der Ferne | zwei Bediener: brasilianischer Mann und arabischer Mann | offen |
 | Heilerin (heißt noch Heiler) | 7 | Heilung | asiatische Frau | offen |
 | Magier | 8 | Flächenschaden | dunkelhäutiger Mann | offen |

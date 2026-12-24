@@ -76,6 +76,19 @@ test('Abstand: Angreifer reihen sich an der Wand auf statt weit dahinter', () =>
   assert.ok(closest(p) > 0.55, `kleinster Abstand ${closest(p)}`);
 });
 
+test('Abstand: Reiterinnen brauchen mehr Platz als Fußsoldaten, auch gemischt an einer Wand', () => {
+  const target = { building_type: 'town_hall', gx: 10, gy: 10 };
+  const at = (gap: number) => (_: unknown, i: number): SpacedUnit => ({ ...unit(`${gap}-${i}`, 9.5, 12), gap, target });
+  const riders = Array.from({ length: 5 }, at(1.28));
+  const list = [...riders, ...Array.from({ length: 4 }, at(0.8))];
+  const shifts = new Map<string, UnitShift>();
+  for (let i = 0; i < 8; i++) spreadUnits(list, shifts, { maxShift: 1.6, settledStep: 0.03, blocks: [target] });
+  const all = closest(shown(list, shifts));
+  const own = closest(shown(riders, shifts));
+  assert.ok(all > 0.5, `kleinster Abstand ${all}`);
+  assert.ok(own > 0.7, `kleinster Abstand unter Reiterinnen ${own}`);
+});
+
 test('Abstand: gefallene Einheiten werden vergessen', () => {
   const shifts = new Map<string, UnitShift>();
   spreadUnits([unit('a', 1, 1), unit('b', 1, 1)], shifts, OPT);

@@ -30,6 +30,8 @@ export interface SceneUnit {
 export interface Walker {
   /** Angezeigter Ort, dazu Start, Ziel und Beginn des laufenden Wegstücks. */
   x: number; y: number; fx: number; fy: number; tx: number; ty: number; t0: number;
+  /** Ort ohne den Abstand beim Schlagen und wie weit die Figur gerade zurückgewichen ist. */
+  bx: number; by: number; back: number;
   /** Laufende Bewegung, ihr Beginn und der zuletzt gezeigte Zeitpunkt. */
   anim: string; since: number; last: number;
   shot: Gun; arrow: boolean;
@@ -37,6 +39,8 @@ export interface Walker {
 
 /** Etwas länger als der Servertakt (200 ms), damit niemand zwischen zwei Meldungen stehen bleibt. */
 const MOVE_MS = 225;
+/** So weich geht die Figur beim Schlagen auf Abstand. */
+const BACK_MS = 160;
 /** Gefallene liegen kurz da und verblassen dann. */
 const LIE_MS = 1300;
 const FADE_MS = 400;
@@ -62,17 +66,24 @@ export function stepUnits(units: SceneUnit[], walkers: Record<string, Walker>, s
   'worklet';
   for (const u of units) {
     const w = (walkers[u.id] ??= {
-      x: u.x, y: u.y, fx: u.x, fy: u.y, tx: u.x, ty: u.y, t0: t - MOVE_MS, anim: '', since: t, last: t,
+      x: u.x, y: u.y, bx: u.x, by: u.y, back: 0, fx: u.x, fy: u.y, tx: u.x, ty: u.y, t0: t - MOVE_MS, anim: '', since: t, last: t,
       shot: { dir: 0, t, t0: -1e6, fly: 0, target: '', from: [0, 0], to: [0, 0] }, arrow: false,
     });
     if (u.x !== w.tx || u.y !== w.ty) {
-      w.fx = w.x; w.fy = w.y; w.tx = u.x; w.ty = u.y; w.t0 = t;
+      w.fx = w.bx; w.fy = w.by; w.tx = u.x; w.ty = u.y; w.t0 = t;
     }
     const p = Math.min(1, (t - w.t0) / MOVE_MS);
-    w.x = w.fx + (w.tx - w.fx) * p;
-    w.y = w.fy + (w.ty - w.fy) * p;
+    w.bx = w.fx + (w.tx - w.fx) * p;
+    w.by = w.fy + (w.ty - w.fy) * p;
     // Erst ankommen, dann zuschlagen — sonst rutscht die Figur im Hieb über den Boden.
     const anim = u.anim === 'attack' && p < 1 && Math.abs(w.tx - w.fx) + Math.abs(w.ty - w.fy) > 1.5 ? 'walk' : u.anim;
+    // Wer eine lange Waffe führt, hält beim Schlagen Abstand, sonst steckt das Pferd im Gebäude.
+    if (u.fell === null) {
+      const stand = anim === 'attack' ? sheets[`${u.type}|${u.facing}`]?.stand ?? 0 : 0;
+      w.back += (stand - w.back) * Math.min(1, (t - w.last) / BACK_MS);
+    }
+    w.x = w.bx - LOOK[u.facing][0] * w.back;
+    w.y = w.by - LOOK[u.facing][1] * w.back;
     const clip = clipOf(sheets, u, anim);
     if (anim !== w.anim) {
       const length = clip ? (clip.frames.length / clip.fps) * 1000 : 0;
@@ -85,6 +96,7 @@ export function stepUnits(units: SceneUnit[], walkers: Record<string, Walker>, s
       const length = clip.frames.length / clip.fps;
       const before = (w.last - w.since) / 1000;
       const now = (t - w.since) / 1000;
+      const reach = sheets[`${u.type}|${u.facing}`]!.reach;
       for (const hit of clip.hits) {
         if (Math.floor((now - hit) / length) <= Math.floor((before - hit) / length)) continue;
         const look = LOOK[u.facing];
@@ -96,7 +108,7 @@ export function stepUnits(units: SceneUnit[], walkers: Record<string, Walker>, s
         // Pfeile fliegen bis zum Ziel, Hiebe treffen eine Armlänge weit.
         s.to = clip.arrow
           ? goal ? [goal[0], goal[1] + BODY_Y] : [w.x + look[0] * 110, w.y + look[1] * 110 + BODY_Y]
-          : [w.x + look[0] * 24, w.y + look[1] * 24 + BODY_Y];
+          : [w.bx + look[0] * reach, w.by + look[1] * reach + BODY_Y];
         const dx = s.to[0] - s.from[0];
         const dy = s.to[1] - s.from[1];
         const far = Math.hypot(dx, dy);
@@ -123,7 +135,7 @@ export function drawFigure(canvas: SkCanvas, paint: SkPaint, u: SceneUnit, w: Wa
   const s = sheet.scale;
   // Bodenschatten: bleibt beim Sprung liegen, so sieht man die Höhe. Beim Umfallen wandert er unter den Körper.
   const lie = u.fell === null ? 0 : Math.min(1, n / (clip.frames.length - 1)) ** 2;
-  const r = 10 + (b * s * 0.4 - 10) * lie;
+  const r = sheet.shadow + (b * s * 0.4 - sheet.shadow) * lie;
   const flat = r * (0.4 - 0.06 * lie);
   paint.setColor(Float32Array.of(SHADOW[0], SHADOW[1], SHADOW[2], SHADOW[3] * alpha));
   canvas.drawOval(box((b / 2 - ax) * s * lie - r, ((h - ay) * s - flat * 1.3) * lie - flat, r * 2, flat * 2), paint);

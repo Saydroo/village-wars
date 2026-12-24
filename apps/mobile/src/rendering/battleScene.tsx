@@ -6,7 +6,7 @@ import { footprintAim, footprintCenter, gridToScreen, lerpColor, spreadUnits, wa
 import { BuildingSprite } from './buildingSprite';
 import { WallSprite } from './wallSprite';
 import { useBuildingLevelSprites } from './humanBuildingAssets';
-import type { UnitSheets } from './unitSheets';
+import { unitRoom, type UnitSheets } from './unitSheets';
 import { weaponRange } from './buildingEffects';
 import { idleTurn, weaponSeed } from './buildingFxMath';
 import { box, drawShot, drawWeapon, sceneWeapon, stepGun, type Gun, type SceneWeapon } from './battleWeapons';
@@ -227,7 +227,7 @@ export function useUnitPlaces(update: BattleStateUpdate | null, buildings: reado
     const standing = units.length > 1 ? buildings.filter((b) => !gone.has(b.id)) : [];
     const byId = new Map(standing.map((b) => [b.id, b]));
     spreadUnits(
-      units.map((u) => ({ id: u.id, x: u.x, y: u.y, gap: UNIT_GAP, settled: u.state !== 'walk', target: u.target_id ? byId.get(u.target_id) : undefined })),
+      units.map((u) => ({ id: u.id, x: u.x, y: u.y, gap: UNIT_GAP * unitRoom(u.unit_type), settled: u.state !== 'walk', target: u.target_id ? byId.get(u.target_id) : undefined })),
       shifts.current,
       { maxShift: MAX_SHIFT, settledStep: SETTLED_STEP, blocks: standing },
     );

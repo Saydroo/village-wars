@@ -10,7 +10,7 @@ import { drawArena, facingFor, toArena, type ArenaKit, type ArenaMemory, type Ar
 import { preloadImages, useImages } from '../../rendering/imageCache';
 import { recordFrame } from '../../rendering/pictureRing';
 import { batched } from '../../rendering/uiValues';
-import { hasUnitSheet, preloadUnitSheets, useUnitSheets } from '../../rendering/unitSheets';
+import { hasUnitSheet, preloadUnitSheets, unitRoom, useUnitSheets } from '../../rendering/unitSheets';
 import { useAppStore } from '../../store';
 import { space } from '../../theme';
 import { Bar } from '../ui/Bits';
@@ -171,7 +171,7 @@ export function DungeonBattleView({ width, height, replay, isBoss, waveLabel, un
       }
       // In der Schrägsicht zählt ein Schritt nach hinten auf dem Schirm nur halb, daher y doppelt.
       spreadUnits(
-        list.map((u) => ({ id: u.id, x: places.get(u.id)![0], y: places.get(u.id)![1] * 2, gap: known.get(u.id)!.size * GAP, settled: settled.has(u.id) })),
+        list.map((u) => ({ id: u.id, x: places.get(u.id)![0], y: places.get(u.id)![1] * 2, gap: known.get(u.id)!.size * GAP * unitRoom(known.get(u.id)!.type), settled: settled.has(u.id) })),
         shifts,
         { settledStep: SETTLED_STEP },
       );

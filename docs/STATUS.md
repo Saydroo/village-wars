@@ -163,13 +163,16 @@ Gradle 9.4.1, NDK 27.1, compileSdk 37. Voller Neubau ~6 min. Das Config-Plugin
     öffnet den Dungeon nur für den Test). Werte durchrechnen: `dungeon_werte.ts`, `staerken_werte.ts` (nur Simulation).
 - **Einheiten im Anime-Look** (Regeln: ART_STYLE.md, Blender-Skripte unter `design/blender/_scripts/`):
   - Milizionär: Sheet v09, Posen v01. Bogenschütze: Sheet v12, Posen v10. Ritter: Sheet v01, Posen v01. Speerkämpfer: Sheet v01, Posen v01. Axtkämpfer: Sheet v02, Posen v01. Schildträgerin: Sheet v01, Posen v01. Armbrustschütze: Sheet v01, Posen v01.
-  - Bewegungen (alle sieben): Stehen 8, Laufen 12, Angriff 30–36 (zwei Angriffe), Sieg 14–16, Umfallen 9 Bilder je Richtung.
+    Lanzenreiterin: Sheet v01, Posen v01 (Bewegungen warten auf Abnahme).
+  - Bewegungen (alle acht): Stehen 8, Laufen 12, Angriff 30–36 (zwei Angriffe), Sieg 14–16, Umfallen 9 Bilder je Richtung.
     Zeitlinien `bewegung_daten.py`, Skelett `einheit_bewegung.py`, Export `einheit_export.py`: je Richtung EIN Sammelbild
     plus `bewegung.json`. Einzelbilder in `Werkzeuge\Einheiten-Einzelbilder`.
   - App: `unitSheets.ts` lädt nur die Typen, die im Kampf vorkommen. `battleUnits.ts` rechnet auf dem UI-Thread den Weg
     zwischen zwei Server-Meldungen (5/s), Treffer, Pfeilflug, Umfallen und Jubel. Alles Optik, der Schaden kommt vom Server.
     Abstand: `shared/game/unitSpacing.ts` (`spreadUnits`) rückt Figuren auf derselben Stelle auseinander, nur die Anzeige.
     Kampf (`useUnitPlaces` in `battleScene.tsx`) und Dungeon teilen sie; Pfeile, Balken und Treffer folgen dem angezeigten Ort.
+    Was bei einer Einheit vom Üblichen abweicht (Schatten, Reichweite, Platzbedarf, Abstand beim Schlagen), steht in `ANZEIGE`
+    in `bewegung_daten.py` und kommt über `bewegung.json` in die App.
     Nach einem Sieg wartet `BattleScreen` 1,9 s, damit man den Jubel sieht, dann kommt das Ergebnis.
   - Übrige Einheiten haben noch keine Bilder.
 - Checklisten je Einheit: `design/blender/_scripts/CHECKLISTE_<einheit>.md`. QA: `python tools/sprite_qa.py`.
