@@ -143,8 +143,49 @@ PALM_R = None
 # GRIFF = Verschiebung der Faust am Schaft; WEHEN_U = Versatz des Mantelsaums (x, y, z); WELLE = Phase seiner Falten
 GRIFF = 0.0
 WEHEN, WEHEN_U, WELLE = Vector((0.0, 0.0, 0.0)), Vector((0.0, 0.0, 0.0)), 0.0
-# Posen entstehen erst nach der Abnahme des Referenz-Sheets (ART_STYLE 4.1).
-POSEN = {}
+# Bewegliche Teile: SPANNUNG 1 = Sehne in der Nuss .. 0 = entspannt, BOLZEN = liegt auf dem Schaft,
+# HANDBOLZEN = steckt in der linken Faust (Nachladen), YAW = Drehung der Figur zum Ziel (nur Bildrichtung)
+SPANNUNG, BOLZEN, HANDBOLZEN, YAW = 1.0, True, False, 0.0
+S_BUTT, S_NUSS, S_RUHE, S_BOGEN, S_VORN, S_BUEGEL = -0.460, 0.270, 0.700, 0.760, 0.920, 1.150
+
+
+def stuetze(R, D, N, griff, gl, zug=0.0):
+    """Linke Faust an der Armbrust: bei `gl` von unten am Vorderschaft (zug 0) oder von oben an der Sehne (zug 1)."""
+    W = N.cross(D)
+    ort = R + D * (gl - griff) + W * (0.11 * zug) + N * (-0.055 * (1 - zug) + 0.125 * zug)
+    a, b = cp.orient_matrix(D, N).to_quaternion(), cp.orient_matrix(-W, -N - D * 0.6).to_quaternion()
+    if a.dot(b) < 0:
+        b.negate()
+    return ort, a.slerp(b, zug).to_matrix()
+
+
+# Die Oberseite mit Sehne und Bolzen (N_SW = sword x width) zeigt im Stehen und im Sieg nach aussen (+x):
+# beide Spielkameras stehen rechts von der Figur und sehen sie so von vorn UND von hinten.
+POSEN = {
+    # Wache: Armbrust aufrecht neben dem Koerper, linke Hand locker
+    "idle": dict(fist={"R": (0.945, 0.06, 0.880), "L": (-0.790, 0.10, 0.800)},
+                 pole={"R": (0.3, -1.0, 0.0), "L": (-0.5, -1.0, 0.0)},
+                 sword=(0.42, 0.03, 0.91), width=(0.0, -1.0, 0.0), palm=(-0.5, -0.866, 0.0),
+                 shield=(-0.707, 0.707, 0.0), grip=(0.0, 0.0, 1.0)),
+    # Lauf: Armbrust waagerecht an der Seite, Bogen vorn, Oberseite oben; der linke Arm pumpt
+    "walk": dict(fist={"R": (0.900, 0.14, 0.930), "L": (-0.740, 0.26, 1.020)},
+                 pole={"R": (0.5, -1.0, 0.2), "L": (-0.5, -1.0, -0.2)},
+                 sword=(0.10, 0.93, 0.34), width=(-1.0, 0.0, 0.0), palm=(-1.0, 0.0, 0.2),
+                 shield=(-0.9, 0.35, 0.2), grip=(0.0, 0.45, 0.9),
+                 stride={"R": -0.09, "L": 0.09}, umhang=(0.0, -0.05, 0.02)),
+    # Angriff: seitlich im Anschlag (Ziel links vorn, die Figur dreht sich dafuer), linke Hand stuetzt den Vorderschaft
+    # (Oberseite 28 Grad nach vorn gerollt: der hintere Bogenarm laeuft ueber dem linken Arm vorbei)
+    "attack": dict(fist={"R": (0.380, 0.50, 1.200), "L": (0.0, 0.0, 0.0)}, links=0.50,
+                   pole={"R": (0.6, -0.3, -1.0), "L": (-0.8, -0.2, -1.0)},
+                   sword=(-0.977, 0.208, 0.052), width=(-0.159, -0.868, 0.469), palm=(-0.21, -0.90, 0.35),
+                   shield=(0.0, 0.0, 1.0), grip=(1.0, 0.0, 0.0), yaw=78.0,
+                   stride={"R": -0.05, "L": 0.06}, spread=0.06, toe=16.0),
+    # Sieg: Armbrust am gestreckten Arm in den Himmel, linke Faust hoch
+    "victory": dict(fist={"R": (1.080, 0.06, 1.500), "L": (-0.980, 0.10, 1.640)},
+                    pole={"R": (0.2, -0.3, -1.0), "L": (-1.0, -0.2, -0.6)},
+                    sword=(0.10, -0.03, 0.99), width=(0.0, -1.0, 0.0), palm=(-0.8, -0.6, 0.0),
+                    shield=(-0.6, 0.8, 0.0), grip=(0.0, 0.0, 1.0), mouth=True, umhang=(0.0, -0.03, 0.02)),
+}
 if POSE != "ref":
     P = POSEN[POSE]
     GRIFF, WEHEN, WEHEN_U = P.get("griff", 0.0), Vector(P.get("wehen", (0.0, 0.0, 0.0))), Vector(P.get("umhang", (0.0, 0.0, 0.0)))
@@ -164,6 +205,9 @@ if POSE != "ref":
     SPREAD = P.get("spread", 0.0)
     TOE_OUT_P = P.get("toe")
     MOUTH_OPEN = P.get("mouth", False)
+    YAW = P.get("yaw", 0.0)
+    if "links" in P:
+        FIST_C["L"], ROT["L"] = stuetze(FIST_C["R"], D_SW, N_SW, GRIFF, P["links"])
 
 
 def line_pt(side, t):
@@ -809,8 +853,7 @@ for side in ("R", "L"):
 
 # === ARMBRUST (rechte Faust) ====================================================
 # Achse D_SW: Kolben unten (-), Bogen und Steigbuegel oben (+); W_SW = Spannweite, N_SW = Oberseite mit Sehne und Bolzen.
-S_BUTT, S_NUSS, S_BOGEN, S_VORN, S_BUEGEL = -0.460, 0.270, 0.760, 0.920, 1.150
-SPANN, ZUG = 0.550, 0.160                       # halbe Spannweite, so weit sind die Bogenenden zurueckgezogen
+SPANN, ZUG = 0.550, 0.100 + 0.060 * SPANNUNG    # halbe Spannweite, so weit sind die Bogenenden zurueckgezogen
 SF = FIST_C["R"]
 
 
@@ -861,13 +904,11 @@ for nm_, von, bis, mt_, pl in (("armbrust_bogen", -0.90, 0.90, "STEEL", 0.0), ("
     profil(nm_, quer, M[mt_], p=2.8, k=20)
 profil("armbrust_bogen_bindung", [(ab(S_BOGEN + 0.030, w, 0.010), D_SW, 0.066, N_SW, 0.088) for w in (-0.096, -0.090, 0.090, 0.096)], M["LEATH_D"])
 # Sehne: gespannt von den Bogenenden zur Nuss
-NUSS = ab(S_NUSS, 0.0, 0.100)
+NUSS = ab(S_RUHE + (S_NUSS - S_RUHE) * SPANNUNG, 0.0, 0.100)
 for sg in (1, -1):
     cp.tube([(bogen_pt(sg * 0.955) + N_SW * 0.012, 0.0145), (bogen_pt(sg * 0.955).lerp(NUSS, 0.5) + N_SW * 0.006, 0.0145), (NUSS, 0.0145)], "armbrust_sehne", M["LEATH_D"], bevres=5)
 cp.rod(ab(S_NUSS - 0.004, -0.060, 0.085), ab(S_NUSS - 0.004, 0.060, 0.085), 0.034, M["GOLD"], "armbrust_nuss", verts=20)
 cp.tube([(ab(0.200, 0.0, -0.060), 0.017), (ab(0.185, 0.0, -0.115), 0.017), (ab(0.220, 0.0, -0.165), 0.014)], "armbrust_abzug", M["STEEL_D"], bevres=6)
-# eingelegter Bolzen mit blauen Federn
-cp.rod(ab(S_NUSS + 0.030, 0.0, 0.104), ab(1.010, 0.0, 0.104), 0.018, M["LEATH"], "armbrust_bolzen", verts=12)
 
 
 def spitze(name, a, d, laenge, r, material):
@@ -883,14 +924,24 @@ def federn(name, a, d, laenge, breite, e1, material):
         netz(name, [[a + d * (laenge * t) + e_ * (breite * f * (1 - 0.75 * max(0.0, t - 0.15) / 0.85)) for f in (-1, -0.5, 0, 0.5, 1)] for t in (0.0, 0.15, 0.4, 0.7, 1.0)], material, dicke=0.016)
 
 
-spitze("armbrust_bolzen_spitze", ab(0.990, 0.0, 0.104), D_SW, 0.190, 0.052, M["STEEL_D"])
-federn("armbrust_bolzen_feder", ab(S_NUSS + 0.045, 0.0, 0.110), D_SW, 0.170, 0.072, (W_SW * 0.8 + N_SW * 0.6).normalized(), M["FEDER"])
+def bolzen(name, a, d, e1):
+    """Bolzen mit hellen Federn: a = hinteres Ende, d = Flugrichtung."""
+    cp.rod(a, a + d * 0.710, 0.018, M["LEATH"], name, verts=12)
+    spitze(name + "_spitze", a + d * 0.690, d, 0.190, 0.052, M["STEEL_D"])
+    federn(name + "_feder", a + d * 0.015, d, 0.170, 0.072, e1, M["FEDER"])
+
+
+if BOLZEN:                                       # eingelegt
+    bolzen("armbrust_bolzen", ab(S_NUSS + 0.030, 0.0, 0.104), D_SW, (W_SW * 0.8 + N_SW * 0.6).normalized())
+if HANDBOLZEN:                                   # frisch aus dem Koecher in der linken Faust
+    _bd = (ROT["L"] @ Vector((0, 0, 1))).normalized(); _be = (ROT["L"] @ Vector((0.8, 0.6, 0))).normalized()
+    bolzen("handbolzen", FIST_C["L"] - _bd * 0.300, _bd, _be)
 # Steigbuegel zum Spannen
 _sb = [(0.050, S_VORN - 0.030), (0.100, S_VORN + 0.050), (0.115, S_VORN + 0.130), (0.085, S_BUEGEL - 0.010), (0.0, S_BUEGEL)]
 cp.tube([(p, 0.024) for p in kurve([ab(s, w, 0.0) for w, s in _sb] + [ab(s, -w, 0.0) for w, s in _sb[-2::-1]], 40)], "armbrust_buegel", M["STEEL"], bevres=8)
 
 # === BOLZENKOECHER links hinten am Guertel ========================================
-K_AUF = Vector((-0.30, -0.10, 1.0)).normalized(); K_AB = Vector((-0.545, -0.350, 0.470)); K_L = 0.360
+K_AUF = Vector((0.12, 0.09, 1.0)).normalized(); K_AB = Vector((-0.500, -0.325, 0.470)); K_L = 0.360   # parallel zur Mantelschraege, dicht am Stoff
 K_AUS = Vector((-0.80, -0.60, 0.0)); K_AUS = (K_AUS - K_AUF * K_AUS.dot(K_AUF)).normalized(); K_Q = K_AUF.cross(K_AUS).normalized()
 profil("koecher", [(K_AB + K_AUF * s, K_Q, a, K_AUS, b) for s, a, b in ((0.0, 0.086, 0.060), (0.03, 0.098, 0.070), (K_L, 0.112, 0.080))], M["LEATH_D"], p=4.0)
 for s0, s1, mt_ in ((K_L - 0.050, K_L + 0.012, "GOLD"), (0.020, 0.055, "GOLD")):
@@ -1091,10 +1142,16 @@ SW_PARTS = ("armbrust_bogen", "armbrust_sehne", "armbrust_buegel", "armbrust_bol
 BODY_R = ("arm_R", "armschiene_R", "aermel", "schulter", "rumpf", "tunika", "rock", "guertel", "kopf", "hut", "haar", "bein", "stiefel", "platte",
           "bueschel", "ohr", "kragen", "koecher")
 if POSE != "ref":
-    BODY_R = BODY_R + ("hals", "arm_L", "armschiene_L", "handL_")
+    BODY_R = BODY_R + ("hals", "arm_L", "armschiene_L") + (() if "links" in P else ("handL_",))
+    if "links" in P:                             # die stuetzende Hand umfasst den Schaft, laesst aber Bogen, Sehne und Bolzen frei
+        c_li = clearance(("armbrust_bogen", "armbrust_sehne", "armbrust_bolzen", "armbrust_buegel"), ("handL_",))
+        print(f"STUETZHAND-FREI: {c_li:+.3f} (>= 0)")
+        must(c_li >= 0.0, f"linke Hand steckt in Bogen/Sehne/Bolzen ({c_li:+.3f})")
 c_sw = clearance(SW_PARTS, BODY_R)
+if POSE != "ref" and "links" in P:               # Band und Feld liegen unter der stuetzenden Faust, dort endet auch der linke Arm
+    c_sw = min(clearance(SW_PARTS, tuple(b for b in BODY_R if b != "arm_L")), clearance(("armbrust_bogen", "armbrust_sehne", "armbrust_bolzen", "armbrust_buegel", "armbrust_kappe"), ("arm_L",)))
 c_sw_hand = clearance(SW_PARTS, ("handR_",))
-c_schaft = clearance(("armbrust_schaft", "armbrust_abzug"), tuple(b for b in BODY_R if b != "arm_R"))
+c_schaft = clearance(("armbrust_schaft", "armbrust_abzug"), tuple(b for b in BODY_R if b != "arm_R" and not (POSE != "ref" and "links" in P and b == "arm_L")))
 if min(c_sw, c_schaft) < 0.01:
     for _a in SW_PARTS + ("armbrust_schaft", "armbrust_abzug"):
         for _b in BODY_R:
@@ -1187,8 +1244,8 @@ if POSE != "ref":
     # --- GESICHT-FREI (Posen): Armbrust, Arme, Faeuste verdecken weder
     # Augen noch Brauen; den Mund hoechstens zu 20 % (Spielkamera + Front)
     OCC_GEAR = bvh_of(("armbrust", "koecher", "hand", "arm_", "armschiene", "aermel", "schulter"))
-    for az in (0, 45, 315):
-        c = cam_dir(az)
+    for az in (0, 45, 315):                              # mit YAW: Spielkamera von vorn und die Richtungen daneben
+        c = cam_dir(az - (YAW - 45 if YAW else 0))
         gb, gv = blocked(brauen, OCC_GEAR, c)
         ga, gav = blocked(augen, OCC_GEAR, c)
         gm, gmv = blocked(mund, OCC_GEAR, c)
@@ -1652,7 +1709,7 @@ elif stage == "pose":
     # entstehen im Export per Spiegelung), az315 = Gegenansicht zur Kontrolle
     sc.render.resolution_x = sc.render.resolution_y = 768
     sc.cycles.samples = 128
-    for az_deg in (45, 135, 315):
+    for az_deg, name_ in ((45 - YAW, 45), (135 - YAW, 135), (315 - YAW, 315)):
         el_, az_ = math.radians(60), math.radians(az_deg)
         Cdir = Vector((math.sin(el_) * math.sin(az_), math.sin(el_) * math.cos(az_), math.cos(el_)))
         u_ax = Vector((0, 0, 1)).cross(Cdir).normalized()
@@ -1662,7 +1719,7 @@ elif stage == "pose":
                   + Cdir * Cdir.dot(Vector((0, 0, T * 0.5))))
         cam_data.ortho_scale = 1.13 * max(max(cu) - min(cu), max(cw) - min(cw))
         print(f"ORTHO {POSE} az{az_deg}: {cam_data.ortho_scale:.4f} (Figur T {T:.3f})")
-        shoot(target, 60, az_deg, os.path.join(OUT, f"pose_{POSE}_az{az_deg}.png"))
+        shoot(target, 60, az_deg, os.path.join(OUT, f"pose_{POSE}_az{name_}.png"))
 elif stage == "measure":
     # Ausdehnung je Facing in Bild-Achsen (u quer, w hoch) inkl. Waffen und
     # Spiegelung -> der Treiber bildet daraus EINEN Ausschnitt je Clip
