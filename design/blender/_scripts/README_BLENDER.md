@@ -246,7 +246,7 @@ $blender = "C:\Users\Ufuk\Claude Code\Werkzeuge\Blender\blender-5.2.6-windows-x6
 
 ## Verworfen: UE5-Sprite-Lieferung des Nutzers
 Der Nutzer lieferte 2 ZIPs (`design/Human_Barracks_UE5_AssetPack.zip`,
-`Humans_Complete_UE5_Pack_v0_2.zip`, entpackt in `design/incoming/`). Das waren gerenderte
+`Humans_Complete_UE5_Pack_v0_2.zip`, am 2026-12-24 gelöscht). Das waren gerenderte
 PNGs, ABER: die v0.2-„lvl01"-Sprites tragen **eingebrannte Text-Labels** („Warehouse" etc.)
 und sind teils Mehrfach-Sheets; Mauer ungeeignet. Nur townhall+barracks (v0.1) waren sauber.
 Dem Nutzer gefielen sie **nicht** → komplett verworfen. Stattdessen diese Blender-Pipeline.

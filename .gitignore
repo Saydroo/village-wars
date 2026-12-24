@@ -58,3 +58,6 @@ design/emu/
 design/harness/
 design/referenzen/
 design/incoming/
+
+# Ergebnisse der Testskripte (Bilder, Videos, Protokolle)
+tools/testskripte/ausgabe/

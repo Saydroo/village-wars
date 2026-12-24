@@ -1,0 +1,18 @@
+import { before, after } from 'node:test';
+import { globalSetup, globalTeardown } from '../../../server/test/harness.ts';
+before(globalSetup); after(globalTeardown);
+import '../../../server/test/suites/auth.suite.ts';
+import '../../../server/test/suites/village.suite.ts';
+import '../../../server/test/suites/units.suite.ts';
+import '../../../server/test/suites/clan.suite.ts';
+import '../../../server/test/suites/shop.suite.ts';
+import '../../../server/test/suites/errors.suite.ts';
+import '../../../server/test/suites/daily.suite.ts';
+import '../../../server/test/suites/achievements.suite.ts';
+import '../../../server/test/suites/research.suite.ts';
+import '../../../server/test/suites/quests.suite.ts';
+import '../../../server/test/suites/heroes.suite.ts';
+import '../../../server/test/suites/seasonPass.suite.ts';
+import '../../../server/test/suites/onboarding.suite.ts';
+import '../../../server/test/suites/clanChat.suite.ts';
+import '../../../server/test/suites/clanDonations.suite.ts';

@@ -4,7 +4,7 @@
 > per Blender-Figur-Skript (ART_STYLE.md §4), Ausrüstung und Posen stehen in den
 > Checklisten `design/blender/_scripts/CHECKLISTE_<einheit>.md`. Die Farben und Designs
 > hier sind veraltet (Menschen sind blau, nicht grün). Gelesen wird die Datei nur noch
-> vom optionalen Marketing-Werkzeug `design/blender/_scripts/gen_ai_pass.py`.
+> vom optionalen Marketing-Werkzeug `design/blender/_scripts/gen_ai_pass.py` (dessen KI-Pakete und Modelle sind seit 2026-12-24 gelöscht).
 
 > Nutzung: Templates 1:1 an die Bild-Generierung übergeben.
 > Platzhalter in {GESCHWEIFTEN KLAMMERN} ersetzen.

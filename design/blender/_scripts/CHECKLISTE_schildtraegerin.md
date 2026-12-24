@@ -31,7 +31,7 @@ UMHANG-FREI +0,028; HAAR-FREI +0,016; AUGEN-FREI und PONY-FREI in 0/315/45 je 0 
 | Blau | 16 % | 19 % | 17 % | 22 % |
 | Braun (Haut, Haar, Holz zusammen) | 10 % | 8 % | 9 % | 18 % |
 
-## Posen v01 (2026-12-24), warten auf Abnahme
+## Posen v01 (abgenommen 2026-12-24)
 
 Übersicht `menschen_shieldbearer_posen_v01.png`, Einzelbilder `…_<pose>-az45/az135_v01.png`.
 
@@ -56,7 +56,7 @@ Prüfungen streng, ohne `soft`; Augen und Mund überall 0 von Ausrüstung verdec
 | Angriff | +0,059 | +0,028 | +0,265 | +0,033 | 13 % / 26 % | 9 % / 17 % |
 | Sieg | +0,064 | +0,021 | +0,129 | +0,029 | 14 % / 22 % | 10 % / 15 % |
 
-## Bewegungen v01 (2026-12-24), warten auf Abnahme
+## Bewegungen v01 (abgenommen 2026-12-24)
 
 Zeitlinien in `bewegung_daten.py` (`"shieldbearer"`), Export `python einheit_export.py shieldbearer rendern` / `packen`.
 

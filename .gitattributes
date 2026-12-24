@@ -1,0 +1,2 @@
+# Bash braucht LF, sonst laufen die Skripte nicht
+tools/testskripte/*.sh text eol=lf

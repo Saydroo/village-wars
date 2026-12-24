@@ -1,0 +1,36 @@
+TESTSKRIPTE FÜR VILLAGE WARS
+Genaue Bedienung steht jeweils in den ersten Zeilen der Datei. Die Skripte rufen sich
+gegenseitig auf und müssen deshalb zusammen in diesem Ordner bleiben.
+Ergebnisse landen in "ausgabe". Der Ordner wird nach jeder Aufgabe geleert.
+
+ALLE TESTS AUF EINMAL (server\ gehört dazu)
+  alle_tests.sh  server_tests.sh
+
+APP STARTEN UND TESTKONTO
+  start.sh  anmelden.sh  konto.sh  kampf_konto.sh
+
+KAMPF
+  kampf.sh  kampf_film.sh  kampf_miliz.sh  kampf_rundgang.sh  kampf_serie.sh
+  kampf_stufe.sh  kampf_video.sh  kampf_voll.sh  dungeon_film.sh
+  intro_video.sh  suche_pruefen.sh  zurueck_pruefen.sh
+
+DORF UND GEBÄUDE
+  ausbau_test.sh  baustellen_test.sh  geb_vorschau.sh  gebstufen.sh  stufen.sh
+  stufen_bilder.sh  stufenwechsel.sh  wirkung_test.sh  wirkung_test2.sh
+  jahreszeit.sh  jahreszeit_zeigen.sh
+
+AUSLASTUNG UND GESCHWINDIGKEIT
+  ruhe.sh  last.sh  last_dorf.sh  ladezeit.sh  lesezeit.sh  mauer_zeit.sh  ab.sh
+  zieh.sh  zieh_fps.sh  drag_measure.sh  drag_analyze.py  profil.mjs  gpuwach.py
+  spiel_last.ps1
+
+SPIELWERTE DURCHRECHNEN (nur Simulation)
+  dungeon_werte.ts  staerken_werte.ts  schild_werte.ts  kosten_vorschlag.py
+  botfull_dorf.txt
+
+BILDSCHIRME FOTOGRAFIEREN
+  ui_schnell.py  ui_tour.py  pinch.py  serie.sh  montage.py  symbol_bogen.py
+
+VIDEOS UND VORSCHAUEN
+  bewegung_vorschau.py  bilder.sh  blatt_video.py  vid_bilder.py  vid_crop.py
+  vid_frames.py  vid_klein.py  vid_schnitt.py  vid_schritt.py
