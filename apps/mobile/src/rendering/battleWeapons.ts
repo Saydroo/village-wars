@@ -71,6 +71,13 @@ const WOOD = rgba('#8a5a33');
 const WOOD_DARK = rgba('#4a2b18');
 const STEEL = rgba('#d5dae2');
 const FLETCH = rgba('#2a5aa0');
+const STONE = rgba('#918c89');
+const STONE_DARK = rgba('#6f6a68');
+const STONE_LIT = rgba('#b6b1ad');
+const STONE_EDGE = rgba('#4a4544');
+/** Steinkugel des Katapults: Halbmesser wie die Kugel im Löffel, so lange stehen Staub und Splitter. */
+const STONE_R = 9.3;
+const RUBBLE_MS = 620;
 
 /** Waffe eines Gebäudes für die Szene aufbereiten; null = schießt nicht. `box` = Bildlage relativ zum Fußpunkt. */
 export function sceneWeapon(fx: BuildingEffects | null, f: { ix: number; iy: number; w: number; h: number }, seed: number): SceneWeapon | null {
@@ -208,6 +215,55 @@ function puffs(canvas: SkCanvas, paint: SkPaint, x: number, y: number, r: number
       const lit = pass === 2 ? size * 0.35 : 0;
       canvas.drawCircle(x + Math.cos(an) * far - lit, y + Math.sin(an) * far * 0.6 - r * 1.1 * p - lit, size + (pass === 0 ? 1 : 0), ink(paint, pass === 0 ? SMOKE_EDGE : pass === 1 ? SMOKE : SMOKE_LIT, 1));
     }
+  }
+}
+
+/**
+ * Steinkugel des Katapults: hoher Bogen, sie dreht sich und wirft einen Schatten auf den Boden;
+ * beim Einschlag quillt Staub auf und Brocken springen weg. Kein Blitzen. `y` = Fußpunkt des Katapults.
+ */
+export function drawStone(canvas: SkCanvas, paint: SkPaint, g: Gun, y: number, t: number): void {
+  'worklet';
+  const dt = t - g.t0;
+  const hit = dt - g.fly;
+  if (dt < 0 || hit > RUBBLE_MS) return;
+  const [x0, y0] = g.from;
+  const [x1, y1] = g.to;
+  const floor = y1 + 16;
+  if (hit < 0) {
+    const p = dt / g.fly;
+    const arc = 2 * p * (1 - p);
+    const [cx, cy] = g.bend ?? [0, 0];
+    const lift = 34 + Math.hypot(x1 - x0, y1 - y0) * 0.2;
+    const x = x0 + (x1 - x0) * p + cx * arc;
+    const r = STONE_R * (1 + 0.24 * arc); // oben ist sie dem Betrachter näher
+    const low = STONE_R * (1 - 0.7 * arc);
+    canvas.drawOval(box(x - low, y + (floor - y) * p + cy * arc - low * 0.5, low * 2, low), ink(paint, STONE_EDGE, 0.3));
+    canvas.save();
+    canvas.translate(x, y0 + (y1 - y0) * p + (cy - 2 * lift) * arc);
+    canvas.drawCircle(0, 0, r + 1.1, ink(paint, STONE_EDGE, 1));
+    canvas.drawCircle(0, 0, r, ink(paint, STONE_DARK, 1));
+    canvas.drawCircle(-r * 0.14, -r * 0.16, r * 0.84, ink(paint, STONE, 1));
+    canvas.drawCircle(-r * 0.36, -r * 0.42, r * 0.3, ink(paint, STONE_LIT, 1));
+    canvas.rotate((x1 < x0 ? -1 : 1) * dt * 0.5, 0, 0); // Kerben zeigen, dass sie sich dreht
+    canvas.drawOval(box(r * 0.18, r * 0.2, r * 0.46, r * 0.32), ink(paint, STONE_EDGE, 0.55));
+    canvas.drawOval(box(-r * 0.72, r * 0.05, r * 0.32, r * 0.24), ink(paint, STONE_EDGE, 0.55));
+    canvas.drawOval(box(r * 0.02, -r * 0.74, r * 0.36, r * 0.24), ink(paint, STONE_EDGE, 0.55));
+    canvas.restore();
+    return;
+  }
+  puffs(canvas, paint, x1, floor - 8, STONE_R * 1.5, hit / RUBBLE_MS);
+  for (let i = 0; i < 7; i++) {
+    // Brocken: fliegen im Bogen weg, hüpfen einmal und werden kleiner
+    const f = Math.min(1, hit / (RUBBLE_MS * (0.7 + 0.3 * ((i * 0.37) % 1))));
+    const an = i * 0.9 + (g.t0 % 7);
+    const far = (16 + ((i * 7) % 11)) * f;
+    const hop = f < 0.65 ? Math.sin((f / 0.65) * Math.PI) * (13 + ((i * 5) % 9)) : Math.sin(((f - 0.65) / 0.35) * Math.PI) * 4;
+    const size = (i % 3 === 0 ? 3.6 : 2.5) * (1 - f ** 4);
+    const bx = x1 + Math.cos(an) * far;
+    const by = floor + Math.sin(an) * far * 0.5 - hop - 4;
+    canvas.drawCircle(bx, by, size + 0.8, ink(paint, STONE_EDGE, 1));
+    canvas.drawCircle(bx, by, size, ink(paint, i % 2 ? STONE : STONE_LIT, 1));
   }
 }
 

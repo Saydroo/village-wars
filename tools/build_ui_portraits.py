@@ -12,6 +12,7 @@ ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 DST = os.path.join(ROOT, "apps/mobile/src/assets/ui/bilder")
 UNITS = os.path.join(ROOT, "apps/mobile/src/assets/factions/humans/units")
 PX = 208
+GANZ = {"catapult"}      # Maschine mit Bedienern: auch im kleinen Bild ganz zeigen, sonst sieht man nur Balken
 GEB = {t: t.replace("_", "-") for t in ("town_hall", "lumber_camp", "quarry", "gold_mine", "storage_wood", "storage_stone", "storage_gold",
                                         "barracks", "research_lab", "hero_hall", "clan_castle", "watchtower", "cannon", "trade_post")}
 
@@ -36,6 +37,8 @@ for typ in sorted(j):
     x, y, w, h, fx, fy = j[typ]["richtungen"]["az45"]["idle"][0]
     fig = Image.open(f"{UNITS}/{typ}_az45.webp").convert("RGBA").crop((x, y, x + w, y + h))
     speichern(fig, f"unit_{typ}"); namen.append(f"unit_{typ}")
+    if typ in GANZ:
+        speichern(fig, f"kopf_{typ}", PX); namen.append(f"kopf_{typ}"); continue
     oben = max(0, round(fy - j[typ]["oben"] * j[typ]["ppu"])) if "oben" in j[typ] else 0      # aufrechte Lanze zaehlt nicht
     s = int((fy - oben if oben else h) * 0.60); cx = int(fx) if fx < w else w // 2
     q = Image.new("RGBA", (s, s)); q.paste(fig.crop((max(0, cx - s // 2), oben, min(w, cx + s // 2), oben + s)), (max(0, s // 2 - cx), 0))

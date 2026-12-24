@@ -1,6 +1,6 @@
 import { FilterMode, MipmapMode, type SkCanvas, type SkPaint } from '@shopify/react-native-skia';
 import type { UnitFacing } from '@village-wars/shared';
-import { box, drawShot, type Gun, type SceneWeapon } from './battleWeapons';
+import { box, drawShot, drawStone, type Gun, type SceneWeapon } from './battleWeapons';
 import type { Vec2 } from './buildingFxMath';
 import type { UnitClip, UnitSheets } from './unitSheets';
 import { rgba, type Rgba } from './effects/battleFx';
@@ -34,7 +34,7 @@ export interface Walker {
   bx: number; by: number; back: number;
   /** Laufende Bewegung, ihr Beginn und der zuletzt gezeigte Zeitpunkt. */
   anim: string; since: number; last: number;
-  shot: Gun; arrow: boolean;
+  shot: Gun; arrow: boolean; stone: boolean;
 }
 
 /** Etwas länger als der Servertakt (200 ms), damit niemand zwischen zwei Meldungen stehen bleibt. */
@@ -46,6 +46,8 @@ const LIE_MS = 1300;
 const FADE_MS = 400;
 export const FALL_MS = LIE_MS + FADE_MS;
 const ARROW_SPEED = 0.5; // px/ms
+/** Steinkugeln fliegen langsam im hohen Bogen. */
+const STONE_SPEED = 0.29;
 const BODY_Y = -16;
 /** So weit (Anteil der Strecke) trägt die Blickrichtung den Pfeil, bevor er zum Ziel zieht. */
 const LAUNCH = 0.4;
@@ -67,7 +69,7 @@ export function stepUnits(units: SceneUnit[], walkers: Record<string, Walker>, s
   for (const u of units) {
     const w = (walkers[u.id] ??= {
       x: u.x, y: u.y, bx: u.x, by: u.y, back: 0, fx: u.x, fy: u.y, tx: u.x, ty: u.y, t0: t - MOVE_MS, anim: '', since: t, last: t,
-      shot: { dir: 0, t, t0: -1e6, fly: 0, target: '', from: [0, 0], to: [0, 0] }, arrow: false,
+      shot: { dir: 0, t, t0: -1e6, fly: 0, target: '', from: [0, 0], to: [0, 0] }, arrow: false, stone: false,
     });
     if (u.x !== w.tx || u.y !== w.ty) {
       w.fx = w.bx; w.fy = w.by; w.tx = u.x; w.ty = u.y; w.t0 = t;
@@ -88,7 +90,9 @@ export function stepUnits(units: SceneUnit[], walkers: Record<string, Walker>, s
     if (anim !== w.anim) {
       const length = clip ? (clip.frames.length / clip.fps) * 1000 : 0;
       // Angriff beginnt sofort (die Hälfte mit dem zweiten Hieb), Schleifen versetzt, damit niemand im Gleichschritt läuft.
-      w.since = u.fell ?? t - (anim === 'attack' ? (u.phase % 2) * 0.5 : u.phase / 10) * length;
+      // Das Katapult hat nur einen Schuss je Durchlauf und fängt immer mit dem Ausholen an.
+      const skip = anim !== 'attack' ? u.phase / 10 : clip && clip.hits.length > 1 ? (u.phase % 2) * 0.5 : u.phase * 0.01;
+      w.since = u.fell ?? t - skip * length;
       w.anim = anim;
       w.last = t;
     }
@@ -104,7 +108,7 @@ export function stepUnits(units: SceneUnit[], walkers: Record<string, Walker>, s
         const goal: Vec2 | null = u.aim ?? (foe ? [foe.x, foe.y] : null);
         const s = w.shot;
         s.t0 = t;
-        s.from = [w.x + look[0] * 14, w.y + look[1] * 14 + BODY_Y - 6];
+        s.from = clip.stone ? [w.x + clip.stone[0], w.y + clip.stone[1]] : [w.x + look[0] * 14, w.y + look[1] * 14 + BODY_Y - 6];
         // Pfeile fliegen bis zum Ziel, Hiebe treffen eine Armlänge weit.
         s.to = clip.arrow
           ? goal ? [goal[0], goal[1] + BODY_Y] : [w.x + look[0] * 110, w.y + look[1] * 110 + BODY_Y]
@@ -112,10 +116,11 @@ export function stepUnits(units: SceneUnit[], walkers: Record<string, Walker>, s
         const dx = s.to[0] - s.from[0];
         const dy = s.to[1] - s.from[1];
         const far = Math.hypot(dx, dy);
-        s.fly = clip.arrow ? Math.min(500, Math.max(110, far / ARROW_SPEED)) : 0;
+        s.fly = clip.stone ? Math.min(950, Math.max(560, far / STONE_SPEED)) : clip.arrow ? Math.min(500, Math.max(110, far / ARROW_SPEED)) : 0;
         // Es gibt nur vier Blickrichtungen: Der Pfeil fliegt in Blickrichtung ab und zieht dann zum Ziel.
         s.bend = [look[0] * far * LAUNCH - dx / 2, look[1] * far * LAUNCH - dy / 2];
         w.arrow = clip.arrow;
+        w.stone = clip.stone !== null;
       }
     }
     w.last = t;
@@ -145,8 +150,9 @@ export function drawFigure(canvas: SkCanvas, paint: SkPaint, u: SceneUnit, w: Wa
   return true;
 }
 
-/** Fliegender Pfeil bzw. Funken des letzten Hiebs. */
+/** Fliegender Pfeil, Steinkugel bzw. Funken des letzten Hiebs. */
 export function drawBlow(canvas: SkCanvas, paint: SkPaint, w: Walker, t: number): void {
   'worklet';
-  drawShot(canvas, paint, ARROW, w.shot, w.x, w.y, t, null);
+  if (w.stone) drawStone(canvas, paint, w.shot, w.y, t);
+  else drawShot(canvas, paint, ARROW, w.shot, w.x, w.y, t, null);
 }

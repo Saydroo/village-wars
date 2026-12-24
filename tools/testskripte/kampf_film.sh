@@ -28,7 +28,7 @@ PY
 bash start.sh || exit 1; $A logcat -c
 $A shell input tap 330 2205; sleep 2.5; F armee; $A shell input swipe 540 1900 540 900 400; sleep 1; F armee2; $A shell input keyevent 4; sleep 1.2
 $A shell input tap 140 2180; sleep 1; farbe 540 2215 f08a24 30 || { echo "KEIN GEGNER"; F fehler; exit 1; }; F setup
-$A shell input tap 700 2215; sleep 3.5; F kampf0
+T0=$SECONDS; $A shell input tap 700 2215; sleep 3.5; F kampf0
 $A shell "screenrecord --time-limit ${SEK:-25} --size 720x1600 --bit-rate 9000000 /sdcard/k.mp4" & V=$!; sleep 1
 IFS=',' read -ra P <<< "${ORTE:-130 700,130 760,180 820,900 700,950 760,870 820,200 1500,260 1560,880 1500,820 1560,540 1800,480 1780,600 1780}"
 n=0; for kz in ${KARTEN:-540:12}; do B="input tap ${kz%:*} 2160; sleep 0.4;"; for k in $(seq 1 ${kz#*:}); do B="$B input tap ${P[$((n % ${#P[@]}))]}; sleep 0.1;"; n=$((n+1)); done; $A shell "$B"; F karte${kz%:*}; done   # KARTEN="320:9 540:13": Karte bei x, Anzahl
@@ -36,7 +36,7 @@ n=0; for kz in ${KARTEN:-540:12}; do B="input tap ${kz%:*} 2160; sleep 0.4;"; fo
 for i in 1 2 3 4 5 6; do sleep 2.2; F k$i; done; wait $V; sleep 1; $A pull /sdcard/k.mp4 "$O/film.mp4" >/dev/null; $A shell rm -f /sdcard/k.mp4
 [ -n "$LAST" ] && bash ruhe.sh 1
 if [ -n "$SIEG" ]; then   # SIEG=1: alle 3 s nachsehen, die letzten Bilder vor dem Ergebnis behalten (Jubel)
-  for i in $(seq 1 ${WARTE:-45}); do F w$((i % 4)); python -c "
-from PIL import Image; p=Image.open('$O/w$((i % 4)).png').convert('RGB').getpixel((540,2160)); raise SystemExit(0 if max(p)<60 else 1)" && { echo "Ergebnis nach etwa $((i*2+SEK)) s"; break; }; sleep 1; done; sleep 1; F ende
+  for i in $(seq 1 ${WARTE:-45}); do F w$((i % 6)); python -c "
+from PIL import Image; p=Image.open('$O/w$((i % 6)).png').convert('RGB').getpixel((540,1850)); raise SystemExit(0 if p[0]>215 and p[0]-p[2]>35 else 1)" && { echo "Ergebnis nach etwa $((SECONDS-T0)) s"; break; }; sleep .4; done; sleep 1; F ende
 else $A shell input tap 909 196; sleep 1.3; $A shell input tap 765 1413; sleep 2.5; F ende; fi
 $A logcat -d | grep -E " [WE] (ReactNativeJS|AndroidRuntime|RNSkia|unknown)" | cut -c1-300 | sort -k7 -u | tail -5

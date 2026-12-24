@@ -9,6 +9,13 @@ import json, os, sys
 from PIL import Image, ImageDraw
 U = r"C:\Users\Ufuk\Claude Code\Village-Wars\apps\mobile\src\assets\factions\humans\units"
 D = json.load(open(os.path.join(U, "bewegung.json"), encoding="utf-8")); GRAS = (106, 153, 78, 255)
+if sys.argv[1] != "bogen":                                               # Bilder, die mehrere Takte stehen (Katapult), wie in der App vervielfachen
+    for e in D.values():
+        for c, k in e["clips"].items():
+            if "takte" in k:
+                for r in e["richtungen"].values():
+                    if c in r: r[c] = [f for f, t in zip(r[c], k["takte"]) for _ in range(t)]
+                k["n"] = sum(k["takte"])
 _a = {}
 def atlas(u, az):
     if (u, az) not in _a: _a[u, az] = Image.open(os.path.join(U, f"{u}_{az}.webp")).convert("RGBA")
@@ -30,13 +37,13 @@ if sys.argv[1] == "bogen":
         o.alpha_composite(k.crop((W, H, 2 * W, 2 * H)), (x, y)); d.text((x + 4, y + 3), f"{i:02d}", fill="white")
     o.convert("RGB").save(aus); print(aus, o.size)
 elif sys.argv[1] == "alle":
-    aus, u = sys.argv[2:4]; V = 1.4 if "schatten" in D[u] else 1; F, dauer = 15, 5.6; B = []; X = [int(V * v) for v in (0, 300, 620, 1040, 1380, 1920)]; H = int(370 * V)      # Spalten: Stehen, Laufen, Angriff, Jubel, Umfallen
+    aus, u = sys.argv[2:4]; V = 1.4 if "schatten" in D[u] else 1; M = 0.68 if D[u].get("platz", 1) > 2 else 1.0; F, dauer = 15, 5.6 if M == 1 else 7.5; B = []; X = [int(V * v) for v in (0, 300, 620, 1040, 1380, 1920)]; H = int(370 * V)      # Spalten: Stehen, Laufen, Angriff, Jubel, Umfallen
     for f in range(round(dauer * F)):
         o = Image.new("RGBA", (X[-1], 2 * H), GRAS)
         for c, clip in enumerate(("idle", "walk", "attack", "victory", "death")):
             k = D[u]["clips"][clip]; i = int(f / F * k["fps"] + 1e-6); i = i % k["n"] if k["loop"] else min(max(0, int((f / F % (dauer / 2)) * k["fps"]) - 3), k["n"] - 1)
             for z, az in enumerate(("az45", "az135")):
-                if clip in D[u]["richtungen"][az]: male(o, u, az, clip, i, (X[c] + X[c + 1]) / 2 + V * {"attack": 50, "death": -75}.get(clip, 0) * (1 if z == 0 else -1), H * z + V * (195 if clip == "death" and z else 280))
+                if clip in D[u]["richtungen"][az]: male(o, u, az, clip, i, (X[c] + X[c + 1]) / 2 + V * {"attack": 50, "death": -75}.get(clip, 0) * (1 if z == 0 else -1), H * z + V * (195 if clip == "death" and z else 280), M)
         B.append(o.convert("RGB"))
     B[0].save(aus, save_all=True, append_images=B[1:], duration=round(1000 / F), loop=0, quality=86); print(aus, len(B), "Bilder", os.path.getsize(aus) // 1024, "KB"); B[33].save(aus[:-5] + "_probe.png")
 else:

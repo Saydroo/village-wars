@@ -19,6 +19,8 @@ export interface UnitClip {
   /** Zeitpunkte (s ab Clipbeginn), zu denen ein Hieb trifft bzw. der Pfeil abfliegt. */
   hits: readonly number[];
   arrow: boolean;
+  /** Wirft Steinkugeln: Abflugpunkt relativ zum Fußpunkt (Weltpixel), sonst null. */
+  stone: readonly [number, number] | null;
 }
 export interface UnitSheet {
   image: SkImage;
@@ -40,7 +42,9 @@ const DATA = require('../assets/factions/humans/units/bewegung.json') as Record<
   ppu: number;
   /** Nur wo eine Einheit vom Üblichen abweicht (Reiterin), in Figur-Einheiten: Scheitel, Schatten, Reichweite, Abstand beim Schlagen; platz = Platzbedarf (Fußsoldat 1). */
   oben?: number; schatten?: number; stich?: number; abstand?: number; platz?: number;
-  clips: Record<string, { fps: number; n: number; loop: boolean; schuss?: number[]; pfeil?: boolean }>;
+  clips: Record<string, { fps: number; n: number; loop: boolean; schuss?: number[]; pfeil?: boolean;
+    /** Wie viele Takte jedes Bild steht (fehlt = je einen); Abflugpunkt der Steinkugel in Figur-Einheiten. */
+    takte?: number[]; stein?: Record<UnitFacing, readonly [number, number]> }>;
   richtungen: Record<UnitFacing, Record<string, Frame[]>>;
 }>;
 
@@ -54,6 +58,12 @@ const SOURCES: Record<string, Record<UnitFacing, number>> = {
     az135: require('../assets/factions/humans/units/archer_az135.webp'),
     az225: require('../assets/factions/humans/units/archer_az225.webp'),
     az315: require('../assets/factions/humans/units/archer_az315.webp'),
+  },
+  catapult: {
+    az45: require('../assets/factions/humans/units/catapult_az45.webp'),
+    az135: require('../assets/factions/humans/units/catapult_az135.webp'),
+    az225: require('../assets/factions/humans/units/catapult_az225.webp'),
+    az315: require('../assets/factions/humans/units/catapult_az315.webp'),
   },
   axeman: {
     az45: require('../assets/factions/humans/units/axeman_az45.webp'),
@@ -128,7 +138,14 @@ function build(types: readonly string[]): UnitSheets {
         stand: (abstand ?? 0) * PX_PER_FIGURE_UNIT,
         clips: Object.fromEntries(Object.entries(frames).map(([name, list]) => {
           const c = clips[name]!;
-          return [name, { fps: c.fps, loop: c.loop, frames: list, hits: c.schuss ?? [], arrow: c.pfeil === true }];
+          const { takte, stein } = c;
+          const from = stein?.[facing];
+          return [name, {
+            fps: c.fps, loop: c.loop, hits: c.schuss ?? [], arrow: c.pfeil === true,
+            // Ruhige Stellen halten ein Bild mehrere Takte lang: dasselbe Teilbild steht dann mehrmals in der Folge.
+            frames: takte ? list.flatMap((f, i) => Array<Frame>(takte[i]!).fill(f)) : list,
+            stone: from ? [from[0] * PX_PER_FIGURE_UNIT, from[1] * PX_PER_FIGURE_UNIT] : null,
+          }];
         })),
       };
     }

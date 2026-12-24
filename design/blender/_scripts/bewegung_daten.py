@@ -22,6 +22,7 @@ Armbrustschuetze: sw n  Schaftrichtung und Oberseite im KOERPERRAUM (Drehen und 
   sp  Sehne 1 in der Nuss .. 0 entspannt    zieht  Sehne folgt der linken Faust    pf  Bolzen liegt auf    hb  Bolzen in der linken Faust
 Lanzenreiterin: sw im RAUM (Drehen, Beugen und Steigen verreissen den Stoss nicht), dazu das Pferd (ph pn ps pr bVR.. hg kg oR oL wm ws wd),
   siehe reiter_geruest.py. h v s d gelten fuer die Reiterin im Sattel, kipp legt beide auf die linke Seite
+Katapult: drei Spuren m a b am Ende dieser Datei, Werte siehe katapult_geruest.py
 Nicht genannte Werte gelten weiter wie im Schluesselbild davor.
 """
 import math
@@ -798,3 +799,196 @@ CLIPS = {
         ]),
     },
 }
+
+
+# === KATAPULT =================================================================
+# Drei Spuren je Clip: m Maschine, a Lader, b Meister (Bedeutung der Werte: katapult_geruest.py). Zeiten in Takten.
+# `bilder` = gerenderte Takte: schnelle Stellen Bild fuer Bild, ruhige jeder zweite Takt (spart Speicher im Spiel)
+_MANN = dict(_ALLG, halt=0.0, cR=(0, 0, 0), cL=(0, 0, 0), kurbel=0.0, ph=31.5, treffer=0.0)
+GRUND_KATAPULT = {
+    "a": dict(_MANN, R=(0.455, 0.43, 0.985), L=(-0.455, 0.43, 0.985), pR=(1.0, -0.7, -0.5), pL=(-1.0, -0.7, -0.5), aR=(0, 1, 0.10), aL=(0, 1, 0.10), hR=(-1, 0, 0), hL=(1, 0, 0),
+              fR=(0.05, 0.05, 0), fL=(-0.05, -0.05, 0), stein=1.0, rutsch=0.0, laden=0.0, ablage=False, tp=(0, 0, 0), tr=(0, 0, 0)),
+    "b": dict(_MANN, R=(0.93, 0.16, 1.03), L=(-0.74, 0.12, 0.80), pR=(0.3, -1.0, -0.3), pL=(-0.6, -1.0, 0.0), aR=(0.235, -0.02, 0.972), aL=(-0.10, 0.35, 0.93), hR=(-1, 0, 0.1), hL=(1, 0, 0.1),
+              fR=(0, 0.04, 0), fL=(0, -0.04, 0), gr=0.0, zw=0.0, gl=-0.20, rolle=0.0),
+    "m": dict(arm=25.0, bieg=0.0, kugel=True, winde=0.0, hang=0.0, fy=0.0, hz=0.0, nick=0.0, roll=0.0, rad=0.0, wind=(0.04, 0.0), kaputt=False, ab=False,
+              R0=(0.80, 1.02, 0.46, 0, 0, 0), R1=(0.80, -1.42, 0.46, 0, 0, 0), schild=0.0, ku=(0, -2.08, 1.85, 0, 0, 0)),
+}
+
+
+def _kat_ruhe_m(t):
+    w = 2 * math.pi * t
+    return dict(wind=(0.05 + 0.03 * math.sin(w), 0.03 * math.cos(w)))
+
+
+def _kat_ruhe_a(t):
+    """Der Lader wiegt die schwere Kugel in den Haenden und schaut sich neugierig um."""
+    w = 2 * math.pi * t; s, c = math.sin(w), math.cos(w)
+    return dict(R=(0.455, 0.45, 0.985 + 0.028 * s), L=(-0.455, 0.45, 0.985 + 0.028 * s), d=1.2 * c, v=-2.0 + 1.6 * s, s=1.5 * c, k=(8.0 * c, 2.0 * s, 0), h=(0.024 * c, 0, -0.024 + 0.014 * s))
+
+
+def _kat_ruhe_b(t):
+    """Der Meister steht aufrecht am Hammer und behaelt das Feld im Auge."""
+    w = 2 * math.pi * t + 1.1; s, c = math.sin(w), math.cos(w)
+    return dict(L=(-0.74, 0.12 + 0.01 * c, 0.80 + 0.014 * s), d=2.5 * c, v=1.0 + 1.4 * s, s=1.2 * c, k=(9.0 * c, 1.0 * s, 0), h=(0.014 * c, 0, -0.022 + 0.012 * s))
+
+
+KAT_WEG = 2 * math.pi / 3 * 0.46                           # so weit rollt die Maschine je Laufzyklus (ein Drittel Radumdrehung, sechs Speichen)
+
+
+def _kat_fahrt_m(t):
+    w = 2 * math.pi * t
+    return dict(rad=KAT_WEG * t, hz=0.012 * abs(math.sin(2 * w)), nick=1.1 * math.sin(2 * w), arm=25 + 0.9 * math.sin(2 * w - 0.8), bieg=0.035 * math.sin(2 * w - 1.3), wind=(0.15 + 0.03 * math.sin(w), 0.03 * math.cos(w)))
+
+
+def _kat_fahrt_a(t):
+    """Schiebt hinten links mit ganzem Gewicht; die Trage mit der Kugel liegt so lange vorn im Rahmen."""
+    w = 2 * math.pi * t; s, c = math.sin(w), math.cos(w); auf = -math.cos(2 * w + 0.5)
+    (rx_, ry_, rz_), tR = gang(t, KAT_WEG / 4, 0.13); (lx, ly, lz), tL = gang(t + 0.5, KAT_WEG / 4, 0.13)
+    return dict(o=(0.54, -1.65), y=-7.0, v=27 + 2.0 * auf, d=-22 - 2 * c, s=-3.0 * s, k=(3 * s, 9 + 2 * auf, 2 * s), h=(0.03 * s, 0.02, -0.095 + 0.030 * auf), fR=(0.03, ry_ - 0.12, rz_), fL=(-0.03, ly - 0.12, lz), tR=tR, tL=tL,
+                halt=1.0, cR=(-0.60, -2.00, 0.92), cL=(-0.85, -1.77, 1.22), aR=(-1, 0, 0), aL=(1, 0, 0.2), hR=(0, 0.6, -0.8), hL=(0, 0.6, -0.8), pR=(1.0, -0.4, -0.6), pL=(-1.0, -0.4, -0.5),
+                ablage=True, tp=(0.0, 0.86, 0.87 + 0.012 * abs(math.sin(2 * w))), tr=(1.1 * math.sin(2 * w), 0, 0))
+
+
+def _kat_fahrt_b(t):
+    """Geht rechts neben dem Rahmen, schiebt mit der linken Hand an der Strebe, der Hammer schwingt als Stab mit."""
+    t2 = t + 0.18; w = 2 * math.pi * t2; s, c = math.sin(w), math.cos(w); auf = -math.cos(2 * w + 0.5)
+    (rx_, ry_, rz_), tR = gang(t2, KAT_WEG / 4, 0.13); (lx, ly, lz), tL = gang(t2 + 0.5, KAT_WEG / 4, 0.13)
+    return dict(o=(-0.12, -0.52), v=13 + 2.0 * auf, d=-6 * c - 4, s=-3.0 * s - 3, k=(2 * s, 2 + 2 * auf, 2 * s), h=(0.03 * s, 0.02, -0.060 + 0.030 * auf), fR=(0.0, ry_ - 0.03, rz_), fL=(0.0, ly - 0.03, lz), tR=tR, tL=tL,
+                R=(0.92, 0.24 - 0.10 * c, 1.12 + 0.03 * auf), aR=(0.235, 0.05 - 0.10 * c, 0.96), halt=1.0, cR=(2.44, -0.28 - 0.10 * c, 1.12 + 0.03 * auf), cL=(0.775, -0.10, 1.27), aL=(0, 0.45, 0.85), hL=(-1, 0.2, 0), pL=(-0.7, -0.6, -0.6), rolle=1.0)
+
+
+CLIPS["catapult"] = {
+    "idle": dict(n=8, fps=6, ortho=7.8, m=_kat_ruhe_m, a=_kat_ruhe_a, b=_kat_ruhe_b),
+    "walk": dict(n=12, fps=11, ortho=7.8, m=_kat_fahrt_m, a=_kat_fahrt_a, b=_kat_fahrt_b, wellen=2),
+    # Ein Schuss je Durchlauf (3,75 s): der Meister holt aus und schlaegt den Wurfarm los (8), der Arm schnellt hoch, die Kugel fliegt (11),
+    # der Rahmen ruckt. Dann zieht der Meister an der Winde den Arm in drei Zuegen herunter, der Lader kommt an den Loeffel,
+    # legt die Kugel hinein (37), holt eine neue vom Boden und beide gehen auf ihre Plaetze
+    "attack": dict(n=60, fps=16, ortho=8.8, schuss=(11 / 60,), pfeil=True, stein=True, wellen=3,
+                   bilder=(0, 2, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 16, 18, 20, 22, 24, 26, 28, 30, 32, 34, 36, 38, 40, 42, 44, 46, 48, 50, 52, 54, 56, 58),
+                   schritte={"a": (("R", 13, 16), ("L", 15.5, 18.5), ("R", 18, 21), ("L", 20.5, 23.5), ("R", 23, 26), ("L", 25.5, 28.2), ("L", 48.2, 50.6), ("R", 50.2, 52.8), ("L", 52.4, 55), ("R", 54.6, 57), ("L", 56.6, 58.8)),
+                             "b": (("R", 0.8, 3.2), ("L", 3.2, 5.4), ("R", 12.2, 15), ("L", 14.6, 17.2), ("R", 16.8, 19.2), ("L", 36, 38.6), ("R", 38.2, 40.8), ("L", 40.4, 43), ("R", 42.6, 45.2), ("L", 44.8, 47.4))},
+                   m=[
+        (0, dict()),
+        (7.6, dict(arm=25.0, nick=0.0)),
+        (9, dict(arm=42.0, bieg=-0.16, winde=-90.0, hang=0.12, nick=2.0)),
+        (10, dict(arm=70.0, bieg=-0.18, winde=-190.0, hang=0.26)),
+        (10.6, dict(kugel=False)),
+        (11, dict(arm=94.0, bieg=0.04, winde=-270.0, hang=0.32, nick=-2.0)),
+        (12, dict(arm=95.0, bieg=0.20, nick=-5.0, fy=0.09, rad=0.09, hz=0.035, wind=(-0.10, 0.04))),
+        (13, dict(arm=85.0, bieg=-0.12, nick=-2.5, hz=0.015, fy=0.12, rad=0.12)),
+        (14.5, dict(arm=70.0, bieg=-0.05, nick=2.2, hz=0.0, wind=(0.14, -0.04))),      # federt zurueck, sonst steht der Loeffel vor dem Gesicht des Meisters
+        (16, dict(arm=74.0, bieg=0.04, nick=-0.8)),
+        (18, dict(arm=71.5, bieg=0.0, nick=0.0, hang=0.20, wind=(0.02, 0.02))),
+        (19.5, dict(arm=72.0, winde=-270.0, hang=0.0, fy=0.12, rad=0.12)),
+        (23, dict(arm=61.0, winde=-180.0, nick=0.8)),
+        (25, dict(arm=61.0, winde=-180.0, nick=0.0)),
+        (28.5, dict(arm=43.0, winde=-90.0, nick=1.0)),
+        (30.5, dict(arm=43.0, winde=-90.0, nick=0.2)),
+        (34, dict(arm=21.5, winde=0.0, nick=1.0, fy=0.0, rad=0.0)),
+        (36.6, dict(nick=0.0, bieg=0.0)),
+        (37.5, dict(kugel=True)),
+        (38.4, dict(bieg=-0.07, nick=0.7)),
+        (41, dict(bieg=0.0, nick=0.0, wind=(0.05, -0.02), arm=21.5)),
+        (54, dict(arm=25.0)),
+        (60, dict(wind=(0.04, 0.0))),
+    ], a=[
+        (0, dict()),
+        (6, dict(v=-3.0, h=(0, -0.02, -0.05), k=(-36, 8, 0))),
+        (9, dict(v=13.0, h=(0, -0.04, -0.15), k=(-30, 12, 0), R=(0.455, 0.56, 0.88), L=(-0.455, 0.56, 0.88), q=0.98)),
+        (12, dict(v=1.0, h=(0, 0, -0.04), k=(-26, 16, 0), R=(0.455, 0.50, 0.985), L=(-0.455, 0.50, 0.985), q=1.0)),
+        (16, dict(o=(-0.10, -0.22), y=80.0, k=(20, 4, 0), v=3.0)),
+        (19, dict(o=(-0.06, -0.72), y=165.0, k=(16, 4, 0), v=5.0, h=(0, 0, -0.04))),
+        (24, dict(o=(0.26, -1.56), y=235.0, k=(20, 4, 0), v=4.0)),
+        (28, dict(o=(0.55, -1.48), y=288.0, k=(0, 6, 0), v=2.0, h=(0, 0, -0.03), R=(0.455, 0.51, 1.20), L=(-0.455, 0.51, 1.20))),
+        # Schwung holen, ueber Kopf heben, Kugel in den Loeffel senken
+        (31, dict(R=(0.455, 0.52, 1.12), L=(-0.455, 0.52, 1.12), v=9.0, h=(0, -0.04, -0.14), k=(0, 8, 0), q=0.96)),
+        (34.4, dict(R=(0.455, 0.63, 1.76), L=(-0.455, 0.63, 1.76), aR=(0, 1, 0.12), aL=(0, 1, 0.12), pR=(1.0, 0.3, -0.7), pL=(-1.0, 0.3, -0.7), v=6.0, h=(0, 0.02, 0.04), k=(0, 0, 0), q=1.03, laden=0.0, rutsch=0.0, tR=16.0, tL=16.0)),
+        (36.6, dict(laden=1.0, rutsch=0.24, aR=(0, 1, -0.06), aL=(0, 1, -0.06), v=9.0, h=(0, 0.02, 0.05), q=1.02)),
+        (37.4, dict(stein=1.0, laden=1.0)),
+        (37.6, dict(stein=0.0, laden=1.0)),
+        (39.6, dict(tR=0.0, tL=0.0, R=(0.455, 0.52, 1.62), L=(-0.455, 0.52, 1.62), aR=(0, 1, 0.25), aL=(0, 1, 0.25), laden=0.0, rutsch=0.0, v=-2.0, h=(0, -0.02, -0.03), k=(0, 0, 0), q=1.0)),
+        (41.4, dict(R=(0.455, 0.46, 1.02), L=(-0.455, 0.46, 1.02), aR=(0, 1, 0.05), aL=(0, 1, 0.05), pR=(1.0, -0.7, -0.5), pL=(-1.0, -0.7, -0.5), y=258.0, o=(0.50, -1.62), v=14.0, h=(0, -0.05, -0.12))),
+        # neue Kugel vom Boden holen
+        (44, dict(R=(0.455, 0.76, 0.27), L=(-0.455, 0.76, 0.27), aR=(0, 1, -0.02), aL=(0, 1, -0.02), y=226.0, o=(0.46, -1.66), v=47.0, h=(0, -0.09, -0.35), k=(0, 14, 0), stein=0.0)),
+        (45.6, dict(stein=1.0)),
+        (46.4, dict(R=(0.455, 0.75, 0.29), L=(-0.455, 0.75, 0.29), v=46.0, h=(0, -0.09, -0.35), o=(0.46, -1.66), y=226.0)),
+        (49.4, dict(R=(0.455, 0.48, 0.98), L=(-0.455, 0.48, 0.98), aR=(0, 1, 0.12), aL=(0, 1, 0.12), y=286.0, v=4.0, h=(0, -0.02, -0.05), k=(0, 4, 0), q=1.02, o=(0.36, -1.66))),
+        (52, dict(y=342.0, o=(0.00, -1.30), q=1.0)),
+        (57, dict(o=(0, 0), y=360.0, v=1.0, h=(0, 0, -0.03), k=(-8, 0, 0), R=(0.455, 0.48, 0.985), L=(-0.455, 0.48, 0.985), aR=(0, 1, 0.10), aL=(0, 1, 0.10), q=1.0)),
+        (60, dict(v=0.0, h=(0, 0, 0), k=(0, 0, 0), R=(0.455, 0.43, 0.985), L=(-0.455, 0.43, 0.985))),
+    ], b=[
+        (0, dict()),
+        # ausholen: der Hammer schwingt nach rechts hinten hoch, der ganze Koerper dreht mit
+        (2.5, dict(o=(0.14, -0.50), y=4.0, R=(1.04, 0.10, 1.32), aR=(0.34, -0.10, 0.93), L=(-0.52, 0.44, 1.12), d=-10.0, v=2.0, s=3.0, h=(0.03, 0, -0.08), rolle=0.6, fR=(0.10, -0.06, 0), fL=(-0.08, 0.10, 0))),
+        (5.4, dict(o=(0.21, -0.85), y=8.0, R=(0.86, 0.16, 1.62), aR=(0.52, -0.30, 0.80), d=-26.0, v=-9.0, s=9.0, h=(0.06, -0.03, 0.0), k=(16, 4, 0), L=(-0.10, 0.62, 1.36), pL=(-1.0, 0.0, -0.5), rolle=1.0, q=1.04, fR=(0.10, -0.06, 0), fL=(-0.10, 0.08, 0))),
+        (6.8, dict(R=(0.46, 0.64, 1.42), aR=(0.10, 0.14, 0.98), hR=(0, -1, 0), v=2.0, d=-8.0, s=0.0, mund=True, treffer=0.0, zw=0.0, gr=-0.10)),
+        (8, dict(R=(0.10, 0.60, 1.00), treffer=1.0, pR=(1.0, -0.5, 0.3), pL=(-0.4, 0.8, 0.5), gr=-0.22, gl=0.31, zw=1.0, v=17.0, d=1.0, s=-5.0, h=(-0.05, 0.02, -0.12), k=(12, 8, 0), q=0.97)),
+        (9.1, dict(treffer=1.0, v=15.0, q=1.0, zw=1.0)),
+        # Hammer unten vor dem Koerper nach rechts zurueck, nie am Gesicht vorbei
+        (10.4, dict(R=(0.34, 0.68, 0.98), aR=(-0.52, 0.85, 0.05), treffer=0.0, zw=0.0, L=(-0.36, 0.60, 1.12), v=12.0)),
+        (12, dict(R=(0.82, 0.44, 1.00), aR=(0.05, 0.93, 0.34), treffer=0.0, zw=0.0, L=(-0.56, 0.42, 1.10), pL=(-1.0, 0.0, -0.5), v=5.0, d=0.0, s=0.0, h=(0, 0, -0.04), gr=0.0, k=(-4, 14, 0))),
+        (13.6, dict(R=(0.88, 0.36, 1.05), aR=(0.24, 0.60, 0.76), hR=(-1, 0, 0.1), pR=(0.5, -0.9, -0.2))),
+        (15.4, dict(R=(0.90, 0.24, 1.12), aR=(0.22, 0.04, 0.97), pR=(0.3, -1.0, -0.3), o=(0.10, -0.94), y=50.0, v=6.0, mund=False, k=(0, 4, 0), kurbel=0.0, ph=31.5, fR=(0, 0.04, 0), fL=(0, -0.04, 0))),
+        (19.2, dict(o=(-0.12, -1.30), y=90.0, R=(0.93, 0.16, 1.03), aR=(0.235, -0.02, 0.972), kurbel=1.0, pL=(-1.0, -0.2, -0.3), aL=(0.85, 0, 0.52), hL=(0, 1, 0), v=10.0, d=8.0, s=5.0, h=(0.03, 0.03, -0.05), k=(4, 2, 0))),
+        (23, dict(ph=121.5, aL=(-0.52, 0, 0.85), v=17.0, d=-8.0, s=-8.0, h=(-0.06, 0.03, -0.11), q=0.98)),
+        (25, dict(ph=31.5, aL=(0.85, 0, 0.52), v=9.0, d=8.0, s=5.0, h=(0.03, 0.03, -0.05), q=1.0)),
+        (28.5, dict(ph=121.5, aL=(-0.52, 0, 0.85), v=18.0, d=-8.0, s=-8.0, h=(-0.06, 0.03, -0.12), q=0.98)),
+        (30.5, dict(ph=31.5, aL=(0.85, 0, 0.52), v=9.0, d=8.0, s=5.0, h=(0.03, 0.03, -0.05), q=1.0)),
+        (34, dict(ph=121.5, aL=(-0.52, 0, 0.85), v=18.0, d=-8.0, s=-8.0, h=(-0.06, 0.03, -0.12), q=0.98, kurbel=1.0)),
+        (36.2, dict(kurbel=0.0, L=(-0.62, 0.42, 1.05), aL=(-0.10, 0.35, 0.93), hL=(1, 0, 0.1), v=2.0, d=0.0, s=0.0, h=(0, 0, -0.03), q=1.0, o=(-0.02, -1.26), y=80.0)),
+        (47, dict(o=(0, 0), y=0.0, R=(0.93, 0.16, 1.03), L=(-0.66, 0.24, 0.92), v=1.0, k=(-6, 0, 0), rolle=0.4)),
+        # Achtung, naechster Schuss: er zeigt aufs Ziel
+        (50, dict(L=(-0.47, 0.70, 1.40), pL=(-0.8, -0.2, -0.8), aL=(0.2, 0.3, 0.93), hL=(1, 0, 0), v=5.0, d=-9.0, k=(0, 4, 0), mund=True, rolle=0.6)),
+        (54, dict(L=(-0.47, 0.71, 1.43), v=6.0, d=-10.0, rolle=0.6)),
+        (57, dict(L=(-0.70, 0.28, 0.98), pL=(-0.6, -1.0, 0.0), v=1.0, d=-2.0, mund=False, rolle=0.1)),
+        (60, dict(L=(-0.74, 0.12, 0.80), aL=(-0.10, 0.35, 0.93), hL=(1, 0, 0.1), v=0.0, d=0.0, h=(0, 0, 0), k=(0, 0, 0), rolle=0.0)),
+    ]),
+    # Jubel: der Lader hat die Trage abgelegt, springt und reisst beide Faeuste hoch, der Meister reckt den Hammer
+    "victory": dict(n=14, fps=13, ortho=8.4, richtungen=(45, 315), wellen=1,
+                    m=[(0, dict(wind=(0.05, 0.0))), (4, dict(bieg=0.03, wind=(0.10, 0.04))), (7.5, dict(hz=0.0, bieg=-0.08, nick=0.0)), (8.5, dict(hz=0.03, nick=1.2, bieg=0.03)), (10, dict(hz=0.0, nick=-0.6)), (12, dict(nick=0.0, bieg=0.0, wind=(0.02, -0.04))), (14, dict(wind=(0.05, 0.0)))],
+                    a=[
+        (0, dict(ablage=True, tp=(-1.80, 0.14, 0.262), tr=(-3, 5, 16), R=(0.80, 0.26, 1.56), L=(-0.80, 0.26, 1.56), aR=(0.2, 0.1, 0.97), aL=(-0.2, 0.1, 0.97), hR=(-0.2, 1, 0), hL=(0.2, 1, 0), pR=(1.0, -0.4, -0.6), pL=(-1.0, -0.4, -0.6), v=0.0, h=(0, 0, -0.05), k=(0, 4, 0), mund=True)),
+        (2, dict(R=(0.72, 0.42, 1.12), L=(-0.72, 0.42, 1.12), v=12.0, h=(0, -0.03, -0.18), q=0.94, k=(0, 0, 0))),
+        (4.4, dict(R=(0.80, 0.04, 1.96), L=(-0.80, 0.04, 1.96), v=-7.0, h=(0, 0, 0.02), j=0.26, q=1.06, k=(0, 12, 0), tR=28.0, tL=22.0, fR=(0.06, -0.06, 0.10), fL=(-0.06, 0.06, 0.03))),
+        (6, dict(j=0.17, tR=18.0, tL=16.0, q=1.02)),
+        (7.6, dict(R=(0.82, 0.20, 1.66), L=(-0.82, 0.20, 1.66), j=0.0, v=8.0, h=(0, 0, -0.16), q=0.93, tR=0.0, tL=0.0, k=(0, 2, 0), fR=(0.05, 0.05, 0), fL=(-0.05, -0.05, 0))),
+        (9.6, dict(R=(0.86, 0.06, 1.90), L=(-0.76, 0.30, 1.50), v=-3.0, h=(0.03, 0, -0.01), s=6.0, d=-10.0, q=1.02, k=(6, 8, 4))),
+        (11.8, dict(R=(0.76, 0.30, 1.50), L=(-0.86, 0.06, 1.90), v=-3.0, s=-6.0, d=10.0, h=(-0.03, 0, -0.02), q=1.01, k=(-6, 8, -4))),
+        (14, dict(R=(0.80, 0.26, 1.56), L=(-0.80, 0.26, 1.56), v=0.0, s=0.0, d=0.0, h=(0, 0, -0.05), q=1.0, k=(0, 4, 0))),
+    ], b=[
+        (0, dict(R=(0.94, 0.12, 1.50), aR=(0.20, -0.04, 0.98), gr=0.0, L=(-0.80, 0.34, 1.24), pL=(-1.0, -0.4, -0.6), aL=(-0.1, 0.1, 1.0), hL=(1, 0.2, 0), rolle=1.0, mund=True, v=1.0, h=(0, 0, -0.06))),
+        (2.6, dict(R=(0.98, 0.18, 1.20), aR=(0.24, 0.06, 0.97), L=(-0.78, 0.44, 1.02), v=9.0, h=(0, 0, -0.17), q=0.95, k=(0, -4, 0))),
+        (5, dict(R=(0.80, 0.04, 1.95), aR=(0.24, -0.12, 0.96), L=(-0.84, 0.10, 1.78), v=-8.0, d=8.0, h=(0, 0, 0.03), q=1.05, k=(-4, 8, 0), tR=18.0, tL=18.0)),
+        (7, dict(R=(0.84, 0.08, 1.80), L=(-0.86, 0.20, 1.56), v=-2.0, d=2.0, h=(0, 0, -0.04), q=0.99, tR=0.0, tL=0.0)),
+        (9.2, dict(R=(0.96, 0.18, 1.30), aR=(0.22, 0.04, 0.97), L=(-0.80, 0.40, 1.10), v=7.0, d=0.0, h=(0, 0, -0.14), q=0.96, k=(0, -2, 0))),
+        (11.6, dict(R=(0.80, 0.04, 1.93), aR=(0.24, -0.12, 0.96), L=(-0.84, 0.10, 1.74), v=-7.0, d=-6.0, h=(0, 0, 0.03), q=1.04, k=(4, 8, 0), tR=16.0, tL=16.0)),
+        (14, dict(R=(0.94, 0.12, 1.50), aR=(0.20, -0.04, 0.98), L=(-0.80, 0.34, 1.24), v=1.0, d=0.0, h=(0, 0, -0.06), q=1.0, k=(0, 0, 0), tR=0.0, tL=0.0)),
+    ]),
+    # Zerstoert: die rechten Raeder brechen weg, der Rahmen sackt ab, das Schild kippt nach vorn, die Kugel rollt davon, beide fallen auf den Ruecken
+    "death": dict(n=11, fps=13, loop=False, ortho=10.4, bilder=(0, 1, 2, 3, 4, 5, 6, 7, 8, 10),
+                  m=[
+        (0, dict(kaputt=True, nick=2.0, arm=27.0, ab=False)),
+        (1, dict(ab=True, kugel=True, ku=(0.0, -2.02, 1.95, 0, 0, 0), arm=32.0, hang=0.05)),
+        (3, dict(arm=60.0, bieg=0.12, hang=0.25, hz=0.06, roll=3.0, nick=-3.0, schild=16.0, R0=(1.04, 1.36, 0.50, -40, 24, -10), R1=(1.00, -1.72, 0.48, 40, 22, 8), ku=(0.18, -2.40, 2.20, 60, 0, 0))),
+        (5.5, dict(arm=34.0, bieg=-0.15, hang=0.15, hz=-0.07, roll=13.0, nick=-2.0, schild=62.0, R0=(1.34, 1.98, 0.36, -110, 62, -22), R1=(1.10, -2.20, 0.34, 90, 64, 14), ku=(0.42, -2.85, 0.85, 160, 0, 0))),
+        (7, dict(arm=19.5, bieg=-0.04, hang=0.06, hz=-0.10, roll=11.0, nick=-1.0, schild=85.0, R0=(1.44, 2.20, 0.14, -130, 88, -26), R1=(1.14, -2.40, 0.14, 105, 88, 16), ku=(0.58, -3.05, 0.30, 240, 0, 0))),
+        (8.5, dict(arm=23.0, bieg=0.02, hz=-0.09, roll=12.0, schild=80.0, ku=(0.70, -3.16, 0.34, 300, 0, 0))),
+        (10, dict(arm=20.0, bieg=0.0, hz=-0.10, roll=11.5, schild=85.0, ku=(0.80, -3.24, 0.29, 340, 0, 0))),
+    ], a=[
+        (0, dict(ablage=False, v=-8.0, h=(0, -0.03, -0.05), k=(0, -8, 0), R=(0.455, 0.46, 1.06), L=(-0.455, 0.46, 1.06), q=0.96)),
+        (0.8, dict(ablage=True, tp=(-1.64, -0.30, 1.05), tr=(4, 0, 0))),
+        (2.4, dict(tp=(-1.72, -0.02, 0.86), tr=(-14, 10, 10), y=-10.0, R=(0.86, 0.02, 1.62), L=(-0.86, 0.02, 1.62), aR=(0.5, 0.2, 0.8), aL=(-0.5, 0.2, 0.8), pR=(1, -0.4, -0.4), pL=(-1, -0.4, -0.4), v=-22.0, d=10.0, s=-6.0, kipp=11.0, h=(0, -0.08, -0.03), k=(0, 14, 0), o=(0.0, 0.20), q=1.04, tR=-14.0, tL=-20.0)),
+        (5.2, dict(tp=(-1.84, 0.58, 0.30), tr=(-24, 14, 24), y=-18.0, R=(0.94, -0.04, 1.64), L=(-0.94, -0.04, 1.64), v=-15.0, kipp=50.0, j=0.22, o=(-0.05, 0.62), fL=(-0.10, 0.22, 0.12), fR=(0.10, 0.10, 0.06))),
+        (7.6, dict(tp=(-1.82, 0.52, 0.285), tr=(-14, 8, 28), v=-5.0, kipp=84.0, j=0.47, o=(-0.10, 0.80), h=(0, 0, 0), d=5.0, k=(-10, -10, 0), R=(1.02, 0.06, 1.50), L=(-1.02, 0.06, 1.50), q=0.97, fL=(-0.10, 0.10, 0.05), fR=(0.10, 0.04, 0.02))),
+        (8.8, dict(kipp=78.0, j=0.50, v=-9.0, q=1.0)),
+        (10, dict(kipp=84.0, j=0.47, v=-5.0, k=(-14, -8, 0), R=(1.03, 0.06, 1.44), L=(-1.03, 0.06, 1.44))),
+    ], b=[
+        (0, dict(R=(0.97, 0.18, 1.16), aR=(0.26, 0.06, 0.96), L=(-0.80, 0.24, 1.10), rolle=0.5, v=-8.0, h=(0, -0.03, -0.05), k=(0, -8, 0), q=0.96, mund=True)),
+        (2.4, dict(R=(0.96, -0.04, 1.44), aR=(0.22, 0.0, 0.97), hR=(-1, 0, 0.4), L=(-0.96, 0.18, 1.46), pL=(-1, -0.4, -0.4), rolle=1.0, v=-22.0, d=-12.0, s=6.0, kipp=11.0, y=12.0, o=(0.12, 0.16), h=(0, -0.08, -0.03), k=(0, 14, 0), q=1.04, tR=-14.0, tL=-20.0)),
+        (5.2, dict(R=(1.00, -0.04, 1.44), aR=(0.24, 0.0, 0.97), L=(-1.00, 0.16, 1.50), v=-15.0, kipp=50.0, j=0.24, y=20.0, o=(0.30, 0.46), fL=(-0.10, 0.22, 0.12), fR=(0.10, 0.10, 0.06))),
+        (7.6, dict(R=(1.04, 0.0, 1.40), aR=(0.26, 0.0, 0.96), v=-5.0, kipp=84.0, j=0.50, o=(0.36, 0.60), h=(0, 0, 0), d=-5.0, k=(10, -10, 0), q=0.97, fL=(-0.10, 0.10, 0.05), fR=(0.10, 0.04, 0.02))),
+        (8.8, dict(kipp=78.0, j=0.53, v=-9.0, q=1.0)),
+        (10, dict(kipp=84.0, j=0.50, v=-5.0, k=(14, -8, 0))),
+    ]),
+}
+ANZEIGE["catapult"] = dict(ppu=68, oben=3.05, schatten=1.75, stich=2.0, platz=3.6)

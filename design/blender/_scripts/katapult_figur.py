@@ -39,16 +39,20 @@ bpy.ops.object.delete()
 
 # === BEDIENER =================================================================
 # Kuerzel, Rolle, Standort (x, y), Drehung in Grad (+ = nach links)
+# Bewegungen (katapult_geruest.py) reichen Werte ueber BEW, HALTUNGEN und NACH_MANN herein; ohne sie entsteht die Referenz-Haltung
+BEW = globals().get("BEWEGUNG", {})
 LEUTE = (("a_", "lader", (-1.64, -1.00), 0.0), ("b_", "meister", (1.64, 0.08), 0.0))
 MANN = {}
 with open(os.path.join(HIER, "katapult_bediener.py"), encoding="utf-8") as f_:
     _bed = compile(f_.read(), "katapult_bediener.py", "exec")
 for kz, wer, (x_, y_), dreh in LEUTE:
     vorher = {o.name for o in bpy.data.objects}; mats = {m.name for m in bpy.data.materials}
-    g = {"__name__": "bediener", "WER": wer}
+    g = {"__name__": "bediener", "WER": wer, "HALTUNG": globals().get("HALTUNGEN", {}).get(kz, {})}
     exec(_bed, g)
     bpy.context.view_layer.update()
     W_ = Matrix.Translation((x_, y_, 0.0)) @ Matrix.Rotation(math.radians(dreh), 4, 'Z')
+    if "NACH_MANN" in globals():
+        NACH_MANN(kz, g, [o for o in bpy.data.objects if o.name not in vorher]); W_ = Matrix.Identity(4)
     for o in [o for o in bpy.data.objects if o.name not in vorher]:
         o.matrix_world = W_ @ o.matrix_world; o["teil"] = o.name.split(".")[0]; o["wer"] = kz; o.name = kz + o.name
     for m in [m for m in bpy.data.materials if m.name not in mats]:
@@ -62,7 +66,7 @@ _vor_maschine = {o.name for o in bpy.data.objects}
 BX, HOLM_Z, HOLM_H = 0.56, 0.66, 0.40              # halbe Spur der Holme, Mitte und Hoehe der Seitenwangen
 RAD_R, RAD_X, RAD_Y = 0.46, 0.80, (1.02, -1.42)
 DREH = Vector((0.0, -0.10, 0.80))                  # Drehpunkt des Wurfarms im Seilbuendel
-ARM_L, ARM_W = 2.30, 25.0                          # Laenge, Winkel ueber der Waagrechten nach hinten
+ARM_L, ARM_W = 2.30, BEW.get("arm", 25.0)                          # Laenge, Winkel ueber der Waagrechten nach hinten
 
 
 def klotz(name, m, groesse, material, fase=0.035):
@@ -92,7 +96,7 @@ def rad(name, c, sx):
         rows.append([c + X * q + (Y * math.cos(2 * math.pi * k / n) + Z * math.sin(2 * math.pi * k / n)) * r for k in range(n)])
     netz(name + "_reifen", rows, M["STEEL"], closed=True)
     for j in range(6):
-        a = math.pi * j / 3 + 0.26; d_ = Y * math.cos(a) + Z * math.sin(a)
+        a = math.pi * j / 3 + 0.26 - BEW.get("rad", 0.0); d_ = Y * math.cos(a) + Z * math.sin(a)
         cp.tube([(c + d_ * 0.06, 0.052), (c + d_ * 0.20, 0.044), (c + d_ * (RAD_R - 0.10), 0.050)], f"{name}_speiche{j}", M["WOOD"], bevres=6)
     cp.tube([(c - X * 0.10, 0.120), (c + X * (sx * 0.085), 0.120), (c + X * (sx * 0.130), 0.092)], name + "_nabe", M["GOLD"], bevres=10)
 
@@ -131,33 +135,45 @@ for j, y in enumerate(RAD_Y):
 for j in range(5):
     cp.tube([(DREH + X * (-0.50 + i / 24) + (Y * math.cos(2 * math.pi * j / 5 + 3.4 * (i / 24 - 0.5)) + Z * math.sin(2 * math.pi * j / 5 + 3.4 * (i / 24 - 0.5))) * 0.092, 0.072) for i in range(25)], f"buendel_{j}", M["SEIL"], bevres=8)
 
-# --- Wurfarm (dreht um DREH) ---------------------------------------------------
+# --- Wurfarm (dreht um DREH), federt um `bieg` durch ----------------------------
+BIEG = BEW.get("bieg", 0.0)
+
+
+def arm_pt(q):
+    return DREH + AD * q + AN * (BIEG * (max(0.0, q) / ARM_L) ** 2)
+
+
 _a = math.radians(ARM_W); AD = Vector((0, -math.cos(_a), math.sin(_a))); AN = Vector((0, math.sin(_a), math.cos(_a)))    # laengs, nach oben
-cp.tube([(DREH + AD * q, r) for q, r in ((-0.30, 0.098), (0.0, 0.112), (0.50, 0.108), (1.10, 0.092), (ARM_L - 0.30, 0.080))], "arm_balken", M["WOOD"], bevres=12)
+cp.tube([(arm_pt(q), r) for q, r in ((-0.30, 0.098), (0.0, 0.112), (0.50, 0.108), (1.10, 0.092), (ARM_L - 0.30, 0.080))], "arm_balken", M["WOOD"], bevres=12)
 uv_sphere("arm_fuss", DREH - AD * 0.31, (0.115, 0.115, 0.115), M["STEEL"], segs=32, rings=20)
 for q, r in ((0.42, 0.118), (0.86, 0.108), (1.30, 0.098)):
-    ring("arm_band", DREH + AD * q, r, 0.030, M["STEEL"], X, AN)
-LO = DREH + AD * (ARM_L - 0.02) + AN * 0.150; LR = 0.365           # Loeffel: offene Schale, Goldrand
+    ring("arm_band", arm_pt(q), r, 0.030, M["STEEL"], X, AN)
+_ad, _an0 = AD, AN                                 # am Loeffel zeigt der gebogene Arm in eine etwas andere Richtung
+if BIEG:
+    AD = (AD + AN * (2 * BIEG / ARM_L)).normalized(); AN = X.cross(AD) * (1 if X.cross(AD).dot(AN) > 0 else -1)
+LO = arm_pt(ARM_L - 0.02) + AN * 0.150; LR = 0.365           # Loeffel: offene Schale, Goldrand
 _rows = [[LO + (X * math.cos(2 * math.pi * k / 56) + AD * math.sin(2 * math.pi * k / 56)) * (LR * math.sin(f)) - AN * (LR * 0.72 * math.cos(f)) for k in range(56)] for f in [math.radians(3 + 87 * i / 16) for i in range(17)]]
 netz("loeffel", _rows, M["BLUE"], closed=True, dicke=0.040)
 ring("loeffel_rand", LO, LR + 0.004, 0.034, M["GOLD"], X, AD, n=56)
-steinkugel("kugel", LO + AN * 0.060, 0.292, 1.1)
+if BEW.get("kugel", True):
+    steinkugel("kugel", LO + AN * 0.060, 0.292, 1.1)
+AD, AN = _ad, _an0
 
 # --- Spannwinde hinten: Trommel, Kurbelraeder, Seil zum Arm --------------------
 WI = Vector((0.0, -1.50, 1.02))
 for sx, sd in ((1, "R"), (-1, "L")):
     balken(f"winde_bock_{sd}", (sx * BX, WI.y, 0.84), (sx * BX, WI.y, 1.16), 0.140, 0.230, M["BLUE"], fase=0.040)
     for j in range(4):
-        a = math.pi * j / 2 + 0.55; d_ = Y * math.cos(a) + Z * math.sin(a); c = Vector((sx * (BX + 0.150), WI.y, WI.z))
+        a = math.pi * j / 2 + 0.55 + math.radians(BEW.get("winde", 0.0)); d_ = Y * math.cos(a) + Z * math.sin(a); c = Vector((sx * (BX + 0.150), WI.y, WI.z))
         cp.tube([(c, 0.036), (c + d_ * 0.300, 0.032)], f"winde_arm_{sd}{j}", M["WOOD"], bevres=6)
         uv_sphere(f"winde_knauf_{sd}{j}", c + d_ * 0.315, (0.050, 0.050, 0.050), M["GOLD"], segs=20, rings=14)
     cp.tube([(Vector((sx * (BX + 0.06), WI.y, WI.z)), 0.085), (Vector((sx * (BX + 0.200), WI.y, WI.z)), 0.085)], f"winde_nabe_{sd}", M["STEEL"], bevres=10)
 cp.tube([(WI + X * q, 0.100) for q in (-0.50, 0.0, 0.50)], "winde_trommel", M["WOOD"], bevres=10)
 for j in range(5):
     ring(f"winde_seil_{j}", WI + X * (-0.10 + 0.05 * j), 0.112, 0.030, M["SEIL"], Y, Z)
-_an = DREH + AD * 1.46 - AN * 0.085
-cp.tube([(WI + Vector((0, 0.02, 0.115)), 0.028), (_an, 0.028)], "winde_zugseil", M["SEIL"], bevres=6)
-ring("arm_oese", DREH + AD * 1.46, 0.104, 0.036, M["SEIL"], X, AN)
+_an = arm_pt(1.46) - AN * 0.085; _wi = WI + Vector((0, 0.02, 0.115)); _hang = BEW.get("hang", 0.0)      # hang: loses Seil haengt durch
+cp.tube([(_wi, 0.028), (_an, 0.028)] if _hang < 0.005 else [(_wi.lerp(_an, i / 14) - Z * (_hang * 4 * (i / 14) * (1 - i / 14)), 0.028) for i in range(15)], "winde_zugseil", M["SEIL"], bevres=6)
+ring("arm_oese", arm_pt(1.46), 0.104, 0.036, M["SEIL"], X, AN)
 
 # --- Schutzschild vorn: gewoelbte blaue Wand mit Goldrand, Goldstern, Stahlnieten --
 SB, SH_, SM, SN = 0.860, 0.560, Vector((0.0, 1.62, 0.985)), Vector((0.0, 0.966, 0.259))
@@ -212,12 +228,16 @@ for sx, sd in ((1, "R"), (-1, "L")):
             d_ = Vector((0, y1 - y0, z1 - z0)); q_ = Vector((0, -d_.z, d_.y)).normalized()
             strich("strebe_" + n_, [Vector((sx * (BX + 0.057), y0, z0)) + d_ * (a_ + (e_ - a_) * i / 10) + q_ * (dq + 0.006 * math.sin(i * 1.1)) for i in range(11)], 0.0075, M["WOOD_L"])
 for w_, a_, e_ in ((0.0, 0.95, 1.22), (0.55, 1.36, 1.84), (-0.50, 1.50, 1.96), (0.30, 0.50, 0.80), (-0.65, 0.92, 1.24), (1.45, 0.94, 1.22), (-1.45, 1.52, 1.92), (1.40, 1.40, 1.80)):      # Maserung auf dem Wurfarm
-    strich("arm_maser", [DREH + AD * (a_ + (e_ - a_) * i / 10) + (X * math.sin(w_) + AN * math.cos(w_)) * ((0.112 - 0.0150 * (a_ + (e_ - a_) * i / 10)) + 0.001) for i in range(11)], 0.0075, M["WOOD_L"])
+    strich("arm_maser", [arm_pt(a_ + (e_ - a_) * i / 10) + (X * math.sin(w_) + AN * math.cos(w_)) * ((0.112 - 0.0150 * (a_ + (e_ - a_) * i / 10)) + 0.001) for i in range(11)], 0.0075, M["WOOD_L"])
 
 # --- Heckbanner: blaues Tuch mit Goldsaum und Stern, haengt am hinteren Querbalken --
 def banner_pt(x, y, off=0.0):
     """x -1..1 quer, y 0 oben .. 1 unten, unten zwei Spitzen."""
-    t = y * (1.0 - 0.16 * (1 - abs(x))); return Vector((x * 0.470, -1.905 - 0.045 * t - off + 0.018 * math.sin(6.0 * x) * t, 0.900 - 0.620 * t))
+    t = y * (1.0 - 0.16 * (1 - abs(x))); w = BEW.get("wind")      # wind = (nach hinten, seitlich, Phase): das Tuch weht
+    p = Vector((x * 0.470, -1.905 - 0.045 * t - off + 0.018 * math.sin(6.0 * x) * t, 0.900 - 0.620 * t))
+    if w:
+        p += Vector((w[1] * t * t, -w[0] * t * t - 0.045 * t * (1 + math.sin(3.2 * x + 4.2 * t - w[2])), 0.45 * abs(w[0]) * t * t))
+    return p
 
 
 _bn = netz("banner", [[banner_pt(-1 + 2 * k / 32, i / 24) for k in range(33)] for i in range(25)], M["BLUE"], dicke=0.022); _bn.data.materials.append(M["GOLD"])

@@ -6,10 +6,10 @@
 > `git show a92f466:docs/STATUS.md`.
 
 **Stand 2026-12-24:** Alle 6 Briefing-Phasen und das Programm „CoC-Level" (P1–P9) fertig.
-Grafik im Anime-Look: alle 15 Menschen-Gebäude mit je 10 Stufen, Baustelle, Ruinen, Boden (Insel), Milizionär, Bogenschütze, Ritter, Speerkämpfer, Axtkämpfer, Schildträgerin, Armbrustschütze und Lanzenreiterin fertig; Katapult als Entwurf (wartet auf Abnahme), danach Heilerin, Magier und Erzengel.
+Grafik im Anime-Look: alle 15 Menschen-Gebäude mit je 10 Stufen, Baustelle, Ruinen, Boden (Insel), Milizionär, Bogenschütze, Ritter, Speerkämpfer, Axtkämpfer, Schildträgerin, Armbrustschütze und Lanzenreiterin fertig; Katapult mit zwei Bedienern im Spiel (Bewegungen warten auf Abnahme), danach Heilerin, Magier und Erzengel.
 Einheiten-Liste gekürzt (2026-12-24): Menschen 12, jedes andere Volk künftig 10 eigene, siehe `docs/EINHEITEN_PLAN.md`.
 Interface seit 2026-12-23 komplett neu (siehe „Interface" unten).
-Tests: Shared 296, Server 198 (`npm test`, `npm run test:server`, `npm run test:types`). DB-Migration 021.
+Tests: Shared 299, Server 198 (`npm test`, `npm run test:server`, `npm run test:types`). DB-Migration 021.
 
 ---
 
@@ -156,15 +156,16 @@ Gradle 9.4.1, NDK 27.1, compileSdk 37. Voller Neubau ~6 min. Das Config-Plugin
   - Gegnersuche: `components/battle/MatchIntro.tsx` + `rendering/matchScene.ts` (Suche, Fund, Gegenüberstellung, Wolkenvorhang), Bilder aus
     `suche_szene.py`/`suche_inseln.py` → `tools/build_ui_szenen.py`. Antippen überspringt die Gegenüberstellung.
   - Dungeon-Kampf: `components/battle/DungeonBattleView.tsx` + `rendering/dungeonScene.ts`, Kampfplatz `dungeon_arena.py`. Dieselben Figuren
-    wie im Kampf, Gegner per Farbüberzug rot; Einheiten ohne eigene Bilder (Katapult) als Wappenscheibe.
+    wie im Kampf, Gegner per Farbüberzug rot; Einheiten ohne eigene Bilder als Wappenscheibe.
   - Rückfragen nur über `confirm()` aus `components/ui/ConfirmDialog.tsx`, Zurück-Taste nur über `components/ui/useBack.ts`.
   - Prüfen: `anmelden.sh` (Login), `ui_schnell.py` (Bildschirme), `kampf_rundgang.sh`, `suche_pruefen.sh`, `zurueck_pruefen.sh`, `serie.sh`,
     `kampf_film.sh` (Kampf mit eigener Armee filmen, stellt die Testkonten zurück), `dungeon_film.sh` (eine Dungeon-Welle filmen,
     öffnet den Dungeon nur für den Test). Werte durchrechnen: `dungeon_werte.ts`, `staerken_werte.ts` (nur Simulation).
 - **Einheiten im Anime-Look** (Regeln: ART_STYLE.md, Blender-Skripte unter `design/blender/_scripts/`):
   - Milizionär: Sheet v09, Posen v01. Bogenschütze: Sheet v12, Posen v10. Ritter: Sheet v02, Posen v02. Speerkämpfer: Sheet v02, Posen v02. Axtkämpfer: Sheet v02, Posen v01. Schildträgerin: Sheet v01, Posen v01. Armbrustschütze: Sheet v01, Posen v01.
-    Lanzenreiterin: Sheet v01, Posen v01.
-  - Bewegungen (alle acht): Stehen 8, Laufen 12, Angriff 30–36 (zwei Angriffe), Sieg 14–16, Umfallen 9 Bilder je Richtung.
+    Lanzenreiterin: Sheet v01, Posen v01. Katapult: Sheet v01, Posen v01 (Posen warten auf Abnahme).
+  - Bewegungen (alle neun): Stehen 8, Laufen 12, Angriff 30–36 (zwei Angriffe), Sieg 14–16, Umfallen 9 Bilder je Richtung.
+    Katapult: ein Schuss je 3,75 s in 35 Bildern, ruhige Bilder stehen zwei Takte (`takte` in `bewegung.json`); Steinflug `drawStone`.
     Zeitlinien `bewegung_daten.py`, Skelett `einheit_bewegung.py`, Export `einheit_export.py`: je Richtung EIN Sammelbild
     plus `bewegung.json`. Einzelbilder in `Werkzeuge\Einheiten-Einzelbilder`.
   - App: `unitSheets.ts` lädt nur die Typen, die im Kampf vorkommen. `battleUnits.ts` rechnet auf dem UI-Thread den Weg
@@ -183,7 +184,7 @@ Gradle 9.4.1, NDK 27.1, compileSdk 37. Voller Neubau ~6 min. Das Config-Plugin
 ## 6. Offene Punkte
 
 - **Grafik:** Ziel (Ufuk, 2026-12-22): Grafik und Technik insgesamt mehrere Stufen aufwerten.
-  Konkret: Katapult, Heilerin, Magier und Erzengel (`docs/EINHEITEN_PLAN.md`), danach Volk für Volk,
+  Konkret: Heilerin, Magier und Erzengel (`docs/EINHEITEN_PLAN.md`), danach Volk für Volk,
   Paletten der anderen Fraktionen festlegen.
 - **Stufen:** Jede Struktur hat so viele Stufen wie das Rathaus (10, Entscheidung 2026-12-22; `getBuildingMaxLevel`),
   jede mit eigener Grafik. Kein Gebäude geht über die Rathausstufe hinaus (`needsHigherTownHall`, Server und App). Forschung geht

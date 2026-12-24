@@ -14,7 +14,7 @@ nur="pruefen" in sys.argv; os.makedirs(Z,exist_ok=True)
 clips=[]
 for a in sys.argv[3:]:
     if "=" in a or a=="pruefen": continue
-    c,_,l=a.partition(":"); clips.append((c,[int(x) for x in l.split(",")] if l else list(range(daten.CLIPS[U][c]["n"]))))
+    c,_,l=a.partition(":"); clips.append((c,[int(x) for x in l.split(",")] if l else list(daten.CLIPS[U][c].get("bilder",range(daten.CLIPS[U][c]["n"])))))
 jobs=[(c,i) for c,l in clips for i in l]; n=max(1,min(6,leise.gleichzeitig(6))); t0=time.time()
 teile=[jobs[k::n] for k in range(n) if jobs[k::n]]; P=[]
 for k,t in enumerate(teile):

@@ -748,22 +748,28 @@ def steinkugel(name, c, r, seed=0):
 X_, Y_, Z_ = Vector((1, 0, 0)), Vector((0, 1, 0)), Vector((0, 0, 1))
 if LADER:
     # TRAGE: zwei Holme mit Stahlkappen, dazwischen haengt die Steinkugel in zwei Seilschlaufen
-    KU_R = 0.285; _d = ACHSE["R"]; _m = (FIST_C["R"] + FIST_C["L"]) / 2; KU = _m + _d * 0.295 + Vector((0, 0, 0.045)); _b = abs(FIST_C["R"].x - FIST_C["L"].x) / 2
+    # Bewegung (katapult_geruest.py): Trage in Ruhelage bauen (TF, TA), stein = Groesse der Kugel 0..1, rutsch = Kugel rollt nach vorn
+    TF, TA, STEIN_G, RUTSCH = P.get("trage_faust", FIST_C), P.get("trage_achse", ACHSE["R"]), P.get("stein", 1.0), P.get("rutsch", 0.0)
+    KU_R = 0.285; _d = TA; _m = (TF["R"] + TF["L"]) / 2; KU = _m + _d * (0.295 + RUTSCH) + Vector((0, 0, 0.045)); _b = abs(TF["R"].x - TF["L"].x) / 2
     for sg, sd in ((1, "R"), (-1, "L")):
-        cp.tube([(FIST_C[sd] + _d * q, 0.036) for q in (-0.235, 0.0, 0.30, 0.610)], f"trage_holm_{sd}", M["WOOD"], bevres=10)
+        cp.tube([(TF[sd] + _d * q, 0.036) for q in (-0.235, 0.0, 0.30, 0.610)], f"trage_holm_{sd}", M["WOOD"], bevres=10)
         for q in (-0.235, 0.610):
-            uv_sphere(f"trage_kappe_{sd}", FIST_C[sd] + _d * q, (0.050, 0.050, 0.050), M["STEEL"], segs=28, rings=18)
+            uv_sphere(f"trage_kappe_{sd}", TF[sd] + _d * q, (0.050, 0.050, 0.050), M["STEEL"], segs=28, rings=18)
     for j, q in enumerate((0.185, 0.405)):
-        c_ = _m + _d * q; rr = math.sqrt(max(0.01, (KU_R + 0.022) ** 2 - (q - 0.295) ** 2)); pts = []
+        c_ = _m + _d * q; rr = math.sqrt(max(0.01, (KU_R + 0.022) ** 2 - (q - 0.295) ** 2)) * (0.45 + 0.55 * STEIN_G); pts = []
         for k in range(25):
             a_ = math.pi * k / 24; pts.append((Vector((c_.x + math.copysign(abs(math.cos(a_)) ** 0.75, math.cos(a_)) * (_b if k in (0, 24) else min(_b, rr * 1.18)), c_.y, KU.z - rr * math.sin(a_) ** 0.8 - (0.045 if k in (0, 24) else 0.0))), 0.026))
         cp.tube(pts, f"trage_seil_{j}", M["SEIL"], bevres=8)
         for sg, sd in ((1, "R"), (-1, "L")):
-            ring(f"trage_wicklung_{j}_{sd}", FIST_C[sd] + _d * q, 0.050, 0.020, M["SEIL"], X_, Z_, n=20)
-    steinkugel("trage_kugel", KU, KU_R, 0.4)
+            ring(f"trage_wicklung_{j}_{sd}", TF[sd] + _d * q, 0.050, 0.020, M["SEIL"], X_, Z_, n=20)
+    if STEIN_G > 0.02:
+        steinkugel("trage_kugel", KU, KU_R * STEIN_G, 0.4)
     # Lederpolster auf der rechten Schulter, Riemen quer ueber die Brust
     for side, sx in (("R", 1),):
-        ax_ = Vector((sx * 0.62, 0.0, 0.78)).normalized(); R_ = Vector((0, 0, 1)).rotation_difference(ax_).to_matrix().to_4x4(); r_ = 0.226; zc = 0.050
+        ax_ = Vector((sx * 0.62, 0.0, 0.78)).normalized()
+        if "arm_ruhe" in P:                          # Bewegung: das Polster geht mit dem Oberarm mit
+            ax_ = Quaternion().slerp(P["arm_ruhe"].rotation_difference((ELBOW[side] - SH[side]).normalized()), 0.55) @ ax_
+        R_ = Vector((0, 0, 1)).rotation_difference(ax_).to_matrix().to_4x4(); r_ = 0.226; zc = 0.050
         o = uv_sphere(f"platte_{side}_0", (0, 0, 0), (r_, r_, r_ * 0.92), M["LEATH"], segs=56, rings=36)
         bisect_keep(o, (0, 0, zc), (0, 0, 1), keep_positive=True); o.data.transform(Matrix.Translation((sx * 0.440, 0.0, 1.365)) @ R_)
         m_ = o.modifiers.new("s", 'SOLIDIFY'); m_.thickness = 0.022; m_.offset = -1
@@ -779,13 +785,17 @@ else:
         m_ = o.modifiers.new("s", 'SOLIDIFY'); m_.thickness = 0.020; m_.offset = -1
         ring(f"platte_{side}_rand", Matrix.Translation((sx * 0.440, 0.0, 1.365)) @ R_ @ Vector((0, 0, zc)), r_ * math.sqrt(1 - (zc / (r_ * 0.92)) ** 2), 0.021, M["GOLD"], R_.to_3x3() @ X_, R_.to_3x3() @ Y_)
     # AUSLOESEHAMMER: langer Stiel, grosser Stahlkopf quer mit Goldbaendern
-    _a = ACHSE["R"]; HK = FIST_C["R"] + _a * 1.16; HB = (Y_ - _a * Y_.dot(_a)).normalized(); HS = _a.cross(HB)
-    _u0 = -(FIST_C["R"].z - 0.050) / _a.z
-    cp.tube([(FIST_C["R"] + _a * q, 0.043) for q in (_u0, 0.0, 0.5, 1.33)], "hammer_stiel", M["WOOD"], bevres=10)
-    uv_sphere("hammer_schuh", FIST_C["R"] + _a * (_u0 + 0.010), (0.060, 0.060, 0.056), M["STEEL"], segs=28, rings=18)
-    uv_sphere("hammer_knauf", FIST_C["R"] + _a * 1.345, (0.066, 0.066, 0.056), M["GOLD"], segs=28, rings=18)
+    # Bewegung: griff = Faust weiter oben am Stiel, hammer_ab = feste Laenge unter der Faust, hammer_quer = Kopf sitzt starr zur Faust
+    _a = ACHSE["R"]; _g = FIST_C["R"] - _a * P.get("griff", 0.0); HK = _g + _a * 1.16; HB = (Y_ - _a * Y_.dot(_a)).normalized()
+    if "hammer_quer" in P:
+        HB = (P["hammer_quer"] - _a * P["hammer_quer"].dot(_a)).normalized()
+    HS = _a.cross(HB); _u0 = P.get("hammer_ab", -(FIST_C["R"].z - 0.050) / _a.z)
+    cp.tube([(_g + _a * q, 0.043) for q in (_u0, 0.0, 0.5, 1.33)], "hammer_stiel", M["WOOD"], bevres=10)
+    uv_sphere("hammer_schuh", _g + _a * (_u0 + 0.010), (0.060, 0.060, 0.056), M["STEEL"], segs=28, rings=18)
+    uv_sphere("hammer_knauf", _g + _a * 1.345, (0.066, 0.066, 0.056), M["GOLD"], segs=28, rings=18)
     cp.tube([(HK + HB * q, r) for q, r in ((-0.330, 0.150), (-0.305, 0.176), (-0.200, 0.180), (-0.160, 0.142), (0.160, 0.142), (0.200, 0.180), (0.305, 0.176), (0.330, 0.150))], "hammer_kopf", M["STEEL"], bevres=12)
     for q in (-0.150, 0.150):
         ring("hammer_band", HK + HB * q, 0.150, 0.026, M["GOLD"], HS, _a)
+    _sr = (FIST_C["L"] - ACHSE["L"] * 0.02).lerp(ELBOW["L"].lerp(FIST_C["L"], 0.42) + Vector((0, 0, -0.010)), P.get("rolle", 0.0))      # rolle 1: haengt am Unterarm, die Hand ist frei
     for j in range(3):                               # Seilrolle in der linken Faust
-        ring(f"seilrolle_{j}", FIST_C["L"] - ACHSE["L"] * 0.02 + Vector((-0.012 + 0.024 * (j - 1), 0.035 * (j - 1), -0.215 - 0.012 * j)), 0.190 + 0.010 * j, 0.024, M["SEIL"], Y_, Z_, n=36, ry=0.235)
+        ring(f"seilrolle_{j}", _sr + Vector((-0.012 + 0.024 * (j - 1), 0.035 * (j - 1), -0.215 - 0.012 * j)), 0.190 + 0.010 * j, 0.024, M["SEIL"], Y_, Z_, n=36, ry=0.235)

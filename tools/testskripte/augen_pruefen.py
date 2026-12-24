@@ -3,6 +3,7 @@
 
   python augen_pruefen.py <einheit>
 Die Ansichten az45 und az315 zeigen dieselbe Figur gespiegelt: Das Augenweiß im Kopfbereich muss fast gleich groß sein.
+Nicht für das Katapult: Seine Ansichten sind nicht gespiegelt, mal steht der eine, mal der andere Mann vorn.
 """
 import glob, os, re, sys
 from PIL import Image

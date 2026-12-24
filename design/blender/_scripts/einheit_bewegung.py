@@ -30,6 +30,7 @@ HIER = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HIER)
 import bewegung_daten as daten
 import reiter_geruest as reiter
+import katapult_geruest as katapult
 
 argv = sys.argv[sys.argv.index("--") + 1:]
 EINHEIT, OUT = argv[0], argv[1]
@@ -39,7 +40,8 @@ FACINGS = tuple(int(a) for a in _opt["az"].split(",")) if "az" in _opt else None
 NUR_PRUEFEN = "nurpruefen" in argv
 AUFTRAG = [(c, int(i)) for a in argv[2:] if ":" in a and "=" not in a
            for c, l in [a.split(":")] for i in l.split(",")]
-SKRIPT = {"knight": "ritter_figur.py", "militia": "militia_figur.py", "archer": "archer_figur.py", "spearman": "speerkaempfer_figur.py", "axeman": "axtkaempfer_figur.py", "shieldbearer": "schildtraegerin_figur.py", "crossbowman": "armbrustschuetze_figur.py", "lancer": "lanzenreiterin_figur.py"}[EINHEIT]
+SKRIPT = {"knight": "ritter_figur.py", "militia": "militia_figur.py", "archer": "archer_figur.py", "spearman": "speerkaempfer_figur.py", "axeman": "axtkaempfer_figur.py", "shieldbearer": "schildtraegerin_figur.py", "crossbowman": "armbrustschuetze_figur.py", "lancer": "lanzenreiterin_figur.py", "catapult": "katapult_figur.py"}[EINHEIT]
+SKRIPT_PFAD = os.path.join(HIER, SKRIPT)
 REITET = EINHEIT == "lancer"
 ORTHO, ZIEL = 5.2, Vector((0.0, 0.0, 1.15))      # weite Clips (Hiebspur, Sturz) nennen im Clip ein groesseres `ortho`
 if REITET:
@@ -152,6 +154,8 @@ def fuss_m(st, side):
     x = 0.245 if side == "R" else -0.245
     p = Vector((x, 0.27 if g > 0 else -0.14, 0.0))
     M = tr(p) @ rx(-g) @ tr(-p)
+    if st.get("g" + side):                                 # Fuss steht noch, waehrend der Koerper sich schon dreht (Katapult)
+        M = tr((x, 0, 0)) @ rz(st["g" + side]) @ tr((-x, 0, 0)) @ M
     # die Sohle (Ellipsoid um y 0.115, z 0.036) bleibt genau auf dem Boden
     a = math.radians(g)
     tief = (M @ Vector((x, 0.115, 0.036))).z - math.hypot(0.27 * math.sin(a), 0.04 * math.cos(a))
@@ -348,12 +352,13 @@ def verforme(o, f):
     return o
 
 
-def bewege(g, st):
+def bewege(g, st, objekte=None):
+    """objekte: nur diese Teile bewegen (die beiden Maenner am Katapult entstehen nacheinander), sonst alle."""
     if REITET:
         return reiter.bewege(g, st)
-    bpy.context.view_layer.update()
+    bpy.context.view_layer.update(); objekte = list(bpy.data.objects) if objekte is None else objekte
     # Rumpf unter der Kleidung: beim Fallen/Beugen darf keine nackte Haut durchblitzen
-    for o in bpy.data.objects:
+    for o in objekte:
         if o.name.startswith(("rumpf", "hals") if EINHEIT in ("knight", "spearman") else ("rumpf",)) and o.data.materials:
             for i in range(len(o.data.materials)):
                 o.data.materials[i] = g["M"]["JERKIN" if EINHEIT == "archer" else "BLUE_D"]
@@ -388,7 +393,7 @@ def bewege(g, st):
             seite = glatt(-0.16, 0.16, sx * P[:, 0])
             vorn = np.where(P[:, 1] * dB[:, 1] > 0, 1.0, 0.55)
             Q = Q + dB * (0.95 * tief * seite * vorn)[:, None]
-        return ueber_bein(Q) if EINHEIT in ("spearman", "axeman", "shieldbearer", "crossbowman") else Q      # vorn offen: das Knie waere sonst zu sehen
+        return ueber_bein(Q) if EINHEIT in ("spearman", "axeman", "shieldbearer", "crossbowman", "catapult") else Q      # vorn offen: das Knie waere sonst zu sehen
 
     def ueber_bein(Q, luft=0.0):
         """Rock waagerecht nach aussen schieben, bis er ueber Oberschenkel, Knie und Schiene liegt."""
@@ -425,7 +430,7 @@ def bewege(g, st):
         Q = wirbel(P, w)
         return ueber_bein(Q, 0.13) if EINHEIT in ("axeman", "shieldbearer") else Q
 
-    haare = {"spearman": ("bueschel_tolle", "linie_bueschel_tolle"), "axeman": ("bueschel_v", "linie_bueschel_v"), "shieldbearer": ("bueschel_dutt", "bueschel_ring_dutt"), "crossbowman": ("bueschel_tolle", "linie_bueschel_tolle")}.get(EINHEIT, ())
+    haare = {"spearman": ("bueschel_tolle", "linie_bueschel_tolle"), "axeman": ("bueschel_v", "linie_bueschel_v"), "shieldbearer": ("bueschel_dutt", "bueschel_ring_dutt"), "crossbowman": ("bueschel_tolle", "linie_bueschel_tolle"), "catapult": ("bueschel_tolle", "linie_bueschel_tolle")}.get(EINHEIT, ())
     busch = [o for o in g["head_objs"] if o.name.startswith(("busch", "linie_busch") + haare)]
     bv = np.array(st.get("_busch", (0, 0, 0)), float)
     if busch and np.linalg.norm(bv) > 1e-4:
@@ -436,10 +441,10 @@ def bewege(g, st):
             q = np.clip((P[:, 2] - z0) / (z1 - z0), 0, 1)[:, None]
             return P + bv * (0.25 * q + 0.75 * q ** 2)
         for o in busch:
-            i = g["head_objs"].index(o); g["head_objs"][i] = verforme(o, f_busch)
+            i = g["head_objs"].index(o); neu = verforme(o, f_busch); objekte[objekte.index(o)] = g["head_objs"][i] = neu
         kopf = {o.name for o in g["head_objs"]}
 
-    for o in list(bpy.data.objects):
+    for o in list(objekte):
         if o.type not in ('MESH', 'CURVE', 'SURFACE'):
             continue
         n = o.name
@@ -695,7 +700,15 @@ def pruefe(clip, i, st):
 
 # === ABLAUF ===================================================================
 reiter.verbinde(globals())
-QUELLE = open(os.path.join(HIER, SKRIPT), encoding="utf-8").read()
+QUELLE = open(SKRIPT_PFAD, encoding="utf-8").read()
+if EINHEIT == "catapult":                                  # zwei Maenner und eine Maschine: eigener Ablauf
+    BAU, LICHT = QUELLE[:QUELLE.index("# === MESSUNG + ASSERTS")], QUELLE[QUELLE.index("# === KAMERA / LICHT / RENDER"):QUELLE.index("def achsen(")]
+    katapult.verbinde(globals()); alle = {}
+    for clip_, i__ in AUFTRAG:
+        r = katapult.bild(clip_, i__)
+        if r:
+            alle[f"{clip_}_{i__:02d}"] = r
+    print("BEFUNDE", json.dumps(alle)); print("FERTIG"); sys.stdout.flush(); os._exit(0)
 M_MESS, M_KAM, M_EXP, M_ARM = "# === MESSUNG + ASSERTS", "# === KAMERA / LICHT / RENDER", "# === BILDFOLGEN-EXPORT", "def line_pt(side, t):"
 for m_ in (M_MESS, M_KAM, M_EXP, M_ARM):
     assert QUELLE.count(m_) == 1, f"Marke fehlt in {SKRIPT}: {m_}"
