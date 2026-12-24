@@ -1,6 +1,6 @@
 /** Dungeon mit dem echten Spielcode durchrechnen (nur Simulation, aendert nichts): npx tsx dungeon_werte.ts [laeufe]
  *  Andere Werte probieren: WERTE='{"splash_share_percent":20}' ueberschreibt Felder von config.dungeon, OHNE=1 schaltet Vor- und Nachteile ab,
- *  STAERKEN='{"longbowman":{"damage_vs_percent":{"unit":50}}}' probiert andere Vor- und Nachteile,
+ *  STAERKEN='{"crossbowman":{"damage_vs_percent":{"unit":50}}}' probiert andere Vor- und Nachteile,
  *  ARMEEN='[["Name",<Truppenstufe>,{"knight":7,"archer":12}]]' rechnet eigene Armeen. */
 import fs from 'node:fs'; import * as D from 'C:/Users/Ufuk/Claude Code/Village-Wars/packages/shared/src/index';
 const c = JSON.parse(fs.readFileSync('C:/Users/Ufuk/Claude Code/Village-Wars/server/config/game-config.json', 'utf8')); const n = Number(process.argv[2] ?? 100);

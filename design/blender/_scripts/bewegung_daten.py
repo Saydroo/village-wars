@@ -20,8 +20,6 @@ Bogenschuetze: ba bo  Bogenachse, Kruemmung (Tragen)   tau  Griff-Lage   ca  Kip
 Armbrustschuetze: sw n  Schaftrichtung und Oberseite im KOERPERRAUM (Drehen und Beugen verreissen sie nicht), siehe _ziel()
   gl lp zw  linke Faust: Stelle am Schaft, 0 stuetzt von unten .. 1 greift die Sehne, 0 frei .. 1 an der Armbrust    la li  freie linke Faust
   sp  Sehne 1 in der Nuss .. 0 entspannt    zieht  Sehne folgt der linken Faust    pf  Bolzen liegt auf    hb  Bolzen in der linken Faust
-Langbogenschuetzin: Bogen wie beim Bogenschuetzen (ba bo tau zielen ca el seil zug pf), dazu
-  ra ri  freie rechte Faust: Griffachse, Innenseite    hb hd pl  Pfeil in der rechten Faust, seine Richtung, sichtbare Laenge
 Nicht genannte Werte gelten weiter wie im Schluesselbild davor.
 """
 import math
@@ -46,9 +44,6 @@ GRUND = {
     "crossbowman": dict(_ALLG, R=(0.94, 0.06, 0.88), L=(-0.79, 0.10, 0.80), pR=(0.3, -1.0, 0.0), pL=(-0.5, -1.0, 0.0),
                         sw=(0.42, 0.03, 0.91), n=(1.0, 0.0, 0.0), pc=(0.0, 0.866, -0.5), la=(0.0, 0.0, -1.0), li=(0.707, -0.707, 0.0),
                         gl=0.50, lp=0.0, zw=0.0, sp=1.0, zieht=False, pf=True, hb=False),
-    "longbowman": dict(_ALLG, R=(0.80, 0.04, 0.78), L=(-1.04, 0.03, 1.03), pR=(0.6, -0.8, 0.0), pL=(-0.4, -1.0, -0.2),
-                       ba=(-0.24, -0.08, 1.0), bo=(0.05, 1.0, 0.0), tau=0.325, ra=(0.0, 0.0, -1.0), ri=(-0.707, -0.707, 0.0),
-                       zielen=False, ca=24.0, el=14.0, seil=0.0, zug=0.95, pf=False, hb=False, hd=(0.05, 0.15, -1.0), pl=1.18),
 }
 
 
@@ -239,24 +234,6 @@ def _arm_lauf(t):
                 L=(-0.74, 0.20 + 0.24 * c, 1.00 + 0.07 * abs(c)), pL=(-0.5, -1.0, -0.2), la=(0.0, -0.45 - 0.2 * c, -0.9), li=(0.9, -0.35, 0.0),
                 d=-12 * c, v=12 + 3 * auf, s=-4.0 * s, k=(0, 3.0 * auf, 2.5 * s), h=(0.032 * s, 0.03, -0.075 + 0.052 * auf),
                 fR=fR, fL=fL, tR=tR, tL=tL, q=1.0 + 0.026 * auf, wind=(0.0, -0.12, 0.05))
-
-
-def _lang_ruhe(t):
-    """Gelassen neben dem grossen Bogen: ruhiger Atem, das Gewicht wandert, sie schaut ueber das Feld."""
-    w = 2 * math.pi * t; s, c = math.sin(w), math.cos(w)
-    return dict(R=(0.80, 0.04 + 0.014 * c, 0.785 + 0.016 * s), L=(-1.03, 0.04, 1.035 + 0.010 * s), ba=(-0.24 + 0.012 * c, -0.08 + 0.010 * s, 1.0),
-                d=3.0 * c, v=0.8 + 1.5 * s, s=2.0 * c, k=(7.0 * c, 1.8 * s, 1.0 * c), h=(0.022 * c, 0, -0.022 + 0.013 * s),
-                fR=(0.05, -0.05, 0), fL=(-0.05, 0.06, 0), q=1.0 + 0.007 * s, wind=(0.04 * c, -0.04, 0.02 * s))
-
-
-def _lang_lauf(t):
-    """Langer, leichter Laufschritt: der Bogen liegt schraeg in der Hand und wippt mit, Umhang und Locken wehen."""
-    w = 2 * math.pi * t; c, s = math.cos(w), math.sin(w)
-    fR, tR = gang(t, 0.39, 0.20); fL, tL = gang(t + 0.5, 0.39, 0.20)
-    auf = -math.cos(2 * w + 0.5)
-    return dict(R=(0.80, 0.17 - 0.19 * c, 0.86 + 0.07 * abs(c)), L=(-0.96, 0.15 + 0.07 * c, 1.10 + 0.03 * auf), pL=(-0.5, -1.0, -0.2),
-                ba=(-0.26, 0.16 + 0.05 * c, 1.0), bo=(0.0, 1.0, 0.0), tau=0.330, d=-14 * c, v=10 + 3 * auf, s=-4.0 * s, k=(0, 2.5 * auf, 2.5 * s),
-                h=(0.034 * s, 0.03, -0.062 + 0.054 * auf), fR=fR, fL=fL, tR=tR, tL=tL, q=1.0 + 0.026 * auf, wind=(0.02, -0.18, 0.12))
 
 
 def _ziel(az, el, roll=0.0):
@@ -474,77 +451,6 @@ CLIPS = {
             (0.74, dict(v=-6, kipp=86, j=0.42, h=(0, 0, 0), q=0.95, d=-6, k=(10, -10, 0))),
             (0.86, dict(kipp=78, j=0.46, v=-10, q=1.0)),
             (1.00, dict(kipp=86, j=0.42, v=-5, k=(16, -8, 0))),
-        ]),
-    },
-    "longbowman": {
-        "idle": dict(basis="idle", n=8, fps=6, ortho=5.6, formel=_lang_ruhe),
-        "walk": dict(basis="walk", n=12, fps=15, ortho=5.6, formel=_lang_lauf, wellen=2),
-        # Quer zum Ziel wie der Bogenschuetze (Ziel bei -x, yaw 90). 0..0.5 gerader Schuss im hohen Stand, 0.5..1 weiter Bogenschuss:
-        # breiter tiefer Stand, der Koerper lehnt sich zurueck. Dazwischen holt sie jeden Pfeil aus dem Koecher an der Huefte
-        "attack": dict(basis="attack", n=36, fps=16, yaw=90.0, ortho=6.4, pfeil=True, schuss=(0.070, 0.570),
-                       start=dict(zielen=True, seil=1.0, pf=True, L=(-0.90, 0.50, 1.36), R=(0.06, 0.55, 1.56), pR=(1.0, 0.0, 0.0), pL=(-0.6, -0.5, -1.0),
-                                  ra=(0.0, -0.2, -1.0), ri=(-0.8, -0.6, 0.0), fR=(0.16, -0.08, 0), fL=(-0.16, 0.10, 0), blick=0.6, k=(48, 0, 0)),
-                       keys=[
-            (0.000, dict(s=9, v=0, d=-3, h=(0.04, 0, -0.04), el=14, ca=24)),
-            (0.066, dict(s=10, h=(0.045, 0, -0.045), q=1.01)),
-            (0.076, dict(seil=0.0, pf=False, R=(0.20, 0.55, 1.52))),
-            (0.095, dict(R=(0.62, 0.40, 1.44), pR=(1.0, -0.4, 0.2), L=(-0.96, 0.46, 1.34), s=-8, d=-9, ca=33, el=6, h=(-0.05, 0, -0.05), q=0.98, k=(48, 4, 0))),
-            (0.130, dict(R=(0.82, 0.12, 1.36), pR=(1.0, -0.6, 0.0), L=(-0.95, 0.50, 1.30), ca=39, el=0, s=-6, d=-7, v=3, h=(-0.04, 0.01, -0.06), k=(44, 0, 0))),
-            # Griff in den Koecher an der rechten Huefte
-            (0.172, dict(R=(0.74, -0.24, 1.26), pR=(1.0, -0.9, 0.4), L=(-0.90, 0.53, 1.28), ca=38, el=-4, s=6, d=-10, v=4, h=(0.03, 0, -0.07), k=(10, -8, 4), )),
-            (0.196, dict(R=(0.60, -0.35, 1.16), s=8, d=-12, v=5, k=(-2, -12, 5), pl=0.30, hd=(0.05, 0.15, -1.0), hb=False)),
-            (0.206, dict(R=(0.60, -0.35, 1.16), hb=True)),
-            (0.250, dict(R=(0.88, -0.20, 1.62), pR=(1.0, -0.8, 0.5), hd=(0.02, 0.10, -1.0), pl=1.08, s=2, d=-8, v=0, k=(12, 0, 2), L=(-0.86, 0.56, 1.30), h=(0.02, 0, -0.04), q=1.01)),
-            (0.290, dict(R=(0.94, 0.26, 1.56), pR=(1.0, -0.6, 0.0), hd=(-0.10, 0.85, -0.55), pl=1.18, s=0, d=-6, v=4, k=(28, -6, 0), L=(-0.78, 0.60, 1.32), ca=34, el=-2, q=1.0)),
-            (0.325, dict(R=(0.62, 0.62, 1.42), pR=(1.0, -0.2, 0.0), hd=(-0.88, 0.46, 0.02), d=-3, v=6, k=(26, -11, 0), L=(-0.66, 0.60, 1.33), ca=30, el=4, zug=0.60)),
-            (0.352, dict(seil=1.0, hb=False, pf=True, hd=(-0.98, 0.0, 0.10), L=(-0.60, 0.56, 1.34), ca=28, el=7, pL=(-1.0, -0.3, -0.3), pR=(1.0, 0.0, 0.0), d=3, v=5, k=(26, -9, 0))),
-            (0.376, dict(L=(-0.62, 0.56, 1.34), ca=28, el=8, zug=0.62)),
-            # zweiter Schuss: Ausfallschritt, Auszug nach oben
-            (0.430, dict(L=(-0.82, 0.52, 1.38), ca=26, el=18, zug=0.84, pL=(-0.7, -0.45, -0.8), s=8, d=0, v=2, h=(0.02, 0, -0.10), fR=(0.24, -0.08, 0), fL=(-0.24, 0.10, 0), k=(42, 2, 0))),
-            (0.500, dict(L=(-0.90, 0.50, 1.42), ca=24, el=25, zug=0.95, pL=(-0.6, -0.5, -1.0), s=15, d=-3, v=0, h=(0.07, 0, -0.16), k=(48, 5, 0), mund=False)),
-            (0.566, dict(s=17, h=(0.08, 0, -0.17), q=0.985)),
-            (0.576, dict(seil=0.0, pf=False, R=(0.20, 0.55, 1.52))),
-            (0.595, dict(R=(0.62, 0.40, 1.44), pR=(1.0, -0.4, 0.2), L=(-0.96, 0.46, 1.34), s=-8, d=-9, ca=33, el=14, h=(-0.05, 0, -0.15), q=0.98, k=(48, 4, 0))),
-            (0.630, dict(R=(0.82, 0.12, 1.36), pR=(1.0, -0.6, 0.0), L=(-0.95, 0.50, 1.30), ca=39, el=0, s=-6, d=-7, v=3, h=(-0.04, 0.01, -0.16), k=(44, 0, 0))),
-            # Griff in den Koecher an der rechten Huefte
-            (0.672, dict(R=(0.74, -0.24, 1.26), pR=(1.0, -0.9, 0.4), L=(-0.90, 0.53, 1.28), ca=38, el=-4, s=6, d=-10, v=4, h=(0.03, 0, -0.17), k=(10, -8, 4), fR=(0.16, -0.08, 0), fL=(-0.16, 0.10, 0), )),
-            (0.696, dict(R=(0.60, -0.35, 1.16), s=8, d=-12, v=5, k=(-2, -12, 5), pl=0.30, hd=(0.05, 0.15, -1.0), hb=False)),
-            (0.706, dict(R=(0.60, -0.35, 1.16), hb=True)),
-            (0.750, dict(R=(0.88, -0.20, 1.62), pR=(1.0, -0.8, 0.5), hd=(0.02, 0.10, -1.0), pl=1.08, s=2, d=-8, v=0, k=(12, 0, 2), L=(-0.86, 0.56, 1.30), h=(0.02, 0, -0.04), q=1.01)),
-            (0.790, dict(R=(0.94, 0.26, 1.56), pR=(1.0, -0.6, 0.0), hd=(-0.10, 0.85, -0.55), pl=1.18, s=0, d=-6, v=4, k=(28, -6, 0), L=(-0.78, 0.60, 1.32), ca=34, el=-2, q=1.0)),
-            (0.825, dict(R=(0.62, 0.62, 1.42), pR=(1.0, -0.2, 0.0), hd=(-0.88, 0.46, 0.02), d=-3, v=6, k=(26, -11, 0), L=(-0.66, 0.60, 1.33), ca=30, el=4, zug=0.60)),
-            (0.852, dict(seil=1.0, hb=False, pf=True, hd=(-0.98, 0.0, 0.10), L=(-0.60, 0.56, 1.34), ca=28, el=7, pL=(-1.0, -0.3, -0.3), pR=(1.0, 0.0, 0.0), d=3, v=5, k=(26, -9, 0))),
-            (0.876, dict(L=(-0.62, 0.56, 1.34), ca=28, el=8, zug=0.62)),
-            (0.940, dict(L=(-0.84, 0.51, 1.35), ca=26, el=12, zug=0.86, pL=(-0.7, -0.45, -0.8), s=7, d=0, v=2, h=(0.03, 0, -0.04), k=(43, 0, 0), fR=(0.16, -0.08, 0), fL=(-0.16, 0.10, 0), q=1.0)),
-            (1.000, dict(L=(-0.90, 0.50, 1.36), R=(0.06, 0.55, 1.56), ca=24, el=14, zug=0.95, pL=(-0.6, -0.5, -1.0), s=9, d=-3, v=0, h=(0.04, 0, -0.04), k=(48, 0, 0), hd=(0.05, 0.15, -1.0))),
-        ]),
-        # Jubel: der Bogen geht hoch in den Himmel, Sprung mit angezogenem Bein, die rechte Faust pumpt nach
-        "victory": dict(basis="victory", richtungen=(45, 315), n=16, fps=14, ortho=6.8,
-                        start=dict(pR=(1.0, -0.3, -0.6), pL=(-1.0, -0.3, -0.6), ba=(-0.18, 0.0, 1.0), bo=(0.0, 1.0, 0.0), tau=0.36,
-                                   ra=(-0.2, 0.2, -1.0), ri=(-0.8, -0.6, 0.0), fR=(0.08, 0.0, 0), fL=(-0.08, 0.02, 0)),
-                        keys=[
-            (0.00, dict(R=(0.93, 0.14, 1.66), L=(-1.00, 0.08, 1.50), v=2, h=(0, 0, -0.05), mund=True)),
-            (0.13, dict(R=(0.90, 0.24, 1.34), L=(-0.98, 0.16, 1.30), ba=(-0.22, 0.08, 1.0), v=12, h=(0, -0.02, -0.19), q=0.92, k=(0, -4, 0))),
-            (0.25, dict(R=(0.92, 0.10, 1.80), L=(-1.00, 0.06, 1.58), ba=(-0.14, -0.05, 1.0), v=-7, h=(0, 0, 0), j=0.08, q=1.09, tR=36, tL=36, k=(0, 4, 0))),
-            (0.36, dict(j=0.30, v=-9, k=(0, 5, 0), fR=(0.07, -0.16, 0.13), fL=(-0.05, 0.06, 0.05), tR=42, tL=18, q=1.03)),
-            (0.47, dict(j=0.07, v=-3, k=(0, 2, 0), fR=(0.08, 0.0, 0.0), fL=(-0.08, 0.02, 0.0), tR=12, tL=12, q=1.05)),
-            (0.54, dict(R=(0.94, 0.20, 1.46), L=(-1.00, 0.12, 1.40), ba=(-0.20, 0.04, 1.0), j=0.0, v=10, h=(0, 0, -0.19), q=0.90, tR=0, tL=0)),
-            (0.66, dict(R=(0.92, 0.10, 1.80), L=(-1.00, 0.08, 1.50), ba=(-0.17, 0.0, 1.0), d=8, s=-5, v=-3, h=(0.03, 0, 0), q=1.03)),
-            (0.76, dict(R=(0.94, 0.20, 1.50), L=(-1.00, 0.08, 1.52), d=-5, s=3, v=2, h=(-0.02, 0, -0.04), q=1.0)),
-            (0.88, dict(R=(0.92, 0.10, 1.78), L=(-1.00, 0.08, 1.50), d=5, s=-3, v=-1, h=(0.01, 0, -0.02), q=1.02)),
-            (1.00, dict(R=(0.93, 0.14, 1.66), L=(-1.00, 0.08, 1.50), ba=(-0.18, 0.0, 1.0), d=0, s=0, v=2, h=(0, 0, -0.05), q=1.0, k=(0, 0, 0))),
-        ]),
-        # Besiegt: getroffen zurueckgerissen, faellt auf den Ruecken, der Bogen liegt neben ihr
-        "death": dict(basis="victory", ortho=8.4, n=9, fps=14, loop=False,
-                      start=dict(pR=(1.0, -0.4, -0.5), pL=(-1.0, -0.4, -0.5), ba=(-0.24, -0.04, 1.0), bo=(0.0, 1.0, 0.0), tau=0.36,
-                                 ra=(-0.2, 0.2, -1.0), ri=(-0.8, -0.6, 0.0), fR=(0.10, -0.05, 0), fL=(-0.10, 0.08, 0), mund=True),
-                      keys=[
-            (0.00, dict(R=(0.88, 0.20, 1.10), L=(-1.00, 0.10, 1.12), v=-8, h=(0, -0.03, -0.05), k=(0, -8, 0), q=0.96)),
-            (0.22, dict(R=(0.98, 0.12, 1.58), L=(-1.04, 0.14, 1.36), ba=(-0.34, 0.0, 1.0), v=-22, d=-14, s=7, h=(0, -0.10, -0.03), k=(0, 14, 0), kipp=12, tR=-14, tL=-22, q=1.04)),
-            (0.50, dict(R=(1.02, 0.16, 1.60), L=(-1.06, 0.22, 1.36), ba=(-0.44, 0.06, 1.0), v=-16, kipp=50, j=0.24, fL=(-0.10, 0.24, 0.12))),
-            (0.74, dict(v=-6, kipp=84, j=0.45, h=(0, 0, 0), q=0.96, d=-6, k=(10, -12, 0), ba=(-0.48, 0.10, 1.0))),
-            (0.86, dict(kipp=78, j=0.48, v=-10, q=1.0)),
-            (1.00, dict(kipp=84, j=0.45, v=-5, k=(14, -10, 0))),
         ]),
     },
     "archer": {

@@ -87,7 +87,9 @@ Blitzspulen an der Kanone, Mauer aus dunklem Schiefer, Funken am Bogen).
 ### 2.9 Vielfalt: Jeder soll sich wiederfinden
 
 - Neue Figuren sind Frauen und Männer mit verschiedenen Hauttönen und Herkünften, zum Beispiel hellhäutig, dunkelhäutig, asiatisch, lateinamerikanisch, arabisch.
-- Die ersten fünf Menschen-Einheiten sind hellhäutige Männer, die nächsten gleichen das bewusst aus.
+- Pflicht bei den Menschen (Ufuk, 2026-12-24): hellhäutige, dunkelhäutige, asiatische und brasilianische Frauen UND Männer kommen alle vor.
+  Wer welche Einheit ist, steht in `docs/EINHEITEN_PLAN.md`; vor jeder neuen Figur dort nachsehen.
+- Keine zwei Figuren mit demselben Gesicht: Hautton, Haar, Gesichtsform und Ausdruck unterscheiden sich klar von allen fertigen.
 - Hautton, Gesichtszüge, Augenform und Haar gehören zur Figur und stehen als Punkt in ihrer Checkliste.
 - Gleiche Würde: Frauen tragen dieselbe volle Rüstung wie Männer, keine Klischees und keine Witzfiguren. Die Herkunft bestimmt nie Stärke oder Rolle.
 - Dunkle Haut braucht helle Glanzkanten und eine Kontur im dunklen Hautton, damit das Gesicht bei 80 px lesbar bleibt.

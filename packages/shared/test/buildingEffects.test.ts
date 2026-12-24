@@ -148,7 +148,7 @@ const at = (id: string, building_type: string, grid_x: number, grid_y: number, l
   id, building_type, level, grid_x, grid_y,
 });
 
-test('Kanalschleuse: bremst Bodeneinheiten im Umkreis, nur solange sie steht, nicht den Drachenreiter', () => {
+test('Kanalschleuse: bremst Bodeneinheiten im Umkreis, nur solange sie steht, ausgenommene Einheiten nicht', () => {
   const run = (unit: string, lock: boolean, destroyed = false): number => {
     const s = battle('fishfolk', [at('th', 'town_hall', 30, 30), ...(lock ? [at('l', 'canal_lock', 10, 32)] : [])], { [unit]: 1 });
     if (destroyed) Object.assign(s.buildings.find((x) => x.id === 'l')!, { alive: false, hp: 0 });
@@ -162,7 +162,16 @@ test('Kanalschleuse: bremst Bodeneinheiten im Umkreis, nur solange sie steht, ni
   const free = run('militia', false);
   assert.ok(approx(run('militia', true), free * 0.8, 1e-6));
   assert.ok(approx(run('militia', true, true), free, 1e-6));
-  assert.ok(approx(run('dragon_rider', true), run('dragon_rider', false), 1e-6));
+  // Fliegende Einheiten kommen später in immune_units: hier steht der Milizionär dafür.
+  const lock = cfg.factions_exclusive_content.fishfolk.exclusive_buildings.find((b) => b.id === 'canal_lock')!;
+  const effect = lock.effect as { immune_units: string[] };
+  const before = effect.immune_units;
+  effect.immune_units = ['militia'];
+  try {
+    assert.ok(approx(run('militia', true), free, 1e-6));
+  } finally {
+    effect.immune_units = before;
+  }
 });
 
 test('Baumwipfel-Ausguck: Turm trifft weiter, nur im Umkreis und solange der Ausguck steht', () => {

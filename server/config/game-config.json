@@ -333,11 +333,9 @@
       "_note": "Gemeinsame + Fraktions-exklusive Einheitstypen. 'nearest' = Standard (kein Eintrag nötig).",
       "knight":       "defense",
       "shieldbearer": "defense",
-      "siege_knight": "defense",
       "stone_giant":  "defense",
       "berserker":    "resource",
-      "blade_dancer": "resource",
-      "battering_ram":"wall"
+      "blade_dancer": "resource"
     }
   },
 
@@ -350,7 +348,6 @@
       "axeman":   { "damage_vs_percent": { "wall": 100, "defense": 50 },   "damage_from_percent": { "watchtower": 50 } },
       "shieldbearer": { "damage_vs_percent": { "wall": -50, "resource": -50 }, "damage_from_percent": { "watchtower": -50, "cannon": -50 } },
       "crossbowman": { "damage_vs_percent": { "wall": -50, "defense": 50 }, "damage_from_percent": { "watchtower": 50 } },
-      "longbowman": { "damage_vs_percent": { "unit": -40, "wall": -50 },   "damage_from_percent": { "cannon": 50 } },
       "knight":   { "damage_vs_percent": { "resource": -25 },              "damage_from_percent": { "watchtower": -50 } },
       "catapult": { "damage_vs_percent": { "wall": 100, "defense": 50 },   "damage_from_percent": { "watchtower": 50 } }
     }
@@ -1054,52 +1051,10 @@
         { "id": "spearman", "display_name": "Speerkämpfer", "unlock_town_hall_level": 2, "role": "melee_basic", "housing_space": 1, "hp": 75, "damage_per_second": 9, "speed": "medium", "special_trait": "Bonus gegen Kavallerie (Anti-Reiter).", "cost": { "wood": 35 }, "train_time_seconds": 25 },
         { "id": "axeman", "display_name": "Axtkämpfer", "unlock_town_hall_level": 3, "role": "melee_aggressive", "housing_space": 2, "hp": 95, "damage_per_second": 16, "speed": "medium", "cost": { "wood": 60 }, "train_time_seconds": 40 },
         { "id": "shieldbearer", "display_name": "Schildträgerin", "unlock_town_hall_level": 3, "role": "melee_tank", "housing_space": 2, "hp": 150, "damage_per_second": 7, "speed": "slow", "special_trait": "Hohe HP, fängt Schaden für dahinterstehende Einheiten ab (Frontlinie).", "cost": { "wood": 70, "stone": 20 }, "train_time_seconds": 60 },
-        { "id": "paladin", "display_name": "Paladin", "unlock_town_hall_level": 6, "role": "melee_elite", "housing_space": 4, "hp": 220, "damage_per_second": 20, "speed": "medium", "special_ability": "Heiliger Schlag: kurzer Schadensbonus gegen untote/dämonische Gegner.", "cost": { "wood": 200, "stone": 80, "gold": 20 }, "train_time_seconds": 150 },
-        { "id": "kingsguard", "display_name": "Königsgarde", "unlock_town_hall_level": 7, "role": "melee_elite", "housing_space": 5, "hp": 280, "damage_per_second": 24, "speed": "medium", "cost": { "wood": 260, "stone": 100, "gold": 30 }, "train_time_seconds": 170 },
-        { "id": "champion", "display_name": "Champion", "unlock_town_hall_level": 9, "role": "melee_elite", "housing_space": 6, "hp": 360, "damage_per_second": 30, "speed": "medium", "cost": { "wood": 350, "stone": 150, "gold": 60 }, "train_time_seconds": 220 },
-
         { "id": "crossbowman", "display_name": "Armbrustschütze", "unlock_town_hall_level": 3, "role": "ranged_basic", "housing_space": 2, "hp": 45, "damage_per_second": 18, "range_tiles": 4, "speed": "medium", "cost": { "wood": 70 }, "train_time_seconds": 45 },
-        { "id": "longbowman", "display_name": "Langbogenschützin", "unlock_town_hall_level": 4, "role": "ranged_marksman", "housing_space": 2, "hp": 55, "damage_per_second": 20, "range_tiles": 6, "speed": "medium", "cost": { "wood": 100 }, "train_time_seconds": 70 },
-        { "id": "gunner", "display_name": "Kanonier", "unlock_town_hall_level": 6, "role": "ranged_heavy", "housing_space": 3, "hp": 70, "damage_per_second": 28, "range_tiles": 5, "speed": "slow", "cost": { "wood": 180, "gold": 20 }, "train_time_seconds": 120 },
-        { "id": "siege_archer", "display_name": "Belagerungsschütze", "unlock_town_hall_level": 7, "role": "ranged_siege", "housing_space": 4, "hp": 90, "damage_per_second": 24, "range_tiles": 7, "speed": "slow", "cost": { "wood": 220, "stone": 60 }, "train_time_seconds": 150 },
-        { "id": "fire_thrower", "display_name": "Feuerwerfer", "unlock_town_hall_level": 6, "role": "ranged_splash", "housing_space": 3, "hp": 80, "damage_per_second": 22, "range_tiles": 4, "splash_damage": true, "speed": "medium", "special_ability": "Feuerwurf: Flächenschaden an der getroffenen Stelle.", "cost": { "wood": 200, "gold": 20 }, "train_time_seconds": 140 },
-        { "id": "rapid_cannon", "display_name": "Schnellfeuerkanone", "unlock_town_hall_level": 9, "role": "ranged_splash", "housing_space": 5, "hp": 120, "damage_per_second": 45, "range_tiles": 6, "splash_damage": true, "speed": "slow", "cost": { "wood": 320, "stone": 160, "gold": 40 }, "train_time_seconds": 200 },
-
-        { "id": "light_cavalry", "display_name": "Leichte Kavallerie", "unlock_town_hall_level": 4, "role": "cavalry", "housing_space": 3, "hp": 140, "damage_per_second": 16, "speed": "fast", "cost": { "wood": 130, "stone": 30 }, "train_time_seconds": 90 },
-        { "id": "heavy_cavalry", "display_name": "Schwere Kavallerie", "unlock_town_hall_level": 6, "role": "cavalry_heavy", "housing_space": 4, "hp": 220, "damage_per_second": 22, "speed": "fast", "cost": { "wood": 220, "stone": 80 }, "train_time_seconds": 150 },
-        { "id": "lancer", "display_name": "Lanzenreiter", "unlock_town_hall_level": 6, "role": "cavalry_lance", "housing_space": 4, "hp": 180, "damage_per_second": 26, "speed": "fast", "special_trait": "Ansturm: erster Treffer nach Bewegung verursacht erhöhten Schaden.", "cost": { "wood": 220, "stone": 70 }, "train_time_seconds": 150 },
-        { "id": "order_knight", "display_name": "Ritter des Ordens", "unlock_town_hall_level": 8, "role": "cavalry_elite", "housing_space": 5, "hp": 280, "damage_per_second": 28, "speed": "medium", "cost": { "wood": 300, "stone": 120, "gold": 40 }, "train_time_seconds": 180 },
-        { "id": "siege_knight", "display_name": "Belagerungsritter", "unlock_town_hall_level": 9, "role": "cavalry_siege", "housing_space": 6, "hp": 340, "damage_per_second": 30, "speed": "slow", "cost": { "wood": 360, "stone": 160, "gold": 60 }, "train_time_seconds": 220 },
-
-        { "id": "battering_ram", "display_name": "Rammbock", "unlock_town_hall_level": 5, "role": "siege_melee", "housing_space": 5, "hp": 250, "damage_per_second": 30, "speed": "very_slow", "special_trait": "Doppelschaden gegen Mauern und Tore.", "cost": { "wood": 250, "stone": 100 }, "train_time_seconds": 180 },
-        { "id": "trebuchet", "display_name": "Trebuchet", "unlock_town_hall_level": 8, "role": "siege_ranged", "housing_space": 7, "hp": 140, "damage_per_second": 50, "range_tiles": 10, "splash_damage": true, "speed": "very_slow", "cost": { "wood": 400, "stone": 200, "gold": 30 }, "train_time_seconds": 300 },
-        { "id": "ballista", "display_name": "Ballista", "unlock_town_hall_level": 7, "role": "siege_ranged", "housing_space": 5, "hp": 110, "damage_per_second": 40, "range_tiles": 9, "speed": "slow", "cost": { "wood": 320, "stone": 140 }, "train_time_seconds": 220 },
-        { "id": "siege_tower", "display_name": "Belagerungsturm", "unlock_town_hall_level": 8, "role": "siege_support", "housing_space": 7, "hp": 400, "damage_per_second": 10, "speed": "very_slow", "special_trait": "Sehr robust; zieht Verteidigungsfeuer auf sich (Schild für die Armee).", "cost": { "wood": 400, "stone": 200 }, "train_time_seconds": 300 },
-
-        { "id": "mage", "display_name": "Magier", "unlock_town_hall_level": 6, "role": "magic_caster", "housing_space": 4, "hp": 70, "damage_per_second": 26, "range_tiles": 5, "splash_damage": true, "speed": "medium", "cost": { "wood": 220, "gold": 40 }, "train_time_seconds": 150 },
-        { "id": "high_mage", "display_name": "Hoher Magier", "unlock_town_hall_level": 9, "role": "magic_caster", "housing_space": 6, "hp": 110, "damage_per_second": 38, "range_tiles": 6, "splash_damage": true, "speed": "medium", "cost": { "wood": 360, "gold": 80 }, "train_time_seconds": 220 },
-        { "id": "white_witch", "display_name": "Weiße Hexe", "unlock_town_hall_level": 8, "role": "magic_support", "housing_space": 5, "hp": 90, "heal_per_second": 18, "range_tiles": 5, "speed": "medium", "special_ability": "Heilt mehrere verbündete Einheiten in Reichweite.", "cost": { "wood": 300, "gold": 60 }, "train_time_seconds": 180 },
-        { "id": "archangel", "display_name": "Erzengel", "unlock_town_hall_level": 10, "role": "magic_elite", "housing_space": 8, "hp": 400, "damage_per_second": 36, "range_tiles": 4, "splash_damage": true, "speed": "medium", "special_ability": "Erzengel-Aura: heilt Verbündete und schlägt mit heiligem Flächenschaden.", "cost": { "wood": 500, "stone": 200, "gold": 120 }, "train_time_seconds": 300 },
-
-        { "id": "spy", "display_name": "Spion", "unlock_town_hall_level": 5, "role": "special_scout", "housing_space": 1, "hp": 50, "damage_per_second": 5, "speed": "fast", "special_ability": "Späht das gegnerische Layout aus (Aufklärung).", "cost": { "wood": 100, "gold": 20 }, "train_time_seconds": 60 },
-        { "id": "engineer", "display_name": "Ingenieur", "unlock_town_hall_level": 6, "role": "special_support", "housing_space": 2, "hp": 80, "damage_per_second": 8, "speed": "medium", "special_ability": "Repariert eigene Belagerungsgeräte/Mauern im Kampf.", "cost": { "wood": 150, "gold": 30 }, "train_time_seconds": 100 },
-        { "id": "dragon_rider", "display_name": "Drachenreiter", "unlock_town_hall_level": 9, "role": "special_air", "housing_space": 6, "hp": 300, "damage_per_second": 34, "range_tiles": 4, "splash_damage": true, "speed": "medium", "special_ability": "Feuerodem aus der Luft (Flächenschaden).", "cost": { "wood": 400, "stone": 100, "gold": 100 }, "train_time_seconds": 240 },
-        { "id": "royal_berserker", "display_name": "Berserker", "unlock_town_hall_level": 7, "role": "melee_berserker", "housing_space": 4, "hp": 160, "damage_per_second": 34, "speed": "fast", "special_trait": "Schaden steigt, wenn eigene HP unter 50% fallen (Rage).", "cost": { "wood": 220, "stone": 60 }, "train_time_seconds": 150 },
-        { "id": "rune_knight", "display_name": "Runenritter", "unlock_town_hall_level": 8, "role": "melee_elite", "housing_space": 5, "hp": 260, "damage_per_second": 26, "speed": "medium", "special_ability": "Runen-Schild: verstärkt kurzzeitig die HP benachbarter Einheiten.", "cost": { "wood": 300, "stone": 120, "gold": 40 }, "train_time_seconds": 180 },
-
-        {
-          "id": "knight_captain",
-          "display_name": "Hauptmann",
-          "unlock_town_hall_level": 8,
-          "role": "melee_elite",
-          "housing_space": 5,
-          "hp": 260,
-          "damage_per_second": 22,
-          "speed": "medium",
-          "cost": { "wood": 250, "stone": 100, "gold": 30 },
-          "train_time_seconds": 150,
-          "special_ability": "Erhöht Moral (kleiner Schadensbonus) für benachbarte Einheiten im Kampf."
-        }
+        { "id": "lancer", "display_name": "Lanzenreiterin", "unlock_town_hall_level": 5, "role": "cavalry_lance", "housing_space": 4, "hp": 180, "damage_per_second": 26, "speed": "fast", "special_trait": "Ansturm: erster Treffer nach Bewegung verursacht erhöhten Schaden.", "cost": { "wood": 220, "stone": 70 }, "train_time_seconds": 150 },
+        { "id": "mage", "display_name": "Magier", "unlock_town_hall_level": 8, "role": "magic_caster", "housing_space": 4, "hp": 70, "damage_per_second": 26, "range_tiles": 5, "splash_damage": true, "speed": "medium", "cost": { "wood": 220, "gold": 40 }, "train_time_seconds": 150 },
+        { "id": "archangel", "display_name": "Erzengel", "unlock_town_hall_level": 10, "role": "magic_elite", "housing_space": 8, "hp": 400, "damage_per_second": 36, "range_tiles": 4, "splash_damage": true, "speed": "medium", "special_ability": "Erzengel-Aura: heilt Verbündete und schlägt mit heiligem Flächenschaden.", "cost": { "wood": 500, "stone": 200, "gold": 120 }, "train_time_seconds": 300 }
       ]
     },
 
@@ -1120,7 +1075,7 @@
           "display_name": "Kanalschleuse",
           "unlock_town_hall_level": 6,
           "function": "Defensivgebäude: verlangsamt gegnerische Bodeneinheiten im Umkreis, solange es steht.",
-          "effect": { "kind": "slow_aura", "base_percent": 20, "per_level_percent": 2, "radius_tiles": 5, "immune_units": ["dragon_rider"] },
+          "effect": { "kind": "slow_aura", "base_percent": 20, "per_level_percent": 2, "radius_tiles": 5, "immune_units": [] },
           "type": "defense",
           "base_hp": 350,
           "wood_cost": 5000,

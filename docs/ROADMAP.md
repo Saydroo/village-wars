@@ -65,7 +65,7 @@
       Assistent reaktiviert den (dormanten) `useImage`-Loader + Manifest-Pipeline + verifiziert am Emulator. Risikofrei:
       fehlt ein Sprite → scharfer Vektor-Fallback bleibt (schrittweise Migration je Gebäude).
 - [x] **P11 — Stärken und Schwächen der Einheiten** *(Idee von Ufuk, eingebaut 2026-12-23)*. Milizionär, Bogenschütze, Speerkämpfer,
-      Axtkämpfer, Schildträgerin, Armbrustschütze, Langbogenschützin, Ritter und Katapult haben Vor- und Nachteile (`unit_matchups`, BRIEFING.md §7), sichtbar in Armee und Kampf. Die übrigen Einheiten
+      Axtkämpfer, Schildträgerin, Armbrustschütze, Ritter und Katapult haben Vor- und Nachteile (`unit_matchups`, BRIEFING.md §7), sichtbar in Armee und Kampf. Die übrigen Einheiten
       bekommen ihre Werte zusammen mit ihrer Figur (Vorschlag machen, Ufuk gibt frei).
 
 > **Reihenfolge-Logik:** Erst billige, hochwirksame **Retention** (P1/P2/P4) → frühe Spielerbindung.

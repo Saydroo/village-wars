@@ -26,7 +26,7 @@ function makeCfg(overrideUnitPriorities: Record<string, string> = {}): GameConfi
       unit_priorities: {
         knight: 'defense',
         berserker: 'resource',
-        battering_ram: 'wall',
+        wall_breaker: 'wall',
         ...overrideUnitPriorities,
       },
     },
@@ -61,7 +61,7 @@ function makeCfg(overrideUnitPriorities: Record<string, string> = {}): GameConfi
         exclusive_buildings: [],
         exclusive_units: [
           { id: 'berserker', display_name: 'Berserker', unlock_town_hall_level: 6, role: 'melee', housing_space: 4, hp: 140, damage_per_second: 32, speed: 'fast', cost: { wood: 200 }, train_time_seconds: 140 },
-          { id: 'battering_ram', display_name: 'Rammbock', unlock_town_hall_level: 5, role: 'siege_melee', housing_space: 5, hp: 250, damage_per_second: 30, speed: 'very_slow', cost: { wood: 250 }, train_time_seconds: 180 },
+          { id: 'wall_breaker', display_name: 'Mauerbrecher (nur im Test)', unlock_town_hall_level: 5, role: 'siege_melee', housing_space: 5, hp: 250, damage_per_second: 30, speed: 'very_slow', cost: { wood: 250 }, train_time_seconds: 180 },
         ],
       },
     },
@@ -170,10 +170,10 @@ test('deployUnit: berserker bekommt target_priority resource', () => {
   assert.equal(result.unit?.target_priority, 'resource');
 });
 
-test('deployUnit: battering_ram bekommt target_priority wall', () => {
+test('deployUnit: wall_breaker bekommt target_priority wall', () => {
   const cfg = makeCfg();
-  const state = makeState(cfg, [{ type: 'town_hall', x: 5, y: 5 }], { battering_ram: 1 });
-  const result = deployUnit(cfg, state, { unit_type: 'battering_ram', x: 0, y: 0 });
+  const state = makeState(cfg, [{ type: 'town_hall', x: 5, y: 5 }], { wall_breaker: 1 });
+  const result = deployUnit(cfg, state, { unit_type: 'wall_breaker', x: 0, y: 0 });
   assert.ok(result.ok);
   assert.equal(result.unit?.target_priority, 'wall');
 });
@@ -217,7 +217,7 @@ test('Targeting: berserker mit resource-Prio greift Goldmine an, ignoriert nähe
   assert.equal(targetBuilding?.building_type, 'gold_mine', 'Berserker muss die Goldmine anvisieren');
 });
 
-test('Targeting: battering_ram mit wall-Prio greift Mauer an, ignoriert Rathaus', () => {
+test('Targeting: wall_breaker mit wall-Prio greift Mauer an, ignoriert Rathaus', () => {
   const cfg = makeCfg();
   const state = makeState(
     cfg,
@@ -225,13 +225,13 @@ test('Targeting: battering_ram mit wall-Prio greift Mauer an, ignoriert Rathaus'
       { type: 'town_hall', x: 1, y: 0 },
       { type: 'wall', x: 8, y: 0 },
     ],
-    { battering_ram: 1 },
+    { wall_breaker: 1 },
   );
-  deployUnit(cfg, state, { unit_type: 'battering_ram', x: 0, y: 0 });
+  deployUnit(cfg, state, { unit_type: 'wall_breaker', x: 0, y: 0 });
   stepBattle(cfg, state, 0.1);
   const ram = state.units[0]!;
   const targetBuilding = state.buildings.find((b) => b.id === ram.target_id);
-  assert.equal(targetBuilding?.building_type, 'wall', 'Rammbock muss die Mauer anvisieren');
+  assert.equal(targetBuilding?.building_type, 'wall', 'Mauerbrecher (nur im Test) muss die Mauer anvisieren');
 });
 
 test('Targeting: Fallback auf nearest wenn keine Prio-Gebäude mehr alive', () => {

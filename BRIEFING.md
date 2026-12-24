@@ -607,7 +607,6 @@ Jede Einheit passt zu anderen Zielen (`unit_matchups` in der Config, Entscheidun
 | Axtkämpfer | +100 % Schaden gegen Mauern, +50 % gegen Verteidigung | +50 % Schaden durch Wachtürme |
 | Schildträgerin | halber Schaden durch Wachtürme und Kanonen | −50 % Schaden gegen Mauern, Lager und Rohstoffgebäude |
 | Armbrustschütze (2 Plätze) | +50 % Schaden gegen Verteidigung | −50 % Schaden gegen Mauern, +50 % Schaden durch Wachtürme |
-| Langbogenschützin (2 Plätze) | größte Reichweite (6 Felder) | −40 % Schaden gegen Einheiten (auch im Dungeon), −50 % gegen Mauern, +50 % Schaden durch Kanonen |
 | Ritter | −50 % Schaden durch Wachtürme | −25 % Schaden gegen Lager und Rohstoffgebäude |
 | Katapult | +100 % Schaden gegen Mauern, +50 % gegen Verteidigung | +50 % Schaden durch Wachtürme |
 
@@ -616,7 +615,13 @@ Jede Einheit passt zu anderen Zielen (`unit_matchups` in der Config, Entscheidun
 #### Menschen
 | Einheit | TH | Housing | HP | DPS | Kosten | Zeit | Besonderheit |
 |---|---|---|---|---|---|---|---|
-| Hauptmann | 8 | 5 | 260 | 22 | 250 Holz, 100 Stein, 30 Gold | 150s | Moral-Aura: +8% Schaden für alle nahestehenden Einheiten |
+| Speerkämpfer | 2 | 1 | 75 | 9 | 35 Holz | 25s | gegen Einheiten |
+| Axtkämpfer | 3 | 2 | 95 | 16 | 60 Holz | 40s | Mauerbrecher |
+| Schildträgerin | 3 | 2 | 150 | 7 | 70 Holz, 20 Stein | 60s | fängt Schüsse ab |
+| Armbrustschütze | 3 | 2 | 45 | 18 | 70 Holz | 45s | Turmknacker, Reichweite 4 |
+| Lanzenreiterin | 5 | 4 | 180 | 26 | 220 Holz, 70 Stein | 150s | schnell, Ansturm (noch nicht im Kampf) |
+| Magier | 8 | 4 | 70 | 26 | 220 Holz, 40 Gold | 150s | Flächenschaden, Reichweite 5 |
+| Erzengel | 10 | 8 | 400 | 36 | 500 Holz, 200 Stein, 120 Gold | 300s | Flächenschaden, Heil-Aura (noch nicht im Kampf) |
 
 #### Fischmenschen
 | Einheit | TH | Housing | HP | DPS | Kosten | Zeit | Besonderheit |
@@ -1807,21 +1812,7 @@ Diese Effekte werden NACH der funktionalen Implementierung (Master-Briefing Phas
           "build_time_minutes": 480
         }
       ],
-      "exclusive_units": [
-        {
-          "id": "knight_captain",
-          "display_name": "Hauptmann",
-          "unlock_town_hall_level": 8,
-          "role": "melee_elite",
-          "housing_space": 5,
-          "hp": 260,
-          "damage_per_second": 22,
-          "speed": "medium",
-          "cost": { "wood": 250, "stone": 100, "gold": 30 },
-          "train_time_seconds": 150,
-          "special_ability": "Erhöht Moral (kleiner Schadensbonus) für benachbarte Einheiten im Kampf."
-        }
-      ]
+      "exclusive_units": [ "siehe server/config/game-config.json (12 Menschen-Einheiten, docs/EINHEITEN_PLAN.md)" ]
     },
 
     "fishfolk": {

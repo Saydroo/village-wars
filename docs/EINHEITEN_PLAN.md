@@ -1,33 +1,36 @@
-# Einheiten-Plan (VORSCHLAG 2026-12-24, wartet auf Freigabe)
+# Einheiten-Plan (freigegeben 2026-12-24)
 
 Vorgabe von Ufuk (2026-12-24): Menge deutlich verkleinern, ähnliche Einheiten herausnehmen, auch schon designte,
-und durch volkseigene ersetzen, bei allen Völkern. Ohne Freigabe wird nichts gelöscht.
+und durch volkseigene ersetzen, bei allen Völkern.
 
 Regel: Jede Einheit hat im Volk genau eine Aufgabe, die keine andere hat. Menschen 12 (Allrounder), jedes andere Volk 10.
 Die Ideen der anderen Völker stammen aus Ufuks Übersichtsbildern (`design/referenzen/fraktionen/`). * = schon in der Config.
 
 ## Menschen: 36 -> 12
 
-| Einheit | Rathaus | Aufgabe | Figur |
-|---|---|---|---|
-| Milizionär | 1 | Plünderer | fertig |
-| Bogenschütze | 2 | Reichweite | fertig |
-| Speerkämpfer | 2 | gegen Einheiten | fertig |
-| Axtkämpfer | 3 | Mauerbrecher | fertig |
-| Schildträgerin | 3 | fängt Schüsse ab | fertig |
-| Armbrustschütze | 3 | Turmknacker | fertig |
-| Ritter | 4 | zäher Nahkämpfer | fertig |
-| Lanzenreiterin | 5 (bisher 6) | schnell, Ansturm | offen (Brasilianerin, statt der Langbogenschützin) |
-| Katapult | 6 | Belagerung aus der Ferne | offen |
-| Heiler | 7 | Heilung | offen |
-| Magier | 8 (bisher 6) | Flächenschaden | offen |
-| Erzengel | 10 | stärkste Einheit, heilt und schlägt zu | offen |
+| Einheit | Rathaus | Aufgabe | Wer | Figur |
+|---|---|---|---|---|
+| Milizionär | 1 | Plünderer | hellhäutiger Mann, braunes Haar und Bart | fertig |
+| Bogenschütze | 2 | Reichweite | hellhäutiger Mann, brauner Bart, Kapuze | fertig |
+| Speerkämpfer | 2 | gegen Einheiten | junger hellhäutiger Mann, rote Haare | fertig |
+| Axtkämpfer | 3 | Mauerbrecher | blonder Mann mit Mähne und Bart | fertig |
+| Schildträgerin | 3 | fängt Schüsse ab | dunkelhäutige Frau, gedrehte Strähnen | fertig |
+| Armbrustschütze | 3 | Turmknacker | asiatischer Mann, schwarzes Haar | fertig |
+| Ritter | 4 | zäher Nahkämpfer | hellhäutiger Mann, blonder Bart, blaue Augen | fertig |
+| Lanzenreiterin | 5 | schnell, Ansturm | Brasilianerin, bronzefarbene Haut, Locken | offen |
+| Katapult | 6 | Belagerung aus der Ferne | zwei Bediener: brasilianischer Mann und arabischer Mann | offen |
+| Heilerin (heißt noch Heiler) | 7 | Heilung | asiatische Frau | offen |
+| Magier | 8 | Flächenschaden | dunkelhäutiger Mann | offen |
+| Erzengel | 10 | stärkste Einheit, heilt und schlägt zu | hellhäutige Frau | offen |
 
-Fällt weg (24):
+**Vielfalt ist Pflicht** (Ufuk, 2026-12-24, „sehr wichtig"): Unter den Menschen müssen hellhäutige, dunkelhäutige, asiatische und
+brasilianische Frauen und Männer vorkommen. Ändert sich eine Figur in der Spalte „Wer", muss eine andere die Gruppe übernehmen.
+
+Weggefallen (24):
 
 | Einheiten | Grund |
 |---|---|
-| Langbogenschützin | gleiche Aufgabe und Stärke wie Bogenschütze; Bogentechnik und Bewegungen gehen an die Elitebogenschützin der Elfen |
+| Langbogenschützin | gleiche Aufgabe und Stärke wie Bogenschütze; Bogentechnik und Bewegungen gehen an die Elitebogenschützin der Elfen (Vorlage: `git show 45f632f`) |
 | Paladin, Königsgarde, Champion, Runenritter, Hauptmann | stärkere Ritter ohne eigene Aufgabe |
 | Berserker | gehört zu den Orks, dort gibt es ihn schon |
 | Kanonier, Schnellfeuerkanone, Feuerwerfer, Belagerungsschütze | Pulver und Dampf gehören zu den Zwergen, sonst wie Katapult und Magier |
@@ -53,8 +56,7 @@ Insgesamt 82 Einheiten, 7 fertig, 75 offen.
 
 ## Reihenfolge
 
-1. Die 24 Menschen-Einheiten aus Config, Texten und Tests nehmen, Figur und Skript der Langbogenschützin löschen. In der
-   Testdatenbank besitzt kein Konto eine davon (geprüft 2026-12-24).
+1. Erledigt 2026-12-24: die 24 Menschen-Einheiten sind aus Config, Texten und Tests, die Figur der Langbogenschützin ist gelöscht.
 2. Die 5 offenen Menschen-Figuren bauen, danach Volk für Volk.
 3. Ein anderes Volk behält Milizionär, Bogenschütze, Ritter, Katapult und Heiler, bis seine eigenen Einheiten fertig sind.
 4. Werte und Freischaltung je Einheit wie bisher erst simulieren, dann freigeben.

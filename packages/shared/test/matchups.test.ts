@@ -33,7 +33,7 @@ test('unit_matchups: nur bekannte Einheiten, Zielarten und Verteidigungsgebäude
 });
 
 test('Schaden gegen Gebäude folgt der Zielart', () => {
-  for (const [unit, building, art] of [['militia', 'storage_wood', 'resource'], ['archer', 'cannon', 'defense'], ['knight', 'gold_mine', 'resource'], ['axeman', 'cannon', 'defense'], ['shieldbearer', 'storage_wood', 'resource'], ['crossbowman', 'cannon', 'defense'], ['longbowman', 'wall', 'wall'], ['catapult', 'watchtower', 'defense']] as const) {
+  for (const [unit, building, art] of [['militia', 'storage_wood', 'resource'], ['archer', 'cannon', 'defense'], ['knight', 'gold_mine', 'resource'], ['axeman', 'cannon', 'defense'], ['shieldbearer', 'storage_wood', 'resource'], ['crossbowman', 'cannon', 'defense'], ['catapult', 'watchtower', 'defense']] as const) {
     const f = damageFactorVs(cfg, unit, art);
     assert.notEqual(f, 1, `${unit} gegen ${art} hat einen Wert`);
     assert.ok(approx(treffer(cfg, unit, building).aus, treffer(ohne, unit, building).aus * f), `${unit} gegen ${building}`);
@@ -43,7 +43,7 @@ test('Schaden gegen Gebäude folgt der Zielart', () => {
 });
 
 test('Schaden durch Wachturm und Kanone folgt der Einheit', () => {
-  for (const [unit, building] of [['knight', 'watchtower'], ['axeman', 'watchtower'], ['shieldbearer', 'watchtower'], ['shieldbearer', 'cannon'], ['crossbowman', 'watchtower'], ['longbowman', 'cannon'], ['archer', 'cannon'], ['militia', 'cannon']] as const) {
+  for (const [unit, building] of [['knight', 'watchtower'], ['axeman', 'watchtower'], ['shieldbearer', 'watchtower'], ['shieldbearer', 'cannon'], ['crossbowman', 'watchtower'], ['archer', 'cannon'], ['militia', 'cannon']] as const) {
     const f = damageFactorFrom(cfg, unit, building);
     assert.notEqual(f, 1);
     assert.ok(approx(treffer(cfg, unit, building).ein, treffer(ohne, unit, building).ein * f), `${unit} von ${building}`);
