@@ -4,7 +4,7 @@
 Gleicher Koerper, Kopf, Fausthaltung, Cel-Shader, Konturen und Pruefungen wie der
 abgenommene Speerkaempfer (speerkaempfer_figur.py). Eigen:
   * HAAR strohblond, wild zurueckgeworfene Maehne, hoch angesetzter langer geflochtener
-    Zopf mit blauem Band (Signatur-Accessoire), schmaler geschorener Streifen ueber dem Ohr
+    Zopf mit Lederriemen und Goldring (Signatur-Accessoire, kein Stoffband: Ufuk 2026-12-24), schmaler geschorener Streifen ueber dem Ohr
   * GESICHT wild und kantig: eisblaue Augen, Narbe auf der Stirn, blaue Kriegsbemalung,
     gefletschte Zaehne, kurzer kantiger Vollbart mit buschigem Schnauzer
   * KLEIDUNG blaue Tunika mit Zackensaum, dicker Fellkragen, Schaerpe mit runder
@@ -683,8 +683,8 @@ def quaste(name, p, t0, w):
 
 
 zopfring("zopf_ring", ZP, 0.850, 0.112, 0.046, M["GOLD"]); quaste("zopf", ZP, 0.875, 0.105)
-# blaues Band am Zopfansatz: breite Wicklung + zwei flatternde Enden
-_zc, _zt = zopfring("zopf_wickel", ZP, 0.130, 0.135, 0.060, M["BLUE"])
+# Lederriemen am Zopfansatz
+zopfring("zopf_wickel", ZP, 0.130, 0.135, 0.060, M["LEATH"])
 
 
 def band(name, pts, b0, b1, dreh, wehen=None):
@@ -705,11 +705,6 @@ def band(name, pts, b0, b1, dreh, wehen=None):
     for i_, p_ in enumerate(o.data.polygons):
         p_.material_index = 1 if i_ // 12 >= 37 else 0
     return o
-
-
-KX, KY, KZ = _zc
-head_objs += [band("band_R", ((KX + 0.06, KY - 0.06, KZ), (KX + 0.30, KY - 0.16, KZ + 0.12), (KX + 0.42, KY - 0.14, KZ - 0.20), (KX + 0.50, KY - 0.04, KZ - 0.56)), 0.045, 0.105, 0.30),
-              band("band_L", ((KX - 0.06, KY - 0.06, KZ), (KX - 0.26, KY - 0.18, KZ + 0.10), (KX - 0.36, KY - 0.16, KZ - 0.30), (KX - 0.42, KY - 0.02, KZ - 0.76)), 0.045, 0.105, -0.30)]
 
 
 def strich(name, pts, r, material):

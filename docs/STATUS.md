@@ -6,7 +6,7 @@
 > `git show a92f466:docs/STATUS.md`.
 
 **Stand 2026-12-23:** Alle 6 Briefing-Phasen und das Programm „CoC-Level" (P1–P9) fertig.
-Grafik im Anime-Look: alle 15 Menschen-Gebäude mit je 10 Stufen, Baustelle, Ruinen, Boden (Insel), Milizionär, Bogenschütze, Ritter und Speerkämpfer fertig; Axtkämpfer: Referenz-Sheet v01 wartet auf Abnahme, danach weitere Menschen-Einheiten.
+Grafik im Anime-Look: alle 15 Menschen-Gebäude mit je 10 Stufen, Baustelle, Ruinen, Boden (Insel), Milizionär, Bogenschütze, Ritter, Speerkämpfer und Axtkämpfer fertig; als Nächstes weitere Menschen-Einheiten.
 Interface seit 2026-12-23 komplett neu (siehe „Interface" unten).
 Tests: Shared 283, Server 196 (`npm test`, `npm run test:server`, `npm run test:types`). DB-Migration 021.
 
@@ -160,8 +160,8 @@ Gradle 9.4.1, NDK 27.1, compileSdk 37. Voller Neubau ~6 min. Das Config-Plugin
     `kampf_film.sh` (Kampf mit eigener Armee filmen, stellt die Testkonten zurück), `dungeon_film.sh` (eine Dungeon-Welle filmen,
     öffnet den Dungeon nur für den Test). Werte durchrechnen: `dungeon_werte.ts`, `staerken_werte.ts` (nur Simulation).
 - **Einheiten im Anime-Look** (Regeln: ART_STYLE.md, Blender-Skripte unter `design/blender/_scripts/`):
-  - Milizionär: Sheet v09, Posen v01. Bogenschütze: Sheet v12, Posen v10. Ritter: Sheet v01, Posen v01. Speerkämpfer: Sheet v01, Posen v01.
-  - Bewegungen (alle vier): Stehen 8, Laufen 12, Angriff 30–32 (zwei Angriffe), Sieg 14, Umfallen 9 Bilder je Richtung.
+  - Milizionär: Sheet v09, Posen v01. Bogenschütze: Sheet v12, Posen v10. Ritter: Sheet v01, Posen v01. Speerkämpfer: Sheet v01, Posen v01. Axtkämpfer: Sheet v02, Posen v01.
+  - Bewegungen (alle fünf): Stehen 8, Laufen 12, Angriff 30–32 (zwei Angriffe), Sieg 14, Umfallen 9 Bilder je Richtung.
     Zeitlinien `bewegung_daten.py`, Skelett `einheit_bewegung.py`, Export `einheit_export.py`: je Richtung EIN Sammelbild
     plus `bewegung.json`. Einzelbilder in `Werkzeuge\einheiten`.
   - App: `unitSheets.ts` lädt nur die Typen, die im Kampf vorkommen. `battleUnits.ts` rechnet auf dem UI-Thread den Weg

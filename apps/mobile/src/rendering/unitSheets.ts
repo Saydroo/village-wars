@@ -45,6 +45,12 @@ const SOURCES: Record<string, Record<UnitFacing, number>> = {
     az225: require('../assets/factions/humans/units/archer_az225.webp'),
     az315: require('../assets/factions/humans/units/archer_az315.webp'),
   },
+  axeman: {
+    az45: require('../assets/factions/humans/units/axeman_az45.webp'),
+    az135: require('../assets/factions/humans/units/axeman_az135.webp'),
+    az225: require('../assets/factions/humans/units/axeman_az225.webp'),
+    az315: require('../assets/factions/humans/units/axeman_az315.webp'),
+  },
   knight: {
     az45: require('../assets/factions/humans/units/knight_az45.webp'),
     az135: require('../assets/factions/humans/units/knight_az135.webp'),

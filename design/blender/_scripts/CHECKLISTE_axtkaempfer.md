@@ -4,11 +4,13 @@ Skript: `axtkaempfer_figur.py` (abgeleitet aus `speerkaempfer_figur.py`: gleiche
 Fausthaltung, Cel-Shader, Konturen, Prüfungen). Bilder: `design/blender/units/axeman/`.
 Vorgabe: Spielwerte (aggressiver Nahkampf, ab Rathaus 3, 2 Plätze), Fraktionsblatt Menschen (große Axt).
 
-## v01 — Referenz-Sheet (2026-12-24), abgenommen
+## v02 — Referenz-Sheet (2026-12-24)
+
+v01 abgenommen; danach Wunsch von Ufuk: kein Stoffband im Haar (wirkte zu weiblich). v02 ist sonst gleich.
 
 Ausrüstung (jede Pose und jeder Skin muss sie zeigen):
 
-- [x] **Zopf** strohblond, hoch angesetzt, lang geflochten, blaues Band mit zwei Enden und Goldring
+- [x] **Zopf** strohblond, hoch angesetzt, lang geflochten, Lederriemen am Ansatz und Goldring am Ende, KEIN Stoffband
       = das EINE Signatur-Accessoire.
 - [x] **Haar**: wild zurückgeworfene Mähne, zwei lose Strähnen in der Stirn, schmaler geschorener Streifen über dem Ohr.
 - [x] **Gesicht**: eisblaue Anime-Augen, Narbe auf der Stirn, zwei blaue Kriegsstriche je Wange,
@@ -55,7 +57,7 @@ Prüfungen streng, ohne `soft`; Augen und Mund überall 0 von Ausrüstung verdec
 
 | Pose | Axt frei | Schaft frei | Umhang frei | Größte Fläche Blau az45 / az135 | Nächstgrößte (Braun, Haut) az45 | Nächstgrößte (Hell) az135 |
 |---|---|---|---|---|---|---|
-| Stehen | +0,227 | +0,074 | +0,025 | 14 % / 21 % | 5 % | 10 % |
+| Stehen | +0,227 | +0,074 | +0,025 | 15 % / 21 % | 5 % | 10 % |
 | Laufen | +0,153 | +0,087 | +0,052 | 12 % / 24 % | 10 % | 10 % |
 | Angriff | +0,345 | +0,052 | +0,045 | 12 % / 25 % | 5 % | 9 % |
 | Sieg | +0,327 | +0,023 | +0,047 | 17 % / 23 % | 8 % | 9 % |
@@ -67,7 +69,7 @@ Zeitlinien in `bewegung_daten.py` (`"axeman"`), Export `python einheit_export.py
 - [x] **Stehen** (8 Bilder): stützt sich auf die Axt, atmet, Blick wandert. **Laufen** (12): Sturmlauf, Axt wippt rechts.
 - [x] **Angriff** (30): 1. beidhändiger Rundhieb wie beim Baumfällen; 2. Sprung und Spalthieb von oben.
 - [x] **Jubel** (14): Sprung mit hochgereckter Axt, danach Faust ballen. **Umfallen** (9): die Axt liegt flach neben ihm.
-- [x] Zopf, Bänder, Umhang, Axttuch und Mähne schwingen nach (Federn in `bild()`).
+- [x] Zopf, Umhang, Axttuch und Mähne schwingen nach (Federn in `bild()`).
 
 Regeln, die beim Bauen aufgefallen sind:
 

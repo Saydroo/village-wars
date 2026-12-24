@@ -84,6 +84,14 @@ Blitzspulen an der Kanone, Mauer aus dunklem Schiefer, Funken am Bogen).
 - Die Fraktionsfarbe bleibt nach 2.2 die größte Fläche der Einheiten; das Thema
   bestimmt ihren Ton, die Nebenfarben und die Akzente.
 
+### 2.9 Vielfalt: Jeder soll sich wiederfinden
+
+- Neue Figuren sind Frauen und Männer mit verschiedenen Hauttönen und Herkünften, zum Beispiel hellhäutig, dunkelhäutig, asiatisch, lateinamerikanisch, arabisch.
+- Die ersten fünf Menschen-Einheiten sind hellhäutige Männer, die nächsten gleichen das bewusst aus.
+- Hautton, Gesichtszüge, Augenform und Haar gehören zur Figur und stehen als Punkt in ihrer Checkliste.
+- Gleiche Würde: Frauen tragen dieselbe volle Rüstung wie Männer, keine Klischees und keine Witzfiguren. Die Herkunft bestimmt nie Stärke oder Rolle.
+- Dunkle Haut braucht helle Glanzkanten und eine Kontur im dunklen Hautton, damit das Gesicht bei 80 px lesbar bleibt.
+
 ## 3. Fraktionsfarben
 
 Führende Quelle: die Fraktionsblätter in `design/referenzen/fraktionen/`.
