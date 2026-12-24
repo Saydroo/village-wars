@@ -32,7 +32,7 @@ Blatt und Vergleich: `python tools/testskripte/referenzblatt.py catapult "Katapu
 ## Vor- und Nachteile (abgenommen, eingetragen)
 +100 % gegen Mauern, +50 % gegen Verteidigung; +50 % Schaden durch Wachtürme.
 
-## Bewegungen v01 (2026-12-24, wartet auf Abnahme)
+## Bewegungen v01 (abgenommen 2026-12-24)
 
 Zeitlinien am Ende von `bewegung_daten.py` (`"catapult"`), je Clip drei Spuren: `m` Maschine, `a` Lader, `b` Meister (Zeiten in Takten).
 Gerüst in `katapult_geruest.py`, Export `python einheit_export.py catapult rendern` / `packen`.
