@@ -10,7 +10,7 @@ import { unitRoom, type UnitSheets } from './unitSheets';
 import { weaponRange } from './buildingEffects';
 import { idleTurn, weaponSeed } from './buildingFxMath';
 import { box, drawShot, drawWeapon, sceneWeapon, stepGun, type Gun, type SceneWeapon } from './battleWeapons';
-import { FALL_MS, drawBlow, drawFigure, stepUnits, type SceneUnit, type Walker } from './battleUnits';
+import { FALL_MS, drawBlow, drawFigure, drawMended, stepUnits, type SceneUnit, type Walker } from './battleUnits';
 import { recordFrame } from './pictureRing';
 import { JOLT_MS, drawCollapse, drawDebris, endBlast, makeBlast, useRuinLooks, wreckOf, type Blast, type Wreck } from './battleRuin';
 import { LOOK_BOUNDS, LOOK_ORIGIN, recordLook, refreshLook, type LiveLook } from './liveLook';
@@ -123,7 +123,9 @@ function drawScene(
     canvas.save();
     canvas.translate(w.x, w.y);
     canvas.scale(scale, scale);
+    drawMended(canvas, paint, u, w, t, false);
     if (drawFigure(canvas, paint, u, w, sheets, t)) {
+      drawMended(canvas, paint, u, w, t, true);
       if (u.ratio < 1 && u.fell === null) drawHpBar(canvas, paint, bars, u.id, u.ratio, 0, sheets[`${u.type}|${u.facing}`]!.top - 5, 18, 2.6, u.bar, t);
     } else if (u.fell === null) {
       // Einheit ohne Bilder: gezeichnete Spielfigur, wippt leicht.

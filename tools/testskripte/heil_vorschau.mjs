@@ -14,9 +14,9 @@ const stub = { name: 'stub', setup(b) {
   b.onResolve({ filter: /^(react|react-native|expo|@expo|@react)([-/].*)?$|^react\/jsx/ }, (a) => (a.importer.includes('react-native-skia') ? undefined : { path: a.path, namespace: 'leer' })); b.onLoad({ filter: /.*/, namespace: 'leer' }, () => ({ contents: ersatz + 'module.exports = Object.create(alles);' }));
 } };
 const tmp = path.join(path.resolve(aus), '_app.mjs');
-await build({ stdin: { resolveDir: A + 'rendering', loader: 'ts', contents: `export { stepUnits, drawFigure, drawBlow } from './battleUnits'; export { drawHpBar } from './hpBar'; export { rgba } from './effects/battleFx'; export { Skia } from '@shopify/react-native-skia'; export { unitDisplayWidth } from '@village-wars/shared';` },
+await build({ stdin: { resolveDir: A + 'rendering', loader: 'ts', contents: `export { stepUnits, drawFigure, drawMended, drawBlow } from './battleUnits'; export { drawHpBar } from './hpBar'; export { rgba } from './effects/battleFx'; export { Skia } from '@shopify/react-native-skia'; export { unitDisplayWidth } from '@village-wars/shared';` },
   bundle: true, format: 'esm', platform: 'node', outfile: tmp, plugins: [stub], logLevel: 'error', loader: { '.js': 'jsx' }, banner: { js: "import { createRequire as __cr } from 'node:module'; const require = __cr(import.meta.url);" } });
-const { stepUnits, drawFigure, drawBlow, drawHpBar, rgba, Skia, unitDisplayWidth } = await import(pathToFileURL(tmp).href); fs.unlinkSync(tmp);
+const { stepUnits, drawFigure, drawMended, drawBlow, drawHpBar, rgba, Skia, unitDisplayWidth } = await import(pathToFileURL(tmp).href); fs.unlinkSync(tmp);
 const U = A + 'assets/factions/humans/units/', DATA = JSON.parse(fs.readFileSync(U + 'bewegung.json', 'utf8')), E = unitDisplayWidth(512 / 3.1), sheets = {};
 for (const t of new Set([wer, ziel])) for (const f of ['az45', 'az135', 'az225', 'az315']) {
   const { ppu, clips, richtungen, oben, schatten, stich, abstand } = DATA[t], s = E / ppu, fr = richtungen[f];      // wie build() in unitSheets.ts
@@ -30,7 +30,7 @@ const surface = Skia.Surface.Make(B * Z, H * Z), canvas = surface.getCanvas(), p
 for (let i = 0; i < Number(sek) * 30; i++) {
   const t = 1000 + i * 1000 / 30, r = Math.min(1, i / (Number(sek) * 30)); for (const u of units) if (u.type === ziel && u.foe === '') u.ratio = heilt ? 0.25 + 0.7 * r : 1 - 0.7 * r;
   canvas.save(); canvas.scale(Z, Z); canvas.drawColor(gras); stepUnits(units, mem, sheets, t);
-  for (const u of units) { const w = mem[u.id]; canvas.save(); canvas.translate(w.x, w.y); drawFigure(canvas, paint, u, w, sheets, t); if (u.ratio < 1) drawHpBar(canvas, paint, bars, u.id, u.ratio, 0, sheets[`${u.type}|${u.facing}`].top - 5, 18, 2.6, u.bar, t); canvas.restore(); }
+  for (const u of units) { const w = mem[u.id]; canvas.save(); canvas.translate(w.x, w.y); drawMended(canvas, paint, u, w, t, false); drawFigure(canvas, paint, u, w, sheets, t); drawMended(canvas, paint, u, w, t, true); if (u.ratio < 1) drawHpBar(canvas, paint, bars, u.id, u.ratio, 0, sheets[`${u.type}|${u.facing}`].top - 5, 18, 2.6, u.bar, t); canvas.restore(); }
   for (const u of units) drawBlow(canvas, paint, mem[u.id], t);
   canvas.restore(); surface.flush(); fs.writeFileSync(path.join(aus, `b${String(i).padStart(3, '0')}.png`), surface.makeImageSnapshot().encodeToBytes());
 }

@@ -1,6 +1,6 @@
 import { FilterMode, MipmapMode, type SkCanvas, type SkPaint } from '@shopify/react-native-skia';
 import type { UnitFacing } from '@village-wars/shared';
-import { HEAL_LIFT, HEAL_SPEED, drawHeal } from './battleHeal';
+import { HEAL_LIFT, HEAL_SPEED, drawGlow, drawHeal } from './battleHeal';
 import { box, drawShot, drawStone, type Gun, type SceneWeapon } from './battleWeapons';
 import type { Vec2 } from './buildingFxMath';
 import type { UnitClip, UnitSheets } from './unitSheets';
@@ -36,6 +36,8 @@ export interface Walker {
   /** Laufende Bewegung, ihr Beginn und der zuletzt gezeigte Zeitpunkt. */
   anim: string; since: number; last: number;
   shot: Gun; arrow: boolean; stone: boolean; heal: boolean;
+  /** Zeitpunkt, zu dem das letzte Heil-Licht bei dieser Einheit ankam. */
+  healed: number;
 }
 
 /** Etwas länger als der Servertakt (200 ms), damit niemand zwischen zwei Meldungen stehen bleibt. */
@@ -70,7 +72,7 @@ export function stepUnits(units: SceneUnit[], walkers: Record<string, Walker>, s
   for (const u of units) {
     const w = (walkers[u.id] ??= {
       x: u.x, y: u.y, bx: u.x, by: u.y, back: 0, fx: u.x, fy: u.y, tx: u.x, ty: u.y, t0: t - MOVE_MS, anim: '', since: t, last: t,
-      shot: { dir: 0, t, t0: -1e6, fly: 0, target: '', from: [0, 0], to: [0, 0] }, arrow: false, stone: false, heal: false,
+      shot: { dir: 0, t, t0: -1e6, fly: 0, target: '', from: [0, 0], to: [0, 0] }, arrow: false, stone: false, heal: false, healed: -1e6,
     });
     if (u.x !== w.tx || u.y !== w.ty) {
       w.fx = w.bx; w.fy = w.by; w.tx = u.x; w.ty = u.y; w.t0 = t;
@@ -132,7 +134,10 @@ export function stepUnits(units: SceneUnit[], walkers: Record<string, Walker>, s
     if (w.heal) {
       // Das Licht folgt dem Verletzten, auch wenn er weiterläuft.
       const ally = walkers[w.shot.target];
-      if (ally) w.shot.to = [ally.x, ally.y + BODY_Y];
+      if (ally) {
+        w.shot.to = [ally.x, ally.y + BODY_Y];
+        if (t >= w.shot.t0 + w.shot.fly) ally.healed = Math.max(ally.healed, w.shot.t0 + w.shot.fly);
+      }
     }
     w.last = t;
   }
@@ -159,6 +164,12 @@ export function drawFigure(canvas: SkCanvas, paint: SkPaint, u: SceneUnit, w: Wa
   canvas.drawImageRectOptions(sheet.image, box(x, y, b, h), box(-ax * s, -ay * s, b * s, h * s), FilterMode.Linear, MipmapMode.None, paint);
   paint.setAlphaf(1);
   return true;
+}
+
+/** Schein der letzten Heilung: vor (`front`) bzw. hinter der Figur, am selben Ursprung wie `drawFigure`. */
+export function drawMended(canvas: SkCanvas, paint: SkPaint, u: SceneUnit, w: Walker, t: number, front: boolean): void {
+  'worklet';
+  if (u.fell === null) drawGlow(canvas, paint, w.healed, t, front);
 }
 
 /** Fliegender Pfeil, Steinkugel, Heil-Licht bzw. Funken des letzten Hiebs. */

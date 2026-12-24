@@ -41,7 +41,7 @@ Der Farbtest `flaeche3.py` kennt kein schwarzes Haar; bei dunkelhaarigen Figuren
 - Verworfen: „+50 % Schaden durch Wachtürme“ änderte in der Simulation nichts, sie läuft hinter der Truppe.
 - Offen: die Heilung wächst nicht mit der Truppenstufe, nur das Leben (`getUnitCombatStats`).
 
-## Bewegungen v01 (2026-12-24), wartet auf Abnahme
+## Bewegungen v01 (abgenommen 2026-12-24)
 
 - [x] **Stehen:** ruhiger Atem, der Stab steht am Boden, die Flasche pendelt, Zopf, Schleier und Bänder schwingen nach.
 - [x] **Laufen:** der Stab geht bei jedem zweiten Schritt mit, das Gewand folgt den Schienbeinen.
@@ -65,4 +65,7 @@ Regeln:
 - Hingenommen, weil unsichtbar: Gewand berührt den Stiefelschaft (Heilen 07/08, Umfallen 04 bis 06), Flasche die Armschiene (Jubel).
 - Das abgenommene Referenz-Blatt ist nach dem Umbau des Skripts pixelgleich.
 - Heil-Licht ohne Emulator ansehen: `node tools/testskripte/heil_vorschau.mjs <ordner>` zeichnet mit dem echten App-Code.
-- Offen: Testkampf auf dem Emulator (Dorf und Dungeon).
+- Testkampf auf dem Emulator (2026-12-24): Im Dorf folgt sie den Rittern durch die Bresche bis zum Goldtresor, im Dungeon bleibt sie hinter
+  ihnen. Ring und Plus-Zeichen hängen seitdem am Verletzten (`drawMended`), vorher schwebten sie vor Gebäuden. Jubel nur in der Vorschau gesehen.
+- Bekannt: Sie folgt dem nächsten Verletzten, auch bei einem Kratzer. Wer weiter als 3 Felder vorn kämpft, wird nicht geheilt. Verworfen: „je
+  schwerer verletzt, desto näher“ hebt den Dungeon von 47 auf 82 bis 84 %; mit 16 statt 30 Heilung passt er wieder, dafür sinkt das Dorf unter „ohne Heilerin“.

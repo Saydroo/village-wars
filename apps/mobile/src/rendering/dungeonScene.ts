@@ -1,7 +1,7 @@
 import { BlendMode, FilterMode, MipmapMode, Skia, type SkCanvas, type SkColorFilter, type SkImage, type SkPaint } from '@shopify/react-native-skia';
 import type { UnitFacing } from '@village-wars/shared';
 import { box, ink } from './battleWeapons';
-import { LOOK, drawBlow, drawFigure, stepUnits, type SceneUnit, type Walker } from './battleUnits';
+import { LOOK, drawBlow, drawFigure, drawMended, stepUnits, type SceneUnit, type Walker } from './battleUnits';
 import type { UnitSheets } from './unitSheets';
 import { drawHpBar, type HpBar } from './hpBar';
 import { rgba, type Rgba } from './effects/battleFx';
@@ -104,12 +104,14 @@ export function drawArena(
     canvas.save();
     canvas.translate(walker.x, walker.y);
     canvas.scale(s, s);
+    drawMended(canvas, paint, u, walker, t, false);
     const drawn = drawFigure(canvas, paint, u, walker, sheets, t);
     if (drawn && u.defender) {
       paint.setColorFilter((mem.foe ??= Skia.ColorFilter.MakeMatrix(FOE)));
       drawFigure(canvas, paint, u, walker, sheets, t);
       paint.setColorFilter(null);
     }
+    drawMended(canvas, paint, u, walker, t, true);
     let top = drawn ? sheets[`${u.type}|${u.facing}`]!.top - 5 : -33;
     if (!drawn && u.fell === null) {
       // Noch keine eigene Figur: Wappenscheibe mit der Waffengattung, wippt beim Laufen.
