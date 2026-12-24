@@ -50,7 +50,7 @@ Offen:
 ## Posen v01 (2026-12-23), warten auf Abnahme
 
 `speerkaempfer_figur.py -- <out> pose pose=idle|walk|attack|victory` → `menschen_spearman_<pose>-az45/az135_v01.png`,
-Übersicht `menschen_spearman_posen_v01.png`. Ohne `pose=` bleibt das Referenz-Sheet gleich (geprüft, höchstens 1/255 Rauschen).
+Übersicht `menschen_spearman_posen_v02.png`. Ohne `pose=` bleibt das Referenz-Sheet gleich (geprüft, höchstens 1/255 Rauschen).
 
 - [x] **Stehen:** Speer steht neben ihm auf dem Boden, Schild seitlich.
 - [x] **Laufen:** Speer schräg vor dem Körper, Blatt außen oben, Schild vorn, Bänder wehen nach hinten.
@@ -88,7 +88,7 @@ Regeln, die beim Bauen aufgefallen sind:
 - Der Rock wird über Oberschenkel, Knie und Schiene geschoben (`ueber_bein`), sonst sticht das Knie im Ausfallschritt durch.
 - Der Lichtblitz liegt von beiden Kameras aus hinter dem Speer, damit das Blatt frei bleibt.
 
-## Export und Prüfung v02 (2026-12-24)
+## Export und Prüfung v02 (abgenommen 2026-12-24)
 
 - Alle 73 Bilder in vier Richtungen neu gerendert, Posenblatt `menschen_spearman_posen_v02`. Ausrüstung, Posen und Bewegungen wie v01.
 - `sprite_qa`: 264 Einzelbilder und 8 Posenbilder ohne Warnung; `augen_pruefen.py`: 64 Bildpaare, 0 auffällig; Blau in jeder Pose größte Fläche.

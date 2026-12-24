@@ -53,7 +53,7 @@ Offen:
 ## Posen v01 (2026-12-23), warten auf Abnahme
 
 `ritter_figur.py -- <out> pose pose=idle|walk|attack|victory` → `menschen_knight_<pose>-az45/az135_v01.png`,
-Übersicht `menschen_knight_posen_v01.png`. Ohne `pose=` bleibt das Referenz-Sheet pixelgleich (geprüft).
+Übersicht `menschen_knight_posen_v02.png`. Ohne `pose=` bleibt das Referenz-Sheet pixelgleich (geprüft).
 
 - [x] **Stehen:** Schwert aufrecht neben dem Körper, nach außen geneigt; Schild seitlich.
 - [x] **Laufen:** Schwert waagrecht zur Seite, Schild vorn, Umhang weht nach hinten.
@@ -100,7 +100,7 @@ Zeitlinien in `bewegung_daten.py`, Skelett und Prüfung in `einheit_bewegung.py`
 - Bildausschnitt `ortho` je Clip so groß, dass Klinge und Schweif nie den Rand berühren (`packen` bricht sonst ab).
 - [ ] Bewegungen v02: Abnahme durch Ufuk offen.
 
-## Export und Prüfung v02 (2026-12-24)
+## Export und Prüfung v02 (abgenommen 2026-12-24)
 
 - Alle 73 Bilder in vier Richtungen neu gerendert, Posenblatt `menschen_knight_posen_v02`. Ausrüstung, Posen und Bewegungen wie v01.
 - `sprite_qa`: 264 Einzelbilder und 8 Posenbilder ohne Warnung; `augen_pruefen.py`: 64 Bildpaare, 0 auffällig; Blau in jeder Pose größte Fläche.
