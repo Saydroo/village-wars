@@ -13,7 +13,7 @@ Nur Haut, Gesicht und Haarfarbe sind neu (ART_STYLE 2.9, Vorschlag von Ufuk frei
 - [x] **Haar:** schwarzbraun mit warmem Glanz.
 
 Prüfungen streng: Augen und Brauen frei; sprite_qa 4/4 OK. Blau als größte Fläche: Front 23 %, 3/4 15 %, Seite 21 %,
-Rücken 41 %. Die Bilder im Spiel zeigen bis zur Abnahme noch v01.
+Rücken 41 %. Die Bilder im Spiel zeigen seit 2026-12-24 v02.
 
 ## v01 — Referenz-Sheet (abgenommen 2026-12-23)
 
@@ -87,3 +87,9 @@ Regeln, die beim Bauen aufgefallen sind:
 - Das hintere Ende des Speers darf nicht in den Bauch: beim Ausholen Brustdrehung höchstens −18 Grad, Faust vor der Schulter.
 - Der Rock wird über Oberschenkel, Knie und Schiene geschoben (`ueber_bein`), sonst sticht das Knie im Ausfallschritt durch.
 - Der Lichtblitz liegt von beiden Kameras aus hinter dem Speer, damit das Blatt frei bleibt.
+
+## Export und Prüfung v02 (2026-12-24)
+
+- Alle 73 Bilder in vier Richtungen neu gerendert, Posenblatt `menschen_spearman_posen_v02`. Ausrüstung, Posen und Bewegungen wie v01.
+- `sprite_qa`: 264 Einzelbilder und 8 Posenbilder ohne Warnung; `augen_pruefen.py`: 64 Bildpaare, 0 auffällig; Blau in jeder Pose größte Fläche.
+- Augenregel `auge_am_rand` gilt auch für ihn: Im Angriff (3, 16, 19) stand das Auge von hinten als weißer Punkt am Gesichtsrand.

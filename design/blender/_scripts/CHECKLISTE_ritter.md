@@ -14,7 +14,7 @@ Nur Haut, Gesicht und Haar sind neu (ART_STYLE 2.9, Vorschlag von Ufuk freigegeb
 - [x] **Bart:** schwarzer Vollbart bis zu den Koteletten, am Kinn spitz; Haar kurz, unter dem Helm nur der Ansatz.
 
 Prüfungen streng: LIPPE-SICHTBAR 18/27/27 % vom Schnauzer (höchstens 50); Augen und Brauen frei; sprite_qa 4/4 OK.
-Blau als größte Fläche: Front 23 %, 3/4 14 %, Seite 31 %, Rücken 34 %. Die Bilder im Spiel zeigen bis zur Abnahme noch v01.
+Blau als größte Fläche: Front 23 %, 3/4 14 %, Seite 31 %, Rücken 34 %. Die Bilder im Spiel zeigen seit 2026-12-24 v02.
 
 ## v01 — Referenz-Sheet (abgenommen 2026-12-23)
 
@@ -99,3 +99,11 @@ Zeitlinien in `bewegung_daten.py`, Skelett und Prüfung in `einheit_bewegung.py`
 - Keine lose Hand neben dem Kopf: Unterarm muss in jedem Bild zu sehen sein.
 - Bildausschnitt `ortho` je Clip so groß, dass Klinge und Schweif nie den Rand berühren (`packen` bricht sonst ab).
 - [ ] Bewegungen v02: Abnahme durch Ufuk offen.
+
+## Export und Prüfung v02 (2026-12-24)
+
+- Alle 73 Bilder in vier Richtungen neu gerendert, Posenblatt `menschen_knight_posen_v02`. Ausrüstung, Posen und Bewegungen wie v01.
+- `sprite_qa`: 264 Einzelbilder und 8 Posenbilder ohne Warnung; `augen_pruefen.py`: 64 Bildpaare, 0 auffällig; Blau in jeder Pose größte Fläche.
+- Augenregel `auge_am_rand` gilt auch für ihn, Grenze 78 statt 62 Grad: Im Wirbelhieb (Angriff 20 und 21) dreht er der
+  Rückenkamera das Gesicht zu, dort müssen beide Augen bleiben; bei 19 und 22 stünde sonst ein weißer Fleck am Helmrand.
+- Er steht auch auf Titelbild, Siegesbild und in den Kopfbildern der Menüs: nach jeder Änderung `tools/build_ui_kopfbilder.py`.

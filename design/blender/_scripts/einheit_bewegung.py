@@ -561,7 +561,8 @@ def spur_objekt(bm):
         return o
 
 
-AUGE_KANTE = 62.0                                          # Grad zwischen Augenachse und Kamera, nur in der Rueckansicht
+# Grad zwischen Augenachse und Kamera, nur in der Rueckansicht. Der Ritter dreht ihr im Wirbelhieb das Gesicht zu: dort zaehlt das ferne Auge.
+AUGE_KANTE = {"knight": 78.0}.get(EINHEIT, 62.0)
 
 
 def auge_am_rand(st, haupt, cam_az):
@@ -851,7 +852,7 @@ def bild(clip, i):
         bpy.context.view_layer.update()
         if sp and EINHEIT == "shieldbearer":
             hinter_kopf(sp, roh, cam_az)
-        if EINHEIT in ("crossbowman", "lancer") and not st["kipp"]:
+        if EINHEIT in ("crossbowman", "knight", "lancer", "spearman") and not st["kipp"]:
             auge_am_rand(st, haupt, cam_az)
         g["shoot"](ZIEL, 60, cam_az, os.path.join(OUT, f"{clip}_{i:02d}_az{az}.png"))
         uv = world_to_camera_view(sc, g["cam"], Vector((0, 0, 0)))

@@ -12,11 +12,11 @@ Die Ideen der anderen Völker stammen aus Ufuks Übersichtsbildern (`design/refe
 |---|---|---|---|---|
 | Milizionär | 1 | Plünderer | hellhäutiger Mann, braunes Haar und Bart | fertig |
 | Bogenschütze | 2 | Reichweite | hellhäutiger Mann, brauner Bart, Kapuze | fertig |
-| Speerkämpfer | 2 | gegen Einheiten | junger hellhäutiger Mann, rote Haare | fertig |
+| Speerkämpfer | 2 | gegen Einheiten | junger Inder, schwarzbraunes Haar, Kinnbart | fertig |
 | Axtkämpfer | 3 | Mauerbrecher | blonder Mann mit Mähne und Bart | fertig |
 | Schildträgerin | 3 | fängt Schüsse ab | dunkelhäutige Frau, gedrehte Strähnen | fertig |
 | Armbrustschütze | 3 | Turmknacker | asiatischer Mann, schwarzes Haar | fertig |
-| Ritter | 4 | zäher Nahkämpfer | hellhäutiger Mann, blonder Bart, blaue Augen | fertig |
+| Ritter | 4 | zäher Nahkämpfer | dunkelhäutiger Mann um die 40, schwarzer Vollbart | fertig |
 | Lanzenreiterin | 5 | schnell, Ansturm | Brasilianerin, bronzefarbene Haut, Locken | fertig |
 | Katapult | 6 | Belagerung aus der Ferne | zwei Bediener: brasilianischer Mann und arabischer Mann | offen |
 | Heilerin (heißt noch Heiler) | 7 | Heilung | asiatische Frau | offen |
