@@ -38,16 +38,16 @@ Stark: Ansturm (nach 3 Feldern Anlauf bringt der erste Stoß sofort 3 Sekunden S
 Schwach: halber Schaden gegen Mauern. Der Ansturm wirkt im Dorfkampf und im Dungeon (`strikeSeconds` in `matchups.ts`).
 Im Dungeon reitet sie im Schritt des Ritters (`dungeon.unit_speed`, freigegeben 2026-12-24), sonst gewänne sie dort immer.
 
-## Bewegungen v01 (2026-12-24, wartet auf Abnahme)
+## Bewegungen v01 (abgenommen 2026-12-24)
 
 Zeitlinien in `bewegung_daten.py` (`"lancer"`), Gerüst für Pferd und Reiterin in `reiter_geruest.py`,
 Export `python einheit_export.py lancer rendern` / `packen`.
 
-- [ ] **Stehen:** Pferd und Reiterin atmen, Schweif, Mähne, Feder und Wimpel bewegen sich. **Galopp** mit gesenkter Lanze und Flugphase.
-- [ ] **Angriff** (32 Bilder): 1. Sprung nach vorn und gerader Stoß, 2. das Pferd bäumt sich auf, die Vorhufe schlagen,
+- [x] **Stehen:** Pferd und Reiterin atmen, Schweif, Mähne, Feder und Wimpel bewegen sich. **Galopp** mit gesenkter Lanze und Flugphase.
+- [x] **Angriff** (32 Bilder): 1. Sprung nach vorn und gerader Stoß, 2. das Pferd bäumt sich auf, die Vorhufe schlagen,
       dann stößt die Lanze von oben herab, während es wieder aufsetzt.
-- [ ] **Jubel:** das Pferd steigt, die Lanze geht hoch. **Umfallen:** Pferd und Reiterin kippen zusammen zur Seite.
-- [ ] Mähne, Schweif, Umhang, Schabracke und Wimpel schwingen nach.
+- [x] **Jubel:** das Pferd steigt, die Lanze geht hoch. **Umfallen:** Pferd und Reiterin kippen zusammen zur Seite.
+- [x] Mähne, Schweif, Umhang, Schabracke und Wimpel schwingen nach.
 
 Regeln:
 

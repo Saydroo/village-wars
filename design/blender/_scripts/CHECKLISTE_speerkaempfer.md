@@ -4,13 +4,13 @@ Skript: `speerkaempfer_figur.py` (abgeleitet aus `ritter_figur.py`: gleicher Kö
 Fausthaltung, Cel-Shader, Konturen, Prüfungen). Bilder: `design/blender/units/spearman/`.
 Vorgabe: Spielwerte (Nahkampf, ab Rathaus 2, Bonus gegen Reiter), Fraktionsblatt Menschen (langer Speer).
 
-## v02 — neue Person (2026-12-24), wartet auf Abnahme
+## v02 — neue Person (abgenommen 2026-12-24)
 
 Nur Haut, Gesicht und Haarfarbe sind neu (ART_STYLE 2.9, Vorschlag von Ufuk freigegeben), Ausrüstung und Frisur wie v01:
 
-- [ ] **Person:** junger Inder, warme braune Haut, keckes Grinsen mit einer hochgezogenen Braue.
-- [ ] **Gesicht:** bernsteinbraune Augen, kräftige schwarze Brauen, etwas längere Nase, kurzer Kinnbart.
-- [ ] **Haar:** schwarzbraun mit warmem Glanz.
+- [x] **Person:** junger Inder, warme braune Haut, keckes Grinsen mit einer hochgezogenen Braue.
+- [x] **Gesicht:** bernsteinbraune Augen, kräftige schwarze Brauen, etwas längere Nase, kurzer Kinnbart.
+- [x] **Haar:** schwarzbraun mit warmem Glanz.
 
 Prüfungen streng: Augen und Brauen frei; sprite_qa 4/4 OK. Blau als größte Fläche: Front 23 %, 3/4 15 %, Seite 21 %,
 Rücken 41 %. Die Bilder im Spiel zeigen bis zur Abnahme noch v01.

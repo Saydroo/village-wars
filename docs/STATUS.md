@@ -6,7 +6,7 @@
 > `git show a92f466:docs/STATUS.md`.
 
 **Stand 2026-12-24:** Alle 6 Briefing-Phasen und das Programm „CoC-Level" (P1–P9) fertig.
-Grafik im Anime-Look: alle 15 Menschen-Gebäude mit je 10 Stufen, Baustelle, Ruinen, Boden (Insel), Milizionär, Bogenschütze, Ritter, Speerkämpfer, Axtkämpfer, Schildträgerin und Armbrustschütze fertig; als Nächstes die 5 offenen Menschen-Einheiten.
+Grafik im Anime-Look: alle 15 Menschen-Gebäude mit je 10 Stufen, Baustelle, Ruinen, Boden (Insel), Milizionär, Bogenschütze, Ritter, Speerkämpfer, Axtkämpfer, Schildträgerin, Armbrustschütze und Lanzenreiterin fertig; als Nächstes die 4 offenen Menschen-Einheiten.
 Einheiten-Liste gekürzt (2026-12-24): Menschen 12, jedes andere Volk künftig 10 eigene, siehe `docs/EINHEITEN_PLAN.md`.
 Interface seit 2026-12-23 komplett neu (siehe „Interface" unten).
 Tests: Shared 296, Server 198 (`npm test`, `npm run test:server`, `npm run test:types`). DB-Migration 021.
@@ -163,7 +163,7 @@ Gradle 9.4.1, NDK 27.1, compileSdk 37. Voller Neubau ~6 min. Das Config-Plugin
     öffnet den Dungeon nur für den Test). Werte durchrechnen: `dungeon_werte.ts`, `staerken_werte.ts` (nur Simulation).
 - **Einheiten im Anime-Look** (Regeln: ART_STYLE.md, Blender-Skripte unter `design/blender/_scripts/`):
   - Milizionär: Sheet v09, Posen v01. Bogenschütze: Sheet v12, Posen v10. Ritter: Sheet v01, Posen v01. Speerkämpfer: Sheet v01, Posen v01. Axtkämpfer: Sheet v02, Posen v01. Schildträgerin: Sheet v01, Posen v01. Armbrustschütze: Sheet v01, Posen v01.
-    Lanzenreiterin: Sheet v01, Posen v01 (Bewegungen warten auf Abnahme).
+    Lanzenreiterin: Sheet v01, Posen v01.
   - Bewegungen (alle acht): Stehen 8, Laufen 12, Angriff 30–36 (zwei Angriffe), Sieg 14–16, Umfallen 9 Bilder je Richtung.
     Zeitlinien `bewegung_daten.py`, Skelett `einheit_bewegung.py`, Export `einheit_export.py`: je Richtung EIN Sammelbild
     plus `bewegung.json`. Einzelbilder in `Werkzeuge\Einheiten-Einzelbilder`.
@@ -183,7 +183,7 @@ Gradle 9.4.1, NDK 27.1, compileSdk 37. Voller Neubau ~6 min. Das Config-Plugin
 ## 6. Offene Punkte
 
 - **Grafik:** Ziel (Ufuk, 2026-12-22): Grafik und Technik insgesamt mehrere Stufen aufwerten.
-  Konkret: Lanzenreiterin, Katapult, Heilerin, Magier und Erzengel (`docs/EINHEITEN_PLAN.md`), danach Volk für Volk,
+  Konkret: Katapult, Heilerin, Magier und Erzengel (`docs/EINHEITEN_PLAN.md`), danach Volk für Volk,
   Paletten der anderen Fraktionen festlegen.
 - **Stufen:** Jede Struktur hat so viele Stufen wie das Rathaus (10, Entscheidung 2026-12-22; `getBuildingMaxLevel`),
   jede mit eigener Grafik. Kein Gebäude geht über die Rathausstufe hinaus (`needsHigherTownHall`, Server und App). Forschung geht

@@ -5,13 +5,13 @@ Kopf, Fausthaltung, Cel-Shader, Konturen, Prüfungen). Bilder: `design/blender/u
 Vorgabe: BRIEFING (Nahkampf-Tank, ab Rathaus 4, langsam), Fraktionsblatt Menschen (Plattenrüstung,
 Schwert, blauer Schild mit Goldkreuz).
 
-## v02 — neue Person (2026-12-24), wartet auf Abnahme
+## v02 — neue Person (abgenommen 2026-12-24)
 
 Nur Haut, Gesicht und Haar sind neu (ART_STYLE 2.9, Vorschlag von Ufuk freigegeben), Ausrüstung wie v01:
 
-- [ ] **Person:** dunkelhäutiger Mann um die 40, tiefbraune Haut, ruhiger, ernster Blick.
-- [ ] **Gesicht:** dunkelbraune Augen, flache kräftige Brauen, breite Nase, volle Unterlippe.
-- [ ] **Bart:** schwarzer Vollbart bis zu den Koteletten, am Kinn spitz; Haar kurz, unter dem Helm nur der Ansatz.
+- [x] **Person:** dunkelhäutiger Mann um die 40, tiefbraune Haut, ruhiger, ernster Blick.
+- [x] **Gesicht:** dunkelbraune Augen, flache kräftige Brauen, breite Nase, volle Unterlippe.
+- [x] **Bart:** schwarzer Vollbart bis zu den Koteletten, am Kinn spitz; Haar kurz, unter dem Helm nur der Ansatz.
 
 Prüfungen streng: LIPPE-SICHTBAR 18/27/27 % vom Schnauzer (höchstens 50); Augen und Brauen frei; sprite_qa 4/4 OK.
 Blau als größte Fläche: Front 23 %, 3/4 14 %, Seite 31 %, Rücken 34 %. Die Bilder im Spiel zeigen bis zur Abnahme noch v01.
