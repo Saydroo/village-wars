@@ -38,7 +38,7 @@ FACINGS = tuple(int(a) for a in _opt["az"].split(",")) if "az" in _opt else None
 NUR_PRUEFEN = "nurpruefen" in argv
 AUFTRAG = [(c, int(i)) for a in argv[2:] if ":" in a and "=" not in a
            for c, l in [a.split(":")] for i in l.split(",")]
-SKRIPT = {"knight": "ritter_figur.py", "militia": "militia_figur.py", "archer": "archer_figur.py", "spearman": "speerkaempfer_figur.py", "axeman": "axtkaempfer_figur.py"}[EINHEIT]
+SKRIPT = {"knight": "ritter_figur.py", "militia": "militia_figur.py", "archer": "archer_figur.py", "spearman": "speerkaempfer_figur.py", "axeman": "axtkaempfer_figur.py", "shieldbearer": "schildtraegerin_figur.py"}[EINHEIT]
 ORTHO, ZIEL = 5.2, Vector((0.0, 0.0, 1.15))      # weite Clips (Hiebspur, Sturz) nennen im Clip ein groesseres `ortho`
 # SPIEL-Facing -> (Kamera-Azimut, gespiegelt), wie im bisherigen Export
 GAME_VIEW = {45: (315, True), 135: (135, False), 225: (225, True), 315: (45, False)}
@@ -196,6 +196,16 @@ def feder(punkt, vl, t_ziel, om, z, zug=(0, 0, 0)):
     return x - Vector(punkt(t_ziel))
 
 
+def schild_achsen(st):
+    """Schild-Normale und -Hochachse in Brust-Koordinaten. Die Schildtraegerin haelt ihn aufrecht, egal wie weit sie sich vorbeugt."""
+    n, a = Vector(st["sh"]).normalized(), Vector((0, 0, 1))
+    if EINHEIT == "shieldbearer":
+        w = 0.0 if st["kipp"] else 1.0
+        R = (ry(st["s"] * w) @ rx(-st["v"] * w) @ rz(st["d"])).to_3x3().inverted()
+        n, a = R @ (rz(st["d"]).to_3x3() @ n), R @ a
+    return n, (a - n * a.dot(n)).normalized()
+
+
 # === EINSATZ 1: Werte vor dem Aufbau der Arme ==================================
 def setze(g, st):
     """Zeitverlauf -> Variablen des Figur-Skripts (Brust-Koordinaten)."""
@@ -223,13 +233,15 @@ def setze(g, st):
     if EINHEIT == "axeman":
         setze_axt(g, st, cp, D)
         return
-    n = Vector(st["sh"]).normalized(); a = Vector((0, 0, 1)); a = (a - n * a.dot(n)).normalized()
+    n, a = schild_achsen(st)
     g["N_SH"], g["G_SH"] = n, a
     g["ROT"] = {"R": cp.orient_matrix(-D, g["PALM_R"], mirror=True), "L": cp.orient_matrix(-a, -n)}
     if "WEHEN" in g:
         g["WEHEN"], g["WELLE"] = Vector(st["_wehen"]), st["_welle"]
     if EINHEIT == "spearman":
         g["GRIFF"], g["WIMPEL"] = st["gr"], st["_wimpel"]
+    if EINHEIT == "shieldbearer":
+        g["GRIFF"], g["WEHEN_U"] = st["gr"], Vector(st["_umhang"])
 
 
 def setze_axt(g, st, cp, D):
@@ -262,7 +274,7 @@ def setze_axt(g, st, cp, D):
 
 # === EINSATZ 2: Geruest auf die fertige Figur anwenden =========================
 BEIN = ("bein_", "stiefel_", "linie_fuss_")
-WEICH = ("rumpf", "tunika", "guertel", "schnalle", "brustkreuz", "bruststern", "riemen_vorn", "riemen_hinten",
+WEICH = ("rumpf", "tunika", "guertel", "schnalle", "brustkreuz", "bruststern", "brustturm", "linie_brustturm", "riemen_vorn", "riemen_hinten",
          "beutel", "rock", "hals")
 
 
@@ -328,7 +340,7 @@ def bewege(g, st):
             seite = glatt(-0.16, 0.16, sx * P[:, 0])
             vorn = np.where(P[:, 1] * dB[:, 1] > 0, 1.0, 0.55)
             Q = Q + dB * (0.95 * tief * seite * vorn)[:, None]
-        return ueber_bein(Q) if EINHEIT in ("spearman", "axeman") else Q      # vorn offen: das Knie waere sonst zu sehen
+        return ueber_bein(Q) if EINHEIT in ("spearman", "axeman", "shieldbearer") else Q      # vorn offen: das Knie waere sonst zu sehen
 
     def ueber_bein(Q, luft=0.0):
         """Rock waagerecht nach aussen schieben, bis er ueber Oberschenkel, Knie und Schiene liegt."""
@@ -363,9 +375,9 @@ def bewege(g, st):
         zo, zu = P[:, 2].max(), P[:, 2].min()
         w = 1.0 - 0.62 * np.clip((zo - P[:, 2]) / max(1e-6, zo - zu), 0, 1) ** 0.8
         Q = wirbel(P, w)
-        return ueber_bein(Q, 0.13) if EINHEIT == "axeman" else Q
+        return ueber_bein(Q, 0.13) if EINHEIT in ("axeman", "shieldbearer") else Q
 
-    haare = {"spearman": ("bueschel_tolle", "linie_bueschel_tolle"), "axeman": ("bueschel_v", "linie_bueschel_v")}.get(EINHEIT, ())
+    haare = {"spearman": ("bueschel_tolle", "linie_bueschel_tolle"), "axeman": ("bueschel_v", "linie_bueschel_v"), "shieldbearer": ("bueschel_dutt", "bueschel_ring_dutt")}.get(EINHEIT, ())
     busch = [o for o in g["head_objs"] if o.name.startswith(("busch", "linie_busch") + haare)]
     bv = np.array(st.get("_busch", (0, 0, 0)), float)
     if busch and np.linalg.norm(bv) > 1e-4:
@@ -390,13 +402,37 @@ def bewege(g, st):
             verforme(o, f_bein(s, n))
         elif n.startswith("rock"):
             verforme(o, f_rock)
-        elif n.startswith("umhang") and EINHEIT in ("knight", "axeman"):
+        elif n.startswith("umhang") and EINHEIT in ("knight", "axeman", "shieldbearer"):
             verforme(o, f_umhang)
         elif n.startswith(WEICH):
             verforme(o, f_weich)
         else:
             o.matrix_world = Mb @ o.matrix_world
     bpy.context.view_layer.update()
+
+
+# === RAMMSTOSS ================================================================
+def ramme(vl, t):
+    """Schildstoss: Druckring, der ab dem Treffer um den Schild nach aussen laeuft und dabei duenner wird."""
+    for a, b in vl.c.get("ramme", ()):
+        if not (a <= t <= b):
+            continue
+        q = (t - a) / (b - a); st = vl.bei(t)
+        M = wurzel_m(st) @ rumpf_m(st, 1.0, 1.0); n, u = schild_achsen(st); w = u.cross(n)
+        c = Vector(st["L"]) + n * (0.150 + 0.10 + 0.16 * q)
+        ri, ra = 0.80 + 0.26 * q, 0.80 + 0.26 * q + 0.24 * (1 - 0.72 * q)
+        bm = bmesh.new(); la = bm.verts.layers.float.new("a"); ringe = []
+        for r, x in ((ri, 0.95), ((ri + ra) / 2, 0.55), (ra, 0.12)):      # innen hell, aussen zart
+            ring = []
+            for k in range(72):
+                f = 2 * math.pi * k / 72
+                v = bm.verts.new(M @ (c + (u * math.cos(f) + w * math.sin(f)) * r)); v[la] = x * (1.0 - 0.45 * q); ring.append(v)
+            ringe.append(ring)
+        for r0, r1 in zip(ringe, ringe[1:]):
+            for k in range(72):
+                bm.faces.new((r0[k], r0[(k + 1) % 72], r1[(k + 1) % 72], r1[k]))
+        return spur_objekt(bm)
+    return None
 
 
 # === SCHWERTSPUR ==============================================================
@@ -432,12 +468,22 @@ def spur(vl, t, lang):
             if EINHEIT == "axeman":                          # Sichel so breit wie die Schneide, hinten spitz
                 L_ = lang - st["gr"] + 0.06; b_ = 0.40 * min(1.0, q * 1.2) ** 0.7
                 p0, p1 = M @ (F + D * (L_ - b_)), M @ (F + D * (L_ + b_))
+            if EINHEIT == "shieldbearer":                    # Sichel so breit wie der Kolbenkopf
+                L_ = lang - st["gr"]; b_ = 0.30 * min(1.0, q * 1.2) ** 0.7
+                p0, p1 = M @ (F + D * (L_ - b_)), M @ (F + D * (L_ + b_))
             row = []
             for p in (p0, p1):
                 v = bm.verts.new(p); v[la] = q * (1.0 if t <= b else 0.55); row.append(v)
             rows.append(row)
         for r0, r1 in zip(rows, rows[1:]):
             bm.faces.new((r0[0], r0[1], r1[1], r1[0]))
+        return spur_objekt(bm)
+    return None
+
+
+def spur_objekt(bm):
+    """Leuchtband mit harten Helligkeitsstufen (Attribut a: 0 unsichtbar .. 1 fast weiss)."""
+    if True:
         me = bpy.data.meshes.new("spur"); bm.to_mesh(me); bm.free()
         o = bpy.data.objects.new("spur", me); bpy.context.collection.objects.link(o)
         m = bpy.data.materials.new("spur"); m.use_nodes = True
@@ -457,7 +503,6 @@ def spur(vl, t, lang):
         L.new(tp.outputs[0], mx.inputs[1]); L.new(em.outputs[0], mx.inputs[2]); L.new(mx.outputs[0], ou.inputs["Surface"])
         me.materials.append(m); o.visible_shadow = False
         return o
-    return None
 
 
 # === PRUEFUNG =================================================================
@@ -495,6 +540,14 @@ def pruefe(clip, i, st):
                  (schaft, KOPF_T), (schaft, LEIB_T + ("umhang", "fell")), (schaft, ("platte_L", "armschiene_R", "armschiene_L") + (() if st["zw"] > 0.5 else ("arm_L",))),
                  (("handR_", "armschiene_R"), KOPF_T + LEIB_T + ("umhang", "fell")), (("handL_",), KOPF_T + LEIB_T + ("umhang", "fell")), (("armschiene_L",), KOPF_T + (() if st["zw"] > 0.4 else LEIB_T + ("umhang",))),      # beidhaendig liegt der Unterarm am Bauch an
                  (("handL_",), ("handR_", "armschiene_R")), (("zopf",), LEIB_T + ("umhang",)), (("umhang",), ("rock", "bein", "stiefel", "handR_", "arm_R")))
+    elif EINHEIT == "shieldbearer":
+        klinge, schaft = ("kolben_kopf", "kolben_blatt", "kolben_dorn"), ("kolben_schaft", "kolben_knauf")
+        brett = ("schild_brett", "schild_front", "schild_rand")
+        paare = ((klinge, KOPF_T), (klinge, LEIB_T + ("umhang",)), (klinge, ("platte_L", "platte_R", "arm_L", "armschiene_L", "handL_") + brett),
+                 (schaft, KOPF_T), (schaft, LEIB_T + ("umhang",)), (schaft, ("platte_L", "platte_R", "armschiene_R", "arm_L", "armschiene_L", "handL_") + brett),
+                 (brett, KOPF_T), (brett, LEIB_T + ("umhang", "platte_L", "platte_R")), (brett, ("arm_R", "armschiene_R", "handR_")),
+                 (("handR_", "armschiene_R"), KOPF_T + LEIB_T + ("umhang",)), (("handL_", "armschiene_L"), KOPF_T + LEIB_T + ("umhang",)),
+                 (("bueschel_straehne", "bueschel_ring"), ("platte_L", "platte_R", "umhang")), (("umhang",), ("rock", "bein", "stiefel", "arm_R", "arm_L")))
     else:
         klinge = ("schwert_klinge", "schwert_parier")
         brett = ("schild_brett", "schild_front", "schild_rand")
@@ -528,6 +581,11 @@ def pruefe(clip, i, st):
             za = min((W @ p).z for p in baum(("axt_blatt", "axt_dorn", "axt_knauf"))[1])
             if za < -0.03:
                 f.append(f"Axt im Boden {za:+.3f}")
+        if EINHEIT == "shieldbearer":
+            for nm, teile in (("Kolben", ("kolben_kopf", "kolben_blatt", "kolben_dorn", "kolben_knauf")), ("Schild", ("schild_rand",))):
+                za = min((W @ p).z for p in baum(teile)[1])
+                if za < -0.03:
+                    f.append(f"{nm} im Boden {za:+.3f}")
     print(f"PRUEFUNG {EINHEIT} {clip} {i:02d}: " + ("OK" if not f else " | ".join(f)))
     return f
 
@@ -602,6 +660,31 @@ def bild(clip, i):
         st["_welle"] = 2 * math.pi * t * vl.c.get("wellen", 1)
         b = inv(kopf_m(st)) @ feder(maehne, vl, t, 19.0, 0.35)
         st["_busch"] = tuple(b * min(1.0, 0.09 / max(b.length, 1e-6)))
+    if EINHEIT == "shieldbearer":
+        def straehnen(tt):
+            s = vl.bei(tt); return wurzel_m(s) @ kopf_m(s) @ Vector((0.05, -0.60, 1.45))
+
+        def saum(tt):
+            s = vl.bei(tt); return wurzel_m(s) @ rumpf_m(s, 0.45) @ Vector((0, -0.62, 0.45))
+
+        def dutt(tt):
+            s = vl.bei(tt); return wurzel_m(s) @ kopf_m(s) @ Vector((0.0, -0.10, 2.80))
+        inv = lambda M: (wurzel_m(st) @ M).to_3x3().inverted()
+        wind = Vector(st["wind"]); grenze = lambda v, a, b: tuple(max(p, min(q, x)) for x, p, q in zip(v, a, b))
+        z = inv(kopf_m(st)) @ feder(straehnen, vl, t, 12.0, 0.40) * 0.8 + wind * 0.7
+        f_ = st.get("blick", 0.8)                          # Mindesthub der Straehnen: Kopf dreht gegen die Brust, Kopf hebt sich, Arme heben die Schulterplatten
+        hebt = min(1.0, max(0.0, st["v"] * f_ - st["k"][1]) / 24)
+        hub = (0.16 * min(1.0, abs(st["d"] * f_ - st["k"][0]) / 20) + 0.12 * hebt
+               + 0.12 * min(1.0, max(0.0, st["L"][2] - 0.98, st["R"][2] - 1.45) / 0.16))
+        z += Vector((0, -0.12 * hebt, hub))
+        st["_wehen"] = grenze(z, (-0.16, -0.38, hub - 0.03), (0.16, 0.02 - 0.28 * hebt, max(0.32, hub + 0.04)))
+        if st["kipp"] > 0:                                 # im Fallen legen sich die Straehnen nach oben um den Kopf
+            f = min(1.0, st["kipp"] / 80); st["_wehen"] = tuple(a * (1 - f) + b * f for a, b in zip(st["_wehen"], (0.0, 0.10, 0.22)))
+        u = inv(rumpf_m(st, 0.45)) @ feder(saum, vl, t, 10.0, 0.42) + wind
+        st["_umhang"] = grenze(Vector((u.x, u.y, u.z + 0.35 * abs(u.y))), (-0.26, -0.42, -0.05), (0.26, 0.02, 0.34))
+        st["_welle"] = 2 * math.pi * t * vl.c.get("wellen", 1)
+        b = inv(kopf_m(st)) @ feder(dutt, vl, t, 20.0, 0.35)
+        st["_busch"] = tuple(b * min(1.0, 0.07 / max(b.length, 1e-6)))
     bpy.ops.wm.read_factory_settings(use_empty=False)
     sys.argv = ["x", "--", OUT, "bewegung", "anime", f"pose={vl.c['basis']}", "soft"]
     g = {"__name__": "figur", "__file__": os.path.join(HIER, SKRIPT), "_EINSATZ": lambda gl: setze(gl, st)}
@@ -618,8 +701,8 @@ def bild(clip, i):
             if o.name.startswith(("rumpf", "hals") if st["kipp"] else "rumpf") and o.data.materials:
                 for k in range(len(o.data.materials)):
                     o.data.materials[k] = g["M"]["JERKIN"]
-    lang = {"archer": None, "axeman": g.get("S_KOPF"), "spearman": g.get("S_SCHAFT1", 0) + 0.02 + g.get("BLADE_L", 0)}.get(EINHEIT, g.get("S_GUARD", 0) + 0.02 + g.get("BLADE_L", 0) - 0.02)
-    sp = spur(vl, t, lang) if lang else None
+    lang = {"archer": None, "axeman": g.get("S_KOPF"), "shieldbearer": 1.07, "spearman": g.get("S_SCHAFT1", 0) + 0.02 + g.get("BLADE_L", 0)}.get(EINHEIT, g.get("S_GUARD", 0) + 0.02 + g.get("BLADE_L", 0) - 0.02)
+    sp = (spur(vl, t, lang) if lang else None) or ramme(vl, t)
     root = bpy.data.objects.new("wurzel", None); bpy.context.collection.objects.link(root)
     bpy.context.view_layer.update()
     for o in list(bpy.data.objects):

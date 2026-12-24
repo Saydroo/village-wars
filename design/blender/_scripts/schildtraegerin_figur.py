@@ -142,7 +142,32 @@ PALM_R = None
 # WEHEN_U = Versatz des Umhangsaums; WELLE = Phase, mit der der Umhang in den Bildfolgen flattert
 GRIFF = 0.0
 WEHEN, WEHEN_U, WELLE = Vector((0.0, 0.0, 0.0)), Vector((0.0, 0.0, 0.0)), 0.0
-POSEN = {}                        # folgen nach der Abnahme des Referenz-Sheets
+# Der Kolben liegt immer rechts (+x) = in beiden Spielansichten auf der Kameraseite. Der Schild deckt links und vorn;
+# seine Oberkante bleibt unter dem Kinn, damit das Gesicht in jeder Ansicht frei ist.
+POSEN = {
+    # Wache: Schild steht vor ihr auf dem Boden, Kolben aufrecht nach aussen geneigt
+    "idle": dict(fist={"R": (0.95, 0.16, 1.03), "L": (-0.72, 0.32, 0.79)},
+                 pole={"R": (0.2, -1.0, -0.3), "L": (-0.8, -0.8, -0.4)},
+                 sword=(0.32, -0.02, 0.95), width=(0.0, 1.0, 0.0), palm=(-1.0, 0.0, 0.3),
+                 shield=(-0.20, 0.98, 0.0), grip=(0.0, 0.0, 1.0)),
+    # Marsch: Schild vor dem Koerper, Kolben schraeg aussen, Umhang und Straehnen wehen nach hinten
+    "walk": dict(fist={"R": (0.95, 0.22, 1.08), "L": (-0.72, 0.52, 1.00)},
+                 pole={"R": (0.2, -1.0, -0.3), "L": (-0.8, -0.7, -0.6)},
+                 sword=(0.16, -0.06, 0.98), width=(0.0, 1.0, 0.0), palm=(-0.8, 0.0, 0.5),
+                 shield=(-0.12, 0.99, 0.0), grip=(0.0, 0.0, 1.0),
+                 stride={"R": 0.30, "L": -0.30}, wehen=(0.02, -0.16, 0.06), umhang=(0.03, -0.20, 0.07)),
+    # Angriff: hinter dem Schild vorgestemmt, Kolben neben dem Kopf ausgeholt, Kampfschrei
+    "attack": dict(fist={"R": (0.88, 0.28, 1.72), "L": (-0.62, 0.62, 1.08)},
+                   pole={"R": (0.2, -1.0, -0.6), "L": (-0.9, -0.5, -0.7)},
+                   sword=(0.28, -0.18, 0.94), width=(0.0, 1.0, 0.0), palm=(-1.0, 0.0, 0.0),
+                   shield=(0.02, 1.0, 0.04), grip=(0.0, 0.0, 1.0),
+                   stride={"R": -0.24, "L": 0.28}, spread=0.18, toe=18.0, mouth=True, wehen=(0.0, -0.08, 0.02), umhang=(-0.03, -0.12, 0.04)),
+    # Sieg: Kolben senkrecht in den Himmel, Schild zur Seite gestreckt und zur Kamera gedreht
+    "victory": dict(fist={"R": (1.05, 0.06, 1.665), "L": (-0.95, 0.24, 1.10)},
+                    pole={"R": (0.3, -0.3, -1.0), "L": (-0.3, -0.6, -1.0)},
+                    sword=(0.03, -0.06, 0.99), width=(0.0, 1.0, 0.0), palm=(-1.0, 0.0, 0.0),
+                    shield=(-0.25, 0.96, 0.10), grip=(0.0, 0.0, 1.0), mouth=True, umhang=(0.0, -0.05, 0.02)),
+}
 if POSE != "ref":
     P = POSEN[POSE]
     GRIFF, WEHEN, WEHEN_U = P.get("griff", 0.0), Vector(P.get("wehen", (0.0, 0.0, 0.0))), Vector(P.get("umhang", (0.0, 0.0, 0.0)))
@@ -675,16 +700,20 @@ if MOUTH_OPEN:
 
     # flach und in den Bart eingesetzt (Rand steckt im Bart wie Lippen),
     # nur die Vorderkappe steht ~0.018 vor -> kein aufgeklebter Knopf
-    MO_Z, MO_HX, MO_HZ, MO_HY = -0.232, 0.090, 0.072, 0.028
+    MO_Z, MO_HX, MO_HZ, MO_HY = -0.236, 0.108, 0.090, 0.028
+    M["MOUTH"] = cp.mat("mund_tief", (0.040, 0.005, 0.008), rough=0.95)     # deutlich dunkler als die Haut, sonst geht der Mund unter
     _yf = max(_front_y(("kopf", "bart"), x_, z_) for x_ in (-0.05, 0.0, 0.05)
               for z_ in (MO_Z - MO_HZ * 0.8, MO_Z, MO_Z + MO_HZ * 0.8))
     MO_Y = _yf - 0.010
     head_objs.append(cp.sphere("mund_hoehle", (0, MO_Y, MO_Z), 1.0, M["MOUTH"],
                                scale=(MO_HX, MO_HY, MO_HZ)))
-    head_objs.append(cp.sphere("mund_zaehne", (0, MO_Y + 0.016, MO_Z + 0.046), 1.0, M["WHITE"],
-                               scale=(0.068, 0.012, 0.016)))
-    head_objs.append(cp.sphere("mund_zunge", (0, MO_Y + 0.016, MO_Z - 0.042), 1.0, M["TONGUE"],
+    head_objs.append(cp.sphere("mund_zaehne", (0, MO_Y + 0.016, MO_Z + 0.058), 1.0, M["WHITE"],
+                               scale=(0.074, 0.012, 0.017)))
+    head_objs.append(cp.sphere("mund_zunge", (0, MO_Y + 0.016, MO_Z - 0.050), 1.0, M["TONGUE"],
                                scale=(0.056, 0.012, 0.024)))
+    _lr = [(Vector((1.04 * MO_HX * math.sin(a), cp.yface(1.04 * MO_HX * math.sin(a), MO_Z + 1.04 * MO_HZ * math.cos(a)) + 0.010, MO_Z + 1.04 * MO_HZ * math.cos(a))),
+            0.017 + 0.006 * max(0.0, -math.cos(a))) for a in [2 * math.pi * k / 32 for k in range(32)]]      # volle Lippen als Rand
+    _lo = cp.tube(_lr, "lippe_offen", M["LIP"], bevres=8); _lo.data.splines[0].use_cyclic_u = True; _lo.data.use_fill_caps = False; head_objs.append(_lo)
     print(f"MUND offen: Front y {_yf:.3f} -> Hoehle y {MO_Y:.3f}")
 
 _loc_chin = min((head.matrix_world @ v.co).z for v in head.data.vertices)

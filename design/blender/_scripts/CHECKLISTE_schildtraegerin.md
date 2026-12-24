@@ -5,7 +5,7 @@ Körper, Kopf, Fausthaltung, Cel-Shader, Konturen, Prüfungen). Bilder: `design/
 Vorgabe: Spielwerte (Nahkampf-Tank, ab Rathaus 3, langsam, Frontlinie), Fraktionsblatt Menschen
 (großer Rundschild), ART_STYLE 2.9 (Vielfalt).
 
-## v01 — Referenz-Sheet (2026-12-24), wartet auf Abnahme
+## v01 — Referenz-Sheet (2026-12-24), abgenommen
 
 Ausrüstung (jede Pose und jeder Skin muss sie zeigen):
 
@@ -31,7 +31,36 @@ UMHANG-FREI +0,028; HAAR-FREI +0,016; AUGEN-FREI und PONY-FREI in 0/315/45 je 0 
 | Blau | 16 % | 19 % | 17 % | 22 % |
 | Braun (Haut, Haar, Holz zusammen) | 10 % | 8 % | 9 % | 18 % |
 
-Offen:
+## Posen v01 (2026-12-24), warten auf Abnahme
 
-- [ ] Abnahme des Sheets und der Vor- und Nachteile durch Ufuk.
-- [ ] Danach: Posen und Bewegungen, App-Einbau, Anzeigename „Schildträgerin".
+Übersicht `menschen_shieldbearer_posen_v01.png`, Einzelbilder `…_<pose>-az45/az135_v01.png`.
+
+- [x] **Stehen:** Schild steht vor ihr auf dem Boden, Kolben aufrecht nach außen geneigt.
+- [x] **Laufen:** Schild vor dem Körper, Kolben senkrecht neben ihr, Umhang und Strähnen wehen nach hinten.
+- [x] **Angriff:** hinter dem Schild vorgestemmt, Kolben neben dem Kopf ausgeholt, Kampfschrei.
+- [x] **Sieg:** Kolben senkrecht in den Himmel, Schild zur Seite, Jubelruf.
+
+Regeln für jede weitere Pose und die Bildfolgen:
+
+- Kolben immer rechts (+x) und steil: nach rechts oben geneigt zeigt er in beiden Spielansichten zur Kamera und wirkt kurz.
+- Winkel Kolben/Unterarm mindestens 58 Grad, sonst steckt der lange Griff in der Armschiene. Beim Schlag nach vorn den Ellbogen hochnehmen.
+- Der Schild bleibt aufrecht, auch wenn sie sich vorbeugt (`schild_achsen` in `einheit_bewegung.py`); Oberkante unter dem Kinn.
+- Offener Mund: Höhle deutlich dunkler als die Haut und mit vollen Lippen als Rand, sonst geht er unter.
+
+Prüfungen streng, ohne `soft`; Augen und Mund überall 0 von Ausrüstung verdeckt; sprite_qa 8/8 OK.
+
+| Pose | Kolben frei | Schaft frei | Schild frei | Umhang frei | Blau az45 / az135 | Nächstgrößte Fläche (Haar) |
+|---|---|---|---|---|---|---|
+| Stehen | +0,118 | +0,076 | +0,148 | +0,024 | 14 % / 23 % | 10 % / 16 % |
+| Laufen | +0,108 | +0,070 | +0,263 | +0,034 | 13 % / 26 % | 10 % / 18 % |
+| Angriff | +0,059 | +0,028 | +0,265 | +0,033 | 13 % / 26 % | 9 % / 17 % |
+| Sieg | +0,064 | +0,021 | +0,129 | +0,029 | 14 % / 22 % | 10 % / 15 % |
+
+## Bewegungen v01 (2026-12-24), warten auf Abnahme
+
+Zeitlinien in `bewegung_daten.py` (`"shieldbearer"`), Export `python einheit_export.py shieldbearer rendern` / `packen`.
+
+- [x] **Stehen** (8 Bilder): atmet hinter dem abgestellten Schild, Blick wandert. **Laufen** (12): schwerer Vormarsch hinter dem Schild.
+- [x] **Angriff** (30): 1. Schildstoß mit Druckring; 2. Stampfschritt und Hammerschlag mit dem Kolben.
+- [x] **Jubel** (16): schlägt mit dem Kolben auf den Schild und springt. **Umfallen** (9): Schild und Kolben liegen neben ihr.
+- [x] Strähnen, Dutt und Umhang schwingen nach (Federn in `bild()`). Dreht oder hebt sie den Kopf, heben sich die Strähnen von Schulterplatten und Rücken.

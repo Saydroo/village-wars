@@ -348,6 +348,7 @@
       "archer":   { "damage_vs_percent": { "wall": -50, "defense": -50 },  "damage_from_percent": { "cannon": 50 } },
       "spearman": { "damage_vs_percent": { "unit": 50, "defense": -25 } },
       "axeman":   { "damage_vs_percent": { "wall": 100, "defense": 50 },   "damage_from_percent": { "watchtower": 50 } },
+      "shieldbearer": { "damage_vs_percent": { "wall": -50, "resource": -50 }, "damage_from_percent": { "watchtower": -50, "cannon": -50 } },
       "knight":   { "damage_vs_percent": { "resource": -25 },              "damage_from_percent": { "watchtower": -50 } },
       "catapult": { "damage_vs_percent": { "wall": 100, "defense": 50 },   "damage_from_percent": { "watchtower": 50 } }
     }
@@ -1050,7 +1051,7 @@
       "exclusive_units": [
         { "id": "spearman", "display_name": "Speerkämpfer", "unlock_town_hall_level": 2, "role": "melee_basic", "housing_space": 1, "hp": 75, "damage_per_second": 9, "speed": "medium", "special_trait": "Bonus gegen Kavallerie (Anti-Reiter).", "cost": { "wood": 35 }, "train_time_seconds": 25 },
         { "id": "axeman", "display_name": "Axtkämpfer", "unlock_town_hall_level": 3, "role": "melee_aggressive", "housing_space": 2, "hp": 95, "damage_per_second": 16, "speed": "medium", "cost": { "wood": 60 }, "train_time_seconds": 40 },
-        { "id": "shieldbearer", "display_name": "Schildträger", "unlock_town_hall_level": 3, "role": "melee_tank", "housing_space": 2, "hp": 150, "damage_per_second": 7, "speed": "slow", "special_trait": "Hohe HP, fängt Schaden für dahinterstehende Einheiten ab (Frontlinie).", "cost": { "wood": 70, "stone": 20 }, "train_time_seconds": 60 },
+        { "id": "shieldbearer", "display_name": "Schildträgerin", "unlock_town_hall_level": 3, "role": "melee_tank", "housing_space": 2, "hp": 150, "damage_per_second": 7, "speed": "slow", "special_trait": "Hohe HP, fängt Schaden für dahinterstehende Einheiten ab (Frontlinie).", "cost": { "wood": 70, "stone": 20 }, "train_time_seconds": 60 },
         { "id": "paladin", "display_name": "Paladin", "unlock_town_hall_level": 6, "role": "melee_elite", "housing_space": 4, "hp": 220, "damage_per_second": 20, "speed": "medium", "special_ability": "Heiliger Schlag: kurzer Schadensbonus gegen untote/dämonische Gegner.", "cost": { "wood": 200, "stone": 80, "gold": 20 }, "train_time_seconds": 150 },
         { "id": "kingsguard", "display_name": "Königsgarde", "unlock_town_hall_level": 7, "role": "melee_elite", "housing_space": 5, "hp": 280, "damage_per_second": 24, "speed": "medium", "cost": { "wood": 260, "stone": 100, "gold": 30 }, "train_time_seconds": 170 },
         { "id": "champion", "display_name": "Champion", "unlock_town_hall_level": 9, "role": "melee_elite", "housing_space": 6, "hp": 360, "damage_per_second": 30, "speed": "medium", "cost": { "wood": 350, "stone": 150, "gold": 60 }, "train_time_seconds": 220 },
