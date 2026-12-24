@@ -22,11 +22,12 @@ Tests: Shared 283, Server 196 (`npm test`, `npm run test:server`, `npm run test:
 
 ## 2. Umgebung und Dev-Stack (diese Maschine)
 
+- **Ordner-Übersicht:** `C:\Users\Ufuk\Claude Code\LIESMICH.txt` (was liegt wo), Testskripte: `Werkzeuge\Testskripte\LIESMICH.txt`. Bei Änderungen mitpflegen.
 - **Node 26** unter `C:\Program Files\nodejs`, ist NICHT im PATH der Tool-Shells. Vor node/npm:
   `$env:Path = [Environment]::GetEnvironmentVariable('Path','Machine') + ';' + [Environment]::GetEnvironmentVariable('Path','User')`
-- **PostgreSQL 17** portabel unter `C:\Users\Ufuk\Claude Code\Werkzeuge\vw_pgtest`, Port **55432**, User `postgres` ohne Passwort,
+- **PostgreSQL 17** portabel unter `C:\Users\Ufuk\Claude Code\Werkzeuge\Testdatenbank`, Port **55432**, User `postgres` ohne Passwort,
   DB `village_wars`. Kein Docker, kein Redis (Matchmaking und Kampf laufen bewusst im Prozess).
-  Von Hand: `& "C:\Users\Ufuk\Claude Code\Werkzeuge\vw_pgtest\pgsql\bin\pg_ctl.exe" -D "C:\Users\Ufuk\Claude Code\Werkzeuge\vw_pgtest\data" -o "-p 55432" -l "C:\Users\Ufuk\Claude Code\Werkzeuge\vw_pgtest\pg.log" start`.
+  Von Hand: `& "C:\Users\Ufuk\Claude Code\Werkzeuge\Testdatenbank\pgsql\bin\pg_ctl.exe" -D "C:\Users\Ufuk\Claude Code\Werkzeuge\Testdatenbank\data" -o "-p 55432" -l "C:\Users\Ufuk\Claude Code\Werkzeuge\Testdatenbank\pg.log" start`.
   Migrationen: `npm run migrate --workspace @village-wars/server` (mit `DATABASE_URL=postgresql://postgres@localhost:55432/village_wars`).
 - **Dev-Stack nur über die Scheduled Tasks** (laufen im Taskplaner-Dienst, überleben Shell-Ende, starten bei Absturz neu):
   `VW_Postgres` (:55432), `VW_Backend` (:4000), `VW_Metro` (:8081, startet mit Cache-Reset `-c`),
@@ -39,7 +40,7 @@ Tests: Shared 283, Server 196 (`npm test`, `npm run test:server`, `npm run test:
   Windows-Defender-Ausnahme für `apps\mobile\android` ist gesetzt (sonst scheitert Gradle).
 - **App-Stack:** Expo SDK 58.1.4, React Native 0.88.2, React 19.3, Skia 2.14, Reanimated 4.7.1 + Worklets,
   neue Architektur, Hermes. App mit TypeScript 6, Server/Shared mit TypeScript 5.9.
-- **Blender 5.2.6 LTS** portabel unter `C:\Users\Ufuk\Claude Code\Werkzeuge\vw_blender\blender-5.2.6-windows-x64\` (gepflegt bis 07/2028),
+- **Blender 5.2.6 LTS** portabel unter `C:\Users\Ufuk\Claude Code\Werkzeuge\Blender\blender-5.2.6-windows-x64\` (gepflegt bis 07/2028),
   4.2.3 als Rückfall daneben. Pfad zentral in `design/blender/_scripts/blender_exe.py` (überschreibbar per `VW_BLENDER`).
 
 ### Android-Build (nur nach nativen Änderungen nötig)
@@ -109,7 +110,7 @@ Gradle 9.4.1, NDK 27.1, compileSdk 37. Voller Neubau ~6 min. Das Config-Plugin
   (Farben je Palette dort). Vorschau am PC: `boden_vorschau.mjs`. Dorf-Themes färben Wiese und Deko um.
 - **Jahreszeiten (v01):** Dorf und Kampf wechseln nach Datum (`effects.map_season` in der Config, `mapSeasonAt` in shared).
   Gleiche Insel, je Jahreszeit eigener Atlas, eigene Palette, Extras (Schneemann, Kürbisse …) und Wetter (`seasonDrift.tsx`).
-  Ansehen: `Werkzeuge/messung/jahreszeit_zeigen.sh <spring|summer|autumn> [kampf]`.
+  Ansehen: `Werkzeuge/Testskripte/jahreszeit_zeigen.sh <spring|summer|autumn> [kampf]`.
   Die Gebäude bleiben absichtlich ohne Schnee (Entscheidung 2026-12-23). Das Wetter kostet nichts Messbares.
 - **Mauer 1–10 (v01, `mauer_anime.py`):** acht Bildteile je Stufe (gerade, Laterne, Turm; je Richtung), Auswahl über
   `wallPiece()` in shared. Export je Teil mit `--typ=wall_…`, Übersichtsbogen mit `mauer_bogen.py`.
@@ -143,7 +144,7 @@ Gradle 9.4.1, NDK 27.1, compileSdk 37. Voller Neubau ~6 min. Das Config-Plugin
     jetzt bleibt sie bei 505 MB (`GROSS=1 kampf_serie.sh`; `VOLL=1` mit 65 Einheiten auf Stufe 10; `LAST=1` misst zusätzlich die Auslastung).
   - Messwerte Emulator (100 % = 1 Kern): Dorf 98 → 15–24 je nach Stufe (`last_dorf.sh`), Kampf gegen 80 Gebäude 178 → 43 (5 Einheiten)
     bzw. 65–72 (36 Einheiten),
-    Hänger beim Kampfstart 4,4 → 0,1 s. Messskripte: `C:\Users\Ufuk\Claude Code\Werkzeuge\messung`.
+    Hänger beim Kampfstart 4,4 → 0,1 s. Messskripte: `C:\Users\Ufuk\Claude Code\Werkzeuge\Testskripte`.
 - **Interface** (neu 2026-12-23): Farben, Abstände und Schriftgrößen nur in `apps/mobile/src/theme/index.ts`, Bausteine in
   `components/ui/` (`ScreenFrame` = Rahmen jedes Bildschirms, `Card`, `GameButton`, `Tabs`, `Bar`, `TaskCard`, `Field`, `Sheet`, `Txt`, `Icon`).
   Keine Emojis: 61 eigene Symbole aus `design/blender/_scripts/ui_symbole.py` → `tools/build_ui_icons.py`; Köpfe und Gebäudebilder → `tools/build_ui_portraits.py`
@@ -163,7 +164,7 @@ Gradle 9.4.1, NDK 27.1, compileSdk 37. Voller Neubau ~6 min. Das Config-Plugin
   - Milizionär: Sheet v09, Posen v01. Bogenschütze: Sheet v12, Posen v10. Ritter: Sheet v01, Posen v01. Speerkämpfer: Sheet v01, Posen v01. Axtkämpfer: Sheet v02, Posen v01. Schildträgerin: Bewegungen v01 im Spiel, warten auf Abnahme.
   - Bewegungen (alle fünf): Stehen 8, Laufen 12, Angriff 30–32 (zwei Angriffe), Sieg 14, Umfallen 9 Bilder je Richtung.
     Zeitlinien `bewegung_daten.py`, Skelett `einheit_bewegung.py`, Export `einheit_export.py`: je Richtung EIN Sammelbild
-    plus `bewegung.json`. Einzelbilder in `Werkzeuge\einheiten`.
+    plus `bewegung.json`. Einzelbilder in `Werkzeuge\Einheiten-Einzelbilder`.
   - App: `unitSheets.ts` lädt nur die Typen, die im Kampf vorkommen. `battleUnits.ts` rechnet auf dem UI-Thread den Weg
     zwischen zwei Server-Meldungen (5/s), Treffer, Pfeilflug, Umfallen und Jubel. Alles Optik, der Schaden kommt vom Server.
     Nach einem Sieg wartet `BattleScreen` 1,9 s, damit man den Jubel sieht, dann kommt das Ergebnis.

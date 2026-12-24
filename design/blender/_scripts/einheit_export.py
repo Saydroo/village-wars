@@ -4,7 +4,7 @@
   python einheit_export.py <einheit> rendern [clip[:i,i..] ..]   alle (oder genannte) Bilder rendern, parallel
   python einheit_export.py <einheit> packen                      zuschneiden, Sammelbilder + bewegung.json schreiben
 
-Einzelbilder liegen ausserhalb des Projekts (Werkzeuge/einheiten/<einheit>), ins Projekt kommen nur die
+Einzelbilder liegen ausserhalb des Projekts (Werkzeuge/Einheiten-Einzelbilder/<einheit>), ins Projekt kommen nur die
 Sammelbilder: apps/mobile/src/assets/factions/humans/units/<einheit>_az<az>.webp, je Richtung EIN Bild mit
 allen Clips, dazu bewegung.json: je Bild Ausschnitt (x y b h) und Lage des Fusspunkts darin.
 """
@@ -17,7 +17,7 @@ from blender_exe import BLENDER
 from leise import gleichzeitig, starten
 
 PROJEKT = os.path.abspath(os.path.join(HIER, "..", "..", ".."))
-ARBEIT = os.path.join(os.path.dirname(PROJEKT), "Werkzeuge", "einheiten")
+ARBEIT = os.path.join(os.path.dirname(PROJEKT), "Werkzeuge", "Einheiten-Einzelbilder")
 ZIEL = os.path.join(PROJEKT, "apps", "mobile", "src", "assets", "factions", "humans", "units")
 PARALLEL = 3             # laeuft ein Spiel, wird daraus 1 (tools/leise.py)
 HAPPEN = 6               # Bilder je Blender-Start: so klein, dass ein Spielstart schnell beruecksichtigt wird

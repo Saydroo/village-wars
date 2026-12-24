@@ -4,16 +4,16 @@
 Seit 2026-12-20 ist Blender 5.2 LTS der Standard (Updates bis Juli 2028).
 Blender 4.2.3 bleibt als Rueckfall installiert; umschalten ohne Codeaenderung:
 
-  PowerShell:  $env:VW_BLENDER = "C:\\Users\\Ufuk\\Claude Code\\Werkzeuge\\vw_blender\\blender-4.2.3-windows-x64\\blender.exe"
-  Git Bash:    export VW_BLENDER='C:\\Users\\Ufuk\\Claude Code\\Werkzeuge\\vw_blender\\blender-4.2.3-windows-x64\\blender.exe'
+  PowerShell:  $env:VW_BLENDER = "C:\\Users\\Ufuk\\Claude Code\\Werkzeuge\\Blender\\blender-4.2.3-windows-x64\\blender.exe"
+  Git Bash:    export VW_BLENDER='C:\\Users\\Ufuk\\Claude Code\\Werkzeuge\\Blender\\blender-4.2.3-windows-x64\\blender.exe'
 
 Nur fuer Skripte, die Blender selbst starten (System-Python, z. B.
 einheit_export.py). Skripte, die IN Blender laufen, brauchen den Pfad nicht.
 """
 import os
 
-DEFAULT = r"C:\Users\Ufuk\Claude Code\Werkzeuge\vw_blender\blender-5.2.6-windows-x64\blender.exe"
-FALLBACK_42 = r"C:\Users\Ufuk\Claude Code\Werkzeuge\vw_blender\blender-4.2.3-windows-x64\blender.exe"
+DEFAULT = r"C:\Users\Ufuk\Claude Code\Werkzeuge\Blender\blender-5.2.6-windows-x64\blender.exe"
+FALLBACK_42 = r"C:\Users\Ufuk\Claude Code\Werkzeuge\Blender\blender-4.2.3-windows-x64\blender.exe"
 
 BLENDER = os.environ.get("VW_BLENDER") or DEFAULT
 

@@ -1,8 +1,8 @@
 // Baut aus 5 Tier-Renders einen Progressions-Vergleichsstreifen auf dunklem BG
 // (wie PROGRESSION_town_hall.png). Generisch für jedes Gebäude.
 //
-// Aufruf (node mit sharp aus vw_imgtools):
-//   NODE_PATH="C:\Users\Ufuk\Claude Code\Werkzeuge\vw_imgtools\node_modules" node make_progression.js \
+// Aufruf (node mit sharp aus Werkzeuge/Bildwerkzeuge):
+//   NODE_PATH="C:\Users\Ufuk\Claude Code\Werkzeuge\Bildwerkzeuge\node_modules" node make_progression.js \
 //       <in_prefix> <out.png> "<Gebaeude-Titel>"
 //   z.B.: node make_progression.js out_barr_tier PROGRESSION_barracks.png "Kaserne"
 const sharp = require("sharp");

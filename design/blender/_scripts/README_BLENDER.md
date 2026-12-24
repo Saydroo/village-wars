@@ -7,9 +7,9 @@
 
 ## Tooling
 - **Blender 5.2 LTS portable** (seit 2026-12-20, Updates bis Juli 2028; kein Admin, kein Installer):
-  `C:\Users\Ufuk\Claude Code\Werkzeuge\vw_blender\blender-5.2.6-windows-x64\blender.exe`
+  `C:\Users\Ufuk\Claude Code\Werkzeuge\Blender\blender-5.2.6-windows-x64\blender.exe`
   - **Rückfall:** Blender 4.2.3 LTS liegt weiter daneben
-    (`C:\Users\Ufuk\Claude Code\Werkzeuge\vw_blender\blender-4.2.3-windows-x64\blender.exe`).
+    (`C:\Users\Ufuk\Claude Code\Werkzeuge\Blender\blender-4.2.3-windows-x64\blender.exe`).
   - **Zentrale Pfadstelle:** `blender_exe.py` (Standard 5.2). Überschreiben ohne Codeänderung per
     Umgebungsvariable `VW_BLENDER`. Skripte, die Blender selbst starten (z. B. `einheit_export.py`),
     lesen den Pfad nur von dort.
@@ -20,7 +20,7 @@
 
 ## Aufruf
 ```powershell
-$blender = "C:\Users\Ufuk\Claude Code\Werkzeuge\vw_blender\blender-5.2.6-windows-x64\blender.exe"
+$blender = "C:\Users\Ufuk\Claude Code\Werkzeuge\Blender\blender-5.2.6-windows-x64\blender.exe"
 & $blender --background --python <script>.py -- <args...>
 # z.B. Rathaus Tier 3:
 & $blender --background --python town_hall_tiered.py -- 3 out_th_tier3.png
@@ -141,7 +141,7 @@ $blender = "C:\Users\Ufuk\Claude Code\Werkzeuge\vw_blender\blender-5.2.6-windows
 - **`make_progression.js`** (sharp) — 5 Tier-Renders nebeneinander.
   **`make_level_strip.js`** — beliebige Bilder + Custom-Labels in einem Streifen.
   **`make_grid.js`** — die 15 Level-Renders als **5×3-Grid** (Zeile = Tier, Spalte = Level):
-  `NODE_PATH="C:\Users\Ufuk\Claude Code\Werkzeuge\vw_imgtools\node_modules" node make_grid.js out_barr_lvl GRID_barracks.png "Kaserne"`.
+  `NODE_PATH="C:\Users\Ufuk\Claude Code\Werkzeuge\Bildwerkzeuge\node_modules" node make_grid.js out_barr_lvl GRID_barracks.png "Kaserne"`.
   ⚠️ **Anzeige-Limit:** Übersichtsbild Höhe ≤ ~1100 px halten, sonst zeigt der Client es
   nicht (1760-px-Grid blieb unsichtbar → mit sharp `{height:1040}` herunterskalieren), oder
   per `Start-Process <png>` direkt im Windows-Bildbetrachter öffnen.
