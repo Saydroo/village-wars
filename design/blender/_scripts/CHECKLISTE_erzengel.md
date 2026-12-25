@@ -82,7 +82,7 @@ Dungeon mit Boss (Truppenstufe 8, je 100 Läufe, Siege in %):
 Verworfen: Heilung ohne Nachteil (Albtraum mit 2 Erzengeln 91 %), 400 Leben (mit 4 Erzengeln 70 %), 25 Heilung (mit 4 Erzengeln 79 %),
 +50 % gegen Verteidigung (nur im Dorf stärker, dort ist sie schon vorn).
 
-## Bewegungen v01 (2026-12-25, wartet auf Abnahme)
+## Bewegungen v01 (abgenommen 2026-12-25)
 
 - [x] **Stehen:** ruhiger Atem, die vier Flügel öffnen und schließen sich leicht, Handfeuer und Klinge lodern.
 - [x] **Fliegen** (statt Laufen): dicht über dem Boden, der Schatten bleibt unten; kräftiger Schlag des großen Flügelpaars.
