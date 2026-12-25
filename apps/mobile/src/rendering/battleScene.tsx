@@ -2,7 +2,8 @@ import React, { useEffect, useMemo, useRef } from 'react';
 import { Skia, createPicture, type SkCanvas, type SkPaint, type SkPicture } from '@shopify/react-native-skia';
 import { useDerivedValue, useSharedValue, type SharedValue } from 'react-native-reanimated';
 import type { BattleBuilding, BattleSide, BattleStateUpdate, EffectsConfig } from '@village-wars/shared';
-import { footprintAim, footprintCenter, gridToScreen, lerpColor, spreadUnits, wallConnectionAt, wallPiece, wallPredicate, type UnitShift } from '@village-wars/shared';
+import { footprintAim, footprintCenter, gridToScreen, lerpColor, patientsOf, spreadUnits, wallConnectionAt, wallPiece, wallPredicate, type UnitShift } from '@village-wars/shared';
+import { useAppStore } from '../store';
 import { BuildingSprite } from './buildingSprite';
 import { WallSprite } from './wallSprite';
 import { useBuildingLevelSprites } from './humanBuildingAssets';
@@ -337,6 +338,7 @@ export function useBattleScene({ buildings, update, places, fx, effects, sheets,
 
   // --- Live-Zustand je Server-Meldung ---
   const spots = useMemo(() => new Map(buildings.map((b) => [b.id, b])), [buildings]);
+  const config = useAppStore((s) => s.config);
   useEffect(() => {
     if (!update) return;
     const ratio: SceneLive['ratio'] = {};
@@ -347,6 +349,7 @@ export function useBattleScene({ buildings, update, places, fx, effects, sheets,
       if (!b.alive) dead[b.id] = true;
       else if (b.hp < b.max_hp) ratio[b.id] = Math.max(0, b.hp / b.max_hp);
     }
+    const patients = config && !over ? patientsOf(config, update.units, (u) => u.hp / u.max_hp) : null;
     const units = update.units.map((u): SceneUnit => {
       // Pfeile landen genau dort, wo der Server angreift: am nächsten Rand des Gebäudes.
       const goal = u.target_id ? spots.get(u.target_id) : undefined;
@@ -360,7 +363,7 @@ export function useBattleScene({ buildings, update, places, fx, effects, sheets,
       const cheers = over && u.side === winner;
       const body = defender ? '#e84545' : (unitSkins?.[u.unit_type]?.primary ?? unitColor(u.unit_type));
       return {
-        id: u.id, type: u.unit_type, x: p.x, y: p.y, depth: at.x + at.y, ratio: r, aim: aim ? [aim.x, aim.y] : null, foe: aim ? '' : (u.target_id ?? ''), fell: null,
+        id: u.id, type: u.unit_type, x: p.x, y: p.y, depth: at.x + at.y, ratio: r, aim: aim ? [aim.x, aim.y] : null, foe: aim ? '' : (u.target_id ?? ''), ally: patients?.get(u.id) ?? '', fell: null,
         phase: (u.id.charCodeAt(0) + u.id.charCodeAt(u.id.length - 1)) % 10,
         // Zustand + Blickrichtung kommen vom Server; nach dem Kampf jubelt der Sieger.
         anim: !over ? u.state : cheers ? 'victory' : 'idle',
@@ -375,12 +378,12 @@ export function useBattleScene({ buildings, update, places, fx, effects, sheets,
     const alive = new Set(units.map((u) => u.id));
     for (const u of seen.current) {
       if (alive.has(u.id) || (u.fell !== null && now - u.fell > FALL_MS)) continue;
-      units.push(u.fell !== null ? u : { ...u, anim: 'death', fell: now, aim: null, foe: '' });
+      units.push(u.fell !== null ? u : { ...u, anim: 'death', fell: now, aim: null, foe: '', ally: '' });
     }
     units.sort((a, z) => a.depth - z.depth);
     seen.current = units;
     live.value = { ratio, dead, units, targets };
-  }, [update, places, spots, unitSkins, live, over, winner, epoch]);
+  }, [update, places, spots, unitSkins, live, over, winner, epoch, config]);
 
   const { spawn_start_scale: spawnFrom, spawn_overshoot_scale: spawnOver } = effects.squash;
   const ambientClock = anim?.clock;

@@ -150,6 +150,8 @@ export const PORTRAITS: Record<string, number> = {
   wall_8: require('../../assets/ui/bilder/wall_8.webp'),
   wall_9: require('../../assets/ui/bilder/wall_9.webp'),
   wall_10: require('../../assets/ui/bilder/wall_10.webp'),
+  unit_archangel: require('../../assets/ui/bilder/unit_archangel.webp'),
+  kopf_archangel: require('../../assets/ui/bilder/kopf_archangel.webp'),
   unit_archer: require('../../assets/ui/bilder/unit_archer.webp'),
   kopf_archer: require('../../assets/ui/bilder/kopf_archer.webp'),
   unit_axeman: require('../../assets/ui/bilder/unit_axeman.webp'),

@@ -123,6 +123,8 @@ ZOPF_M = Matrix.Identity(4)       # Lage der Brust vom Kopf aus: die Locken blei
 FLUEGEL = {"R": dict(phi=18.0, heb=0.0, auf=1.0), "L": dict(phi=18.0, heb=0.0, auf=1.0)}
 FLUEGEL_U = {"R": dict(phi=24.0, heb=0.0, auf=1.0), "L": dict(phi=24.0, heb=0.0, auf=1.0)}      # unteres Paar
 FLAMME = 0.0                      # Flackern des Feuers (Bildfolgen: 0 .. 2 pi)
+FEUER_G, SCHWERT_G = 1.0, 1.0     # Groesse des Feuers in der Hand und um die Klinge (0 = erloschen)
+FLAMME_ZUG = Vector((0.0, 0.0, 0.0))      # Fahrtwind: so weit zieht es die Flammen am Schwert zur Seite
 
 
 def line_pt(side, t):
@@ -1029,9 +1031,12 @@ for sg in (1, -1):                                   # heller Kern auf dem Grat,
         cp.tube([(sp(S_PARIER + KL_L * (q0 + l_ * t), KL_B * w0 * (1 - 0.35 * t), sg * KL_D * (1 - abs(w0)) + sg * 0.008), 0.0085 * max(0.2, math.sin(math.pi * (t * 0.9 + 0.05)))) for t in [i / 8 for i in range(9)]], f"linie_schwert_glanz_{sg}_{q0}", M["WHITE"], bevres=4)
 
 # === HEILIGES FEUER: um die Klinge und ueber der linken Hand (heilt) ===========================
+_LR = Vector((0.0, 0.0, 1.0)).rotation_difference(LOT)             # Feuer brennt nach oben, auch wenn sie sich vorbeugt
+
+
 def flamme(name, c, hoch, bieg, l, rad, schl, ph, n=16):
     """Feuerzunge: dick am Fuss, spitz am Ende; bieg = wohin die Spitze zieht, schl = Schlaengeln."""
-    H_ = Vector(hoch).normalized(); B_ = Vector(bieg); Q_ = H_.cross(Vector((0.35, 0.93, 0.0))).normalized(); P_ = []
+    H_ = _LR @ Vector(hoch).normalized(); B_ = _LR @ Vector(bieg); l, rad = l * FEUER_G, rad * FEUER_G ** 0.7; Q_ = H_.cross(Vector((0.35, 0.93, 0.0))).normalized(); P_ = []
     for i in range(n + 1):
         t = i / n; P_.append((Vector(c) + H_ * (l * t) + B_ * (l * t * t) + Q_ * (schl * l * t * math.sin(2 * math.pi * 0.9 * t + ph + FLAMME)), rad * 1.75 * (t + 0.10) ** 0.5 * (1 - t) ** 0.9 + 0.0015))
     return cp.tube(P_, name, M["FEUER"], bevres=10)
@@ -1039,7 +1044,7 @@ def flamme(name, c, hoch, bieg, l, rad, schl, ph, n=16):
 
 def flammenmantel(name, grund, zunge, material, dn, ph):
     """Feuer um die Klinge: eine Flaeche, deren Rand in Zungen nach oben auslaeuft. FLAMME laesst die Zungen an der Klinge hochwandern (schliesst nach 2 pi)."""
-    NS, K, L_, rows = 190, 12, KL_L + 0.290, []
+    NS, K, L_, rows = 190, 12, KL_L + 0.290 * min(1.15, SCHWERT_G), []; grund, zunge = grund * min(1.0, SCHWERT_G), zunge * SCHWERT_G
 
     def rand(s, sg):
         x = (4.0 * s / KL_L + ph + (0.5 if sg < 0 else 0.0) - FLAMME / (2 * math.pi)) % 1.0
@@ -1051,18 +1056,19 @@ def flammenmantel(name, grund, zunge, material, dn, ph):
     for i in range(NS + 1):
         s = L_ * i / NS; row = []
         for k in range(-K, K + 1):
-            w = rand(s, 1 if k >= 0 else -1) * k / K; row.append(sp(S_PARIER + 0.050 + s + 1.55 * max(0.0, abs(w) - 0.120) * (1 - 0.55 * q_(s)), w))
+            w = rand(s, 1 if k >= 0 else -1) * k / K; row.append(FLAMME_ZUG * ((0.25 + 0.75 * s / L_) * min(1.0, abs(w) / 0.10)) + sp(S_PARIER + 0.050 + s + 1.55 * max(0.0, abs(w) - 0.120) * (1 - 0.55 * q_(s)), w))
         rows.append(row)
     return netz(name, rows, M[material], dicke=dn)
 
 
-flammenmantel("schwert_flamme_a", 0.205, 0.185, "FEUER_A", 0.010, 0.10)
-flammenmantel("schwert_flamme_b", 0.182, 0.095, "FEUER_B", 0.020, 0.10)
+if SCHWERT_G > 0.05:
+    flammenmantel("schwert_flamme_a", 0.205, 0.185, "FEUER_A", 0.010, 0.10)
+    flammenmantel("schwert_flamme_b", 0.182, 0.095, "FEUER_B", 0.020, 0.10)
 FE_C = FIST_C["L"] + G_SH * 0.215 + N_SH * 0.040
-for j, (dx, dy, l_, r_, nx, ny, ph) in enumerate(((0.0, 0.0, 0.800, 0.140, 0.0, 0.0, 0.0), (-0.110, 0.020, 0.520, 0.092, -0.22, 0.05, 1.9), (0.110, 0.010, 0.580, 0.096, 0.20, 0.04, 3.6), (0.015, 0.100, 0.420, 0.080, 0.05, 0.20, 5.0), (-0.010, -0.100, 0.460, 0.080, -0.04, -0.18, 2.7))):
-    flamme(f"kugel_feuer_{j}", FE_C + Vector((dx, dy, 0.0)), (nx, ny, 1.0), (-nx * 0.8, -ny * 0.8, 0.0), l_, r_, 0.13, ph)
-for j, (dx, dy, dz, l_) in enumerate(((-0.250, 0.030, 0.440, 0.150), (0.230, 0.050, 0.560, 0.130), (0.060, 0.030, 0.900, 0.120))):      # abgerissene Funken
-    flamme(f"kugel_funke_{j}", FE_C + Vector((dx, dy, dz)), (0.0, 0.0, 1.0), (0.1, 0, 0), l_, 0.030, 0.10, 1.4 * j, n=10)
+for j, (dx, dy, l_, r_, nx, ny, ph) in enumerate(((0.0, 0.0, 0.800, 0.140, 0.0, 0.0, 0.0), (-0.110, 0.020, 0.520, 0.092, -0.22, 0.05, 1.9), (0.110, 0.010, 0.580, 0.096, 0.20, 0.04, 3.6), (0.015, 0.100, 0.420, 0.080, 0.05, 0.20, 5.0), (-0.010, -0.100, 0.460, 0.080, -0.04, -0.18, 2.7)) if FEUER_G > 0.05 else ()):
+    flamme(f"kugel_feuer_{j}", FE_C + _LR @ Vector((dx, dy, 0.0)) * min(1.0, FEUER_G), (nx, ny, 1.0), (-nx * 0.8, -ny * 0.8, 0.0), l_, r_, 0.13, ph)
+for j, (dx, dy, dz, l_) in enumerate(((-0.250, 0.030, 0.440, 0.150), (0.230, 0.050, 0.560, 0.130), (0.060, 0.030, 0.900, 0.120)) if FEUER_G > 0.05 else ()):      # abgerissene Funken
+    flamme(f"kugel_funke_{j}", FE_C + _LR @ Vector((dx, dy, dz)) * FEUER_G, (0.0, 0.0, 1.0), (0.1, 0, 0), l_, 0.030, 0.10, 1.4 * j, n=10)
 
 # === FLUEGEL: weisse Engelsfluegel mit Goldkante und Goldspitzen (Wunsch von Ufuk 2026-12-25, vorher blaue Deckfedern) ===========
 # Drei Weisstoene halten die Federlagen lesbar. Blau (2.2) wird deshalb an der Figur ohne Fluegel gemessen.

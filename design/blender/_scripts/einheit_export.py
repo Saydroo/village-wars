@@ -118,8 +118,12 @@ def packen(u):
                 e["clips"][c]["stein"] = {f"az{a}": v for a, v in meta[c]["start"].items()}
             if k.get("stern"):                             # Zauberstern: je Zeitpunkt ein Startpunkt (Kristall, Buch)
                 e["clips"][c]["stern"] = {f"az{a}": v for a, v in meta[c]["start"].items()}
+            if k.get("flamme"):                            # Flammensichel: je Zeitpunkt ein Startpunkt an der Klinge
+                e["clips"][c]["flamme"] = {f"az{a}": v for a, v in meta[c]["start"].items()}
             if k.get("heil"):                              # Heil-Licht: je Zeitpunkt ein Startpunkt (Stab, Trank)
                 e["clips"][c]["heil"] = {f"az{a}": v for a, v in meta[c]["start"].items()}
+        if "segen" in k:                                   # Heil-Licht neben dem Angriff: Zeitpunkte und Startpunkte an der Hand
+            e["clips"][c]["segen"] = {"t": [round(t * k["n"] / k["fps"], 3) for t in k["segen"]], **{f"az{a}": v for a, v in meta[c]["segen"].items()}}
     summe = 0; azs = (45, 135, 225, 315)
     with ProcessPoolExecutor(gleichzeitig(4)) as pool:                    # vier Richtungen gleichzeitig
         for az, (r, bytes_, text) in zip(azs, pool.map(sammelbild, [u] * 4, azs, [meta] * 4, [PPU] * 4)):

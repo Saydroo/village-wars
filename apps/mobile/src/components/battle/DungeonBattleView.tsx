@@ -3,7 +3,7 @@ import { StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Canvas, Picture, createPicture, type SkImage, type SkPicture } from '@shopify/react-native-skia';
 import { useDerivedValue, useFrameCallback, useSharedValue } from 'react-native-reanimated';
-import { choosePatient, findUnitDefinition, isPureHealer, spreadUnits, type DungeonReplay, type UnitShift } from '@village-wars/shared';
+import { findUnitDefinition, isPureHealer, patientsOf, spreadUnits, type DungeonReplay, type UnitShift } from '@village-wars/shared';
 import { rgba } from '../../rendering/effects/battleFx';
 import { FALL_MS } from '../../rendering/battleUnits';
 import { drawArena, facingFor, toArena, type ArenaKit, type ArenaMemory, type ArenaUnit, type View as ArenaView } from '../../rendering/dungeonScene';
@@ -146,9 +146,8 @@ export function DungeonBattleView({ width, height, replay, isBoss, waveLabel, un
       const list = frames[index]!.units;
       const places = new Map(list.map((u) => [u.id, toArena(u.x, u.y)] as const));
       const settled = new Set<string>();
-      // Wen eine Heilerin heilt, steht nicht in der Aufzeichnung: dieselbe Regel wie beim Server.
-      const fighters = healers.size > 0 ? list.map((u) => ({ ...u, alive: true })) : [];
-      const healed = new Set<(typeof fighters)[number]>();
+      // Wer wen heilt, steht nicht in der Aufzeichnung: dieselbe Regel wie beim Server.
+      const patients = config ? patientsOf(config, list, (u) => u.hp) : null;
       for (const r of list) {
         const [x, y] = places.get(r.id)!;
         const old = known.get(r.id);
@@ -161,12 +160,9 @@ export function DungeonBattleView({ width, height, replay, isBoss, waveLabel, un
           const d = (o.x - r.x) ** 2 + (o.y - r.y) ** 2;
           if (d < near) { near = d; foe = o.id; }
         }
+        const patient = patients?.get(r.id) ?? '';
         const heals = healers.has(r.unit_type);
-        if (heals && config) {
-          const patient = choosePatient(config, fighters.find((u) => u.id === r.id)!, fighters.filter((u) => u.side === r.side), (u) => u.hp, healed);
-          if (patient) { healed.add(patient); foe = patient.id; }
-          else foe = '';
-        }
+        if (heals) foe = patient;
         const dx = was ? x - was[0] : 0;
         const dy = was ? y - was[1] : 0;
         const moved = Math.hypot(dx, dy) > 0.8;
@@ -175,7 +171,7 @@ export function DungeonBattleView({ width, height, replay, isBoss, waveLabel, un
         const own = r.side === 'player';
         const side = old?.facing ?? (own ? 'az135' : 'az45');
         known.set(r.id, {
-          id: r.id, type: r.unit_type, x, y, depth: y, ratio: r.hp, foe, aim: null, fell: null, defender: !own,
+          id: r.id, type: r.unit_type, x, y, depth: y, ratio: r.hp, foe, ally: last || heals ? '' : patient, aim: null, fell: null, defender: !own,
           facing: moved ? facingFor(dx, dy, side) : to ? facingFor(to[0] - x, to[1] - y, side) : side,
           anim: last ? (own === replay.cleared ? 'victory' : 'idle') : moved || !old ? 'walk' : foe ? 'attack' : 'idle',
           phase: old?.phase ?? known.size % 10,

@@ -24,6 +24,9 @@ Heilerin: R L sw n fl li im KOERPERRAUM (der Stab bleibt am Boden stehen, auch w
   fl li  Flaschenachse (Korken), Handruecken links    licht  (Quelle stab/flasche, Beginn, Hoehepunkt, Ende, Radius) je Heilzauber, `schuss` = Abflug
 Magier: wie die Heilerin, aber fl Buchflaeche (Seiten zeigen dorthin), li Finger und Buchruecken    bh  Buch hoeher ueber der Hand    bd  Buch dreht sich (Grad)
   ba  Bart rueckt vor die Brust (0..0.4)    licht "boden" = Ringe am Stabfuss beim Aufstossen, `stern` = Zauberstern fliegt ab
+Erzengel: wie der Ritter (Brust-Koordinaten), dazu fl li Handflaeche und Finger der offenen linken Hand im KOERPERRAUM    fo fu  grosses und
+  kleines Fluegelpaar (Winkel nach hinten, Heben, Faecher 1 offen .. 0 zu)    fg sg  Feuer in der Hand und an der Klinge (0 erloschen)
+  fz  Fahrtwind im Feuer    ab  Startpunkte der Flammensichel je `schuss` (`flamme`)    segen  Zeitpunkte, zu denen Heil-Licht aus der Hand fliegt
 Lanzenreiterin: sw im RAUM (Drehen, Beugen und Steigen verreissen den Stoss nicht), dazu das Pferd (ph pn ps pr bVR.. hg kg oR oL wm ws wd),
   siehe reiter_geruest.py. h v s d gelten fuer die Reiterin im Sattel, kipp legt beide auf die linke Seite
 Katapult: drei Spuren m a b am Ende dieser Datei, Werte siehe katapult_geruest.py
@@ -55,6 +58,9 @@ GRUND = {
                    sw=(0.29, -0.14, 0.95), n=(1, 0, 0), pc=(0, 0.5, -0.866), gr=0.10, fl=(0.08, -0.06, 0.99), li=(-0.90, 0.43, 0.0)),
     "mage": dict(_ALLG, R=(0.92, 0.17, 0.90), L=(-0.80, 0.40, 0.95), pR=(0.3, -1.0, -0.2), pL=(-0.6, -0.9, -0.3),
                  sw=(0.20, -0.02, 0.98), n=(-0.38, 0.92, 0.0), pc=(0, -0.789, -0.607), gr=0.10, fl=(-0.20, 0.30, 0.93), li=(-0.80, 0.60, 0.0), bh=0.0, bd=0.0, ba=0.0),
+    "archangel": dict(_ALLG, R=(0.93, 0.27, 0.95), L=(-0.80, 0.39, 0.95), pR=(0.3, -1.0, -0.2), pL=(-0.6, -0.9, -0.3),
+                      sw=(0.30, 0.12, 0.95), n=(-0.38, 0.92, 0.0), pc=(0, -0.789, -0.607), fl=(-0.20, 0.30, 0.93), li=(-0.80, 0.60, 0.0),
+                      fo=(18.0, 0.0, 1.0), fu=(24.0, 0.0, 1.0), fg=1.0, sg=1.0, fz=(0, 0, 0)),
     "lancer": dict(_ALLG, R=(0.93, 0.15, 0.91), L=(-0.40, 0.56, 0.99), pR=(0.4, -1.0, 0.0), pL=(-1.0, -0.5, -0.4),
                    sw=(0.20, -0.11, 0.97), n=(-1.0, 0.0, 0.0), pc=(0.0, -0.866, 0.5), gr=0.0, wi=(0.52, -0.85, 0.0),
                    ph=(0, 0, 0), pn=0.0, ps=0.0, pr=0.0, hg=(0, 0), kg=(0, 0), oR=0.0, oL=0.0, bkV=0.0, bkH=0.0,
@@ -248,6 +254,32 @@ def _heil_lauf(t):
     return dict(_am_stab(0.955, 0.22 + 0.42 * y, (0.720, 0.32 + y, 0.020 + z), 0.12 + 0.02 * c), L=(-0.86, 0.36 + 0.10 * c, 0.95 + 0.03 * auf), pL=(-0.6, -0.8, -0.3),
                 fl=(0.10, -0.10 - 0.16 * s, 0.98), d=-8 * c, v=7 + 2.2 * auf, s=-3.5 * s, k=(0, 2.0 * auf, 2.5 * s),
                 h=(0.035 * s, 0.02, -0.050 + 0.040 * auf), fR=fR, fL=fL, tR=tR, tL=tL, q=1.0 + 0.025 * auf, wind=(0.0, -0.15, 0.10))
+
+
+def _engel_ruhe(t):
+    """Steht wachsam, die Fluegel atmen, das Feuer lodert."""
+    w = 2 * math.pi * t; s, c = math.sin(w), math.cos(w)
+    return dict(R=(0.93, 0.27, 0.95 + 0.014 * s), sw=(0.30 + 0.015 * c, 0.12, 0.95), L=(-0.80, 0.39 + 0.010 * c, 0.95 + 0.022 * s), fg=1.0 + 0.08 * math.sin(w - 0.8),
+                d=2.0 * c, v=0.8 + 1.6 * s, s=1.2 * c, k=(3.5 * c, 1.0 * s, 0), h=(0.012 * c, 0.0, -0.020 + 0.012 * s), fR=(0.05, -0.05, 0), fL=(-0.05, 0.07, 0), q=1.0 + 0.006 * s,
+                fo=(19.0 + 4.0 * c, 1.0 - 6.0 * math.sin(w - 0.6), 1.0), fu=(25.0 + 4.0 * c, -5.0 * math.sin(w - 1.1), 1.0), wind=(0.02 * c, -0.03, 0.0))
+
+
+def _engel_flug(t):
+    """Gleitet mit kraeftigen Fluegelschlaegen dicht ueber dem Boden, das Schwert voran; ein Schlag je Durchlauf."""
+    w = 2 * math.pi * t; s, c = math.sin(w), math.cos(w); hoch = math.sin(w - 0.5)
+    return dict(R=(0.95, 0.26, 1.03 + 0.02 * hoch), sw=(0.46, -0.10 + 0.04 * s, 0.88), L=(-0.90, 0.46, 1.00 + 0.03 * math.sin(w - 0.9)), fl=(-0.16, 0.16, 0.97), fg=1.0 + 0.10 * s,
+                j=0.27 + 0.08 * hoch, d=-6.0 + 2.0 * c, v=10.0 - 3.0 * hoch, s=1.5 * c, k=(0, -4.0 + 2.0 * hoch, 0), h=(0, 0.02, 0),
+                fR=(0.02, -0.27 - 0.03 * c, 0.03), fL=(-0.02, -0.05 + 0.03 * c, -0.03), tR=56.0 + 5.0 * s, tL=44.0 - 5.0 * s, q=1.0 + 0.022 * hoch,
+                fo=(30.0 + 8.0 * s + 6.0 * c, -32.0 + 24.0 * c, 0.94 + 0.06 * c), fu=(30.0 + 9.0 * math.sin(w - 0.5), -8.0 + 18.0 * math.cos(w - 0.5), 1.0), fz=(0, -0.24, 0), wind=(0, -0.24, 0.07))
+
+
+def _engel_jubel(t):
+    """Schwebt mit ausgebreiteten Fluegeln und reckt das Flammenschwert in den Himmel; ein grosser Fluegelschlag je Durchlauf."""
+    w = 2 * math.pi * t; s, c = math.sin(w), math.cos(w); auf = 0.5 - 0.5 * math.cos(w - 0.4); hoch = math.sin(w - 0.9)
+    return dict(R=(0.96 - 0.05 * auf, 0.14 - 0.05 * auf, 1.60 + 0.22 * auf), sw=(0.33 - 0.03 * auf, 0.02, 0.94), L=(-1.00, 0.34, 1.36 + 0.18 * auf), fl=(-0.16, 0.12, 0.98),
+                pR=(0.6, -0.4, -0.8), pL=(-0.8, -0.4, -0.7), fg=1.0 + 0.45 * auf, sg=1.0 + 0.12 * auf, mund=True,
+                j=0.34 + 0.10 * hoch, d=4.0 * s, v=-4.0 - 5.0 * auf, s=-2.0 * s, k=(0, 5.0 + 3.0 * auf, 0), fR=(0.03, -0.17, 0.0), fL=(-0.03, 0.0, -0.03), tR=50.0, tL=40.0, q=1.0 + 0.025 * auf,
+                fo=(14.0 + 9.0 * s, -20.0 + 27.0 * c, 1.0), fu=(20.0 + 7.0 * math.sin(w - 0.5), -8.0 + 17.0 * math.cos(w - 0.5), 1.0), wind=(0, -0.05, -0.02 * s))
 
 
 def _mag_ruhe(t):
@@ -898,6 +930,51 @@ CLIPS = {
             (1.00, dict(kipp=84, j=0.54, v=-5, k=(14, -12, 0))),
         ]),
     },
+    "archangel": {
+        "idle": dict(basis="idle", n=8, fps=6, ortho=7.6, formel=_engel_ruhe, flackern=1, segen=(0.5,)),
+        "walk": dict(basis="walk", n=12, fps=14, ortho=7.6, formel=_engel_flug, segen=(0.25,)),
+        # 0..0.45 Himmelsschlag: duckt sich, ein Fluegelschlag traegt sie hoch, das Schwert faehrt von oben herab
+        # 0.45..1 Feuerkreis: das Schwert schwingt ueber die Schulter nach hinten, die linke Hand reckt das heilige Feuer (Heil-Licht), dann zieht sie von unten durch und steigt auf
+        "attack": dict(basis="attack", n=32, fps=16, ortho=9.6, flackern=4, schuss=(0.3125, 0.7813), flamme=True, ab=("klinge", "klinge"), segen=(0.5938,),
+                       spur=((0.225, 0.325), (0.675, 0.815)), spur_s=0.12, licht=(("boden", 0.26, 0.3125, 0.56, 1.15), ("feuer", 0.46, 0.5938, 0.76, 0.60)),
+                       start=dict(n=(-1, 0, 0), pc=(0, 0, 1), pR=(0.2, -1.0, -0.6), pL=(-0.6, -0.7, -0.7), fR=(0.10, -0.12, 0), fL=(-0.10, 0.14, 0), wind=(0, -0.05, 0.0)),
+                       keys=[
+            (0.00, dict(R=(0.89, 0.31, 1.32), sw=(0.32, 0.04, 0.95), L=(-0.80, 0.40, 1.02), d=-8, v=5, h=(0, 0.02, -0.05), fo=(18, -4, 1.0), fu=(24, 0, 1.0))),
+            (0.09, dict(R=(0.97, 0.14, 1.58), sw=(0.46, -0.32, 0.83), L=(-0.82, 0.36, 1.00), d=-12, v=13, s=3, h=(0, -0.02, -0.21), q=0.92, fo=(40, 7, 0.88), fu=(40, 14, 0.9), k=(0, 4, 0))),
+            (0.19, dict(R=(0.92, 0.10, 1.84), sw=(0.50, -0.50, 0.71), L=(-0.90, 0.22, 1.20), d=-16, v=-13, s=5, h=(0, 0, 0), j=0.50, q=1.06, fR=(0.08, -0.24, 0.14), tR=46, fL=(-0.08, 0.08, 0.08), tL=26,
+                        fo=(6, -58, 1.0), fu=(12, -30, 1.0), mund=True)),
+            (0.255, dict(R=(1.00, 0.34, 1.54), sw=(0.60, 0.36, 0.71), L=(-0.92, 0.12, 1.14), d=-2, v=6, s=1, j=0.44, q=1.03, fo=(14, -34, 1.0), fu=(20, -14, 1.0))),
+            (0.3125, dict(R=(0.75, 0.54, 1.04), sw=(0.0, 0.99, 0.04), n=(-0.96, -0.08, 0.10), pR=(0.8, -0.3, 0.5), L=(-0.95, 0.22, 1.06), d=16, v=19, s=-4, h=(0, 0.12, -0.20), j=0.0, q=0.91, fR=(0.12, -0.22, 0), tR=20,
+                          fL=(-0.12, 0.34, 0), tL=0, fo=(40, -15, 1.0), fu=(37, 8, 1.0), k=(0, 0, 0), fg=0.85)),
+            (0.39, dict(R=(0.75, 0.54, 1.05), sw=(0.01, 0.99, 0.06), d=17, v=17, h=(0, 0.12, -0.17), q=0.98, tR=18, fo=(30, -10, 1.0), fu=(28, 0, 1.0), mund=False)),
+            (0.45, dict(R=(0.84, 0.42, 1.30), sw=(0.42, 0.60, 0.68), n=(-1, 0, 0), pR=(0.2, -1.0, -0.6), L=(-0.93, 0.26, 1.12), d=8, v=15, s=0, h=(0, 0.07, -0.10), tR=8, fL=(-0.11, 0.28, 0), q=1.0, fg=1.0)),
+            (0.52, dict(R=(0.91, 0.16, 1.36), sw=(0.50, -0.12, 0.86), L=(-0.88, 0.32, 1.36), d=-12, v=6, s=2, h=(0, 0.01, -0.08), fo=(32, 0, 0.97), fu=(32, 6, 1.0), tR=0, fg=1.2)),
+            (0.5938, dict(R=(0.95, -0.06, 1.18), sw=(0.80, -0.46, 0.34), L=(-0.86, 0.34, 1.62), fl=(-0.06, 0.10, 0.99), pL=(-0.8, -0.3, -0.8), d=-22, v=0, s=4, k=(4, 6, 0), h=(0, -0.02, -0.07), fL=(-0.10, 0.22, 0),
+                          fo=(36, 3, 0.94), fu=(36, 11, 0.95), fg=1.55, mund=True)),
+            (0.665, dict(R=(0.97, -0.02, 0.98), sw=(0.88, -0.38, -0.24), L=(-0.96, 0.30, 1.34), fl=(-0.18, 0.24, 0.95), pL=(-0.7, -0.6, -0.7), d=-20, v=13, s=5, k=(2, 3, 0), h=(0, 0.03, -0.21), q=0.92,
+                         fo=(43, 0, 0.88), fu=(41, 15, 0.9), fg=1.1)),
+            (0.725, dict(R=(0.92, 0.38, 0.95), sw=(0.70, 0.60, -0.24), L=(-0.96, 0.24, 1.14), d=2, v=9, s=1, h=(0, 0.05, -0.08), j=0.06, q=1.0, fo=(20, -28, 1.0), fu=(24, -8, 1.0), tR=16)),
+            (0.7813, dict(R=(0.98, 0.42, 1.22), sw=(0.66, 0.74, 0.12), L=(-0.97, 0.20, 1.08), d=22, v=-1, s=-3, k=(0, 4, 0), h=(0, 0.05, 0), j=0.27, q=1.06, fR=(0.08, -0.22, 0.12), tR=46, fL=(-0.08, 0.10, 0.06), tL=28,
+                          fo=(5, -58, 1.0), fu=(10, -30, 1.0))),
+            (0.835, dict(R=(1.04, 0.24, 1.58), sw=(0.70, 0.20, 0.68), d=10, v=-7, j=0.36, q=1.03, fo=(8, -50, 1.0), fu=(14, -24, 1.0))),
+            (0.91, dict(R=(0.96, 0.24, 1.52), sw=(0.42, 0.00, 0.91), L=(-0.86, 0.26, 1.04), d=-4, v=4, s=0, j=0.12, h=(0, 0.03, -0.03), fR=(0.10, -0.15, 0.03), tR=20, fL=(-0.10, 0.13, 0.0), tL=12, q=1.0,
+                        fo=(20, -18, 1.0), fu=(24, -6, 1.0), mund=False)),
+            (0.96, dict(R=(0.90, 0.30, 1.36), j=0.0, h=(0, 0.02, -0.12), v=9, q=0.95, fR=(0.10, -0.12, 0), tR=0, fL=(-0.10, 0.14, 0), tL=0, fo=(24, 2, 1.0), fu=(28, 4, 1.0))),
+            (1.00, dict(R=(0.89, 0.31, 1.32), sw=(0.32, 0.04, 0.95), L=(-0.80, 0.40, 1.02), fl=(-0.20, 0.30, 0.93), d=-8, v=5, k=(0, 0, 0), h=(0, 0.02, -0.05), q=1.0, fo=(18, -4, 1.0), fu=(24, 0, 1.0), fg=1.0)),
+        ]),
+        "victory": dict(basis="victory", richtungen=(45, 315), n=16, fps=12, ortho=9.6, formel=_engel_jubel, flackern=3),
+        # Besiegt: der Treffer reisst sie zurueck, dann sinkt sie auf die Knie, die Fluegel haengen herab, das Feuer erlischt. Ein Sturz auf den Ruecken wuerde die Fluegel in den Boden druecken.
+        "death": dict(basis="victory", ortho=9.0, n=12, fps=14, loop=False, flackern=2,
+                      start=dict(n=(-1, 0, 0), pc=(0, 0, 1), pR=(0.4, -1.0, 0.0), pL=(-0.6, -0.8, -0.3), fR=(0.06, -0.05, 0), fL=(-0.06, 0.08, 0)),
+                      keys=[
+            (0.00, dict(R=(0.92, 0.26, 1.16), sw=(0.34, 0.12, 0.93), L=(-0.86, 0.32, 1.06), v=-6, h=(0, -0.03, -0.05), k=(0, -8, 0), q=0.97, fo=(16, -12, 1.0), fu=(22, -6, 1.0))),
+            (0.20, dict(R=(1.00, 0.10, 1.40), sw=(0.56, 0.06, 0.83), L=(-1.06, 0.20, 1.36), v=-20, d=-12, s=5, h=(0, -0.12, -0.06), k=(0, 12, 0), tR=-10, fL=(-0.06, 0.14, 0.02), tL=-14, q=1.03, fo=(6, 8, 1.0), fu=(12, 6, 1.0), fg=1.2, mund=True)),
+            (0.42, dict(R=(0.92, 0.32, 1.12), sw=(0.60, 0.52, 0.60), L=(-0.90, 0.28, 1.04), v=6, d=-4, s=3, h=(0, 0.02, -0.24), k=(0, -4, 0), tR=30, fR=(0.02, -0.20, 0), fL=(-0.02, -0.10, 0), tL=20, q=0.98, fo=(20, -26, 0.85), fu=(26, -14, 0.9), fg=0.7, sg=0.75)),
+            (0.62, dict(R=(0.90, 0.32, 0.90), sw=(0.30, 0.90, 0.30), L=(-0.84, 0.34, 0.82), v=20, d=2, s=0, h=(0, 0.10, -0.42), k=(0, -8, 0), tR=62, fR=(0.0, -0.36, 0), tL=62, fL=(0.0, -0.32, 0), q=0.93, fo=(30, -50, 0.62), fu=(34, -22, 0.7), fg=0.3, sg=0.35)),
+            (0.78, dict(R=(0.90, 0.32, 0.90), sw=(0.30, 0.90, 0.32), L=(-0.84, 0.34, 0.80), v=17, h=(0, 0.10, -0.39), k=(0, -9, 2), q=1.01, fo=(42, -50, 0.56), fu=(37, -26, 0.6), fg=0.0, sg=0.0, mund=False)),
+            (1.00, dict(v=22, h=(0, 0.10, -0.41), k=(-4, -6, 4), q=0.99, sw=(0.30, 0.90, 0.35), fo=(46, -53, 0.52), fu=(40, -28, 0.55), L=(-0.84, 0.36, 0.79))),
+        ]),
+    },
     "mage": {
         "idle": dict(basis="idle", n=8, fps=6, formel=_mag_ruhe),
         "walk": dict(basis="walk", n=12, fps=14, formel=_mag_lauf, wellen=2),
@@ -1141,4 +1218,5 @@ CLIPS["catapult"] = {
     ]),
 }
 ANZEIGE["mage"] = dict(platz=1.6)   # breite Krempe, Stab und Buch: sonst verschmelzen zwei Magier zu einer Figur
+ANZEIGE["archangel"] = dict(ppu=72, oben=2.95, schatten=0.50, platz=1.9)      # vier Fluegel; Schwert, Strahlenkranz und Fluegelspitzen zaehlen nicht zum Scheitel
 ANZEIGE["catapult"] = dict(ppu=68, oben=3.05, schatten=1.75, stich=2.0, platz=3.6)

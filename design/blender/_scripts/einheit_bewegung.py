@@ -40,8 +40,9 @@ FACINGS = tuple(int(a) for a in _opt["az"].split(",")) if "az" in _opt else None
 NUR_PRUEFEN = "nurpruefen" in argv
 AUFTRAG = [(c, int(i)) for a in argv[2:] if ":" in a and "=" not in a
            for c, l in [a.split(":")] for i in l.split(",")]
-SKRIPT = {"knight": "ritter_figur.py", "militia": "militia_figur.py", "archer": "archer_figur.py", "spearman": "speerkaempfer_figur.py", "axeman": "axtkaempfer_figur.py", "shieldbearer": "schildtraegerin_figur.py", "crossbowman": "armbrustschuetze_figur.py", "lancer": "lanzenreiterin_figur.py", "catapult": "katapult_figur.py", "healer": "heilerin_figur.py", "mage": "magier_figur.py"}[EINHEIT]
+SKRIPT = {"knight": "ritter_figur.py", "militia": "militia_figur.py", "archer": "archer_figur.py", "spearman": "speerkaempfer_figur.py", "axeman": "axtkaempfer_figur.py", "shieldbearer": "schildtraegerin_figur.py", "crossbowman": "armbrustschuetze_figur.py", "lancer": "lanzenreiterin_figur.py", "catapult": "katapult_figur.py", "healer": "heilerin_figur.py", "mage": "magier_figur.py", "archangel": "erzengel_figur.py"}[EINHEIT]
 LANG = EINHEIT in ("healer", "mage")                       # bodenlanges Gewand, Stab bleibt am Boden stehen, eigenes Licht
+ENGEL = EINHEIT == "archangel"                             # langer Rock, Fluegel, Feuer an Klinge und Hand
 SKRIPT_PFAD = os.path.join(HIER, SKRIPT)
 REITET = EINHEIT == "lancer"
 ORTHO, ZIEL = 5.2, Vector((0.0, 0.0, 1.15))      # weite Clips (Hiebspur, Sturz) nennen im Clip ein groesseres `ortho`
@@ -251,6 +252,9 @@ def setze(g, st):
     if EINHEIT == "mage":
         setze_magier(g, st, cp)
         return
+    if ENGEL:
+        setze_engel(g, st, cp)
+        return
     D, n_ = Vector(st["sw"]).normalized(), Vector(st["n"])
     if EINHEIT == "crossbowman" and not st["kipp"]:        # Zielrichtung gilt im Koerperraum: Drehen und Beugen verreissen den Schuss nicht
         R_ = (ry(st["s"]) @ rx(-st["v"]) @ rz(st["d"])).to_3x3().inverted(); D, n_ = R_ @ D, R_ @ n_
@@ -356,6 +360,19 @@ def setze_magier(g, st, cp):
     g["WEHEN"], g["WEHEN_U"], g["WEHEN_Z"], g["WEHEN_B"], g["WEHEN_H"], g["WELLE"] = (*(Vector(st[k]) for k in ("_wehen", "_umhang", "_zopf", "_band", "_hut")), st["_welle"])
 
 
+def setze_engel(g, st, cp):
+    """Flammenschwert rechts; offene linke Hand (Handflaeche fl und Finger li gelten im KOERPERRAUM, sie traegt das Feuer immer waagrecht).
+    Fluegel fo (grosses Paar) und fu (kleines Paar): (Winkel nach hinten, Heben, Faecher)."""
+    D, n_, pc = Vector(st["sw"]).normalized(), Vector(st["n"]), st["pc"]; R_ = rumpf_m(st, 1.0, 1.0).to_3x3().inverted()
+    W = n_.cross(D).normalized(); N = D.cross(W).normalized(); G = (R_ @ Vector(st["fl"])).normalized(); H = R_ @ Vector(st["li"]); H = (H - G * H.dot(G)).normalized()
+    g["D_SW"], g["W_SW"], g["N_SW"], g["G_SH"], g["N_SH"] = D, W, N, G, H; g["PALM_R"] = D * pc[0] + W * pc[1] + N * pc[2]
+    g["ROT"] = {"R": cp.orient_matrix(-D, g["PALM_R"], mirror=True), "L": cp.orient_matrix(H, G)}; g["POSE"], g["ZOPF_M"] = "frei", kopf_m(st).inverted() @ rumpf_m(st, 1.0, 1.0)
+    g["LOT"] = ((wurzel_m(st) @ rumpf_m(st, 1.0, 1.0)).to_3x3().inverted() @ (Vector((0, 0, 1)) + Vector(st["fz"]))).normalized()
+    g["FLUEGEL"], g["FLUEGEL_U"] = ({s: dict(zip(("phi", "heb", "auf"), st[k])) for s in ("R", "L")} for k in ("fo", "fu"))
+    g["FEUER_G"], g["SCHWERT_G"], g["FLAMME"], g["FLAMME_ZUG"] = st["fg"], st["sg"], st["_flamme"], Vector(st["_zug"])
+    g["WEHEN_U"], g["WEHEN_Z"], g["WEHEN_H"], g["WELLE"] = (*(Vector(st[k]) for k in ("_umhang", "_zopf", "_band")), st["_welle"])
+
+
 # === EINSATZ 2: Geruest auf die fertige Figur anwenden =========================
 BEIN = ("bein_", "stiefel_", "linie_fuss_")
 WEICH = ("rumpf", "tunika", "guertel", "schnalle", "brustkreuz", "bruststern", "brustturm", "linie_brustturm", "riemen_vorn", "riemen_hinten",
@@ -388,6 +405,39 @@ def verforme(o, f):
     me.vertices.foreach_set("co", P.ravel()); me.update()
     o.matrix_world = Matrix.Identity(4)
     return o
+
+
+def aufsetzen(z, boden, weich=0.09):
+    """Stoff legt sich weich auf den Boden: Was tiefer laege, staucht sich ueber `boden`, die Reihenfolge der Falten bleibt."""
+    return np.where(z < boden + weich, boden + weich * np.exp(np.minimum((z - boden - weich) / weich, 0)), z)
+
+
+def geheftet(rock, f):
+    """Verformung fuer alles, was auf dem Rock sitzt: Jeder Punkt behaelt seine Lage zur Rockflaeche, auch in tiefen Falten (wie Blenders Surface Deform)."""
+    me = als_mesh(rock).data; me.calc_loop_triangles(); n_ = len(me.vertices)
+    P = np.empty(n_ * 3); me.vertices.foreach_get("co", P); P = an(rock.matrix_world, P.reshape(-1, 3)); Q = f(P)
+    T = np.empty(len(me.loop_triangles) * 3, int); me.loop_triangles.foreach_get("vertices", T); T = T.reshape(-1, 3)
+
+    def normalen(V):
+        fl = np.cross(V[T[:, 1]] - V[T[:, 0]], V[T[:, 2]] - V[T[:, 0]]); N = np.zeros_like(V)
+        for i in range(3):
+            np.add.at(N, T[:, i], fl)
+        return N / np.maximum(np.linalg.norm(N, axis=1), 1e-12)[:, None]
+    NP, NQ = normalen(P), normalen(Q); baum_ = BVHTree.FromPolygons([tuple(v) for v in P], [tuple(int(k) for k in t) for t in T])
+
+    def rahmen(V, N, t, w):                                # weiche Normale am Fusspunkt und eine Kante des Dreiecks; starr, damit nichts in die Laenge gezogen wird
+        eins = lambda v: v / np.maximum(np.linalg.norm(v, axis=1), 1e-12)[:, None]
+        n0 = eins(np.einsum("ij,ijk->ik", w, N[t])); k = V[t[:, 1]] - V[t[:, 0]]; k = eins(k - n0 * np.einsum("ij,ij->i", k, n0)[:, None])
+        return np.stack([k, np.cross(n0, k), n0], 2)
+
+    def heften(X, luft=0.0):
+        tr = [baum_.find_nearest(Vector(x)) for x in X]; t = T[[k[2] for k in tr]]; L = np.array([tuple(k[0]) for k in tr])
+        A = np.stack([P[t[:, 1]] - P[t[:, 0]], P[t[:, 2]] - P[t[:, 0]], np.cross(P[t[:, 1]] - P[t[:, 0]], P[t[:, 2]] - P[t[:, 0]])], 2)
+        uv = np.linalg.solve(A, (L - P[t[:, 0]])[:, :, None])[:, :2, 0]; w = np.stack([1 - uv.sum(1), uv[:, 0], uv[:, 1]], 1)
+        k = np.einsum("ikj,ik->ij", rahmen(P, NP, t, w), X - L) + [0, 0, luft]
+        Y = np.einsum("ij,ijk->ik", w, Q[t]) + np.einsum("ijk,ik->ij", rahmen(Q, NQ, t, w), k); Y[:, 2] = np.maximum(Y[:, 2], 0.030) if luft > 0 else aufsetzen(Y[:, 2], 0.010)
+        return Y
+    return heften
 
 
 def bewege(g, st, objekte=None):
@@ -428,14 +478,24 @@ def bewege(g, st, objekte=None):
             x_ax = np.interp(z, [KNOE_Z, KNIE_Z, HUEFT_Z], [0.245, 0.218, 0.19]) * sx
             A = np.stack([x_ax, np.zeros_like(z), z], 1)
             dB = an(B[s][0], A) - an(rumpf_m(st, 0.0), A)
-            if LANG:                                       # bodenlang: unter dem Knie folgt das Gewand dem Schienbein, der Saum hebt sich nur halb mit
+            if LANG or ENGEL:                              # bodenlang: unter dem Knie folgt das Gewand dem Schienbein, der Saum hebt sich nur halb mit
                 Ak = np.minimum(np.maximum(A, [-9, -9, KNOE_Z]), [9, 9, KNIE_Z]); dU = (an(B[s][1], Ak) - an(rumpf_m(st, 0.0), Ak)) * [0.9, 0.9, 0.5]
                 dB = dB * (z > KNIE_Z)[:, None] + (dB * (1 - unter) + dU * unter) * (z <= KNIE_Z)[:, None]
             seite = glatt(-0.16, 0.16, sx * P[:, 0])
             vorn = np.where(P[:, 1] * dB[:, 1] > 0, 1.0, 0.55)
             Q = Q + dB * (0.95 * tief * seite * vorn)[:, None]
-        if LANG:
-            Q = ueber_bein(Q, luft); Q[:, 2] = np.maximum(Q[:, 2], 0.030 + 0.5 * luft)
+        if LANG or ENGEL:
+            Q = ueber_bein(Q, luft)
+            if ENGEL:                                        # Rock als Gitter (Reihen von der Taille zum Saum): keine Reihe rutscht ueber die darueber, Knicke werden geglaettet
+                assert len(P) == 36 * 140, len(P)
+                G, Z0 = Q.reshape(36, 140, 3), P.reshape(36, 140, 3)[:, :, 2]
+                for i in range(1, 36):
+                    G[i, :, 2] = np.minimum(G[i, :, 2], G[i - 1, :, 2] - 0.45 * (Z0[i - 1] - Z0[i]))
+                for _ in range(6):
+                    W = G.copy(); W[1:-1] = 0.25 * (G[:-2] + G[2:]) + 0.5 * G[1:-1]; W[-1] = 0.5 * G[-1] + 0.5 * (2 * G[-2] - G[-3])
+                    W = 0.5 * W + 0.25 * (np.roll(W, 1, 1) + np.roll(W, -1, 1)); G[6:] = W[6:]
+                Q[:, 2] = aufsetzen(Q[:, 2], 0.030); return Q
+            Q[:, 2] = np.maximum(Q[:, 2], 0.030 + 0.5 * luft)
             return Q
         return ueber_bein(Q) if EINHEIT in ("spearman", "axeman", "shieldbearer", "crossbowman", "catapult") else Q      # vorn offen: das Knie waere sonst zu sehen
 
@@ -446,9 +506,11 @@ def bewege(g, st, objekte=None):
         weg = np.zeros(len(Q))
         for s, sx in (("R", 1), ("L", -1)):
             h, k, a = (np.array(B[s][i] @ Vector((sx * x, 0, z))) for i, x, z in ((0, 0.19, HUEFT_Z), (0, 0.218, KNIE_Z), (1, 0.245, KNOE_Z)))
-            for p, q, r0, r1 in ((h, k, 0.17, 0.235), (k, a, 0.265, 0.285)) if EINHEIT == "axeman" else ((h, k, 0.17, 0.215), (k, a, 0.215, 0.20)):      # Axt: Fellstulpen
+            for p, q, r0, r1 in ((h, k, 0.17, 0.235), (k, a, 0.265, 0.285)) if EINHEIT == "axeman" else ((h, k, 0.17, 0.25), (k, a, 0.29, 0.22)) if ENGEL else ((h, k, 0.17, 0.215), (k, a, 0.215, 0.20)):      # Axt: Fellstulpen
                 for u in np.linspace(0, 1, 9):               # Kugelkette statt Kapsel
                     m, r = p + (q - p) * u, r0 + (r1 - r0) * u + luft
+                    if ENGEL:                                # was ueber dem Knie liegt, haengt von dort senkrecht herab: der Saum klappt nicht um
+                        m = np.stack([np.full(len(Q), m[0]), np.full(len(Q), m[1]), np.minimum(m[2], Q[:, 2])], 1)
                     t = np.einsum("ij,ij->i", m - Q, d)
                     ab = np.linalg.norm(Q + d * t[:, None] - m, axis=1)
                     raus = t + np.sqrt(np.maximum(r * r - ab * ab, 0))
@@ -459,7 +521,7 @@ def bewege(g, st, objekte=None):
         def f(P):
             z = P[:, 2]
             O, U, Fu = an(B[s][0], P), an(B[s][1], P), an(F[s], P)
-            if name.startswith(("stiefel_fuss", "stiefel_sohle", "linie_fuss")):
+            if name.startswith(("stiefel_fuss", "stiefel_sohle", "linie_fuss", "stiefel_kappe", "stiefel_spange")):
                 return Fu
             wk = glatt(KNIE_Z - 0.11, KNIE_Z + 0.11, z)[:, None]
             if name.startswith("stiefel_") and EINHEIT != "crossbowman":      # seine Schaefte reichen ueber das Knie und beugen sich mit
@@ -488,6 +550,7 @@ def bewege(g, st, objekte=None):
             i = g["head_objs"].index(o); neu = verforme(o, f_busch); objekte[objekte.index(o)] = g["head_objs"][i] = neu
         kopf = {o.name for o in g["head_objs"]}
 
+    am_rock = geheftet(bpy.data.objects["rock"], f_rock) if ENGEL else None
     for o in list(objekte):
         if o.type not in ('MESH', 'CURVE', 'SURFACE'):
             continue
@@ -500,10 +563,14 @@ def bewege(g, st, objekte=None):
             o.matrix_world = rumpf_m(st, 0.10) @ o.matrix_world
         elif EINHEIT == "crossbowman" and n.startswith("rock"):
             verforme(o, f_mantel)
+        elif ENGEL and n.startswith(("huefte", "linie_huefte", "wappen_rock", "rock_")):      # Hueftblaetter, Rockwappen, Bahn und Unterkleid haengen am Rock
+            verforme(o, lambda P, l_=-0.012 if "unterkleid" in n else 0.022 if "bahn" in n else 0.026 if "wappen" in n else 0.016: am_rock(P, l_))
+        elif ENGEL and n.startswith(("wappen", "glanz_schnalle")):
+            verforme(o, f_weich)
         elif n.startswith(BEIN):
             s = "R" if ("_R" in n) else "L"
             verforme(o, f_bein(s, n))
-        elif n.startswith("rock") and LANG:                          # Unterkleid, Gewand, Schuerze, Zweig und Sterne behalten ihren Abstand
+        elif n.startswith("rock") and (LANG or ENGEL):                          # Unterkleid, Gewand, Schuerze, Zweig und Sterne behalten ihren Abstand
             def f_unter(P):                                              # liegt immer gleich weit unter der Gewandflaeche
                 r_ = P * [1, 1, 0]; r_ /= np.maximum(np.linalg.norm(r_, axis=1), 1e-6)[:, None]; Q = f_rock(P + r_ * 0.045)
                 w_ = (Q - np.array(rumpf_m(st, 0.0) @ Vector((0, 0, 0.70)))) * [1, 1, 0]
@@ -581,6 +648,13 @@ def spur(vl, t, lang):
             if EINHEIT == "axeman":                          # Sichel so breit wie die Schneide, hinten spitz
                 L_ = lang - st["gr"] + 0.06; b_ = 0.40 * min(1.0, q * 1.2) ** 0.7
                 p0, p1 = M @ (F + D * (L_ - b_)), M @ (F + D * (L_ + b_))
+            if ENGEL:                                        # Feuerschweif: so breit wie die brennende Klinge, laeuft hinten in Flammenzungen aus
+                rows.append([]); K_ = 24; innen, aussen = 0.92 - 0.50 * min(1.0, q * 1.2) ** 0.7, 0.97 + 0.03 * q
+                for k_ in range(K_ + 1):
+                    c_ = k_ / K_; z_ = abs((3.0 * c_ + 0.12 * math.sin(9.0 * q) + 0.5) % 1.0 * 2 - 1)      # 0 an der Zungenspitze, 1 in der Kerbe
+                    v = bm.verts.new(M @ (F + D * (lang * (innen + (aussen - innen) * c_)))); rows[-1].append(v)
+                    v[la] = max(0.0, q - (0.50 * z_ ** 0.8 + 0.16 * abs(c_ - 0.62)) * (1 - 0.75 * q)) * (1.0 if t <= b else 0.6)
+                continue
             if EINHEIT in ("shieldbearer", "healer"):        # Sichel so breit wie der Kolbenkopf bzw. der Ring am Heilstab
                 L_ = lang - st["gr"]; b_ = 0.30 * min(1.0, q * 1.2) ** 0.7
                 p0, p1 = M @ (F + D * (L_ - b_)), M @ (F + D * (L_ + b_))
@@ -589,7 +663,8 @@ def spur(vl, t, lang):
                 v = bm.verts.new(p); v[la] = q * (1.0 if t <= b else 0.55); row.append(v)
             rows.append(row)
         for r0, r1 in zip(rows, rows[1:]):
-            bm.faces.new((r0[0], r0[1], r1[1], r1[0]))
+            for k_ in range(len(r0) - 1):
+                bm.faces.new((r0[k_], r0[k_ + 1], r1[k_ + 1], r1[k_]))
         return spur_objekt(bm)
     return None
 
@@ -612,6 +687,10 @@ def spur_objekt(bm):
         if EINHEIT == "healer":                            # Heilen leuchtet golden, Schaden blau
             for q_, c_ in zip(e, ((1.0, 0.62, 0.12, 0.0), (1.0, 0.56, 0.10, 0.34), (1.0, 0.76, 0.26, 0.58), (1.0, 0.95, 0.70, 0.85))):
                 q_.color = c_
+        if ENGEL:                                          # Feuer: orange, gelb, fast weiss an der Klinge
+            for q_, c_ in zip(e, ((0.96, 0.22, 0.02, 0.0), (0.96, 0.27, 0.02, 0.80), (1.0, 0.50, 0.06, 0.90), (1.0, 0.88, 0.42, 0.95))):
+                q_.color = c_
+            e[1].position, e[2].position, e[3].position = 0.06, 0.34, 0.80
         L.new(at.outputs["Fac"], rp.inputs[0])
         em, tp, mx, ou = (N_.new(k) for k in ("ShaderNodeEmission", "ShaderNodeBsdfTransparent",
                                              "ShaderNodeMixShader", "ShaderNodeOutputMaterial"))
@@ -625,6 +704,9 @@ def spur_objekt(bm):
 def licht_ort(st, quelle):
     """Kristall am Stab, Stabfuss, Bauch der Flasche bzw. Buchseiten im Raum der Figur."""
     D, G = Vector(st["sw"]).normalized(), Vector(st["fl"]).normalized()
+    if ENGEL:                                              # Klinge, ihr Aufschlag am Boden, Feuer ueber der linken Hand
+        B_ = koerper_m(st); p = B_ @ (Vector(st["R"]) + D * (1.75 if quelle == "boden" else 1.30))
+        return Vector((p.x, p.y, 0.012)) if quelle == "boden" else p if quelle == "klinge" else B_ @ Vector(st["L"]) + wurzel_m(st).to_3x3() @ G * 0.22 + Vector((0, 0, 0.28))
     if quelle == "boden":
         p = Vector(st["R"]) - D * (0.795 + st["gr"]); return wurzel_m(st) @ Vector((p.x, p.y, 0.012))
     p = Vector(st["R"]) + D * ((1.695 if EINHEIT == "mage" else 1.625) - st["gr"]) if quelle == "stab" else Vector(st["L"]) - G * 0.39 if quelle == "flasche" else Vector(st["L"]) + G * (0.50 + st["bh"]) + Vector(st["li"]).normalized() * 0.20
@@ -632,7 +714,8 @@ def licht_ort(st, quelle):
 
 
 # Schein innen, Mitte, aussen, Ring, Blitzstern, Funken: Heilen leuchtet golden, der Magier blau mit goldenen Sternen
-SCHEIN = {"mage": ((0.78, 0.92, 1.0), (0.34, 0.66, 1.0), (0.14, 0.38, 0.98), (0.50, 0.78, 1.0), (0.96, 0.99, 1.0), (1.0, 0.84, 0.36))}.get(
+SCHEIN = {"mage": ((0.78, 0.92, 1.0), (0.34, 0.66, 1.0), (0.14, 0.38, 0.98), (0.50, 0.78, 1.0), (0.96, 0.99, 1.0), (1.0, 0.84, 0.36)),
+          "archangel": ((1.0, 0.93, 0.60), (1.0, 0.60, 0.12), (1.0, 0.42, 0.05), (1.0, 0.80, 0.30), (1.0, 0.94, 0.70), (1.0, 0.80, 0.24))}.get(
     EINHEIT, ((1.0, 0.93, 0.60), (1.0, 0.76, 0.26), (1.0, 0.58, 0.12), (1.0, 0.84, 0.38), (1.0, 0.98, 0.86), (1.0, 0.90, 0.48)))
 
 
@@ -706,7 +789,7 @@ def auge_am_rand(st, haupt, cam_az):
     a, e = math.radians(cam_az), math.radians(30); kam = Vector((math.sin(a) * math.cos(e), math.cos(a) * math.cos(e), math.sin(e)))
     for o in bpy.data.objects:
         n_ = o.name.removeprefix("OL_")                    # samt Umrisshuelle, sonst bleibt ein grauer Rand
-        if n_.startswith(("sklera", "iris", "wimper", "glanz", "Braue")) and not n_.startswith(("glanz_brille", "glanz_stein", "glanz_flasche")):
+        if n_.startswith(("sklera", "iris", "wimper", "glanz", "Braue")) and not n_.startswith(("glanz_brille", "glanz_stein", "glanz_flasche", "glanz_schnalle")):
             if "seite" not in o:
                 m = haupt.matrix_world.inverted() @ o.matrix_world
                 c = zurueck @ (m @ (sum((Vector(k) for k in o.bound_box), Vector()) / 8)); o["seite"] = 1 if c.x > 0 else -1
@@ -786,6 +869,12 @@ def pruefe(clip, i, st):
                  (buch, KOPF_T), (buch, LEIB_T + kappen + ("kragen",)), (buch, ("armschiene_L", "handL_", "armschiene_R", "handR_")),
                  (("handR_",), KOPF_T + LEIB_T), (("handL_",), KOPF_T + LEIB_T), (("armschiene_L",), KOPF_T), (("armschiene_R",), KOPF_T),
                  (("bart_lang",), LEIB_T + kappen + ("kragen_koller",)), (("hut_krempe", "hut_kegel", "hut_zipfel"), kappen + ("kragen",)), (("rock",), ("bein", "stiefel_schaft")))
+    elif ENGEL:
+        klinge, gross, klein = ("schwert_klinge", "schwert_parier", "schwert_feder"), ("fluegel_R_o", "fluegel_L_o"), ("fluegel_R_u", "fluegel_L_u")
+        paare = ((klinge, KOPF_T + ("locke_", "schein_")), (klinge, LEIB_T + ("huefte",)), (klinge, ("platte_L", "platte_R", "arm_L", "armschiene_L", "handL_") + gross + klein),
+                 (("schwert_knauf",), LEIB_T + ("huefte",)), (("handR_", "armschiene_R"), KOPF_T + LEIB_T + ("huefte", "locke_")), (("handL_", "armschiene_L"), KOPF_T + LEIB_T + ("huefte", "locke_")),
+                 (("kugel_",), KOPF_T + ("locke_", "schein_", "platte_L")), (("locke_",), ("platte_L", "platte_R", "tunika", "rumpf", "wappen_feder")), (gross, KOPF_T + ("schein_", "platte_", "arm_", "armschiene")),
+                 (klein, ("rock", "huefte", "platte_", "arm_", "armschiene", "hand")), (("schein_",), ("platte_",)), (("rock",), ("bein", "stiefel_schaft", "stiefel_stulpe", "stiefel_knie")))
     elif EINHEIT == "crossbowman":
         bogen, schaft = ("armbrust_bogen", "armbrust_sehne", "armbrust_buegel"), ("armbrust_schaft", "armbrust_kappe")
         an_ = st["zw"] > 0.4                               # linke Hand an der Armbrust: dort darf sie anliegen
@@ -831,6 +920,11 @@ def pruefe(clip, i, st):
                 f.append(f"Axt im Boden {za:+.3f}")
         if LANG:
             for nm, teile in (("Stab", ("stab_",)), ("Buch", ("buch_",)) if EINHEIT == "mage" else ("Flasche", ("flasche_",))):
+                za = min((W @ p).z for p in baum(teile)[1])
+                if za < -0.03:
+                    f.append(f"{nm} im Boden {za:+.3f}")
+        if ENGEL:
+            for nm, teile in (("Schwert", ("schwert_klinge", "schwert_feder", "schwert_knauf")), ("Fluegel", ("fluegel_",)), ("Hand", ("handL_", "handR_"))):
                 za = min((W @ p).z for p in baum(teile)[1])
                 if za < -0.03:
                     f.append(f"{nm} im Boden {za:+.3f}")
@@ -995,6 +1089,21 @@ def bild(clip, i):
         z = inv(rumpf_m(st, 1.0, 1.0)) @ feder(band, vl, t, 12.0, 0.36); st["_band"] = tuple(z * min(1.0, 0.55 / max(z.length, 1e-6)))
         z = inv(kopf_m(st)) @ feder(hut, vl, t, 15.0, 0.30); st["_hut"] = tuple(z * min(1.0, 0.24 / max(z.length, 1e-6)))
         st["_welle"] = 2 * math.pi * t * vl.c.get("wellen", 1)
+    if ENGEL:
+        brust = lambda p: lambda tt: koerper_m(vl.bei(tt)) @ Vector(p)
+        nacken = lambda tt: (lambda s: wurzel_m(s) @ kopf_m(s) @ Vector((0, -0.62, 1.60)))(vl.bei(tt))
+        saum = lambda tt: (lambda s: wurzel_m(s) @ rumpf_m(s, 0.0) @ Vector((0, 0, 0.15)))(vl.bei(tt))
+        spitze = lambda tt: (lambda s: koerper_m(s) @ (Vector(s["R"]) + Vector(s["sw"]).normalized() * 1.6))(vl.bei(tt))
+        inv = lambda M: (wurzel_m(st) @ M).to_3x3().inverted()
+        wind = Vector(st["wind"]); grenze = lambda v, a, b: tuple(max(p, min(q, x)) for x, p, q in zip(v, a, b))
+        st["_zopf"] = grenze(inv(kopf_m(st)) @ feder(brust((0, 0.50, 1.10)), vl, t, 13.0, 0.36), (-0.14, 0.0, -0.05), (0.14, 0.20, 0.22))
+        z = inv(kopf_m(st)) @ feder(nacken, vl, t, 12.0, 0.38) + wind * 0.6
+        st["_band"] = grenze(Vector((z.x, z.y, z.z + 0.30 * abs(z.y))), (-0.13, -0.24, -0.02), (0.13, 0.0, 0.18))
+        z = inv(rumpf_m(st, 0.0)) @ feder(saum, vl, t, 10.0, 0.40) * 1.2 + wind
+        st["_umhang"] = grenze(z, (-0.17, -0.34, -0.02), (0.17, 0.14, 0.14))
+        dt_ = 0.030 / vl.dauer; v_ = (spitze(t) - spitze(t - dt_ if vl.loop else max(0.0, t - dt_))) / 0.030      # Flammen bleiben hinter der Klinge zurueck
+        z = inv(rumpf_m(st, 1.0, 1.0)) @ (v_ * -0.016 + Vector(st["fz"]) * 0.22); st["_zug"] = tuple(z * min(1.0, 0.17 / max(z.length, 1e-6)))
+        st["_welle"], st["_flamme"] = 2 * math.pi * t * vl.c.get("wellen", 1), 2 * math.pi * t * vl.c.get("flackern", 2)
     if REITET:
         reiter.schwung(vl, t, st)
     bpy.ops.wm.read_factory_settings(use_empty=False)
@@ -1013,7 +1122,7 @@ def bild(clip, i):
             if o.name.startswith(("rumpf", "hals") if st["kipp"] else "rumpf") and o.data.materials:
                 for k in range(len(o.data.materials)):
                     o.data.materials[k] = g["M"]["JERKIN"]
-    lang = {"archer": None, "crossbowman": None, "axeman": g.get("S_KOPF"), "shieldbearer": 1.07, "lancer": 2.64, "healer": 1.625, "spearman": g.get("S_SCHAFT1", 0) + 0.02 + g.get("BLADE_L", 0)}.get(EINHEIT, g.get("S_GUARD", 0) + 0.02 + g.get("BLADE_L", 0) - 0.02)
+    lang = {"archer": None, "crossbowman": None, "axeman": g.get("S_KOPF"), "shieldbearer": 1.07, "lancer": 2.64, "healer": 1.625, "archangel": 2.10, "spearman": g.get("S_SCHAFT1", 0) + 0.02 + g.get("BLADE_L", 0)}.get(EINHEIT, g.get("S_GUARD", 0) + 0.02 + g.get("BLADE_L", 0) - 0.02)
     sp = (spur(vl, t, lang) if lang else None) or ramme(vl, t); scheine = heil_licht(vl, t)
     root = bpy.data.objects.new("wurzel", None); bpy.context.collection.objects.link(root)
     bpy.context.view_layer.update()
@@ -1029,7 +1138,7 @@ def bild(clip, i):
     haupt.parent = spiegel
     if sp:
         sp.parent = spiegel
-        if EINHEIT in ("shieldbearer", "healer"):
+        if EINHEIT in ("shieldbearer", "healer", "archangel"):
             bm = bmesh.new(); bm.from_mesh(sp.data); bmesh.ops.subdivide_edges(bm, edges=bm.edges[:], cuts=3, use_grid_fill=True)
             bm.to_mesh(sp.data); bm.free(); roh = [v.co.copy() for v in sp.data.vertices]
     ortho = vl.c.get("ortho", ORTHO_G if REITET else ORTHO); res = round(RES * ortho / ORTHO)      # Massstab bleibt gleich
@@ -1037,16 +1146,16 @@ def bild(clip, i):
     sc.render.resolution_x = sc.render.resolution_y = res
     if hasattr(sc.eevee, "taa_render_samples"):
         sc.eevee.taa_render_samples = 32
-    anker, start = {}, {}
+    anker, start, segen = {}, {}, {}
     from bpy_extras.object_utils import world_to_camera_view
     yaw = vl.c.get("yaw", 0.0)
     for az in FACINGS or vl.c.get("richtungen", (45, 135, 225, 315)):
         cam_az, mir = GAME_VIEW[az]
         spiegel.matrix_world = Matrix.Diagonal((-1.0 if mir else 1.0, 1, 1, 1)) @ rz(-yaw)
         bpy.context.view_layer.update()
-        if sp and EINHEIT in ("shieldbearer", "healer"):
+        if sp and EINHEIT in ("shieldbearer", "healer", "archangel"):
             hinter_kopf(sp, roh, cam_az)
-        if EINHEIT in ("crossbowman", "knight", "lancer", "spearman", "healer", "mage") and not st["kipp"]:
+        if EINHEIT in ("crossbowman", "knight", "lancer", "spearman", "healer", "mage", "archangel") and not st["kipp"]:
             auge_am_rand(st, haupt, cam_az)
         a_, e_ = math.radians(cam_az), math.radians(60); kam_ = Vector((math.sin(e_) * math.sin(a_), math.sin(e_) * math.cos(a_), math.cos(e_)))
         for o, ort, vorn in scheine:                       # steht immer zur Kamera
@@ -1056,10 +1165,12 @@ def bild(clip, i):
         g["shoot"](ZIEL, 60, cam_az, os.path.join(OUT, f"{clip}_{i:02d}_az{az}.png"))
         uv = world_to_camera_view(sc, g["cam"], Vector((0, 0, 0)))
         anker[str(az)] = [uv.x, 1 - uv.y]
-        for t_, (quelle, *_r) in zip(vl.c.get("schuss", ()), vl.c.get("licht", ())):      # dort startet im Spiel das fliegende Licht (Figur-Einheiten ab Fusspunkt)
+        for t_ in vl.c.get("segen", ()):                       # Erzengel: von der linken Hand fliegt Heil-Licht, waehrend sie kaempft
+            q_ = world_to_camera_view(sc, g["cam"], spiegel.matrix_world @ licht_ort(vl.bei(t_), "feuer")); segen.setdefault(str(az), []).append([round((q_.x - uv.x) * ortho, 3), round((uv.y - q_.y) * ortho, 3)])
+        for t_, (quelle, *_r) in zip(vl.c.get("schuss", ()), [(k,) for k in vl.c.get("ab", ())] or vl.c.get("licht", ())):      # dort startet im Spiel das fliegende Licht (Figur-Einheiten ab Fusspunkt)
             q_ = world_to_camera_view(sc, g["cam"], spiegel.matrix_world @ licht_ort(vl.bei(t_), quelle)); start.setdefault(str(az), []).append([round((q_.x - uv.x) * ortho, 3), round((uv.y - q_.y) * ortho, 3)])
     with open(os.path.join(OUT, f"anker_{clip}.json"), "w") as f_:
-        json.dump(dict(ortho=ortho, res=res, anker=anker, **({"start": start} if start else {})), f_)
+        json.dump(dict(ortho=ortho, res=res, anker=anker, **({"start": start} if start else {}), **({"segen": segen} if segen else {})), f_)
     print(f"BILD {clip} {i:02d}: Aufbau {t_b - t_a:.1f}s, gesamt {time.time() - t_a:.1f}s")
     return fehler
 

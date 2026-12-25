@@ -1,4 +1,5 @@
-import type { GameConfig } from '../types/gameConfig';
+import { FACTION_IDS, type GameConfig } from '../types/gameConfig';
+import { findUnitDefinition } from './units';
 
 /**
  * Heilregeln für Einheiten mit `heal_per_second` (Heilerin). Gelten gleich für Dorfkampf,
@@ -34,6 +35,36 @@ export function choosePatient<T extends Pick<Fighter, 'x' | 'y' | 'alive'>>(conf
     }
   }
   return best;
+}
+
+/**
+ * Wen versorgt gerade welche heilende Einheit (Kennung → Kennung)? Für die Anzeige: Die Meldungen
+ * des Servers nennen bei Einheiten, die zugleich kämpfen (Erzengel), nur das Angriffsziel. Gilt
+ * dieselbe Regel in derselben Reihenfolge wie im Kampf.
+ */
+export function patientsOf<T extends { id: string; unit_type: string; side: string; x: number; y: number }>(config: GameConfig, units: readonly T[], share: (u: T) => number): Map<string, string> {
+  const out = new Map<string, string>();
+  const heals = new Map<string, boolean>();
+  const healsAt = (type: string): boolean => {
+    let yes = heals.get(type);
+    if (yes === undefined) {
+      yes = FACTION_IDS.some((f) => (findUnitDefinition(config, type, f)?.heal_per_second ?? 0) > 0);
+      heals.set(type, yes);
+    }
+    return yes;
+  };
+  const healers = units.filter((u) => healsAt(u.unit_type));
+  if (healers.length === 0) return out;
+  const all = units.map((unit) => ({ unit, x: unit.x, y: unit.y, alive: true }));
+  const taken = new Set<(typeof all)[number]>();
+  for (const h of all) {
+    if (!healsAt(h.unit.unit_type)) continue;
+    const patient = choosePatient(config, h, all.filter((o) => o.unit.side === h.unit.side), (o) => share(o.unit), taken);
+    if (!patient) continue;
+    taken.add(patient);
+    out.set(h.unit.id, patient.unit.id);
+  }
+  return out;
 }
 
 /** Wem folgt eine reine Heilerin? Der nächsten kämpfenden Einheit; Verletzte zählen als näher. */

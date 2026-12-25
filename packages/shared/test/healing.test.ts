@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { damageFactorVs, deployUnit, deriveUnitVisual, findUnitDefinition, initBattleState, simulateDungeonWave, stepBattle, type BattleState, type BattleUnit } from '../src/index';
+import { damageFactorVs, deployUnit, deriveUnitVisual, findUnitDefinition, initBattleState, patientsOf, simulateDungeonWave, stepBattle, type BattleState, type BattleUnit } from '../src/index';
 import { cfg } from './helpers';
 
 const DT = 1 / cfg.combat.tick_rate_per_second;
@@ -114,4 +114,21 @@ test('Dungeon: die Heilerin zieht mit der Truppe mit und hält sie länger am Le
   const spur = mit.replay!.frames.map((f) => f.units.find((u) => u.unit_type === 'healer' && u.side === 'player')?.x).filter((x) => x !== undefined);
   assert.ok(Math.max(...spur) > spur[0]! + 2, 'sie bleibt nicht am Start stehen');
   assert.ok((mit.survivors.knight ?? 0) > (welle({ knight: 6 }).survivors.knight ?? 0), 'mehr Ritter überleben');
+});
+
+test('Anzeige: patientsOf nennt dieselben Verletzten, die der Server heilt', () => {
+  const s = kampf({ knight: 3, healer: 1, archangel: 1 });
+  const a = setze(s, 'knight', 10, 30), b = setze(s, 'knight', 11, 30), c = setze(s, 'knight', 12, 30);
+  const h = setze(s, 'healer', 10, 31), engel = setze(s, 'archangel', 11, 31);
+  a.hp = a.max_hp * 0.3;
+  b.hp = b.max_hp * 0.5;
+  const share = (u: BattleUnit) => u.hp / u.max_hp;
+  const wer = patientsOf(cfg, s.units, share);
+  assert.equal(wer.get(h.id), a.id, 'die Heilerin nimmt den am schwersten Verletzten');
+  assert.equal(wer.get(engel.id), b.id, 'der Erzengel nimmt den nächsten, nicht denselben');
+  const vorher = [a.hp, b.hp, c.hp];
+  stepBattle(cfg, s, DT);
+  assert.ok(a.hp > vorher[0]! && b.hp > vorher[1]! && c.hp === vorher[2]!, 'genau diese beiden hat der Server geheilt');
+  for (const u of [a, b, c]) u.hp = u.max_hp;
+  assert.equal(patientsOf(cfg, s.units, share).size, 0, 'ohne Verletzte kein Licht');
 });

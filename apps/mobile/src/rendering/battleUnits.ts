@@ -1,6 +1,7 @@
 import { FilterMode, MipmapMode, type SkCanvas, type SkPaint } from '@shopify/react-native-skia';
 import type { UnitFacing } from '@village-wars/shared';
 import { HEAL_LIFT, HEAL_SPEED, drawGlow, drawHeal } from './battleHeal';
+import { FLAME_SPEED, drawFlame } from './battleFlame';
 import { STAR_LIFT, STAR_SPEED, drawMagic } from './battleMagic';
 import { box, drawShot, drawStone, type Gun, type SceneWeapon } from './battleWeapons';
 import type { Vec2 } from './buildingFxMath';
@@ -23,6 +24,8 @@ export interface SceneUnit {
   x: number; y: number; depth: number; ratio: number; phase: number;
   /** Angriffspunkt (Weltpixel) auf einem Gebäude bzw. Kennung der angegriffenen (Heilerin: der geheilten) Einheit. */
   aim: Vec2 | null; foe: string;
+  /** Wen sie nebenbei heilt (Erzengel), sonst leer. */
+  ally: string;
   /** Zeitpunkt des Todes (ms der Kampf-Uhr), sonst null. */
   fell: number | null;
   bar: Rgba; body: Rgba; head: Rgba; outline: Rgba; defender: boolean;
@@ -36,7 +39,9 @@ export interface Walker {
   bx: number; by: number; back: number;
   /** Laufende Bewegung, ihr Beginn und der zuletzt gezeigte Zeitpunkt. */
   anim: string; since: number; last: number;
-  shot: Gun; arrow: boolean; stone: boolean; heal: boolean; star: boolean;
+  shot: Gun; arrow: boolean; stone: boolean; heal: boolean; star: boolean; flame: boolean;
+  /** Heil-Licht, das neben dem Angriff herfliegt. */
+  aid: Gun;
   /** Zeitpunkt, zu dem das letzte Heil-Licht bei dieser Einheit ankam. */
   healed: number;
 }
@@ -61,6 +66,20 @@ const SHADOW = rgba('#00000044');
 /** Pfeil und Hiebfunken zeichnet derselbe Code wie die Bolzen der Türme. */
 const ARROW: SceneWeapon = { sheets: [], turn: 0, cols: 1, motion: null, kind: 'bolt', color: rgba('#ffffff'), core: rgba('#ffffff'), r: 7, muzzles: [[0, 0]], seed: 0 };
 
+const noShot = (t: number): Gun => {
+  'worklet';
+  return { dir: 0, t, t0: -1e6, fly: 0, target: '', from: [0, 0], to: [0, 0] };
+};
+
+/** Das Licht folgt dem Verletzten, auch wenn er weiterläuft; kommt es an, leuchtet er. */
+function follow(g: Gun, walkers: Record<string, Walker>, t: number): void {
+  'worklet';
+  const ally = walkers[g.target];
+  if (!ally) return;
+  g.to = [ally.x, ally.y + BODY_Y];
+  if (t >= g.t0 + g.fly) ally.healed = Math.max(ally.healed, g.t0 + g.fly);
+}
+
 function clipOf(sheets: UnitSheets, u: SceneUnit, anim: string): UnitClip | null {
   'worklet';
   const clips = sheets[`${u.type}|${u.facing}`]?.clips;
@@ -73,7 +92,7 @@ export function stepUnits(units: SceneUnit[], walkers: Record<string, Walker>, s
   for (const u of units) {
     const w = (walkers[u.id] ??= {
       x: u.x, y: u.y, bx: u.x, by: u.y, back: 0, fx: u.x, fy: u.y, tx: u.x, ty: u.y, t0: t - MOVE_MS, anim: '', since: t, last: t,
-      shot: { dir: 0, t, t0: -1e6, fly: 0, target: '', from: [0, 0], to: [0, 0] }, arrow: false, stone: false, heal: false, star: false, healed: -1e6,
+      shot: noShot(t), arrow: false, stone: false, heal: false, star: false, flame: false, aid: noShot(t), healed: -1e6,
     });
     if (u.x !== w.tx || u.y !== w.ty) {
       w.fx = w.bx; w.fy = w.by; w.tx = u.x; w.ty = u.y; w.t0 = t;
@@ -113,36 +132,48 @@ export function stepUnits(units: SceneUnit[], walkers: Record<string, Walker>, s
         const goal: Vec2 | null = u.aim ?? (foe ? [foe.x, foe.y] : null);
         const light = clip.heal?.[k];
         const star = clip.star?.[k];
+        const flame = clip.flame?.[k];
         if (light && !goal) continue;
-        const start = light ?? star ?? clip.stone;
+        const start = light ?? star ?? flame ?? clip.stone;
         const s = w.shot;
         s.t0 = t;
         s.target = u.foe;
         s.from = start ? [w.x + start[0], w.y + start[1]] : [w.x + look[0] * 14, w.y + look[1] * 14 + BODY_Y - 6];
-        // Pfeile, Heil-Licht und Zaubersterne fliegen bis zum Ziel, Hiebe treffen eine Armlänge weit.
-        s.to = clip.arrow || light || star
+        // Pfeile, Heil-Licht, Zaubersterne und Flammen fliegen bis zum Ziel, Hiebe treffen eine Armlänge weit.
+        s.to = clip.arrow || light || star || flame
           ? goal ? [goal[0], goal[1] + BODY_Y] : [w.x + look[0] * 110, w.y + look[1] * 110 + BODY_Y]
           : [w.bx + look[0] * reach, w.by + look[1] * reach + BODY_Y];
         const dx = s.to[0] - s.from[0];
         const dy = s.to[1] - s.from[1];
         const far = Math.hypot(dx, dy);
-        s.fly = light ? Math.min(620, Math.max(240, far / HEAL_SPEED)) : star ? Math.min(620, Math.max(220, far / STAR_SPEED)) : clip.stone ? Math.min(950, Math.max(560, far / STONE_SPEED)) : clip.arrow ? Math.min(500, Math.max(110, far / ARROW_SPEED)) : 0;
+        s.fly = light ? Math.min(620, Math.max(240, far / HEAL_SPEED)) : star ? Math.min(620, Math.max(220, far / STAR_SPEED)) : flame ? Math.min(560, Math.max(170, far / FLAME_SPEED)) : clip.stone ? Math.min(950, Math.max(560, far / STONE_SPEED)) : clip.arrow ? Math.min(500, Math.max(110, far / ARROW_SPEED)) : 0;
         // Es gibt nur vier Blickrichtungen: Der Pfeil fliegt in Blickrichtung ab und zieht dann zum Ziel.
-        s.bend = light ? [0, -2 * HEAL_LIFT] : star ? [0, -2 * STAR_LIFT] : [look[0] * far * LAUNCH - dx / 2, look[1] * far * LAUNCH - dy / 2];
+        s.bend = light ? [0, -2 * HEAL_LIFT] : star ? [0, -2 * STAR_LIFT] : flame ? [0, 0] : [look[0] * far * LAUNCH - dx / 2, look[1] * far * LAUNCH - dy / 2];
         w.arrow = clip.arrow;
         w.stone = clip.stone !== null;
         w.heal = light !== undefined;
         w.star = star !== undefined;
+        w.flame = flame !== undefined;
       }
     }
-    if (w.heal) {
-      // Das Licht folgt dem Verletzten, auch wenn er weiterläuft.
-      const ally = walkers[w.shot.target];
-      if (ally) {
-        w.shot.to = [ally.x, ally.y + BODY_Y];
-        if (t >= w.shot.t0 + w.shot.fly) ally.healed = Math.max(ally.healed, w.shot.t0 + w.shot.fly);
+    // Heilt nebenbei: In jeder Bewegung fliegt einmal Licht zum Verletzten, der Angriff läuft weiter.
+    const hurt = u.ally ? walkers[u.ally] : undefined;
+    if (clip?.aid && hurt) {
+      const length = clip.frames.length / clip.fps;
+      for (let k = 0; k < clip.aid.at.length; k++) {
+        const at = clip.aid.at[k]!;
+        if (Math.floor(((t - w.since) / 1000 - at) / length) <= Math.floor(((w.last - w.since) / 1000 - at) / length)) continue;
+        const [sx, sy] = clip.aid.from[k]!;
+        const g = w.aid;
+        g.t0 = t;
+        g.target = u.ally;
+        g.from = [w.x + sx, w.y + sy];
+        g.fly = Math.min(620, Math.max(240, Math.hypot(hurt.x - g.from[0], hurt.y + BODY_Y - g.from[1]) / HEAL_SPEED));
+        g.bend = [0, -2 * HEAL_LIFT];
       }
     }
+    if (w.heal) follow(w.shot, walkers, t);
+    if (w.aid.target) follow(w.aid, walkers, t);
     w.last = t;
   }
 }
@@ -176,11 +207,13 @@ export function drawMended(canvas: SkCanvas, paint: SkPaint, u: SceneUnit, w: Wa
   if (u.fell === null) drawGlow(canvas, paint, w.healed, t, front);
 }
 
-/** Fliegender Pfeil, Steinkugel, Heil-Licht, Zauberstern bzw. Funken des letzten Hiebs. */
+/** Fliegender Pfeil, Steinkugel, Heil-Licht, Zauberstern, Flammensichel bzw. Funken des letzten Hiebs. */
 export function drawBlow(canvas: SkCanvas, paint: SkPaint, w: Walker, t: number): void {
   'worklet';
   if (w.heal) drawHeal(canvas, paint, w.shot, t);
   else if (w.star) drawMagic(canvas, paint, w.shot, t);
+  else if (w.flame) drawFlame(canvas, paint, w.shot, t);
   else if (w.stone) drawStone(canvas, paint, w.shot, w.y, t);
   else drawShot(canvas, paint, ARROW, w.shot, w.x, w.y, t, null);
+  if (w.aid.target) drawHeal(canvas, paint, w.aid, t);
 }
