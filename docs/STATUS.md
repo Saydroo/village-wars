@@ -210,8 +210,8 @@ Gradle 9.4.1, NDK 27.1, compileSdk 37. Voller Neubau ~6 min. Das Config-Plugin
   Bot-Dorf ähnlicher Stufe, sonst das Übungsdorf auf der eigenen Stufe. Testgegner `botfull` steht deshalb wie `emuclan` auf Rathaus 5.
 - **Vor- und Nachteile der Einheiten:** `unit_matchups` in der Config, Faktoren und Texte in `game/matchups.ts` (shared), genutzt von
   Kampf, Wegsuche, Dungeon, Armee und Kampfleiste. Fehlt ein Eintrag, bleibt der Schaden gleich. Werte nur nach Freigabe durch Ufuk ändern.
-- **Dungeon-Balance** (freigegeben 2026-12-23): Forschung zählt, Flächenschaden auf Umstehende 10 %. Simulation mit voller Armee, alle Wellen und
-  Boss: Leicht ab Rathaus 4 99 %, Normal ab 6 53 %, Schwer ab 8 43 %, Albtraum ab 10 33 %. Nachrechnen mit `dungeon_werte.ts`.
+- **Dungeon-Balance** (freigegeben 2026-12-25): Forschung zählt, Flächenschaden auf Umstehende 10 %. Trupp 15/20/25/30 Plätze, Simulation für alle
+  Wellen und Boss, bester Trupp / Schnitt aller Trupps: Leicht (Rathaus 3) 100/100 %, Normal (6) 77/38 %, Schwer (8) 79/45 %, Albtraum (10) 63/33 %.
 - **Trupp im Dungeon** (2026-12-25): Auswahl in `components/dungeon/SquadPicker.tsx`, Prüfung auf dem Server (`pickSquad`, `dungeonCapacity` in
   `game/army.ts`), ohne Auswahl füllt `fitArmy` auf. Grenze und Gegner je Schwierigkeit: `army_housing` und `enemy_pool` in `dungeon.difficulties`
   (fehlen sie, gilt die ganze Armee und der gemeinsame Gegner-Pool). Trupps durchrechnen: `dungeon_trupp.ts`; mit Testwerten filmen: `dungeon_film.sh` (`WERTE`, `STUFE`, `WAHL`).

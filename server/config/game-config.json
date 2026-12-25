@@ -636,12 +636,15 @@
     "npc_faction_note": "NPC-Gegner nutzen die Basis-Kampfwerte der genannten Fraktion (Menschen = Baseline) aus units_common, skaliert über Wellen-/Difficulty-Multiplikatoren.",
     "default_difficulty": "normal",
     "difficulties": [
-      { "id": "easy", "display_name": "Leicht", "enemy_strength_multiplier": 0.75, "wave_budget_multiplier": 0.7, "reward_multiplier": 0.6 },
-      { "id": "normal", "display_name": "Normal", "enemy_strength_multiplier": 1.0, "wave_budget_multiplier": 1.0, "reward_multiplier": 1.0 },
-      { "id": "hard", "display_name": "Schwer", "enemy_strength_multiplier": 1.2, "wave_budget_multiplier": 1.2, "reward_multiplier": 1.6 },
-      { "id": "nightmare", "display_name": "Albtraum", "enemy_strength_multiplier": 1.35, "wave_budget_multiplier": 1.35, "reward_multiplier": 2.4 }
+      { "id": "easy", "display_name": "Leicht", "enemy_strength_multiplier": 0.6, "wave_budget_multiplier": 0.9, "reward_multiplier": 0.6, "army_housing": 15,
+        "enemy_pool": [{ "unit_type": "militia", "cost": 1 }, { "unit_type": "archer", "cost": 1.5 }] },
+      { "id": "normal", "display_name": "Normal", "enemy_strength_multiplier": 1.0, "wave_budget_multiplier": 1.0, "reward_multiplier": 1.0, "army_housing": 20 },
+      { "id": "hard", "display_name": "Schwer", "enemy_strength_multiplier": 1.25, "wave_budget_multiplier": 3.1, "reward_multiplier": 1.6, "army_housing": 25,
+        "enemy_pool": [{ "unit_type": "knight", "cost": 3 }, { "unit_type": "crossbowman", "cost": 2.5 }, { "unit_type": "healer", "cost": 4 }] },
+      { "id": "nightmare", "display_name": "Albtraum", "enemy_strength_multiplier": 1.5, "wave_budget_multiplier": 2.15, "reward_multiplier": 2.4, "army_housing": 30,
+        "enemy_pool": [{ "unit_type": "mage", "cost": 4 }, { "unit_type": "healer", "cost": 4 }, { "unit_type": "militia", "cost": 1 }] }
     ],
-    "difficulties_note": "Bei Start wählbar. enemy_strength_multiplier skaliert HP+Schaden der Gegner (und des Bosses), wave_budget_multiplier die Gegner-Menge je Welle, reward_multiplier die Gold-/Edelstein-Belohnung. Albtraum = härter, aber deutlich mehr Belohnung.",
+    "difficulties_note": "Bei Start wählbar. army_housing = Plätze des Trupps, enemy_pool = eigene Gegner dieser Stufe, sonst gilt wave_generation.enemy_pool (freigegeben 2026-12-25). enemy_strength_multiplier skaliert HP+Schaden der Gegner (und des Bosses), wave_budget_multiplier die Gegner-Menge je Welle, reward_multiplier die Gold-/Edelstein-Belohnung. Albtraum = härter, aber deutlich mehr Belohnung.",
     "wave_generation": {
       "enemy_pool": [
         { "unit_type": "militia", "cost": 1 },
@@ -649,14 +652,14 @@
         { "unit_type": "knight", "cost": 3 },
         { "unit_type": "catapult", "cost": 7 }
       ],
-      "base_budget": 5,
-      "budget_growth_per_wave": 3.5,
+      "base_budget": 3,
+      "budget_growth_per_wave": 1.9,
       "wave_stat_growth_per_wave_percent": 12,
       "min_enemies_per_wave": 2,
       "max_enemy_units": 40,
       "notes": "Pro Lauf wird ein Seed gezogen; jede Welle wird daraus deterministisch generiert (gleicher Seed → gleiche Wellen, anderer Lauf → andere). Budget = (base_budget + budget_growth_per_wave×(Welle−1)) × difficulty.wave_budget_multiplier; daraus werden zufällig Einheiten aus enemy_pool gezogen (nach cost), bis das Budget aufgebraucht ist. Stat-Skalierung der Gegner = (1 + wave_stat_growth×(Welle−1)/100) × difficulty.enemy_strength_multiplier. Die Zusammensetzung ist vor dem Kampf VERBORGEN."
     },
-    "boss": { "display_name": "Dungeon-Endboss", "unit_type": "knight", "count": 1, "hp_multiplier": 14, "damage_multiplier": 4, "boss_note": "hp_/damage_multiplier werden zusätzlich mit difficulty.enemy_strength_multiplier skaliert." },
+    "boss": { "display_name": "Dungeon-Endboss", "unit_type": "knight", "count": 1, "hp_multiplier": 6.5, "damage_multiplier": 2.5, "boss_note": "hp_/damage_multiplier werden zusätzlich mit difficulty.enemy_strength_multiplier skaliert." },
     "replay_capture_interval_ticks": 1,
     "replay_max_frames": 240,
     "replay_note": "Der Server zeichnet den Wellen-Kampf deterministisch als Replay (Einheiten-Positionen/HP je Frame) auf und schickt es an den Client, der den Kampf animiert abspielt. capture_interval_ticks = jeder N-te Tick wird aufgezeichnet, max_frames begrenzt die Größe.",

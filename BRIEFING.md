@@ -739,12 +739,12 @@ Server → Client:
 - Die Lanzenreiterin reitet im Dungeon im Schritt des Ritters (`dungeon.unit_speed`), im Dorfkampf galoppiert sie
 - Vor dem Start stellt der Spieler seinen Trupp zusammen. Jede Schwierigkeit kann eine eigene Größe (`army_housing`, nie mehr als die Armee selbst) und eigene Gegner (`enemy_pool`) haben; der Bildschirm zeigt die Arten der Gegner, nicht ihre Zahl. Der Rest der Armee bleibt zu Hause
 
-| Schwierigkeit | Stärke der Gegner | Menge der Gegner | Belohnung | Gedacht ab Rathaus |
-|---|---|---|---|---|
-| Leicht | ×0,75 | ×0,7 | ×0,6 | 2–4 |
-| Normal | ×1 | ×1 | ×1 | 6 |
-| Schwer | ×1,2 | ×1,2 | ×1,6 | 8 |
-| Albtraum | ×1,35 | ×1,35 | ×2,4 | 10 |
+| Schwierigkeit | Plätze im Trupp | Gegner | Stärke der Gegner | Menge der Gegner | Belohnung | Gedacht ab Rathaus |
+|---|---|---|---|---|---|---|
+| Leicht | 15 | Milizionär, Bogenschütze | ×0,6 | ×0,9 | ×0,6 | 1–4 |
+| Normal | 20 | Milizionär, Bogenschütze, Ritter, Katapult | ×1 | ×1 | ×1 | 6 |
+| Schwer | 25 | Ritter, Armbrustschütze, Heilerin | ×1,25 | ×3,1 | ×1,6 | 8 |
+| Albtraum | 30 | Magier, Heilerin, Milizionär | ×1,5 | ×2,15 | ×2,4 | 10 |
 
 ### Belohnungen
 | Ergebnis | Gold | Edelsteine |
