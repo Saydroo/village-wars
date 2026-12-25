@@ -7,13 +7,14 @@ Heilerin (heilerin_figur.py), Ruestung von der Schildtraegerin. Eigen (ART_STYLE
   * HAAR kupferrot, vorn je drei spitze geschwungene Straehnen ueber der Brust
   * HELM blaues Email mit Goldrand, Wangenplatten, Krone aus fuenf Eiskristallen, Helmfluegeln und Schwingen-Relief.
     Nicht weglassen: ohne ihn ist das rote Haar groesser als Blau (2.2)
-  * STRAHLENKRANZ hinter dem Kopf, VIER FLUEGEL (grosses Paar aufgerichtet, kleines nach unten)
+  * STRAHLENKRANZ hinter dem Kopf, VIER weisse FLUEGEL mit Gold (grosses Paar aufgerichtet, kleines nach unten)
   * RUESTUNG elfenbeinhell, blau und gold mit Dornen und Kristallen, Schlachtrock mit Goldwappen
   * FLAMMENSCHWERT rechts, HEILIGES FEUER ueber der offenen linken Hand (heilt); FLAMME 0 .. 2 pi laesst beides flackern
 
 Aufruf:
-  blender -b --factory-startup --python erzengel_figur.py -- <outdir> [stage] [soft]
+  blender -b --factory-startup --python erzengel_figur.py -- <outdir> [stage] [soft] [ohnefluegel]
   stage: check | asserts | gesicht | spiel | rund (45/135/225/315) | sheet (4 Ansichten + Gesicht)
+  ohnefluegel: blendet die Fluegel aus, um die Kleidungsfarbe zu messen
 """
 import bpy, bmesh, math, sys, os
 from mathutils import Vector, Matrix, Euler, Quaternion
@@ -1063,8 +1064,8 @@ for j, (dx, dy, l_, r_, nx, ny, ph) in enumerate(((0.0, 0.0, 0.800, 0.140, 0.0, 
 for j, (dx, dy, dz, l_) in enumerate(((-0.250, 0.030, 0.440, 0.150), (0.230, 0.050, 0.560, 0.130), (0.060, 0.030, 0.900, 0.120))):      # abgerissene Funken
     flamme(f"kugel_funke_{j}", FE_C + Vector((dx, dy, dz)), (0.0, 0.0, 1.0), (0.1, 0, 0), l_, 0.030, 0.10, 1.4 * j, n=10)
 
-# === FLUEGEL: blaue Deckfedern mit Goldkante, weisse Schwungfedern mit eisblauen Spitzen ===========
-# Der blaue Teil muss gross bleiben: sonst ist von hinten Weiss die groesste Flaeche statt Blau (2.2).
+# === FLUEGEL: weisse Engelsfluegel mit Goldkante und Goldspitzen (Wunsch von Ufuk 2026-12-25, vorher blaue Deckfedern) ===========
+# Drei Weisstoene halten die Federlagen lesbar. Blau (2.2) wird deshalb an der Figur ohne Fluegel gemessen.
 FL_OBEN = dict(w=(0.150, -0.420, 1.290), neig=-0.42, arm=((0.0, 0.0), (0.180, 0.330), (0.400, 0.700), (0.680, 0.930)), dick=0.112, breit=0.108,       # grosses Paar, hoch aufgerichtet
                fed=((1.00, 82, 0.740), (0.98, 66, 0.880), (0.95, 51, 0.950), (0.91, 36, 0.940), (0.86, 21, 0.890), (0.80, 6, 0.830), (0.73, -9, 0.760), (0.65, -24, 0.690), (0.56, -38, 0.620), (0.46, -51, 0.550), (0.35, -63, 0.490), (0.23, -74, 0.430)))
 FL_UNTEN = dict(w=(0.170, -0.400, 1.060), neig=0.30, arm=((0.0, 0.0), (0.190, 0.040), (0.390, 0.020), (0.560, -0.070)), dick=0.076, breit=0.086,      # kleines Paar, nach unten gerichtet
@@ -1094,11 +1095,13 @@ def fluegel(side, nm_, G, F):
 
     for j, (t, gr, l) in enumerate(G["fed"]):
         feder(f"schwung_{j}", t, gr, l, G["breit"], 0.0, "FEDER", spitze="GOLD", ab=21, linie=True)
-        for vs, sn in ((1, "v"), (-1, "h")):         # Deckfedern auf beiden Seiten: lange blaue Reihe, davor kurze mit Goldspitzen
-            feder(f"deck_{sn}_{j}", t, gr, l * 0.64, G["breit"] * 0.96, vs * 0.36 * D_, "BLUE_F")
+        for vs, sn in ((1, "v"), (-1, "h")):         # Deckfedern auf beiden Seiten: lange Reihe, davor kurze mit Goldspitzen
+            feder(f"deck_{sn}_{j}", t, gr, l * 0.64, G["breit"] * 0.96, vs * 0.36 * D_, "FEDER_D")
             if j != 1:                               # am Fluegelbug liegen sie sonst zu dicht und wirken zerknittert
-                feder(f"kurz_{sn}_{j}", t, gr, l * (0.34 if j < 3 else 0.40), G["breit"] * 0.92, vs * (0.84 if j < 3 else 0.94) * D_, "BLUE_F", spitze="GOLD", ab=20)
-    cp.tube([(pt(arm[k].x, arm[k].y), D_ * (1 - 0.09 * k / 60) * (1 - 0.62 * max(0.0, (k - 36) / 24) ** 1.6)) for k in range(0, 61, 3)], f"{pfx}_arm", M["BLUE_F"], bevres=12)
+                feder(f"kurz_{sn}_{j}", t, gr, l * (0.34 if j < 3 else 0.40), G["breit"] * 0.92, vs * (0.84 if j < 3 else 0.94) * D_, "FEDER_K", spitze="GOLD", ab=20)
+    cp.tube([(pt(arm[k].x, arm[k].y), D_ * (1 - 0.09 * k / 60) * (1 - 0.62 * max(0.0, (k - 36) / 24) ** 1.6)) for k in range(0, 61, 3)], f"{pfx}_arm", M["FEDER_K"], bevres=12)
+    w_, d_ = arm[0], (arm[6] - arm[0]).normalized(); fa = lambda s: pt(w_.x + d_.x * D_ * s, w_.y + d_.y * D_ * s)                    # goldene Fassung am Ruecken: ohne sie sieht der Ansatz abgesaegt aus
+    cp.tube([(fa(s), D_ * q) for s, q in ((-0.85, 0.55), (-0.45, 1.02), (0.10, 1.22), (0.55, 1.26), (0.85, 1.10))], f"{pfx}_fassung", M["GOLD"], bevres=12)
     kante = [(arm[k], arm[min(60, k + 1)] - arm[max(0, k - 1)]) for k in range(6, 61, 3)]; vz = 1 if nm_ == "o" else 1
     cp.tube([(pt(p.x - 0.90 * D_ * d.y / d.length, p.y + 0.90 * D_ * d.x / d.length), 0.42 * D_ * (1 - 0.45 * (k_ / 18) ** 2)) for k_, (p, d) in enumerate(kante)], f"{pfx}_kante", M["GOLD"], bevres=8)
     e, d = arm[60], (arm[60] - arm[54]).normalized(); q_ = Vector((-d.y, d.x, 0))                                                          # goldene Kralle und Kristall am Fluegelbug
@@ -1108,7 +1111,8 @@ def fluegel(side, nm_, G, F):
             uv_sphere(f"{pfx}_stein{vs}", pt(e.x - d.x * 0.07, e.y - d.y * 0.07, vs * 0.075), (0.058, 0.058, 0.058), M["KR_B"], segs=28, rings=18)
 
 
-M["BLUE_F"] = cp.mat("blue_feder", cp.COL_BLUE, rough=0.9)                    # ohne Kantenlicht: das zog helle Striche durch die Federn
+M["FEDER_D"] = cp.mat("feder_deck", (0.700, 0.750, 0.870), rough=0.9)            # lange Deckfedern: einen Ton kuehler, damit die Lagen lesbar bleiben
+M["FEDER_K"] = cp.mat("feder_kurz", (0.930, 0.935, 0.960), rough=0.9)            # kurze Deckfedern und Fluegelarm: am hellsten
 M["FEDER_L"] = cp.mat("line_feder", (0.360, 0.420, 0.620), rough=0.9)
 for side in ("R", "L"):
     fluegel(side, "o", FL_OBEN, FLUEGEL[side]); fluegel(side, "u", FL_UNTEN, FLUEGEL_U[side])
@@ -1291,6 +1295,9 @@ if stage == "asserts":
     os._exit(0)
 
 # === KAMERA / LICHT / RENDER (wie figur_check.py) =============================
+if "ohnefluegel" in argv:                            # nur fuer die Farbmessung (2.2): Figur ohne die weissen Fluegel
+    for o in bpy.data.objects:
+        o.hide_render = o.hide_render or "fluegel_" in o.name
 cam_data = bpy.data.cameras.new("Cam"); cam_data.type = "ORTHO"
 cam = bpy.data.objects.new("Cam", cam_data); bpy.context.collection.objects.link(cam)
 bpy.context.scene.camera = cam
@@ -1446,9 +1453,9 @@ if ANIME:
         "steel_d": dict(tint=(0.60, 0.64, 0.82), hi=0.0, rim=0.0),
         "weiss": dict(tint=(0.66, 0.70, 0.88), hi=0.0, rim=0.0),
         "blue_email": dict(tint=(0.50, 0.52, 0.78), hi=0.50, hi_thr=0.62, rim=0.0),
-        "blue_feder": dict(tint=(0.50, 0.52, 0.78), hi=0.0, rim=0.0),
         "feder": dict(tint=(0.68, 0.74, 0.92), hi=0.0, rim=0.0, thr=0.10),
-        "feder_spitze": dict(tint=(0.60, 0.70, 0.92), hi=0.0, rim=0.0, thr=0.10),
+        "feder_deck": dict(tint=(0.72, 0.77, 0.92), hi=0.0, rim=0.0, thr=0.10),
+        "feder_kurz": dict(tint=(0.68, 0.74, 0.92), hi=0.0, rim=0.0, thr=0.10),
         "gold":  dict(tint=(0.70, 0.46, 0.36), hi=1.10, hi_thr=0.45, rim=0.0),
     }
 
