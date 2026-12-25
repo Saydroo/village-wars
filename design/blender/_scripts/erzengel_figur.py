@@ -3,13 +3,13 @@
 
 Gleicher Koerper, Kopf, Fausthaltung, Cel-Shader, Konturen und Pruefungen wie die abgenommene
 Heilerin (heilerin_figur.py), Ruestung von der Schildtraegerin. Eigen (ART_STYLE 2.8 Stufe 10, 2.9):
-  * hellhaeutige FRAU, eisblaue Augen, Sommersprossen, entschlossener Blick
-  * HAAR kupferrot, gewellt, seitlich gescheitelt; zwei lange Locken mit Goldring fallen auf die Brust (Signatur)
-  * HELM koenigsblau mit Goldrand und fuenf Eiskristallen (Kristallkrone), darueber schwebt der HEILIGENSCHEIN.
+  * hellhaeutige FRAU, leuchtend eisblaue Augen, zusammengezogene Brauen, goldene Kriegszeichen: streng, kein Laecheln
+  * HAAR kupferrot, vorn je drei spitze geschwungene Straehnen ueber der Brust
+  * HELM blaues Email mit Goldrand, Wangenplatten, Krone aus fuenf Eiskristallen, Helmfluegeln und Schwingen-Relief.
     Nicht weglassen: ohne ihn ist das rote Haar groesser als Blau (2.2)
-  * FLUEGEL: blaue Deckfedern mit Goldkante, weisse Schwungfedern mit eisblauen Spitzen
-  * RUESTUNG: Stahl mit Goldrand, blauer Waffenrock mit Fluegelwappen
-  * KRISTALLSCHWERT rechts, links schwebt ueber der offenen Hand die LICHTKUGEL (heilt)
+  * STRAHLENKRANZ hinter dem Kopf, VIER FLUEGEL (grosses Paar aufgerichtet, kleines nach unten)
+  * RUESTUNG elfenbeinhell, blau und gold mit Dornen und Kristallen, Schlachtrock mit Goldwappen
+  * FLAMMENSCHWERT rechts, HEILIGES FEUER ueber der offenen linken Hand (heilt); FLAMME 0 .. 2 pi laesst beides flackern
 
 Aufruf:
   blender -b --factory-startup --python erzengel_figur.py -- <outdir> [stage] [soft]
@@ -61,15 +61,16 @@ if ANIME:
 # offener Mund (Angriff/Sieg): "line_" -> im Anime-Look flach/ungeschattet
 M["MOUTH"] = cp.mat("line_mund", (0.20, 0.035, 0.030), rough=0.9)
 M["TONGUE"] = cp.mat("zunge", (0.78, 0.30, 0.27), rough=0.7)
-M["STEEL"] = cp.mat("steel", (0.35, 0.385, 0.43), rough=0.62, metal=0.35, spec=0.3)
+M["STEEL"] = cp.mat("steel", (0.600, 0.640, 0.740), rough=0.62, metal=0.35, spec=0.3)
 M["STEEL_M"] = cp.mat("steel_matt", (0.35, 0.385, 0.43), rough=0.62, metal=0.35, spec=0.3)     # Stirnplatte: ohne Glanzfleck
 M["LIP"] = cp.mat("lippe", (0.640, 0.170, 0.150), rough=0.9)
 M["LIP_L"] = cp.mat("line_lippe", (0.200, 0.030, 0.030), rough=0.9)
 M["WEISS"] = cp.mat("weiss", (0.800, 0.810, 0.850), rough=0.9)               # weisser Stoff
 M["FEDER"] = cp.mat("feder", (0.860, 0.880, 0.940), rough=0.9)                 # Schwungfedern
-M["FEDER_B"] = cp.mat("feder_spitze", (0.420, 0.720, 0.960), rough=0.9)          # eisblaue Federspitzen
-M["LICHT"] = cp.mat("line_licht", (1.000, 0.700, 0.200), rough=0.9)            # Lichtkugel aussen / innen
-M["LICHT_H"] = cp.mat("line_licht_hell", (1.000, 0.930, 0.620), rough=0.9)
+M["FEUER"] = cp.mat("feuer", (1.000, 0.420, 0.050), rough=0.9)                # heiliges Feuer: Kern hell, Rand orange (feuer_grad)
+M["FEUER_A"] = cp.mat("line_feuer_a", (0.960, 0.300, 0.030), rough=0.9)
+M["FEUER_B"] = cp.mat("line_feuer_b", (1.000, 0.680, 0.130), rough=0.9)
+M["GOLD_F"] = cp.mat("line_gold", (0.780, 0.390, 0.040), rough=0.9)            # Kriegszeichen im Gesicht
 for _n, _c in (("KR_A", (0.440, 0.860, 1.000)), ("KR_B", (0.150, 0.560, 0.920)), ("KR_C", (0.045, 0.270, 0.720))):
     M[_n] = cp.mat("line_kristall_" + _n[-1].lower(), _c, rough=0.4)          # Kristall: drei flache Facettentoene
 M["STEEL_D"] = cp.mat("steel_d", (0.17, 0.19, 0.225), rough=0.62, metal=0.35, spec=0.3)   # Kanten, Grat der Kolbenspitze
@@ -103,7 +104,7 @@ ROT = {
 # Posen und Bildfolgen kommen aus bewegung_daten.py; hier entsteht nur die Referenz-Haltung.
 LU, LF = 0.28, 0.46
 STRIDE = {"R": 0.0, "L": 0.0}     # Fuss-Versatz nach vorn (+y) am Boden
-SPREAD = 0.0                      # Fuss-Versatz nach aussen am Boden
+SPREAD = 0.050                    # Fuss-Versatz nach aussen am Boden
 TOE_OUT_P = None
 MOUTH_OPEN = False
 # Bildfolgen: LIFT = Fuss-Hub je Bein (Bein staucht zur Huefte hin), DZ =
@@ -118,8 +119,9 @@ WEHEN_Z, WEHEN_H = Vector((0.0, 0.0, 0.0)), Vector((0.0, 0.0, 0.0))             
 LOT = Vector((0.0, 0.0, 1.0))     # senkrecht nach oben
 ZOPF_M = Matrix.Identity(4)       # Lage der Brust vom Kopf aus: die Locken bleiben auf dem Koerper liegen
 # Fluegel: phi = Winkel nach hinten, heb = Drehung um die Wurzel nach oben, auf = Faecher (1 offen .. 0 angelegt)
-FLUEGEL = {"R": dict(phi=13.0, heb=0.0, auf=1.0), "L": dict(phi=13.0, heb=0.0, auf=1.0)}
-KUGEL_HOCH, KUGEL_DREH = 0.0, 0.0
+FLUEGEL = {"R": dict(phi=18.0, heb=0.0, auf=1.0), "L": dict(phi=18.0, heb=0.0, auf=1.0)}
+FLUEGEL_U = {"R": dict(phi=24.0, heb=0.0, auf=1.0), "L": dict(phi=24.0, heb=0.0, auf=1.0)}      # unteres Paar
+FLAMME = 0.0                      # Flackern des Feuers (Bildfolgen: 0 .. 2 pi)
 
 
 def line_pt(side, t):
@@ -272,7 +274,6 @@ bisect_keep(haar, (0, 0, 0.010), (0, -0.90, 1), keep_positive=True)
 head_objs.append(haar)
 # === GESICHT: ovales Kinn, zuversichtlicher Mund, Sommersprossen ============================
 M["NOSE"] = cp.mat("nose", (0.860, 0.480, 0.370), rough=0.95)
-M["FLECK"] = cp.mat("line_fleck", (0.640, 0.300, 0.190), rough=0.9)
 
 
 def drop(prefixes):
@@ -286,7 +287,7 @@ LIP_Z = -0.236
 
 
 def mund_z(x):
-    return -0.222 + 3.4 * x * x + 0.07 * x
+    return -0.226 - 1.5 * x * x
 
 
 head_objs.append(cp.sphere("lippe", (0, cp.yface(0, LIP_Z) + 0.004, LIP_Z), 0.050, M["LIP"], scale=(1.0, 0.34, 0.30)))
@@ -295,12 +296,13 @@ for k in range(17):
     t_ = -1 + 2 * k / 16; x_ = 0.060 * t_; z_ = mund_z(x_) + 0.008 * (1 - t_ * t_) + 0.0025 * math.cos(3 * math.pi * t_)
     _ol.append((Vector((x_, cp.yface(x_, z_) + 0.004, z_)), 0.0105 * max(0.12, 1 - abs(t_) ** 2.2)))
 head_objs.append(cp.tube(_ol, "lippe_oben", M["LIP"], bevres=6))
-_mp = [-0.104 + 0.208 * k / 14 for k in range(15)]   # Laecheln: gezeichneter Mundstrich
+_mp = [-0.084 + 0.168 * k / 14 for k in range(15)]   # strenger Mund: Winkel leicht nach unten
 head_objs.append(cp.tube([(Vector((x_, cp.yface(x_, mund_z(x_)) + 0.012 - 0.9 * x_ * x_, mund_z(x_))), 0.0085 * max(0.25, math.sin(math.pi * (k + 0.6) / 15.2)) ** 0.6) for k, x_ in enumerate(_mp)],
                          "linie_mund", M["LIP_L"], bevres=4))
-for _x, _z in ((0.255, -0.118), (0.310, -0.088), (0.205, -0.092), (0.268, -0.062), (0.040, -0.030)):       # Sommersprossen auf Wangen und Nase
-    for sg in (1, -1):
-        head_objs.append(cp.sphere("linie_fleck", (sg * _x, cp.yface(sg * _x, _z) + (0.030 if _x < 0.1 else 0.002), _z), 0.0115, M["FLECK"], scale=(1.0, 0.45, 1.0)))
+for sg in (1, -1):                                   # goldene Kriegszeichen: je ein Dorn unter dem Auge und ein kurzer daneben
+    for nm_, (x0, z0, x1, z1, r0) in (("a", (0.196, -0.092, 0.176, -0.252, 0.0150)), ("b", (0.262, -0.082, 0.256, -0.180, 0.0115))):
+        head_objs.append(cp.tube([(Vector((sg * (x0 + (x1 - x0) * t), cp.yface(sg * (x0 + (x1 - x0) * t), z0 + (z1 - z0) * t) + 0.004, z0 + (z1 - z0) * t)), r0 * (1 - t) ** 0.8 + 0.001) for t in [k / 10 for k in range(11)]],
+                                 f"linie_zeichen_{nm_}", M["GOLD_F"], bevres=4))
 # Ohren (wie der Milizionaer)
 for sgn in (1, -1):
     _ex = sgn * (HR * HSX - 0.012); _rot = Euler((math.radians(-12), sgn * math.radians(-14), 0)).to_matrix()
@@ -323,7 +325,7 @@ if ANIME:
     M["BROW"] = cp.mat("hair_brow", tuple(c * 0.62 for c in cp.COL_HAIR), rough=0.95)
     AEX, AEZ = 0.168, 0.030
     ARX, ARY, ARZ = 0.126, 0.058, 0.116
-    LID_SLOPE, LID_H = 0.05, 0.92          # Lidkante: Steigung nach aussen, Hoehe (x ARZ)
+    LID_SLOPE, LID_H = 0.32, 0.70          # Lidkante: Steigung nach aussen, Hoehe (x ARZ)
     for sgn in (1, -1):
         sd = 'R' if sgn > 0 else 'L'
         ex = sgn * AEX
@@ -347,9 +349,9 @@ if ANIME:
         iy = eye_y(ix, iz) - 0.010
         head_objs.append(cp.sphere("iris", (ix, iy, iz), 1.0, M["IRIS_A"], scale=(0.080, 0.020, 0.100)))
         head_objs.append(cp.sphere("iris_pupille", (ix, iy + 0.009, iz - 0.006), 1.0, M["PUPIL"],
-                                   scale=(0.036, 0.012, 0.054)))
+                                   scale=(0.027, 0.012, 0.050)))
         # Glanz (flach, sonst steht er von der Seite ueber den Gesichtsrand): gross oben auf der Lichtseite (+x = Bild links), klein unten
-        head_objs.append(cp.sphere("glanz", (ix + 0.028, iy + 0.0185, iz + 0.034), 1.0, M["WHITE"], scale=(0.023, 0.005, 0.023)))
+        head_objs.append(cp.sphere("glanz", (ix + 0.030, iy + 0.0185, iz + 0.022), 1.0, M["WHITE"], scale=(0.019, 0.005, 0.019)))
         head_objs.append(cp.sphere("glanz_klein", (ix - 0.022, iy + 0.0165, iz - 0.042), 1.0, M["WHITE"], scale=(0.010, 0.004, 0.010)))
         # Wimpernstrich entlang der Lidkante, aussen dicker mit Schwung
         lash = []
@@ -365,16 +367,16 @@ if ANIME:
             r = 0.008 + 0.012 * math.sin(math.pi * (0.10 + 0.80 * t)) ** 0.6
             lash.append((Vector((x, eye_y(x, z) + 0.006, z + 0.004)), r))
         head_objs.append(cp.tube(lash, f"wimper_{sd}", M["LASH"], bevres=6))
-        for lx, lz, lr in ((0.060, 0.038, 0.0135),):       # geschwungener Wimpernbogen am Aussenwinkel
+        for lx, lz, lr in ((0.078, 0.058, 0.0150),):       # geschwungener Wimpernbogen am Aussenwinkel
             p0_ = lash[-2][0]; p1_ = Vector((p0_.x + sgn * lx, 0, p0_.z + lz)); p1_.y = cp.yface(p1_.x, p1_.z) + 0.004
             head_objs.append(cp.tube([(p0_, lr), (p0_.lerp(p1_, 0.55) + Vector((0, 0.006, -0.004)), lr * 0.75), (p1_, 0.002)], f"wimper_{sd}_spitze", M["LASH"], bevres=5))
-        # Brauen: ruhiger Bogen = guetig und bestimmt
+        # Brauen: innen tief, aussen hoch = streng
         bpts = []
         for i in range(13):
             xn = -1 + 2 * i / 12
             x = sgn * (0.164 + 0.118 * xn)
-            z = 0.214 + 0.002 * xn - 0.030 * xn ** 2
-            r = 0.0160 * (1.0 - 0.80 * (xn + 1) / 2) + 0.004
+            z = 0.182 + 0.046 * xn - 0.006 * xn ** 2
+            r = 0.0190 * (1.0 - 0.80 * (xn + 1) / 2) + 0.004
             bpts.append((Vector((x, cp.yface(x, z) + 0.004, z)), r))
         head_objs.append(cp.tube(bpts, f"Braue_anime_{sd}", M["BROW"], bevres=6))
     # === v07 ANIME-HAAR AUS BUESCHELN (Nutzer: Haare "sehen noch nicht so gut
@@ -546,10 +548,16 @@ def tuch_pt(u, z, off=0.0):
     return q + ell_normal(q, Vector(), TU_R) * off
 
 
+HELM_K = ((0.0, 0.325), (0.26, 0.360), (0.60, 0.398), (0.84, 0.350), (0.97, 0.130), (1.09, -0.170), (1.22, -0.330), (1.42, -0.215), (1.75, -0.175), (2.30, -0.270), (math.pi, -0.330))
+
+
 def helm_z(u):
-    """Unterkante des Helms: vorn ueber der Stirn, hinter der Schlaefe hinab zum Nacken."""
-    a = abs((u + math.pi) % (2 * math.pi) - math.pi); s = min(1.0, max(0.0, (a - 0.92) / 0.86)); s = s * s * (3 - 2 * s)
-    return 0.350 - 0.620 * s
+    """Unterkante des Helms: Spitze ueber der Nasenwurzel, Wangenplatten neben dem Gesicht, hinten bis in den Nacken."""
+    a = abs((u + math.pi) % (2 * math.pi) - math.pi)
+    for (a0, z0), (a1, z1) in zip(HELM_K, HELM_K[1:]):
+        if a <= a1:
+            s = (a - a0) / (a1 - a0); s = s if a1 <= 0.30 else s * s * (3 - 2 * s); return z0 + (z1 - z0) * s
+    return HELM_K[-1][1]
 
 
 def kurve(pts, n):
@@ -601,18 +609,15 @@ for sg in (1, -1):
     for j, (u1, z1, w_) in enumerate(((1.05, 0.250, 0.070), (1.16, 0.150, 0.088), (1.21, -0.040, 0.104))):
         bueschel(f"bueschel_stirn_{sg}_{j}", 0.20 + sg * (0.06 + (0.12 if sg > 0 else 0.26) * j), 0.500, sg * u1, z1, w_, off0=0.030 - 0.006 * j, off1=0.056 - 0.008 * j, th0=0.036, flick=0.030, hl_t=0.42, ol_t=0.10, lines=LN2, teeth=3)
 bueschel("bueschel_stirnlocke", 0.18, 0.470, -0.02, 0.262, 0.042, off0=0.034, off1=0.064, th0=0.028, flick=0.03, sway=0.05, hl_t=0.40, ol_t=0.10, teeth=2)
-# SIGNATUR: zwei lange Locken vor den Schultern, unten von einem Goldring gehalten
+# SIGNATUR: kupferrote Maehne, vorn je drei spitze Straehnen ueber der Brust
 LOCKE = {}
 for sg in (1, -1):
-    pts = [(sg * 0.335, 0.150, 2.280), (sg * 0.448, 0.150, 2.000), (sg * 0.490, 0.240, 1.740), (sg * 0.455, 0.430, 1.500), (sg * 0.350, 0.510, 1.240), (sg * 0.300, 0.510, 0.970)]
+    pts = [(sg * 0.330, 0.150, 2.260), (sg * 0.452, 0.165, 1.980), (sg * 0.470, 0.270, 1.740), (sg * 0.420, 0.445, 1.500), (sg * 0.375, 0.500, 1.270), (sg * 0.420, 0.500, 1.030)]
     L_ = [lokal(*Vector(p).lerp(ZOPF_M @ Vector(p), w)) + WEHEN_Z * (w ** 1.5) for p, w in zip(pts, (0.0, 0.0, 0.25, 0.8, 1.0, 1.0))]; LOCKE[sg] = L_
-    for nm_, (dx, dy, dz_), w_, wt, ph, hl_ in (("a", (0.0, 0.020, 0.0), 0.078, 0.082, 0.2, 0.40), ("b", (0.060, -0.040, 0.050), 0.070, 0.086, 1.9, 0.33), ("c", (-0.040, -0.030, 0.085), 0.062, 0.078, 3.6, 0.47)):
-        welle(f"locke_{sg}_{nm_}", [q + Vector((sg * dx, dy, dz_ * k * 0.4)) * min(1.0, 0.2 + 0.3 * k) for k, q in enumerate(L_)], w_, 0.056, (1, 0, 0), wt * sg, 1.9, phase=ph, hl_t=hl_, aussen=(sg * 0.35, 0.90, 0.10), lines=((0.05, 0.10, 0.92), (-0.45, 0.24, 0.84)), n=90, ring=0.80)
-    _p = kurve(L_, 60); _c, _t = _p[48], (_p[50] - _p[46]).normalized()
-    head_objs.append(cp.tube([(_c - _t * 0.040, 0.082), (_c - _t * 0.016, 0.096), (_c + _t * 0.016, 0.096), (_c + _t * 0.040, 0.082)], f"locke_ring_{sg}", M["GOLD"], bevres=10))
+    for nm_, ds, w_, wt, ph, kurz_ in (("a", (0.0, 0.020, 0.0), 0.092, 0.050, 0.2, 0.0), ("b", (0.105, -0.050, 0.0), 0.080, 0.056, 1.7, 0.20), ("c", (-0.070, -0.020, 0.0), 0.066, 0.046, 3.4, 0.34)):
+        welle(f"locke_{sg}_{nm_}", [q + Vector((sg * ds[0], ds[1], kurz_ * (k / 5) ** 2)) * min(1.0, 0.15 + 0.22 * k) for k, q in enumerate(L_)], w_, 0.056, (1, 0, 0), wt * sg, 1.35, phase=ph, hl_t=0.36 + 0.1 * kurz_, aussen=(sg * 0.35, 0.90, 0.10), lines=((0.05, 0.10, 0.92), (-0.45, 0.24, 0.84)), n=80)
 
-
-M["BLUE_E"] = cp.mat("blue_email", cp.COL_BLUE, rough=0.6)                    # Helm: blaues Email mit einem Glanzpunkt
+M["BLUE_E"] = cp.mat("blue_email", cp.COL_BLUE, rough=0.6)                    # Helm, Kragen, Schulterplatten: blaues Email mit einem Glanzpunkt
 
 
 def blatt(name, fuss, laengs, quer, normale, laenge, breite, material, dicke=0.020, n=14):
@@ -642,7 +647,7 @@ def kristall(name, c, r, h, L, W, unten=0.35):
 
 
 # HELM: koenigsblaue Haube mit Goldrand und Goldgrat, vorn fuenf Eiskristalle in Goldfassungen, an den Schlaefen Goldfedern
-hut = []; HE_OFF, NHU, NHV = 0.088, 96, 30
+hut = []; HE_OFF, NHU, NHV = 0.088, 288, 40
 
 
 def helm_pt(u, t, off=0.0):
@@ -652,25 +657,45 @@ def helm_pt(u, t, off=0.0):
 
 
 hut.append(netz("hut_helm", [[helm_pt(2 * math.pi * k / NHU, i / NHV) for k in range(NHU)] for i in range(NHV + 1)], M["BLUE_E"], closed=True, dicke=0.030))
-_r = cp.tube([(helm_pt(2 * math.pi * k / NHU, 1.0, 0.006), 0.031) for k in range(NHU)], "hut_reif", M["GOLD"], bevres=8)
+_r = cp.tube([(helm_pt(2 * math.pi * k / NHU, 1.0, 0.006), 0.029 + 0.007 * max(0.0, math.cos(2 * math.pi * k / NHU)) ** 6) for k in range(0, NHU, 2)], "hut_reif", M["GOLD"], bevres=8)
 _r.data.splines[0].use_cyclic_u = True; _r.data.use_fill_caps = False; hut.append(_r)
-_g = [helm_pt(0.0, 0.94 - 0.94 * k / 16, 0.008) for k in range(16)] + [helm_pt(math.pi, 0.96 * k / 24, 0.008) for k in range(1, 25)]       # Grat vom Stirnkristall bis in den Nacken
-hut.append(cp.tube([(q, 0.030) for q in _g], "hut_grat", M["GOLD"], bevres=8))
-for sg in (1, -1):
-    for j, (dz_, l_, gr) in enumerate(((0.030, 0.330, 34), (-0.030, 0.290, 14), (-0.080, 0.230, -8))):
-        q_ = tuch_pt(sg * 1.18, 0.170 + dz_, HE_OFF + 0.034); N_ = ell_normal(q_, Vector(), TU_R); T_ = Vector((0, 0, 1)).cross(N_).normalized() * sg; T_ = -T_ if T_.y > 0 else T_
-        H_ = N_.cross(T_); H_ = -H_ if H_.z < 0 else H_; a = math.radians(gr); L_ = (T_ * math.cos(a) + H_ * math.sin(a) - N_ * 0.10).normalized()
-        hut.append(blatt(f"hut_feder_{sg}_{j}", q_, L_, L_.cross(N_), N_, l_, 0.052, M["GOLD"], dicke=0.026))
-for u_, h_, r_ in ((0.0, 0.310, 0.066), (0.36, 0.225, 0.053), (-0.36, 0.225, 0.053), (0.70, 0.160, 0.044), (-0.70, 0.160, 0.044)):
-    p_ = tuch_pt(u_, helm_z(u_) + 0.004, HE_OFF + 0.030); ax_ = (Vector((0, 0, 1)) + ell_normal(p_, Vector(), TU_R) * 0.22).normalized()
+_g = [(0.0, 0.92 - 0.92 * k / 20) for k in range(20)] + [(math.pi, 0.97 * k / 30) for k in range(0, 31)]       # Kamm von der Stirn bis in den Nacken
+hut.append(netz("hut_kamm", [[helm_pt(u, t, off * (0.030 + 0.050 * math.sin(math.pi * k / 50) ** 0.8) - 0.010) for k, (u, t) in enumerate(_g)] for off in (0.0, 0.5, 1.0)], M["GOLD"], dicke=0.042))
+for sg in (1, -1):                                   # HELMFLUEGEL: je vier Klingenfedern aus einer Goldscheibe mit Kristall
+    q_ = tuch_pt(sg * 1.28, 0.130, HE_OFF + 0.030); N_ = ell_normal(q_, Vector(), TU_R)
+    for j, (gr, l_, b_) in enumerate(((76, 0.780, 0.092), (57, 0.700, 0.088), (37, 0.580, 0.080), (15, 0.440, 0.070))):
+        a = math.radians(gr); L_ = Vector((sg * (0.44 + 0.10 * math.cos(a)), -0.56 * math.cos(a) - 0.03, math.sin(a) + 0.05)).normalized(); W_ = L_.cross(Vector((sg, 0.35, 0.0)).normalized())
+        hut.append(blatt(f"hut_feder_{sg}_{j}", q_ + N_ * (0.012 * (3 - j)), L_, W_, L_.cross(W_) * (1 if L_.cross(W_).x * sg > 0 else -1), l_, b_, M["STEEL"] if j % 2 == 0 else M["GOLD"], dicke=0.030))
+    _s = uv_sphere(f"hut_scheibe_{sg}", (0, 0, 0), (0.100, 0.100, 0.040), M["GOLD"], segs=36, rings=20); _s.data.transform(Matrix.Translation(q_ + N_ * 0.040) @ Vector((0, 0, 1)).rotation_difference(N_).to_matrix().to_4x4()); hut.append(_s)
+    _s = uv_sphere(f"hut_stein_{sg}", (0, 0, 0), (0.050, 0.050, 0.034), M["KR_B"], segs=28, rings=16); _s.data.transform(Matrix.Translation(q_ + N_ * 0.074) @ Vector((0, 0, 1)).rotation_difference(N_).to_matrix().to_4x4()); hut.append(_s)
+for sg in (1, -1):                                   # Relief: vier Schwingen ziehen sich von der Scheibe bis zum Hinterkopf
+    for j, (u1, z1, b_) in enumerate(((2.70, 0.470, 0.062), (2.82, 0.265, 0.060), (2.76, 0.065, 0.056), (2.50, -0.105, 0.048))):
+        rows = []
+        for i in range(29):
+            q = i / 28; u = 1.34 + (u1 - 1.34) * q; z = 0.130 + (z1 - 0.130) * q ** 0.62; b = b_ * (0.45 + 1.1 * q if q < 0.5 else ((1 - q) / 0.5) ** 0.75) + 0.001
+            rows.append([tuch_pt(sg * u, z + b * k, HE_OFF + 0.006 + 0.026 * (1 - abs(k))) for k in (-1, -0.5, 0, 0.5, 1)])
+        hut.append(netz(f"hut_relief_{sg}_{j}", rows, M["GOLD"] if j % 2 == 0 else M["STEEL"], dicke=0.020))
+for u_, h_, r_ in ((0.0, 0.440, 0.078), (0.34, 0.320, 0.060), (-0.34, 0.320, 0.060), (0.68, 0.215, 0.048), (-0.68, 0.215, 0.048)):        # KRISTALLKRONE
+    p_ = tuch_pt(u_, helm_z(u_) + 0.030, HE_OFF + 0.036); ax_ = (Vector((0.55 * math.sin(u_), 0, 1)) + ell_normal(p_, Vector(), TU_R) * 0.26).normalized()
     hut.append(kristall(f"hut_kristall_{u_:+.1f}", p_ + ax_ * 0.022, r_, h_, ax_, Vector((1, 0, 0)), unten=0.12))
-    hut.append(cp.tube([(p_ - ax_ * 0.034, r_ * 0.62), (p_ + ax_ * 0.010, r_ * 1.05), (p_ + ax_ * 0.036, r_ * 1.10)], f"hut_fassung_{u_:+.1f}", M["GOLD"], bevres=8))
+    hut.append(cp.tube([(p_ - ax_ * 0.040, r_ * 0.50), (p_ + ax_ * 0.008, r_ * 1.05), (p_ + ax_ * 0.040, r_ * 1.12)], f"hut_fassung_{u_:+.1f}", M["GOLD"], bevres=8))
 head_objs += hut
-# HEILIGENSCHEIN schwebt ueber dem Helm, leicht nach hinten geneigt
-SCHEIN_Z, SCHEIN_R = 0.850, 0.300
-_kp = Euler((math.radians(-9), 0, 0)).to_matrix()
-_r = cp.tube([(Vector((0, -0.070, SCHEIN_Z)) + _kp @ Vector((SCHEIN_R * math.cos(a), SCHEIN_R * math.sin(a), 0)), 0.036) for a in [2 * math.pi * k / 64 for k in range(64)]], "schein_ring", M["GOLD"], bevres=10)
-_r.data.splines[0].use_cyclic_u = True; _r.data.use_fill_caps = False; head_objs.append(_r)
+# HEILIGENSCHEIN: goldener Strahlenkranz hinter dem Kopf, oben leicht zurueckgelehnt; fuenf Strahlen tragen Eiskristalle
+SCHEIN_C, SCHEIN_R = Vector((0.0, -0.400, 0.150)), 0.800
+_kp = Euler((math.radians(12), 0, 0)).to_matrix()
+
+
+def schein_pt(gr, r_, n=0.0):
+    a = math.radians(gr); return SCHEIN_C + _kp @ Vector((r_ * math.cos(a), n, r_ * math.sin(a)))
+
+
+for nm_, r_, d_ in (("aussen", SCHEIN_R, 0.036), ("innen", SCHEIN_R - 0.105, 0.019)):
+    head_objs.append(cp.tube([(schein_pt(-22 + 224 * k / 80, r_), d_ * min(1.0, 0.25 + 6 * min(k, 80 - k) / 80)) for k in range(81)], f"schein_ring_{nm_}", M["GOLD"], bevres=8))
+for k in range(17):
+    gr = -14 + 208 * k / 16; lang = k % 2 == 0; l_ = (0.330 + 0.090 * math.sin(math.radians(max(0, min(180, gr))))) if lang else 0.185; b_ = 0.050 if lang else 0.036
+    head_objs.append(cp.tube([(schein_pt(gr, SCHEIN_R + 0.010 + l_ * t), b_ * f_) for t, f_ in ((0.0, 0.55), (0.16, 1.0), (0.30, 0.86), (0.65, 0.42), (0.88, 0.14), (1.0, 0.02))], f"schein_strahl_{k}", M["GOLD"], bevres=6))
+    if k in (4, 6, 8, 10, 12):
+        a_ = _kp @ Vector((math.cos(math.radians(gr)), 0, math.sin(math.radians(gr)))); _s = kristall(f"schein_kristall_{k}", schein_pt(gr, SCHEIN_R - 0.050), 0.046, 0.125, a_, Vector((1, 0, 0.01)), unten=0.6); head_objs.append(_s)
 
 for o in list(head_objs):
     if o.type == 'MESH' and o.modifiers:
@@ -726,7 +751,7 @@ cp.place(head_objs, HEADM)
 
 # === KRAGEN + KLEIDUNG (abgenommen) ===========================================
 cp.build_collar(M)
-for nm_, rr, z_, mt_ in (("kragen_halsberge", 0.074, 1.512, "STEEL"), ("kragen_goldrand", 0.022, 1.585, "GOLD")):
+for nm_, rr, z_, mt_ in (("kragen_halsberge", 0.070, 1.512, "BLUE_E"), ("kragen_goldrand", 0.022, 1.585, "GOLD")):
     _ht = cp.tube([(Vector((0.262 * math.sin(a), 0.256 * math.cos(a) + 0.012, z_ - 0.022 * math.cos(a))), rr) for a in [2 * math.pi * k / 32 for k in range(32)]], nm_, M[mt_], bevres=10)
     _ht.data.splines[0].use_cyclic_u = True; _ht.data.use_fill_caps = False
 if POSE == "ref":
@@ -749,9 +774,9 @@ EVR, EVF, EVB = cp._steffen_eval(cp.TORSO_PROFILE), cp._steffen_eval(cp.TORSO_FR
 
 
 def rock_pt(u, t, off=0.0):
-    """Waffenrock: u Winkel (pi/2 = vorn), t 0 Taille .. 1 Saum. Vorn kuerzer, hinten fast bodenlang."""
+    """Schlachtrock: u Winkel (pi/2 = vorn), t 0 Taille .. 1 Saum. Vorn offen ueber den Beinschienen, hinten bodenlang."""
     w = math.cos(7 * u + 0.5 - WELLE); vorn = (0.5 + 0.5 * math.sin(u)) ** 1.6
-    z = 0.84 + (0.150 - 0.018 * w + 0.215 * vorn - 0.84) * t
+    z = 0.84 + (0.120 - 0.030 * w + 0.270 * vorn - 0.84) * t
     r = cp._surf_r(EVR, EVF, EVB, u, 0.82) + 0.028 + 0.205 * t ** 1.10 + 0.024 * w * t * t + off
     return Vector((r * math.cos(u), r * math.sin(u), z)) + WEHEN_U * (t ** 1.4)
 
@@ -802,6 +827,12 @@ for side, sx in (("R", 1), ("L", -1)):
                               ("stiefel_sohle", (0.0, 0.115, 0.036), (0.176, 0.270, 0.040), M["STEEL_D"])):
         o_ = uv_sphere(f"{nm}_{side}", (0, 0, 0), rad, mat_, segs=40, rings=24)
         o_.matrix_world = Matrix.Translation((_ax, _ay, leg_lift(side, 0.0))) @ _yaw @ Matrix.Translation(c_)
+
+    _T = Matrix.Translation((_ax, _ay, leg_lift(side, 0.0))) @ _yaw                  # Panzerschuh: goldene Spitze und Goldspange
+    uv_sphere(f"stiefel_kappe_{side}", (0, 0, 0), (0.122, 0.150, 0.084), M["GOLD"], segs=36, rings=20).matrix_world = _T @ Matrix.Translation((0.0, 0.262, 0.074))
+    for y_ in (0.040, 0.130):
+        k_ = math.sqrt(1 - ((y_ - 0.11) / 0.255) ** 2); cp.tube([(_T @ Vector((0.170 * k_ * math.cos(a), y_, 0.088 + 0.116 * k_ * math.sin(a))), 0.0150) for a in [math.pi * i / 20 for i in range(21)]], f"stiefel_spange_{side}_{y_}", M["GOLD"], bevres=5)
+    _k0 = leg_pt(side, 0.330) + Vector((sx * 0.02, 0.160, 0)); blatt(f"stiefel_knie_{side}", _k0, (0, 0.10, 1), (1, 0, 0), (0, 1, 0), 0.300, 0.088, M["GOLD"], dicke=0.030)      # Kniedorn
 
 # === HAENDE: rechts die Faeustlings-Faust W4 am Schwert, links die offene Hand unter der Lichtkugel =====
 fo = cp.build_grip_fist(M, pfx="handR_")
@@ -855,6 +886,13 @@ for side in ("R", "L"):
             cp.rod(fore_pt(side, qA), fore_pt(side, qB), brp_r((qA + qB) / 2) + 0.003,
                    M["GOLD"], f"armschiene_{side}_riemen", verts=24)
 
+for side, sx in (("R", 1), ("L", -1)):               # zwei goldene Dornfedern an jeder Armschiene, zum Ellbogen hin abstehend
+    a_, b_ = (line_pt(side, 0.452), line_pt(side, 0.250)) if POSE == "ref" else (fore_pt(side, 0.475), fore_pt(side, 0.10))
+    d_ = (b_ - a_).normalized()
+    for j, v_ in enumerate(((sx * 0.95, 0.10, 0.30), (sx * 0.35, 0.90, 0.35))):
+        o_ = Vector(v_); o_ = (o_ - d_ * o_.dot(d_)).normalized(); l_ = (d_ + o_ * 0.62).normalized()
+        blatt(f"armschiene_{side}_dorn{j}", a_ + o_ * 0.085, l_, l_.cross(o_), (o_ - l_ * o_.dot(l_)).normalized(), 0.250, 0.052, M["GOLD"], dicke=0.030)
+
 # === SCHULTERPLATTEN: zwei gestufte Stahlschalen mit Goldrand =================
 PLATTE_MIT = 0.55                                    # so weit dreht die Platte mit dem Oberarm mit
 for side, sx in (("R", 1), ("L", -1)):
@@ -863,8 +901,8 @@ for side, sx in (("R", 1), ("L", -1)):
         _ruhe = Vector((sx * 0.556, 0.0, -0.831)); _arm = (ELBOW[side] - SH[side]).normalized()
         ax_ = Quaternion().slerp(_ruhe.rotation_difference(_arm), PLATTE_MIT) @ ax_
     R_ = Vector((0, 0, 1)).rotation_difference(ax_).to_matrix().to_4x4()
-    for j, (c_, r_, zc) in enumerate((((sx * 0.480, 0.0, 1.325), 0.238, 0.018), ((sx * 0.432, 0.0, 1.405), 0.236, 0.050))):
-        o = uv_sphere(f"platte_{side}_{j}", (0, 0, 0), (r_, r_, r_ * 0.92), M["STEEL"], segs=56, rings=36)
+    for j, (c_, r_, zc) in enumerate((((sx * 0.500, 0.0, 1.300), 0.252, 0.018), ((sx * 0.462, 0.0, 1.375), 0.250, 0.040), ((sx * 0.424, 0.0, 1.450), 0.236, 0.070))):
+        o = uv_sphere(f"platte_{side}_{j}", (0, 0, 0), (r_, r_, r_ * 0.92), M["STEEL"] if j == 1 else M["BLUE_E"], segs=56, rings=36)
         bisect_keep(o, (0, 0, zc), (0, 0, 1), keep_positive=True); o.data.transform(Matrix.Translation(c_) @ R_)
         m_ = o.modifiers.new("s", 'SOLIDIFY'); m_.thickness = 0.020; m_.offset = -1
         rr = r_ * math.sqrt(1 - (zc / (r_ * 0.92)) ** 2)
@@ -872,26 +910,35 @@ for side, sx in (("R", 1), ("L", -1)):
                       for k in range(32)], f"platte_{side}_rand{j}", M["GOLD"], bevres=6)
         t_.data.splines[0].use_cyclic_u = True; t_.data.use_fill_caps = False
 
+    for j, (gr, l_, rr, y_) in enumerate(((38, 0.400, 0.062, 0.020), (72, 0.320, 0.054, 0.030))):        # Schulterdornen, nach oben geschwungen
+        a = math.radians(gr); D0, D1 = Vector((sx * math.sin(a), 0, math.cos(a))), Vector((sx * math.sin(a - 0.75), -0.10, math.cos(a - 0.75))); b0 = Vector((sx * 0.440, y_, 1.410)) + D0 * 0.205; pk = []
+        for k in range(13):
+            t = k / 12; pk.append((b0 + D0 * (l_ * (t - 0.35 * t * t)) + D1 * (l_ * 0.55 * t * t), rr * (1 - t) ** 0.85 + 0.002))
+        cp.tube(pk, f"platte_{side}_dorn{j}", M["GOLD"], bevres=10)
+    uv_sphere(f"platte_{side}_stein", (0, 0, 0), (0.060, 0.030, 0.060), M["KR_B"], segs=28, rings=16).data.transform(Matrix.Translation((sx * 0.500, 0.236, 1.480)) @ Euler((math.radians(28), 0, math.radians(-sx * 14))).to_matrix().to_4x4())
+
 # === BRUSTWAPPEN: goldener Stern (Dorffahnen) zwischen zwei Fluegeln ===================
 def brust_pt(x, z, off=0.036):
     return Vector((x, EVF(z) * math.sqrt(max(0.0, 1 - (x / EVR(z)) ** 2)) + off, z))
 
 
-stern("wappen_stern", lambda x, y: brust_pt(x, 1.180 + y, 0.044), 0.150, 0.086, M["GOLD"], 0.018)
+kristall("wappen_kristall", brust_pt(0, 1.185, 0.040), 0.078, 0.190, Vector((0, 0.10, 1)), Vector((1, 0, 0)), unten=1.15)
 for sg in (1, -1):
-    for j, (gr, l_, z_) in enumerate(((46, 0.215, 1.180), (20, 0.200, 1.150), (-8, 0.165, 1.120))):
+    for j, (gr, l_, z_) in enumerate(((58, 0.250, 1.215), (34, 0.285, 1.190), (10, 0.270, 1.160), (-14, 0.220, 1.130))):
         a = math.radians(gr); rows = []
         for i in range(13):
-            t = i / 12; b = 0.034 * math.sin(math.pi * (0.03 + 0.97 * t ** 0.8)) ** 0.85; m_ = 0.085 + l_ * t
+            t = i / 12; b = 0.036 * math.sin(math.pi * (0.03 + 0.97 * t ** 0.8)) ** 0.85; m_ = 0.070 + l_ * t
             rows.append([brust_pt(sg * (m_ * math.cos(a) - b * q * math.sin(a)), z_ + (l_ * t) * math.sin(a) + b * q * math.cos(a), 0.040) for q in (-1, -0.5, 0, 0.5, 1)])
         netz(f"wappen_feder_{sg}_{j}", rows, M["GOLD"], dicke=0.016)
+for j, (z_, b_) in enumerate(((0.960, 0.300),)):       # Unterkante des Brustpanzers: Goldkante in V-Form
+    cp.tube([(brust_pt(b_ * q, z_ + 0.075 * abs(q) ** 1.3, 0.030), 0.0150 * (1 - 0.5 * abs(q))) for q in [-1 + k / 14 for k in range(29)]], f"wappen_bauch_{j}", M["GOLD"], bevres=6)
 
 # === HUEFTPLATTEN: je Seite drei spitze Stahlblaetter mit Goldrand; vorn und hinten bleibt der Rock blau =====
 def tassette(name, u0, breite, t1):
     """Blatt auf der Rockflaeche: u0 Mitte (Winkel), breite halber Winkel, t1 Spitze."""
     NX, NY = 16, 22; rows = []
     for i in range(NY + 1):
-        q = i / NY; b = breite * (0.80 + 0.35 * q) * (1.0 if q < 0.55 else math.sqrt(max(0.0, 1 - ((q - 0.55) / 0.45) ** 2)) ** 1.3 + 0.0001)
+        q = i / NY; b = breite * (0.80 + 0.35 * q) * (1.0 if q < 0.50 else max(0.0, 1 - (q - 0.50) / 0.50) ** 0.85 + 0.0001)
         rows.append([rock_pt(u0 + b * (-1 + 2 * k / NX), 0.02 + t1 * q, 0.034 + 0.016 * (1 - (-1 + 2 * k / NX) ** 2)) for k in range(NX + 1)])
     o = netz(name, rows, M["STEEL"], dicke=0.018); o.data.materials.append(M["GOLD"])
     for i_, p_ in enumerate(o.data.polygons):
@@ -900,16 +947,39 @@ def tassette(name, u0, breite, t1):
 
 
 for side, u_ in (("R", 0.0), ("L", math.pi)):
-    for j, (du, b_, t_) in enumerate(((0.58, 0.270, 0.50), (-0.58, 0.270, 0.50), (0.0, 0.330, 0.60))):
+    for j, (du, b_, t_) in enumerate(((0.46, 0.250, 0.70), (-0.46, 0.250, 0.70), (0.0, 0.300, 0.86))):
         ud = u_ + (du if side == "R" else -du); tassette(f"huefte_{side}_{j}", ud, b_, t_)
         cp.tube([(rock_pt(ud, 0.05 + (t_ - 0.12) * q, 0.062), 0.0115 * max(0.25, math.sin(math.pi * (0.08 + 0.84 * q))) ** 0.5) for q in [i / 12 for i in range(13)]], f"linie_huefte_{side}_{j}", M["STEEL_D"], bevres=4)      # gezeichneter Mittelgrat
-_by = EVF(0.84) + 0.085                             # Schnalle: Goldoval mit Eiskristall
+def rock_vorn(x, y):
+    return rock_pt(math.pi / 2 - x / 0.52, 0.53 - y / 0.45, 0.016)
+
+
+stern("wappen_rockstern", rock_vorn, 0.112, 0.070, M["GOLD"], 0.016)
+for sg in (1, -1):
+    for j, (y0, x1, y1) in enumerate(((0.012, 0.175, 0.072), (-0.028, 0.150, 0.004))):
+        rows = []
+        for i in range(13):
+            t = i / 12; b = 0.026 * math.sin(math.pi * (0.10 + 0.90 * t ** 0.85)) ** 0.8 + 0.001; x_ = 0.058 + (x1 - 0.058) * t; y_ = y0 + (y1 - y0) * t ** 1.4
+            rows.append([rock_vorn(sg * x_, y_ + b * k) for k in (-1, 0, 1)])
+        netz(f"wappen_rockfeder_{sg}_{j}", rows, M["GOLD"], dicke=0.014)
+
+
+def bahn_pt(x, q):
+    """Vorderbahn: kommt unter dem Rock hervor und haengt spitz zwischen den Beinschienen; q 0 .. 1 Spitze."""
+    return rock_pt(math.pi / 2, 0.55, -0.050) + Vector((x, 0.090 * q - 0.6 * x * x, -0.420 * q)) + WEHEN_U * ((0.55 + 0.45 * q) ** 1.4)
+
+
+_rows = [[bahn_pt((0.118 + 0.030 * q) * (1.0 if q < 0.74 else 1 - (q - 0.74) / 0.26 + 0.001) * (-1 + 2 * k / 12), q) for k in range(13)] for q in [i / 30 for i in range(31)]]
+_o = netz("rock_bahn", _rows, M["BLUE"], dicke=0.018); _o.data.materials.append(M["GOLD"])
+for p_ in _o.data.polygons:
+    p_.material_index = 1 if p_.index % 12 in (0, 11) or p_.index // 12 >= 28 else 0
+_by = EVF(0.84) + 0.115                             # Schnalle: Goldoval mit Eiskristall
 uv_sphere("schnalle_oval", (0, _by - 0.004, 0.838), (0.110, 0.030, 0.082), M["GOLD"], segs=32, rings=20)
 uv_sphere("schnalle_stein", (0, _by + 0.018, 0.838), (0.060, 0.022, 0.044), M["KR_B"], segs=28, rings=16)
 uv_sphere("glanz_schnalle", (0.018, _by + 0.040, 0.852), (0.014, 0.004, 0.012), M["WHITE"], segs=16, rings=10)
 
 # === KRISTALLSCHWERT (rechte Faust): Achse s ab Faustmitte =====================================
-S_KNAUF, S_PARIER, KL_L, KL_B, KL_D = -0.290, 0.285, 1.390, 0.126, 0.040
+S_KNAUF, S_PARIER, KL_L, KL_B, KL_D = -0.290, 0.285, 1.640, 0.172, 0.050
 SF = FIST_C["R"]
 
 
@@ -924,7 +994,7 @@ for s_ in (-0.215, 0.215):
     cp.rod(sp(s_ - 0.018), sp(s_ + 0.018), 0.058, M["GOLD"], "schwert_zwinge", verts=24)
 cp.tube([(sp(S_PARIER - 0.050), 0.052), (sp(S_PARIER), 0.082), (sp(S_PARIER + 0.055), 0.066)], "schwert_parier", M["GOLD"], bevres=10)
 for sg in (1, -1):                                   # Parierstange: je Seite drei goldene Federn, schraeg nach aussen oben
-    for j, (gr, l_, b_) in enumerate(((58, 0.250, 0.046), (82, 0.300, 0.050), (106, 0.235, 0.044))):
+    for j, (gr, l_, b_) in enumerate(((50, 0.300, 0.054), (74, 0.360, 0.058), (98, 0.270, 0.050))):
         a = math.radians(gr); L_ = D_SW * math.cos(a) + W_SW * (sg * math.sin(a))
         blatt(f"schwert_feder_{sg}_{j}", sp(S_PARIER) + L_ * 0.030, L_, L_.cross(N_SW), N_SW, l_, b_, M["GOLD"], dicke=0.034)
 for sg in (1, -1):
@@ -933,7 +1003,7 @@ for sg in (1, -1):
 
 def klinge():
     """Eiskristall-Klinge: Rautenquerschnitt, je Seite eine helle und eine dunkle Facette, kantige Spitze."""
-    bm = bmesh.new(); st = ((0.0, 0.62), (0.07, 0.92), (0.20, 0.86), (0.60, 1.00), (0.76, 0.93)); R_ = []
+    bm = bmesh.new(); st = ((0.0, 0.50), (0.055, 1.02), (0.125, 0.66), (0.25, 0.74), (0.62, 1.00), (0.80, 0.86)); R_ = []
     for q, b in st:
         R_.append([bm.verts.new(sp(S_PARIER + 0.040 + KL_L * q, x * KL_B * b, n * KL_D)) for x, n in ((-1, 0), (0, 1), (1, 0), (0, -1))])
     ob = bm.verts.new(sp(S_PARIER + 0.040 + KL_L)); F = []
@@ -957,66 +1027,91 @@ for sg in (1, -1):                                   # heller Kern auf dem Grat,
     for q0, w0, l_ in ((0.24, -0.55, 0.16), (0.52, -0.50, 0.12), (0.36, 0.52, 0.12)):
         cp.tube([(sp(S_PARIER + KL_L * (q0 + l_ * t), KL_B * w0 * (1 - 0.35 * t), sg * KL_D * (1 - abs(w0)) + sg * 0.008), 0.0085 * max(0.2, math.sin(math.pi * (t * 0.9 + 0.05)))) for t in [i / 8 for i in range(9)]], f"linie_schwert_glanz_{sg}_{q0}", M["WHITE"], bevres=4)
 
-# === LICHTKUGEL schwebt ueber der linken Hand: Heil-Licht mit Goldring und zwei Funken =========
-KU_R = 0.128; KU_C = FIST_C["L"] + G_SH * (0.330 + KUGEL_HOCH) + N_SH * 0.030
-_k = uv_sphere("kugel_licht", (0, 0, 0), (KU_R, KU_R, KU_R), M["LICHT"], segs=48, rings=32); _k.data.transform(Matrix.Translation(KU_C))
-_k = uv_sphere("glanz_kugel_kern", (0, 0, 0), (KU_R * 0.74,) * 3, M["LICHT_H"], segs=40, rings=26); _k.data.transform(Matrix.Translation(KU_C + Vector((0.10, 0.62, 0.42)).normalized() * KU_R * 0.42))
-_a = Matrix.Rotation(math.radians(KUGEL_DREH), 3, 'Z') @ Euler((math.radians(-24), math.radians(20), 0)).to_matrix()
-_r = cp.tube([(KU_C + _a @ Vector((0.205 * math.cos(a), 0.205 * math.sin(a), 0)), 0.018) for a in [2 * math.pi * k / 48 for k in range(48)]], "kugel_ring", M["GOLD"], bevres=8)
-_r.data.splines[0].use_cyclic_u = True; _r.data.use_fill_caps = False
+# === HEILIGES FEUER: um die Klinge und ueber der linken Hand (heilt) ===========================
+def flamme(name, c, hoch, bieg, l, rad, schl, ph, n=16):
+    """Feuerzunge: dick am Fuss, spitz am Ende; bieg = wohin die Spitze zieht, schl = Schlaengeln."""
+    H_ = Vector(hoch).normalized(); B_ = Vector(bieg); Q_ = H_.cross(Vector((0.35, 0.93, 0.0))).normalized(); P_ = []
+    for i in range(n + 1):
+        t = i / n; P_.append((Vector(c) + H_ * (l * t) + B_ * (l * t * t) + Q_ * (schl * l * t * math.sin(2 * math.pi * 0.9 * t + ph + FLAMME)), rad * 1.75 * (t + 0.10) ** 0.5 * (1 - t) ** 0.9 + 0.0015))
+    return cp.tube(P_, name, M["FEUER"], bevres=10)
 
 
-def funke(name, c, g):
-    """Vierzackiger Lichtfunke aus zwei gekreuzten Sternen: aus jeder Richtung ein Stern, nie ein Splitter."""
-    for k, Q_ in enumerate((Vector((0.93, 0.37, 0.0)), Vector((-0.37, 0.93, 0.0)))):
-        stern(f"{name}_{k}", lambda x, y: Vector(c) + Q_ * x + Vector((0, 0, y)), g, g * 0.72, M["LICHT_H"], 0.022, bauch=0.10)
+def flammenmantel(name, grund, zunge, material, dn, ph):
+    """Feuer um die Klinge: eine Flaeche, deren Rand in Zungen nach oben auslaeuft. FLAMME laesst die Zungen an der Klinge hochwandern (schliesst nach 2 pi)."""
+    NS, K, L_, rows = 190, 12, KL_L + 0.290, []
+
+    def rand(s, sg):
+        x = (4.0 * s / KL_L + ph + (0.5 if sg < 0 else 0.0) - FLAMME / (2 * math.pi)) % 1.0
+        z = (x / 0.82) ** 1.9 if x < 0.82 else ((1 - x) / 0.18) ** 0.7
+        unten = min(1.0, 0.45 + 0.55 * s / 0.16); q = max(0.0, (s - 0.66 * KL_L) / (L_ - 0.66 * KL_L)); oben = max(0.0, 1 - q ** 1.35)
+        return (grund + zunge * z * unten) * oben + 0.0005
+
+    q_ = lambda s: min(1.0, max(0.0, (s - 0.66 * KL_L) / (L_ - 0.66 * KL_L)))
+    for i in range(NS + 1):
+        s = L_ * i / NS; row = []
+        for k in range(-K, K + 1):
+            w = rand(s, 1 if k >= 0 else -1) * k / K; row.append(sp(S_PARIER + 0.050 + s + 1.55 * max(0.0, abs(w) - 0.120) * (1 - 0.55 * q_(s)), w))
+        rows.append(row)
+    return netz(name, rows, M[material], dicke=dn)
 
 
-funke("kugel_funke_0", KU_C + Vector((-0.170, 0.040, 0.235)), 0.078); funke("kugel_funke_1", KU_C + Vector((0.150, 0.060, 0.265)), 0.056)
+flammenmantel("schwert_flamme_a", 0.205, 0.185, "FEUER_A", 0.010, 0.10)
+flammenmantel("schwert_flamme_b", 0.182, 0.095, "FEUER_B", 0.020, 0.10)
+FE_C = FIST_C["L"] + G_SH * 0.215 + N_SH * 0.040
+for j, (dx, dy, l_, r_, nx, ny, ph) in enumerate(((0.0, 0.0, 0.800, 0.140, 0.0, 0.0, 0.0), (-0.110, 0.020, 0.520, 0.092, -0.22, 0.05, 1.9), (0.110, 0.010, 0.580, 0.096, 0.20, 0.04, 3.6), (0.015, 0.100, 0.420, 0.080, 0.05, 0.20, 5.0), (-0.010, -0.100, 0.460, 0.080, -0.04, -0.18, 2.7))):
+    flamme(f"kugel_feuer_{j}", FE_C + Vector((dx, dy, 0.0)), (nx, ny, 1.0), (-nx * 0.8, -ny * 0.8, 0.0), l_, r_, 0.13, ph)
+for j, (dx, dy, dz, l_) in enumerate(((-0.250, 0.030, 0.440, 0.150), (0.230, 0.050, 0.560, 0.130), (0.060, 0.030, 0.900, 0.120))):      # abgerissene Funken
+    flamme(f"kugel_funke_{j}", FE_C + Vector((dx, dy, dz)), (0.0, 0.0, 1.0), (0.1, 0, 0), l_, 0.030, 0.10, 1.4 * j, n=10)
 
 # === FLUEGEL: blaue Deckfedern mit Goldkante, weisse Schwungfedern mit eisblauen Spitzen ===========
 # Der blaue Teil muss gross bleiben: sonst ist von hinten Weiss die groesste Flaeche statt Blau (2.2).
-FL_ARM = ((0.0, 0.0), (0.220, 0.170), (0.450, 0.390), (0.670, 0.520))      # Vorderkante im Fluegel: (aussen, hoch)
-FL_FED = ((1.00, 74, 0.640), (0.97, 55, 0.730), (0.93, 37, 0.760), (0.88, 19, 0.740), (0.82, 2, 0.700), (0.75, -15, 0.640), (0.66, -31, 0.580),
-          (0.55, -45, 0.540), (0.43, -57, 0.500), (0.31, -68, 0.450), (0.19, -78, 0.390))                                            # (Lage am Arm, Winkel, Laenge)
+FL_OBEN = dict(w=(0.150, -0.420, 1.290), neig=-0.42, arm=((0.0, 0.0), (0.180, 0.330), (0.400, 0.700), (0.680, 0.930)), dick=0.112, breit=0.108,       # grosses Paar, hoch aufgerichtet
+               fed=((1.00, 82, 0.740), (0.98, 66, 0.880), (0.95, 51, 0.950), (0.91, 36, 0.940), (0.86, 21, 0.890), (0.80, 6, 0.830), (0.73, -9, 0.760), (0.65, -24, 0.690), (0.56, -38, 0.620), (0.46, -51, 0.550), (0.35, -63, 0.490), (0.23, -74, 0.430)))
+FL_UNTEN = dict(w=(0.170, -0.400, 1.060), neig=0.30, arm=((0.0, 0.0), (0.190, 0.040), (0.390, 0.020), (0.560, -0.070)), dick=0.076, breit=0.086,      # kleines Paar, nach unten gerichtet
+                fed=((1.00, 6, 0.520), (0.95, -10, 0.580), (0.87, -26, 0.590), (0.77, -42, 0.560), (0.65, -57, 0.510), (0.51, -70, 0.450), (0.36, -82, 0.390)))
 
 
-def fluegel(side):
-    sx = 1 if side == "R" else -1; F = FLUEGEL[side]; ph, hb = math.radians(F["phi"]), math.radians(F["heb"])
-    W0 = Vector((sx * 0.150, -0.350, 1.270)); A0, B0 = Vector((sx * math.cos(ph), -math.sin(ph), 0.0)), Vector((0.0, -0.30, 1.0)).normalized()
+def fluegel(side, nm_, G, F):
+    sx = 1 if side == "R" else -1; ph, hb = math.radians(F["phi"]), math.radians(F["heb"]); pfx = f"fluegel_{side}_{nm_}"; D_ = G["dick"]
+    W0 = Vector((sx * G["w"][0], G["w"][1], G["w"][2])); A0, B0 = Vector((sx * math.cos(ph), -math.sin(ph), 0.0)), Vector((0.0, G["neig"], 1.0)).normalized()
     A, B = A0 * math.cos(hb) + B0 * math.sin(hb), B0 * math.cos(hb) - A0 * math.sin(hb); N = A.cross(B); N = N if N.y > 0 else -N; N.normalize()
-    arm = kurve([(a, b, 0) for a, b in FL_ARM], 60); pt = lambda a, b, n=0.0: W0 + A * a + B * b + N * n
+    arm = kurve([(a, b, 0) for a, b in G["arm"]], 60); pt = lambda a, b, n=0.0: W0 + A * a + B * b + N * n; gmin = G["fed"][-1][1]
 
-    def feder(name, t, gr, l, b, off, material, spitze=None, linie=False, biegen=-16.0):
-        gr = -80 + (gr + 80) * F["auf"]; p0 = arm[round(60 * t)]; NL, NQ = 26, 6; rows = []; mitte = []; x, y = p0.x, p0.y
+    def feder(name, t, gr, l, b, off, material, spitze=None, ab=20, linie=False, biegen=-14.0):
+        gr = gmin + (gr - gmin) * F["auf"]; p0 = arm[round(60 * t)]; NL, NQ = 26, 6; rows = []; mitte = []; x, y = p0.x, p0.y
         for i in range(NL + 1):
             q = i / NL; w = math.radians(gr + biegen * q); q_ = Vector((-math.sin(w), math.cos(w)))
-            br = b * min(1.0, 0.45 + 2.4 * q) * (1.0 if q < 0.62 else max(0.0, 1 - ((q - 0.62) / 0.38) ** 1.9) + 0.001)
+            br = b * min(1.0, 0.45 + 2.4 * q) * (1.0 if q < 0.56 else max(0.0, 1 - ((q - 0.56) / 0.44) ** 1.45) + 0.001)          # Klinge: spitz zulaufend
             rows.append([pt(x + q_.x * br * k, y + q_.y * br * k, off + 0.26 * br * k) for k in [-1 + 2 * m / NQ for m in range(NQ + 1)]]); mitte.append((pt(x, y, off), q))
             x += math.cos(w) * l / NL; y += math.sin(w) * l / NL
-        o = netz(f"fluegel_{side}_{name}", rows, M[material], dicke=0.020)
+        o = netz(f"{pfx}_{name}", rows, M[material], dicke=0.020)
         if spitze:
             o.data.materials.append(M[spitze])
             for p_ in o.data.polygons:
-                p_.material_index = 1 if p_.index // NQ >= 19 else 0
+                p_.material_index = 1 if p_.index // NQ >= ab else 0
         if linie:
-            cp.tube([(p, 0.0135 * max(0.2, 1 - 0.8 * q)) for p, q in mitte if 0.30 < q < 0.90], f"linie_fluegel_{side}_{name}", M["FEDER_L"], bevres=3)
+            cp.tube([(p, 0.0135 * max(0.2, 1 - 0.8 * q)) for p, q in mitte if 0.30 < q < 0.76], f"linie_{pfx}_{name}", M["FEDER_L"], bevres=3)
 
-    for j, (t, gr, l) in enumerate(FL_FED):
-        feder(f"schwung_{j}", t, gr, l, 0.104, 0.0, "FEDER", spitze="FEDER_B", linie=True)
-        for vs, nm in ((1, "v"), (-1, "h")):         # Deckfedern auf beiden Seiten: zwei blaue Reihen
-            feder(f"deck_{nm}_{j}", t, gr, l * 0.62, 0.100, vs * 0.040, "BLUE_F")
+    for j, (t, gr, l) in enumerate(G["fed"]):
+        feder(f"schwung_{j}", t, gr, l, G["breit"], 0.0, "FEDER", spitze="GOLD", ab=21, linie=True)
+        for vs, sn in ((1, "v"), (-1, "h")):         # Deckfedern auf beiden Seiten: lange blaue Reihe, davor kurze mit Goldspitzen
+            feder(f"deck_{sn}_{j}", t, gr, l * 0.64, G["breit"] * 0.96, vs * 0.36 * D_, "BLUE_F")
             if j != 1:                               # am Fluegelbug liegen sie sonst zu dicht und wirken zerknittert
-                feder(f"kurz_{nm}_{j}", t, gr, l * (0.30 if j < 3 else 0.36), 0.094, vs * (0.062 if j < 3 else 0.070), "BLUE_F")
-    cp.tube([(pt(arm[k].x, arm[k].y), (0.114 - 0.010 * k / 60) * (1 - 0.62 * max(0.0, (k - 36) / 24) ** 1.6)) for k in range(0, 61, 3)], f"fluegel_{side}_arm", M["BLUE_F"], bevres=12)
-    kante = [(arm[k], arm[min(60, k + 1)] - arm[max(0, k - 1)]) for k in range(6, 61, 3)]
-    cp.tube([(pt(p.x - 0.104 * d.y / d.length, p.y + 0.104 * d.x / d.length), 0.032 - 0.018 * (k_ / 18) ** 2) for k_, (p, d) in enumerate(kante)] , f"fluegel_{side}_kante", M["GOLD"], bevres=8)
+                feder(f"kurz_{sn}_{j}", t, gr, l * (0.34 if j < 3 else 0.40), G["breit"] * 0.92, vs * (0.84 if j < 3 else 0.94) * D_, "BLUE_F", spitze="GOLD", ab=20)
+    cp.tube([(pt(arm[k].x, arm[k].y), D_ * (1 - 0.09 * k / 60) * (1 - 0.62 * max(0.0, (k - 36) / 24) ** 1.6)) for k in range(0, 61, 3)], f"{pfx}_arm", M["BLUE_F"], bevres=12)
+    kante = [(arm[k], arm[min(60, k + 1)] - arm[max(0, k - 1)]) for k in range(6, 61, 3)]; vz = 1 if nm_ == "o" else 1
+    cp.tube([(pt(p.x - 0.90 * D_ * d.y / d.length, p.y + 0.90 * D_ * d.x / d.length), 0.42 * D_ * (1 - 0.45 * (k_ / 18) ** 2)) for k_, (p, d) in enumerate(kante)], f"{pfx}_kante", M["GOLD"], bevres=8)
+    e, d = arm[60], (arm[60] - arm[54]).normalized(); q_ = Vector((-d.y, d.x, 0))                                                          # goldene Kralle und Kristall am Fluegelbug
+    cp.tube([(pt(e.x - d.x * 0.10 + q_.x * 0.06 + (d.x * 0.7 + q_.x * 0.8) * D_ * 3.0 * t, e.y - d.y * 0.10 + q_.y * 0.06 + (d.y * 0.7 + q_.y * 0.8) * D_ * 3.0 * t), D_ * 0.62 * (1 - t) ** 0.8 + 0.002) for t in [k / 10 for k in range(11)]], f"{pfx}_kralle", M["GOLD"], bevres=10)
+    if nm_ == "o":
+        for vs in (1, -1):
+            uv_sphere(f"{pfx}_stein{vs}", pt(e.x - d.x * 0.07, e.y - d.y * 0.07, vs * 0.075), (0.058, 0.058, 0.058), M["KR_B"], segs=28, rings=18)
 
 
 M["BLUE_F"] = cp.mat("blue_feder", cp.COL_BLUE, rough=0.9)                    # ohne Kantenlicht: das zog helle Striche durch die Federn
 M["FEDER_L"] = cp.mat("line_feder", (0.360, 0.420, 0.620), rough=0.9)
 for side in ("R", "L"):
-    fluegel(side)
+    fluegel(side, "o", FL_OBEN, FLUEGEL[side]); fluegel(side, "u", FL_UNTEN, FLUEGEL_U[side])
 
 # === MESSUNG + ASSERTS ========================================================
 dg = bpy.context.evaluated_depsgraph_get()
@@ -1177,8 +1272,8 @@ for az in (0, 315, 45):
     print(f"IRIS-SICHTBAR az{az}: von den Brauen verdeckt {ib}/{iv} = {100*ib/max(iv,1):.0f}% (<= 40%)")
     assert iv > 0 and ib / iv <= 0.40, f"Brauen verdecken die Iris zu stark (az{az})"
     assert bv > 0 and av > 0 and mv > 0, f"Gesicht aus az{az} nicht sichtbar?"
-    assert bb == 0 and ab == 0, f"Helm verdeckt Brauen/Augen (az{az})"
-    assert mb == 0, f"Helm verdeckt den Mund (az{az})"
+    must(bb == 0 and ab == 0, f"Helm verdeckt Brauen/Augen (az{az})")
+    must(mb == 0, f"Helm verdeckt den Mund (az{az})")
     if ANIME:
         OCC_BANGS = bvh_of(("bueschel_",))
         pb, pv = blocked(brauen, OCC_BANGS, c)
@@ -1454,11 +1549,22 @@ if ANIME:
         L.new(sx.outputs["Z"], mr.inputs["Value"])
         rp = N.new("ShaderNodeValToRGB"); rp.color_ramp.interpolation = 'CONSTANT'
         e = rp.color_ramp.elements
-        e[0].position, e[0].color = 0.0, (0.300, 0.660, 0.900, 1)
-        e[1].position, e[1].color = 0.38, (0.070, 0.270, 0.560, 1)
-        e3 = e.new(0.78); e3.color = (0.010, 0.045, 0.130, 1)
+        e[0].position, e[0].color = 0.0, (0.620, 0.960, 1.000, 1)
+        e[1].position, e[1].color = 0.36, (0.130, 0.560, 0.930, 1)
+        e3 = e.new(0.74); e3.color = (0.015, 0.110, 0.360, 1)
         L.new(mr.outputs["Result"], rp.inputs[0])
         em = N.new("ShaderNodeEmission"); L.new(rp.outputs[0], em.inputs["Color"])
+        L.new(em.outputs[0], N["Material Output"].inputs["Surface"])
+
+    def feuer_grad(mat_):
+        """Feuer: von jeder Seite heller Kern, gelbe Mitte, orange Rand (Blickwinkel zur Flaeche), ungeschattet."""
+        nt = mat_.node_tree; N = nt.nodes; L = nt.links
+        lw = N.new("ShaderNodeLayerWeight"); lw.inputs["Blend"].default_value = 0.5
+        rp = N.new("ShaderNodeValToRGB"); rp.color_ramp.interpolation = 'CONSTANT'; e = rp.color_ramp.elements
+        e[0].position, e[0].color = 0.0, (1.000, 0.900, 0.480, 1)
+        e[1].position, e[1].color = 0.12, (1.000, 0.640, 0.110, 1)
+        e3 = e.new(0.36); e3.color = (0.960, 0.300, 0.030, 1)
+        L.new(lw.outputs["Facing"], rp.inputs[0]); em = N.new("ShaderNodeEmission"); L.new(rp.outputs[0], em.inputs["Color"])
         L.new(em.outputs[0], N["Material Output"].inputs["Surface"])
 
     for m_ in list(bpy.data.materials):
@@ -1466,6 +1572,8 @@ if ANIME:
             continue
         if m_.name == "iris_anime":
             iris_grad(m_)
+        elif m_.name == "feuer":
+            feuer_grad(m_)
         elif m_.name.startswith(("eye_white", "iris", "line")):
             flat(m_)
         else:
@@ -1478,7 +1586,7 @@ if ANIME:
     OL_K = 1.0
     OL_SMALL = {"sklera": 0.006, "Braue": 0.007, "nase": 0.007, "schnauzer": 0.008,
                 "lippe": 0.005, "ohr": 0.007, "bart": 0.010, "haar": 0.010, "bueschel": 0.008,
-                "locke": 0.009, "hut_kristall": 0.008, "hut_fassung": 0.007, "hut_reif": 0.009, "hut_grat": 0.008, "hut_feder": 0.007, "hut_helm": 0.013, "schein": 0.010, "wappen": 0.006, "huefte": 0.010, "schnalle_stein": 0.005, "kragen_goldrand": 0.008, "schwert_zwinge": 0.008, "schwert_feder": 0.009, "schwert_stein": 0.005, "schwert_klinge": 0.013,
+                "locke": 0.009, "hut_kristall": 0.008, "hut_fassung": 0.007, "hut_reif": 0.009, "hut_kamm": 0.009, "hut_relief": 0.006, "hut_scheibe": 0.007, "hut_stein": 0.006, "schwert_flamme": 0.008, "wappen_kristall": 0.008, "platte": 0.011, "stiefel_knie": 0.008, "hut_feder": 0.007, "hut_helm": 0.013, "schein": 0.010, "wappen": 0.006, "huefte": 0.010, "schnalle_stein": 0.005, "kragen_goldrand": 0.008, "schwert_zwinge": 0.008, "schwert_feder": 0.009, "schwert_stein": 0.005, "schwert_klinge": 0.013,
                 "kugel_funke": 0.008, "kugel": 0.010, "handL_": 0.010, "fluegel": 0.009, "mund_hoehle": 0.005}
     OL_SKIP = ("glanz", "iris", "ohr_innen", "nase_fluegel", "nase_ruecken", "wimper", "bartlinie", "linie_",
                "mund_zaehne", "mund_zunge")
@@ -1505,7 +1613,7 @@ if ANIME:
     # Schnauzer/Lippe/Nase/Brauen/Augen erzeugten zerrissene Flecken im Bart
     for ob in bpy.context.scene.objects:
         if ob.name.startswith(("schnauzer", "lippe", "nase", "Braue", "wimper", "sklera", "iris",
-                               "glanz", "ohr", "locke", "hut_", "bueschel", "linie_", "mund_", "schein", "kugel", "fluegel", "wappen")):
+                               "glanz", "ohr", "locke", "hut_", "bueschel", "linie_", "mund_", "schein", "kugel", "fluegel", "wappen", "schwert_flamme")):
             ob.visible_shadow = False
     dg = bpy.context.evaluated_depsgraph_get()
     for ob in [o for o in bpy.context.scene.objects if o.type in ('MESH', 'CURVE')]:
@@ -1593,7 +1701,7 @@ elif stage == "gesicht":
     shoot(Vector((0, 0, 2.10)), 72, 270, os.path.join(OUT, "gesicht_seite.png"))
 elif stage == "rund":                                # vier Spielrichtungen, wie im Kampf zu sehen
     sc.render.resolution_x = sc.render.resolution_y = 640
-    cam_data.ortho_scale = T * 1.30
+    cam_data.ortho_scale = T * 1.62
     for az_ in (45, 135, 225, 315):
         shoot(Vector((0, 0, T * 0.47)), 60, az_, os.path.join(OUT, f"rund_{az_}.png"))
 elif stage == "spiel":

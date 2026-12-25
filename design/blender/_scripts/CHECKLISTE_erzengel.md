@@ -4,35 +4,45 @@ Skript: `erzengel_figur.py` (abgeleitet aus der abgenommenen `heilerin_figur.py`
 offene Hand nach `magier_figur.py`: gleicher Körper, Kopf, Cel-Shader, Konturen, Prüfungen). Bilder: `design/blender/units/archangel/`.
 Vorgabe: `docs/EINHEITEN_PLAN.md` (hellhäutige Frau, ab Rathaus 10, heilt und schlägt zu), ART_STYLE 2.8 (Stufe 10 „Göttlich"), 2.9 (Vielfalt).
 
-## v01 — Referenz-Sheet (2026-12-25), wartet auf Abnahme
+## v02 — Referenz-Sheet (2026-12-25), wartet auf Abnahme
+
+v01 wurde abgelehnt: „viel zu schlicht", „viel epischer und cooler", „nicht so freundlich". Nicht dorthin zurückbauen.
 
 Ausrüstung (jede Pose und jeder Skin muss sie zeigen):
 
-- [x] **Person:** hellhäutige Frau um die 30, eisblaue Augen, Sommersprossen, ruhiger, bestimmter Blick mit leichtem Lächeln.
-- [x] **Haar** kupferrot; zwei lange gewellte Strähnen vor den Schultern, mit Goldringen gebündelt = Signatur.
-- [x] **Helm** königsblau mit Goldrand und Goldgrat, vorn fünf Eiskristalle (Kristallkrone), an den Schläfen Goldfedern.
-- [x] **Heiligenschein** golden, schwebt frei über dem Helm.
-- [x] **Flügel** groß: königsblaue Deckfedern, Goldkante, weiße Schwungfedern mit eisblauen Spitzen.
-- [x] **Rüstung:** Stahlkragen, zweilagige Schulterplatten, Armschienen, Hüftplatten und Stiefel, alles mit Goldrand.
-- [x] **Waffenrock** wadenlang königsblau mit doppeltem Goldsaum, Goldstern mit Flügeln auf der Brust, Gürtel mit Kristallschnalle.
-- [x] **Kristallschwert** rechts: 76 % der Körperhöhe, Parierstange aus Goldfedern.
-- [x] **Lichtkugel** schwebt über der offenen linken Hand, Goldring und zwei Lichtfunken.
+- [x] **Person:** hellhäutige Frau um die 30, leuchtend eisblaue Augen, zusammengezogene Brauen, strenger Mund,
+      goldene Kriegszeichen unter den Augen. Kein Lächeln, keine Sommersprossen.
+- [x] **Haar** kupferrot, vorn je drei spitze, geschwungene Strähnen über der Brust. Keine Zöpfe, keine Goldringe.
+- [x] **Helm** aus blauem Email: Goldrand mit Stirnspitze und Wangenplatten, Goldkamm, Krone aus fünf Eiskristallen,
+      hohe Helmflügel an den Schläfen, Schwingen-Relief bis zum Hinterkopf.
+- [x] **Strahlenkranz** hinter dem Kopf: zwei Goldringe, 17 Strahlen, fünf Eiskristalle.
+- [x] **Vier Flügel:** großes Paar hoch aufgerichtet, kleines Paar nach unten. Blaue Deckfedern mit Goldspitzen, weiße
+      Schwungfedern mit Goldspitzen, goldene Vorderkante mit Kralle und Kristall am Bug.
+- [x] **Rüstung** elfenbeinhell, blau und gold: blauer Kragen, dreilagige Schulterplatten mit Golddornen, Brustkristall mit
+      Goldschwingen, Dornfedern an den Armschienen, Hüftplatten, Panzerschuhe mit Goldspitze.
+- [x] **Schlachtrock** königsblau mit doppeltem Goldsaum und Goldwappen, vorn kürzer mit spitzer Bahn, hinten bodenlang.
+- [x] **Flammenschwert** rechts: breite Kristallklinge im Flammenmantel, mit Flammen 92 % der Körperhöhe.
+- [x] **Heiliges Feuer** brennt über der offenen linken Hand (heilt).
 
-Prüfungen (alle streng, ohne `soft`): Kopfhöhen 2,40 mit Helm; SCHWERT-FREI +0,013; KUGEL-FREI +0,089; LOCKEN-FREI +0,122;
-FLUEGEL-FREI +0,084; SCHEIN-FREI +0,116; Augen, Brauen und Mund in 0/315/45 je 0 verdeckt; sprite_qa 4/4 OK; size_check 257/257.
+Prüfungen (alle streng, ohne `soft`): Kopfhöhen 2,26 mit Helm; SCHWERT-FREI +0,015; KUGEL-FREI +0,079; LOCKEN-FREI +0,100;
+FLUEGEL-FREI +0,059; SCHEIN-FREI +0,053; Augen, Brauen und Mund in 0/315/45 frei; sprite_qa 4/4 OK; size_check 257/257.
 
-| Größte zusammenhängende Fläche ohne Umrisslinien | Front | 3/4 | Seite | Rücken |
-|---|---|---|---|---|
-| Blau | 8 % | 9 % | 35 % | 35 % |
-| zweitgrößte (Haar, Haut oder Weiß) | 5 % | 6 % | 5 % | 1 % |
+| Größte zusammenhängende Fläche ohne Umrisslinien | Front | 3/4 | Seite | Rücken | az45 | az135 | az225 | az315 |
+|---|---|---|---|---|---|---|---|---|
+| Blau | 3 % | 4 % | 12 % | 31 % | 4 % | 19 % | 21 % | 4 % |
+| zweitgrößte | 2 % | 3 % | 2 % | 2 % | 3 % | 2 % | 1 % | 3 % |
+
+Insgesamt ist Blau in jeder Ansicht die häufigste Farbe (28 bis 48 %), von vorn und schräg aber zusammenhängend nur knapp vorn.
 
 Regeln:
 
+- **Kein weiteres Gold oder Weiß vorn auf Rock und Brust:** Blau ist dort nur knapp die größte Fläche. Ein größeres
+  Rockwappen zerschneidet das Blau.
 - **Helm nicht weglassen:** Nur mit Diadem war das rote Haar von vorn, schräg und von der Seite größer als Blau.
-- **Blauer Teil der Flügel groß lassen,** sonst ist von hinten Weiß die größte Fläche.
+- **Flammen am Schwert als eine Fläche je Farbe** (`flammenmantel`): Einzelne Zungen sahen aus wie Holzscheite.
+  `FLAMME` 0 bis 2 pi lässt sie für Bildfolgen an der Klinge hochwandern und schließt nahtlos.
+- **Keine Haarstacheln seitlich am Helm:** Sie sahen aus wie Fell und verdeckten die Schultern.
 - **Federn wie Schindeln schräg stellen** (`feder`): Flach übereinander schneiden sie sich, das Blau wirkt zerknittert.
-  Am Flügelbug weniger kurze Federn.
-- **Lichtfunken aus zwei gekreuzten Sternen** (`funke`): Einer allein ist von der Seite ein Splitter.
 - **Glanzpunkte der Augen flach** (wie beim Magier).
 
 ## Vorschlag Werte (wartet auf Freigabe, noch nicht in der Config)
