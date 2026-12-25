@@ -157,7 +157,8 @@ export function placeArena(troops: Troops, list: Listed, { healers, patients, wi
 export function frameArena(units: readonly ArenaUnit[], width: number, height: number): View {
   let x0 = Infinity, x1 = -Infinity, y0 = Infinity, y1 = -Infinity;
   for (const u of units) {
-    x0 = Math.min(x0, u.x - 32 * u.size); x1 = Math.max(x1, u.x + 32 * u.size);
+    const half = 32 * u.size * unitRoom(u.type);   // Katapult und Pferd sind breiter
+    x0 = Math.min(x0, u.x - half); x1 = Math.max(x1, u.x + half);
     y0 = Math.min(y0, u.y - 58 * u.size); y1 = Math.max(y1, u.y + 12);
   }
   const zoom = Math.max(0.78, Math.min(1.2, width / (x1 - x0 + 16), (height * 0.72) / (y1 - y0 + 24)));

@@ -2,6 +2,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import {
   resolveDifficulty,
+  dungeonEnemyPool,
   generateDungeonWave,
   generateDungeonBoss,
   simulateDungeonWave,
@@ -40,9 +41,9 @@ test('generateDungeonWave: unterschiedliche Seeds erzeugen i. d. R. andere Welle
 
 test('generateDungeonWave: Gegner-Menge in [min, max], Typen aus dem enemy_pool', () => {
   const gen = cfg.dungeon.wave_generation;
-  const poolTypes = new Set(gen.enemy_pool.map((p) => p.unit_type));
   for (const diffId of cfg.dungeon.difficulties.map((d) => d.id)) {
     const diff = resolveDifficulty(cfg, diffId);
+    const poolTypes = new Set(dungeonEnemyPool(cfg, diff).map((p) => p.unit_type));
     for (let wave = 1; wave <= 5; wave++) {
       const groups = generateDungeonWave(cfg, 999 + wave, wave, diff);
       const total = groups.reduce((s, g) => s + g.count, 0);
@@ -50,6 +51,15 @@ test('generateDungeonWave: Gegner-Menge in [min, max], Typen aus dem enemy_pool'
       assert.ok(total <= gen.max_enemy_units, `Welle ${wave}/${diffId}: total ${total} <= max`);
       for (const g of groups) assert.ok(poolTypes.has(g.unit_type), `Typ ${g.unit_type} im Pool`);
     }
+  }
+});
+
+test('dungeonEnemyPool: eigene Gegner einer Schwierigkeit gehen vor', () => {
+  const normal = resolveDifficulty(cfg, 'normal');
+  assert.equal(dungeonEnemyPool(cfg, { ...normal, enemy_pool: undefined }), cfg.dungeon.wave_generation.enemy_pool);
+  const magier = { ...normal, enemy_pool: [{ unit_type: 'mage', cost: 4 }] };
+  for (let wave = 1; wave <= 5; wave++) {
+    assert.deepEqual(generateDungeonWave(cfg, 5, wave, magier).map((g) => g.unit_type), ['mage']);
   }
 });
 

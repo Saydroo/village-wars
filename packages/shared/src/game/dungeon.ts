@@ -115,6 +115,11 @@ export function resolveDifficulty(config: GameConfig, id: string | null | undefi
   return list.find((d) => d.id === wanted) ?? list.find((d) => d.id === config.dungeon.default_difficulty) ?? list[0]!;
 }
 
+/** Aus diesen Einheiten bestehen die Wellen einer Schwierigkeit (`cost` = Anteil am Wellen-Budget). */
+export function dungeonEnemyPool(config: GameConfig, difficulty: DungeonDifficulty): { unit_type: string; cost: number }[] {
+  return difficulty.enemy_pool ?? config.dungeon.wave_generation.enemy_pool;
+}
+
 // --- Zufällige Wellen-Generierung (geseedet, verborgen) ----------------------
 
 /**
@@ -140,7 +145,7 @@ export function generateDungeonWave(
 
   const counts: Record<string, number> = {};
   let total = 0;
-  const pool = gen.enemy_pool.filter((p) => p.cost > 0);
+  const pool = dungeonEnemyPool(config, difficulty).filter((p) => p.cost > 0);
   const cheapest = Math.min(...pool.map((p) => p.cost));
 
   // Ziehen, solange Budget für die günstigste Einheit reicht bzw. Mindestmenge fehlt.

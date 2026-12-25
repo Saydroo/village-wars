@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { armyCapacity, fitArmy, housingUsed } from '../src/index';
+import { armyCapacity, dungeonCapacity, fitArmy, housingUsed, pickSquad, resolveDifficulty } from '../src/index';
 import { cfg } from './helpers';
 
 const used = (army: Record<string, number>): number =>
@@ -28,4 +28,20 @@ test('fitArmy: zu große Armee wird passend gekürzt und behält alle Typen', ()
 test('fitArmy: große Einheiten, die nicht mehr hineinpassen, bleiben zu Hause', () => {
   assert.deepEqual(fitArmy(cfg, { catapult: 3 }, 13), { catapult: 2 });
   assert.deepEqual(fitArmy(cfg, { catapult: 3 }, 5), {});
+});
+
+test('dungeonCapacity: Grenze der Schwierigkeit, aber nie mehr als die eigene Armee', () => {
+  const normal = resolveDifficulty(cfg, 'normal');
+  assert.equal(dungeonCapacity(cfg, { ...normal, army_housing: 22 }, 10), 22);
+  assert.equal(dungeonCapacity(cfg, { ...normal, army_housing: 999 }, 3), armyCapacity(cfg, 3));
+  assert.equal(dungeonCapacity(cfg, { ...normal, army_housing: undefined }, 3), armyCapacity(cfg, 3));
+});
+
+test('pickSquad: nur vorhandene Einheiten und höchstens so viel Platz wie erlaubt', () => {
+  const ready = { knight: 5, archer: 10 };
+  assert.deepEqual(pickSquad(cfg, ready, { knight: 2, archer: 4, militia: 0 }, 10), { squad: { knight: 2, archer: 4 }, problem: null });
+  assert.match(pickSquad(cfg, ready, { knight: 3, archer: 2 }, 10).problem!, /11 von 10/);
+  for (const falsch of [{ knight: 6 }, { militia: 1 }, { constructor: 1 }, { archer: 1.5 }]) {
+    assert.equal(pickSquad(cfg, ready, falsch as unknown as Record<string, number>, 99).squad, null, JSON.stringify(falsch));
+  }
 });

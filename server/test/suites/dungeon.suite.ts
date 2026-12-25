@@ -63,6 +63,38 @@ test('Start: Wellen sind vor dem Kampf VERBORGEN (kein enemies-Feld)', async () 
   }
 });
 
+test('Trupp: höchstens so groß wie erlaubt, nur eigene Einheiten; der Rest der Armee bleibt zu Hause', async () => {
+  setDungeonOpen(true);
+  const normal = resolveDifficulty(getGameConfig(), 'normal');
+  const vorher = normal.army_housing;
+  normal.army_housing = 12;
+  try {
+    const p = await registerPlayer();
+    await giveArmy(p.id, 'archer', 14);
+    await giveArmy(p.id, 'knight', 2);
+    const start = (army?: Record<string, number>) => api('POST', '/api/dungeon/start', { token: p.token, body: { difficulty: 'normal', army } });
+    assert.equal((await start({ archer: 13 })).status, 400, 'zu viele Plätze');
+    assert.equal((await start({ knight: 3 })).status, 400, 'mehr als vorhanden');
+    assert.equal((await start({ militia: 1 })).status, 400, 'nicht vorhanden');
+    assert.equal((await start({ archer: 0 })).status, 400, 'leer');
+    const ok = await start({ archer: 5, knight: 1 });
+    assert.equal(ok.status, 201);
+    assert.deepEqual(ok.body.army, { archer: 5, knight: 1 });
+    assert.deepEqual((await api('GET', '/api/dungeon/status', { token: p.token })).body.army, { archer: 5, knight: 1 });
+    let fertig = false;
+    for (let i = 0; i < 10 && !fertig; i++) fertig = (await api('POST', '/api/dungeon/wave/complete', { token: p.token })).body.finished;
+    const rest = await sql(`SELECT quantity FROM units WHERE player_id = $1 AND unit_type = 'archer'`, [p.id]);
+    assert.ok(Number(rest[0]!.quantity) >= 9, 'wer nicht dabei war, kann nicht fallen');
+
+    // Ohne Auswahl füllt der Server passend auf.
+    const q = await registerPlayer();
+    await giveArmy(q.id, 'archer', 14);
+    assert.deepEqual((await api('POST', '/api/dungeon/start', { token: q.token, body: {} })).body.army, { archer: 12 });
+  } finally {
+    normal.army_housing = vorher;
+  }
+});
+
 test('Voller Durchlauf: starke Armee räumt alle Wellen + Boss → Belohnung + Gold gutgeschrieben', async () => {
   setDungeonOpen(true);
   const p = await registerPlayer();

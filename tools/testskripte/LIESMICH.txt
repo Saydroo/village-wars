@@ -25,7 +25,7 @@ AUSLASTUNG UND GESCHWINDIGKEIT
   spiel_last.ps1
 
 SPIELWERTE DURCHRECHNEN (nur Simulation)
-  dungeon_werte.ts  staerken_werte.ts  einheit_werte.ts  kosten_vorschlag.py
+  dungeon_werte.ts  dungeon_trupp.ts  staerken_werte.ts  einheit_werte.ts  kosten_vorschlag.py
   botfull_dorf.txt
 
 BILDSCHIRME FOTOGRAFIEREN

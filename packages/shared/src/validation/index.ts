@@ -126,9 +126,10 @@ export const donateUnitsSchema = z.object({
 });
 
 // --- Dungeon (Phase 5) ---
-/** Dungeon-Lauf starten mit optionaler Schwierigkeitswahl. */
+/** Dungeon-Lauf starten: Schwierigkeit und selbst zusammengestellter Trupp (unit_type → Anzahl), beides optional. */
 export const startDungeonSchema = z.object({
   difficulty: z.string().min(1).max(20).optional(),
+  army: z.record(z.string().min(1).max(40), z.number().int().min(0).max(1000)).optional(),
 });
 
 // --- Shop / IAP (Phase 5) ---

@@ -509,6 +509,10 @@ export interface DungeonDifficulty {
   enemy_strength_multiplier: number;
   wave_budget_multiplier: number;
   reward_multiplier: number;
+  /** So viele Stellplätze darf der Trupp hier haben (fehlt → ganze Armee). */
+  army_housing?: number;
+  /** Eigene Gegner dieser Schwierigkeit (fehlt → wave_generation.enemy_pool). */
+  enemy_pool?: { unit_type: string; cost: number }[];
 }
 
 /** Parameter für die zufällige (geseedete) Wellen-Generierung. */

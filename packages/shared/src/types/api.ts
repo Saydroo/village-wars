@@ -262,6 +262,8 @@ export interface DungeonStatusResponse {
   total_waves: number;
   has_boss: boolean;
   run: DungeonRun | null;
+  /** Überlebende des laufenden Laufs (null ohne Lauf). */
+  army: Record<string, number> | null;
   /** true, wenn dieser Spieler diese Woche bereits beendet hat (one_run_per_week). */
   completed_this_week: boolean;
 }

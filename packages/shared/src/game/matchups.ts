@@ -67,6 +67,21 @@ function joinWords(names: string[]): string {
   return words.length < 2 ? words.join('') : `${words.slice(0, -1).join(', ')} und ${words[words.length - 1]}`;
 }
 
+/** Was im Dungeon zählt, in wenigen Worten: Dort gibt es nur Einheiten, keine Gebäude. Vorteile zuerst. */
+export function dungeonTraits(config: GameConfig, unitType: string, faction: FactionId): Pick<UnitTrait, 'good' | 'text'>[] {
+  const m = config.unit_matchups?.units[unitType] ?? {};
+  const def = findUnitDefinition(config, unitType, faction);
+  const versus = m.damage_vs_percent?.unit ?? 0;
+  const out: Pick<UnitTrait, 'good' | 'text'>[] = [];
+  if (versus) out.push({ good: versus > 0, text: `${signed(versus)} Schaden` });
+  if (def?.range_tiles) out.push({ good: true, text: 'Kämpft aus der Ferne' });
+  if (def?.splash_damage) out.push({ good: true, text: 'Trifft mehrere Gegner' });
+  if (def && def.heal_per_second > 0) out.push({ good: true, text: 'Heilt den Trupp' });
+  if (m.charge) out.push({ good: true, text: 'Ansturm' });
+  if (def && def.damage_per_second <= 0) out.push({ good: false, text: 'Greift nie an' });
+  return [...out.filter((t) => t.good), ...out.filter((t) => !t.good)];
+}
+
 /** Vor- und Nachteile einer Einheit in Worten (samt Reichweite, Flächenschaden und Heilung), Vorteile zuerst. */
 export function unitTraits(config: GameConfig, unitType: string, faction: FactionId): UnitTrait[] {
   const m = config.unit_matchups?.units[unitType] ?? {};

@@ -365,8 +365,8 @@ export async function fetchClanLeaderboard(page = 1, limit = 50): Promise<Leader
 export async function fetchDungeonStatus(): Promise<DungeonStatusResponse> {
   return (await api.get<DungeonStatusResponse>('/api/dungeon/status')).data;
 }
-export async function startDungeon(difficulty?: string): Promise<DungeonStartResponse> {
-  return (await api.post<DungeonStartResponse>('/api/dungeon/start', difficulty ? { difficulty } : {})).data;
+export async function startDungeon(difficulty: string, army: Record<string, number>): Promise<DungeonStartResponse> {
+  return (await api.post<DungeonStartResponse>('/api/dungeon/start', { difficulty, army })).data;
 }
 export async function completeDungeonWave(): Promise<DungeonWaveResponse> {
   return (await api.post<DungeonWaveResponse>('/api/dungeon/wave/complete', {})).data;

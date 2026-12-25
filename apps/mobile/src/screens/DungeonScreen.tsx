@@ -1,7 +1,8 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import { StyleSheet, View } from 'react-native';
-import { findUnitDefinition, type FactionId, type GameConfig } from '@village-wars/shared';
+import { dungeonCapacity, dungeonEnemyPool, findUnitDefinition, fitArmy, resolveDifficulty, type FactionId, type GameConfig } from '@village-wars/shared';
 import { DungeonBattleView, preloadDungeonBattle } from '../components/battle/DungeonBattleView';
+import { SquadPicker } from '../components/dungeon/SquadPicker';
 import { AmountRow, Bar, Chip } from '../components/ui/Bits';
 import { GameButton } from '../components/ui/GameButton';
 import { Icon, UnitPicture } from '../components/ui/Icon';
@@ -31,7 +32,7 @@ function fmtDate(iso: string | null): string {
 }
 
 /** Einheiten mit Bild und Anzahl. */
-function Units({ config, faction, units }: { config: GameConfig; faction: FactionId; units: Record<string, number> }): React.ReactElement {
+function Units({ config, faction, units, kindsOnly }: { config: GameConfig; faction: FactionId; units: Record<string, number>; kindsOnly?: boolean }): React.ReactElement {
   const list = Object.entries(units).filter(([, n]) => n > 0);
   if (list.length === 0) return <Txt v="label" tone="soft">keine</Txt>;
   return (
@@ -39,9 +40,9 @@ function Units({ config, faction, units }: { config: GameConfig; faction: Factio
       {list.map(([type, n]) => {
         const def = findUnitDefinition(config, type, faction);
         return (
-          <View key={type} style={styles.unit} accessible accessibilityLabel={`${n} ${def?.display_name ?? type}`}>
+          <View key={type} style={styles.unit} accessible accessibilityLabel={`${kindsOnly ? '' : `${n} `}${def?.display_name ?? type}`}>
             <UnitPicture type={type} role={def?.role} size={40} />
-            <Txt v="tiny" center numberOfLines={1} adjustsFontSizeToFit>{n}× {def?.display_name ?? type}</Txt>
+            <Txt v="tiny" center numberOfLines={1} adjustsFontSizeToFit>{kindsOnly ? '' : `${n}× `}{def?.display_name ?? type}</Txt>
           </View>
         );
       })}
@@ -50,8 +51,8 @@ function Units({ config, faction, units }: { config: GameConfig; faction: Factio
 }
 
 /**
- * Dungeon (PvE, Phase 5): Schwierigkeit wählen, dann Welle für Welle kämpfen. Die Gegner
- * bleiben bis zum Kampf verborgen; jede Welle läuft als Aufzeichnung (DungeonBattleView) ab.
+ * Dungeon (PvE, Phase 5): Schwierigkeit und Trupp wählen, dann Welle für Welle kämpfen. Vorher
+ * sieht man nur, welche Arten von Gegnern warten, nicht wie viele; jede Welle läuft als Aufzeichnung (DungeonBattleView) ab.
  */
 export function DungeonScreen(): React.ReactElement {
   const {
@@ -59,15 +60,23 @@ export function DungeonScreen(): React.ReactElement {
     loadDungeon, setDungeonDifficulty, startDungeonRun, doDungeonWave, finishDungeonBattle, resetDungeonResult, activeSkins,
   } = useAppStore();
   const [size, setSize] = useState<{ w: number; h: number } | null>(null);
+  /** Selbst gewählter Trupp; null = automatisch aus der ganzen Armee gefüllt. */
+  const [picked, setPicked] = useState<Record<string, number> | null>(null);
 
+  const loadResearch = useAppStore((s) => s.loadResearch);
   useEffect(() => {
     void loadDungeon();
-  }, [loadDungeon]);
+    void loadResearch();
+  }, [loadDungeon, loadResearch]);
 
   // Kampfplatz und Figuren laden schon hier, dann beginnt die Welle ohne Wartezeit.
   const units = useAppStore((s) => s.army?.units);
-  const pool = config?.dungeon.wave_generation.enemy_pool;
-  const types = [...(units ?? []).filter((u) => u.quantity > 0), ...(pool ?? [])].map((u) => u.unit_type).join('|');
+  const levels = useAppStore((s) => s.research?.unit_levels);
+  const pool = useMemo(
+    () => (config ? dungeonEnemyPool(config, resolveDifficulty(config, dungeonStatus?.run?.difficulty ?? dungeonDifficulty)) : []),
+    [config, dungeonStatus?.run?.difficulty, dungeonDifficulty],
+  );
+  const types = [...(units ?? []).filter((u) => u.quantity > 0), ...pool].map((u) => u.unit_type).join('|');
   useEffect(() => preloadDungeonBattle(types.split('|')), [types]);
 
   if (!config || !player) return <ScreenFrame title="Dungeon" icon="dungeon" art="dungeon"><Loading /></ScreenFrame>;
@@ -78,6 +87,11 @@ export function DungeonScreen(): React.ReactElement {
   const running = run?.status === 'in_progress';
   const result = dungeonLastWave;
   const difficulties = config.dungeon.difficulties;
+  const chosen = resolveDifficulty(config, dungeonDifficulty);
+  const capacity = dungeonCapacity(config, chosen, player.village_level);
+  const ready = Object.fromEntries((units ?? []).filter((u) => u.quantity > 0).map((u) => [u.unit_type, u.quantity]));
+  const wanted = Object.entries(picked ?? ready).map(([type, n]) => [type, Math.min(n, ready[type] ?? 0)] as const).filter(([, n]) => n > 0);
+  const squad = fitArmy(config, Object.fromEntries(wanted), capacity);
   const difficulty = difficulties.find((d) => d.id === (run?.difficulty ?? dungeonDifficulty))?.display_name ?? run?.difficulty ?? '';
   const done = run?.waves_completed ?? 0;
   const bossNext = done >= totalWaves;
@@ -153,7 +167,7 @@ export function DungeonScreen(): React.ReactElement {
             <Txt v="heading" style={styles.flex}>Dein Lauf</Txt>
             <Chip tone="blue">{difficulty}</Chip>
           </View>
-          <Txt v="label" tone="soft">Deine Armee</Txt>
+          <Txt v="label" tone="soft">Dein Trupp</Txt>
           <Units config={config} faction={faction} units={dungeonArmy} />
           <GameButton
             title={bossNext ? 'Endboss angreifen' : `Welle ${done + 1} angreifen`}
@@ -185,17 +199,24 @@ export function DungeonScreen(): React.ReactElement {
               const on = d.id === dungeonDifficulty;
               return (
                 <JuicyButton key={d.id} onPress={() => setDungeonDifficulty(d.id)} wrapStyle={styles.levelWrap} style={[styles.level, on && styles.levelOn]}
-                  accessibilityRole="radio" accessibilityState={{ checked: on }} accessibilityLabel={`${d.display_name}, ${d.reward_multiplier}-fache Beute`}>
+                  accessibilityRole="radio" accessibilityState={{ checked: on }} accessibilityLabel={`${d.display_name}, ${d.reward_multiplier}-fache Beute, ${dungeonCapacity(config, d, player.village_level)} Plätze`}>
                   <Txt v="heading" tone={on ? 'white' : 'ink'} edge={on}>{d.display_name}</Txt>
-                  <Txt v="small" tone={on ? 'white' : 'soft'}>{String(d.reward_multiplier).replace('.', ',')}× Beute</Txt>
+                  <View style={styles.facts}>
+                    <Txt v="small" tone={on ? 'white' : 'soft'}>{String(d.reward_multiplier).replace('.', ',')}× Beute</Txt>
+                    <Icon name="platz" size={15} />
+                    <Txt v="small" tone={on ? 'white' : 'soft'}>{dungeonCapacity(config, d, player.village_level)}</Txt>
+                  </View>
                 </JuicyButton>
               );
             })}
           </View>
+          <Txt v="heading">Diese Gegner warten</Txt>
+          <Units config={config} faction={config.dungeon.npc_faction as FactionId} units={Object.fromEntries(pool.map((p) => [p.unit_type, 1]))} kindsOnly />
+          <SquadPicker config={config} faction={faction} levels={levels} ready={ready} squad={squad} capacity={capacity} onChange={setPicked} />
           <Txt tone="soft">
-            Deine ganze Armee kämpft gegen {totalWaves} Wellen{dungeonStatus?.has_boss ? ' und einen Endboss' : ''}. Gefallene Einheiten sind verloren.
+            Dein Trupp kämpft gegen {totalWaves} Wellen{dungeonStatus?.has_boss ? ' und einen Endboss' : ''}. Gefallene Einheiten sind verloren, der Rest deiner Armee bleibt zu Hause.
           </Txt>
-          <GameButton title="Dungeon betreten" icon="dungeon" tone="purple" size="lg" loading={p5Loading} onPress={() => void startDungeonRun()} />
+          <GameButton title="Dungeon betreten" icon="dungeon" tone="purple" size="lg" loading={p5Loading} disabled={Object.keys(squad).length === 0} onPress={() => void startDungeonRun(squad)} />
         </Card>
       )}
 
@@ -230,6 +251,7 @@ const styles = StyleSheet.create({
   levels: { flexDirection: 'row', flexWrap: 'wrap', gap: space.sm },
   levelWrap: { width: '48.4%' },
   level: { minHeight: 56, alignItems: 'center', justifyContent: 'center', borderRadius: radius.md, backgroundColor: colors.card, borderWidth: 1.5, borderBottomWidth: 4, borderColor: '#BFA36C' },
+  facts: { flexDirection: 'row', alignItems: 'center', gap: 4 },
   levelOn: { backgroundColor: colors.purple, borderColor: '#472589' },
   waves: { flexDirection: 'row', flexWrap: 'wrap', gap: space.sm },
   wave: { width: '22.8%', alignItems: 'center', gap: 2, paddingVertical: space.sm, borderRadius: radius.md, backgroundColor: colors.cardDim, borderWidth: 2, borderColor: 'transparent' },

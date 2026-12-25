@@ -1,4 +1,4 @@
-import type { GameConfig } from '../types/gameConfig';
+import type { DungeonDifficulty, GameConfig } from '../types/gameConfig';
 import { housingUsed, unitHousing } from './clans';
 
 /**
@@ -13,6 +13,30 @@ export function armyCapacity(config: GameConfig, townHallLevel: number): number 
     if (l.level <= townHallLevel) capacity = l.army_housing;
   }
   return capacity;
+}
+
+/** Stellplätze des Trupps im Dungeon: die Grenze der Schwierigkeit, nie mehr als die Armee selbst haben darf. */
+export function dungeonCapacity(config: GameConfig, difficulty: DungeonDifficulty, townHallLevel: number): number {
+  return Math.min(difficulty.army_housing ?? Infinity, armyCapacity(config, townHallLevel));
+}
+
+/**
+ * Prüft einen selbst zusammengestellten Trupp: nur vorhandene Einheiten, höchstens `capacity` Plätze.
+ * Liefert den Trupp ohne leere Einträge oder den Grund, warum er nicht geht.
+ */
+export function pickSquad(
+  config: GameConfig,
+  ready: Record<string, number>,
+  wanted: Record<string, number>,
+  capacity: number,
+): { squad: Record<string, number>; problem: null } | { squad: null; problem: string } {
+  const squad = Object.fromEntries(Object.entries(wanted).filter(([, n]) => n > 0));
+  for (const [type, n] of Object.entries(squad)) {
+    if (!Number.isInteger(n) || !Object.hasOwn(ready, type) || n > ready[type]!) return { squad: null, problem: 'So viele Einheiten hast du nicht' };
+  }
+  const used = housingUsed(config, Object.entries(squad).map(([unit_type, quantity]) => ({ unit_type, quantity })));
+  if (used > capacity) return { squad: null, problem: `Dein Trupp ist zu groß: ${used} von ${capacity} Plätzen` };
+  return { squad, problem: null };
 }
 
 /**

@@ -207,7 +207,7 @@ export function DungeonBattleView({ width, height, replay, isBoss, waveLabel, un
           <GameButton title="Überspringen" tone="blue" size="sm" onPress={finish} />
         </View>
         <View style={styles.row} pointerEvents="none">
-          <Side name="Deine Armee" now={force.own} full={total.own} color="#3F7FDB" />
+          <Side name="Dein Trupp" now={force.own} full={total.own} color="#3F7FDB" />
           <Icon name="angriff" size={30} />
           <Side name={isBoss ? 'Endboss' : 'Gegner'} now={force.foe} full={total.foe} color="#D8453C" />
         </View>

@@ -326,7 +326,7 @@ interface AppState {
   // --- Dungeon & Shop (Phase 5) ---
   loadDungeon: () => Promise<void>;
   setDungeonDifficulty: (id: string) => void;
-  startDungeonRun: () => Promise<void>;
+  startDungeonRun: (squad: Record<string, number>) => Promise<void>;
   doDungeonWave: () => Promise<void>;
   finishDungeonBattle: () => void;
   resetDungeonResult: () => void;
@@ -1164,7 +1164,8 @@ export const useAppStore = create<AppState>((set, get) => ({
     set({ p5Loading: true, p5Error: null });
     try {
       const status = await apiClient.fetchDungeonStatus();
-      set({ dungeonStatus: status, p5Loading: false });
+      // Nach einem Neustart der App kennt nur der Server die Überlebenden des laufenden Laufs.
+      set({ dungeonStatus: status, p5Loading: false, ...(status.army ? { dungeonArmy: status.army } : {}) });
     } catch (e) {
       set({ p5Loading: false, p5Error: errMsg(e) });
     }
@@ -1172,10 +1173,10 @@ export const useAppStore = create<AppState>((set, get) => ({
 
   setDungeonDifficulty: (id) => set({ dungeonDifficulty: id }),
 
-  startDungeonRun: async () => {
+  startDungeonRun: async (squad) => {
     set({ p5Loading: true, p5Error: null, dungeonLastWave: null });
     try {
-      const res = await apiClient.startDungeon(get().dungeonDifficulty);
+      const res = await apiClient.startDungeon(get().dungeonDifficulty, squad);
       set({ dungeonWaves: res.waves, dungeonArmy: res.army, p5Loading: false });
       await get().loadDungeon();
     } catch (e) {

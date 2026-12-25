@@ -10,9 +10,12 @@ import type {
 } from '@village-wars/shared';
 import {
   computeDungeonReward,
+  dungeonCapacity,
+  fitArmy,
   generateDungeonBoss,
   generateDungeonWave,
   makeRunSeed,
+  pickSquad,
   resolveDifficulty,
   resourceCap,
   simulateDungeonWave,
@@ -24,7 +27,7 @@ import { getGameConfig } from '../gameConfig';
 import { logger } from '../logger';
 import { badRequest, conflict, notFound } from '../utils/httpError';
 import { getPlayerById } from './playerService';
-import { getReadyArmyMap } from './unitService';
+import { getArmy } from './unitService';
 import { loadUnitLevels } from './researchService';
 import { addSeasonPassXp } from './seasonPassService';
 import { mapDungeonRun, mapArmyJson, mapPlayer, DUNGEON_RUN_COLUMNS, PLAYER_COLUMNS } from './mappers';
@@ -207,6 +210,12 @@ async function findThisWeekRun(playerId: string, week: string) {
   return res.rows[0] ? mapDungeonRun(res.rows[0] as Record<string, unknown>) : null;
 }
 
+/** Was vom Trupp eines laufenden Laufs noch lebt. */
+async function remainingArmy(runId: string): Promise<Record<string, number>> {
+  const res = await query(`SELECT army_remaining FROM dungeon_runs WHERE id = $1`, [runId]);
+  return mapArmyJson((res.rows[0] as { army_remaining?: unknown } | undefined)?.army_remaining);
+}
+
 export async function getDungeonStatus(playerId: string): Promise<DungeonStatusResponse> {
   const config = getGameConfig();
   const now = new Date();
@@ -226,6 +235,7 @@ export async function getDungeonStatus(playerId: string): Promise<DungeonStatusR
     total_waves: totalWaves(config),
     has_boss: config.dungeon.structure.final_boss,
     run,
+    army: run ? await remainingArmy(run.id) : null,
     completed_this_week: completedThisWeek,
   };
 }
@@ -233,6 +243,7 @@ export async function getDungeonStatus(playerId: string): Promise<DungeonStatusR
 export async function startDungeonRun(
   playerId: string,
   difficultyId?: string,
+  wanted?: Record<string, number>,
 ): Promise<DungeonStartResponse> {
   const config = getGameConfig();
   const now = new Date();
@@ -244,12 +255,7 @@ export async function startDungeonRun(
   // Laufenden Lauf fortsetzen statt neu starten.
   const active = await findActiveRun(playerId);
   if (active) {
-    const army = mapArmyJson(
-      (
-        await query(`SELECT army_remaining FROM dungeon_runs WHERE id = $1`, [active.id])
-      ).rows[0]?.army_remaining,
-    );
-    return { run: active, waves: wavePreview(config), army };
+    return { run: active, waves: wavePreview(config), army: await remainingArmy(active.id) };
   }
 
   if (config.dungeon.one_run_per_week) {
@@ -259,12 +265,17 @@ export async function startDungeonRun(
     }
   }
 
-  const army = await getReadyArmyMap(playerId);
+  // Schwierigkeit auflösen (auf gültige id normalisieren): Sie bestimmt, wie groß der Trupp sein darf.
+  const difficulty = resolveDifficulty(config, difficultyId);
+  const capacity = dungeonCapacity(config, difficulty, (await getPlayerById(playerId)).village_level);
+  const ready = Object.fromEntries((await getArmy(playerId)).units.map((u) => [u.unit_type, u.quantity]));
+  // Ohne Auswahl füllt der Server den Trupp passend aus der ganzen Armee.
+  const picked = wanted ? pickSquad(config, ready, wanted, capacity) : { squad: fitArmy(config, ready, capacity), problem: null };
+  if (!picked.squad) throw badRequest(picked.problem);
+  const army = picked.squad;
   const totalUnits = Object.values(army).reduce((s, n) => s + n, 0);
   if (totalUnits <= 0) throw badRequest('Keine Einheiten für den Dungeon — rekrutiere zuerst eine Armee');
 
-  // Schwierigkeit auflösen (auf gültige id normalisieren) + Zufalls-Seed ziehen.
-  const difficulty = resolveDifficulty(config, difficultyId);
   const seed = makeRunSeed();
 
   const ins = await query(

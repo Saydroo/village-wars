@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { damageFactorFrom, damageFactorVs, deployUnit, findUnitDefinition, getUnitCombatStats, initBattleState, simulateDungeonWave, stepBattle, unitTraits } from '../src/index';
+import { damageFactorFrom, damageFactorVs, deployUnit, findUnitDefinition, getUnitCombatStats, initBattleState, simulateDungeonWave, stepBattle, dungeonTraits, unitTraits } from '../src/index';
 import type { GameConfig } from '../src/index';
 import { approx, cfg } from './helpers';
 
@@ -135,4 +135,11 @@ test('unitTraits: Vorteile zuerst, Werte aus der Config, Held ohne Eintrag', () 
   assert.deepEqual(heilerin.map((t) => t.good), [true, false, false], 'heilt | greift nie an, heilt nicht doppelt');
   assert.ok(heilerin[0]!.text.includes(`${findUnitDefinition(cfg, 'healer', 'humans')!.heal_per_second} Leben`), 'Heilwert aus der Config');
   assert.deepEqual(unitTraits(cfg, 'hero', 'humans'), []);
+});
+
+test('dungeonTraits: nennt nur, was gegen Einheiten zählt', () => {
+  const texte = (unit: string) => dungeonTraits(cfg, unit, 'humans').map((t) => t.text);
+  assert.deepEqual(texte('spearman'), ['+50 % Schaden']);
+  assert.deepEqual(texte('healer'), ['Heilt den Trupp', 'Greift nie an']);
+  assert.deepEqual(texte('knight'), [], 'Vor- und Nachteile gegen Gebäude gehören nicht hierher');
 });

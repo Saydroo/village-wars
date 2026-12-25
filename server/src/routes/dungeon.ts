@@ -25,12 +25,12 @@ dungeonRouter.get(
   }),
 );
 
-// POST /api/dungeon/start — Lauf starten (oder laufenden fortsetzen), mit Schwierigkeit
+// POST /api/dungeon/start — Lauf starten (oder laufenden fortsetzen), mit Schwierigkeit und Trupp
 dungeonRouter.post(
   '/start',
   asyncHandler(async (req, res) => {
-    const { difficulty } = startDungeonSchema.parse(req.body ?? {});
-    res.status(201).json(await startDungeonRun(currentPlayerId(req), difficulty));
+    const { difficulty, army } = startDungeonSchema.parse(req.body ?? {});
+    res.status(201).json(await startDungeonRun(currentPlayerId(req), difficulty, army));
   }),
 );
 

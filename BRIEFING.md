@@ -737,6 +737,7 @@ Server → Client:
 - Spieler kann zwischen Wellen kurz pausieren
 - Erforschte Truppen kämpfen mit ihrem Level, Flächenschaden trifft umstehende Einheiten im Dungeon nur mit 10 % (`splash_share_percent`)
 - Die Lanzenreiterin reitet im Dungeon im Schritt des Ritters (`dungeon.unit_speed`), im Dorfkampf galoppiert sie
+- Vor dem Start stellt der Spieler seinen Trupp zusammen. Jede Schwierigkeit kann eine eigene Größe (`army_housing`, nie mehr als die Armee selbst) und eigene Gegner (`enemy_pool`) haben; der Bildschirm zeigt die Arten der Gegner, nicht ihre Zahl. Der Rest der Armee bleibt zu Hause
 
 | Schwierigkeit | Stärke der Gegner | Menge der Gegner | Belohnung | Gedacht ab Rathaus |
 |---|---|---|---|---|
