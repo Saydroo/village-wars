@@ -139,7 +139,7 @@ export function DungeonBattleView({ width, height, replay, isBoss, waveLabel, un
       units.value = placeArena(troops, list, {
         // Wer wen heilt, steht nicht in der Aufzeichnung: dieselbe Regel wie beim Server.
         patients: config ? patientsOf(config, list, (u) => u.hp) : null,
-        healers, winner: last ? (replay.cleared ? 'player' : 'enemy') : null, boss: isBoss, now,
+        healers, winner: last ? (replay.cleared ? 'player' : 'enemy') : null, boss: isBoss, fires: ARENA.fires, now,
         look: (type, own) => ({
           icon: iconOf[type] ?? 0, bar: own ? OWN_BAR : FOE_BAR, head: OWN_BAR, outline: EDGE,
           body: own ? (skin[type] ??= rgba(unitSkins?.[type]?.primary ?? OWN_BODY)) : FOE_BODY,

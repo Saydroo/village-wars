@@ -36,7 +36,7 @@ const surface = Skia.Surface.Make(w * Z, h * Z), canvas = surface.getCanvas(), k
 let shown = -1, units = [], goal = { x: 0, y: -40, zoom: 0.8 }, n = 0; const TICK = 1000 / 30, alle = Math.round(30 / Number(fps)), dauer = (ende / tempo) * 1000 + 1500;
 for (let k = 0; k * TICK < dauer; k++) {
   const now = k * TICK; let i = Math.max(0, shown); while (i < F.length - 1 && F[i + 1].t <= (now / 1000) * tempo) i++;
-  if (i !== shown) { shown = i; const list = F[i].units; units = M.placeArena(troops, list, { patients: M.patientsOf(cfg, list, (u) => u.hp), healers, winner: i === F.length - 1 ? (replay.cleared ? 'player' : 'enemy') : null, boss, now, look: (_, own) => farbe(own) }); if (units.length) goal = M.frameArena(units, w, h); }
+  if (i !== shown) { shown = i; const list = F[i].units; units = M.placeArena(troops, list, { patients: M.patientsOf(cfg, list, (u) => u.hp), healers, winner: i === F.length - 1 ? (replay.cleared ? 'player' : 'enemy') : null, boss, fires: ARENA.fires, now, look: (_, own) => farbe(own) }); if (units.length) goal = M.frameArena(units, w, h); }
   const zeigen = k % alle === 0, c = zeigen ? canvas : kc, m = zeigen ? Z : 0.1;                  // Zwischenschritte winzig zeichnen: nur die Bewegung zaehlt
   c.save(); c.scale(m, m); M.drawArena(c, kit, units, sheets, mem, goal, w, h, now + 1, false); c.restore(); surface.flush();
   if (zeigen) fs.writeFileSync(path.join(aus, `a${String(n++).padStart(3, '0')}.png`), surface.makeImageSnapshot().encodeToBytes());

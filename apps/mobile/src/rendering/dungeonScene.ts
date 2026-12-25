@@ -44,13 +44,41 @@ export function facingFor(dx: number, dy: number, before: UnitFacing): UnitFacin
   return best;
 }
 
-/** So viel Abstand hält jede Figur auf dem Schirm zur Seite (Weltpixel). */
-const GAP = 42;
-/** In der Tiefe steht man um diesen Faktor enger. Mehr als die Schrägsicht verlangt (2), damit Köpfe und Waffen der hinteren Reihe frei bleiben. */
-const DEPTH = 1.4;
+/** So viel Abstand hält jede Figur auf dem Schirm zur Seite (Weltpixel), damit man jede einzeln sieht. */
+const GAP = 60;
+/** Bei großen Armeen reicht der Platz nicht für alle: Abstand = CROWD / Wurzel(Anzahl). */
+const CROWD = 320;
+/** In der Tiefe steht man um diesen Faktor enger. Weiter als die Schrägsicht verlangt (2), damit Köpfe und Waffen der hinteren Reihe frei bleiben. */
+const DEPTH = 1.15;
+/** Der Boden ist eine gedrehte Ellipse (R, LANG und DREH in dungeon_arena.py). So weit außen (1 = Kante) steht höchstens jemand. */
+const FLOOR = { r: 6.2, long: 1.5, cos: Math.cos((15.85 * Math.PI) / 180), sin: Math.sin((15.85 * Math.PI) / 180), edge: 0.86 } as const;
+/** Platz um eine vordere Feuerschale (halbe Breite, halbe Höhe) und ihre Mitte unter der Flamme: sonst stünde jemand darauf. */
+const BOWL = { w: 36, h: 44, below: 22 } as const;
 /** So weit rutscht eine Figur im Hieb höchstens je Meldung, sonst bricht der Hieb ab (stepUnits). */
 const SETTLED_STEP = 1.4;
 const BOSS_SIZE = 2;
+
+/** Abstand von der Bodenmitte, 1 = Kante. */
+function toEdge(x: number, y: number): number {
+  const gx = y / 32 - x / 64;
+  const gy = y / 32 + x / 64;
+  return Math.hypot((gx * FLOOR.cos + gy * FLOOR.sin) / (FLOOR.r * FLOOR.long), (gy * FLOOR.cos - gx * FLOOR.sin) / FLOOR.r);
+}
+
+/** Hält eine auseinandergerückte Figur auf dem Boden und neben den vorderen Feuerschalen. */
+function keepOnFloor(x: number, y: number, allowed: number, fires: ArenaKit['fires']): readonly [number, number] {
+  for (const f of fires) {
+    if (f[1]! < 0) continue;
+    const dx = (x - f[0]!) / BOWL.w;
+    const dy = (y - f[1]! - BOWL.below) / BOWL.h;
+    const far = Math.hypot(dx, dy);
+    if (far >= 1) continue;
+    x = f[0]! + (far < 1e-3 ? 0 : dx / far) * BOWL.w;
+    y = f[1]! + BOWL.below + (far < 1e-3 ? -1 : dy / far) * BOWL.h;
+  }
+  const k = Math.min(1, allowed / Math.max(1e-6, toEdge(x, y)));
+  return [x * k, y * k];
+}
 
 type Listed = DungeonReplay['frames'][number]['units'];
 /** Aufstellung zwischen zwei Meldungen: Einheiten, ihr echter Ort und ihr Versatz. */
@@ -62,12 +90,13 @@ export interface Orders {
   /** Siegerseite im letzten Bild, sonst null. */
   winner: 'player' | 'enemy' | null;
   boss: boolean;
+  fires: ArenaKit['fires'];
   now: number;
   look: (type: string, own: boolean) => Pick<ArenaUnit, 'icon' | 'bar' | 'body' | 'head' | 'outline'>;
 }
 
 /** Eine Meldung der Aufzeichnung (JS-Thread): Ort, Blick und Bewegung jeder Einheit, dicht stehende rücken auseinander. */
-export function placeArena(troops: Troops, list: Listed, { healers, patients, winner, boss, now, look }: Orders): ArenaUnit[] {
+export function placeArena(troops: Troops, list: Listed, { healers, patients, winner, boss, fires, now, look }: Orders): ArenaUnit[] {
   const { known, raw, shifts } = troops;
   const places = new Map(list.map((u) => [u.id, toArena(u.x, u.y)] as const));
   const settled = new Set<string>();
@@ -100,17 +129,21 @@ export function placeArena(troops: Troops, list: Listed, { healers, patients, wi
       phase: old?.phase ?? known.size % 10, size: boss && !own ? BOSS_SIZE : 1, ...look(r.unit_type, own),
     });
   }
+  const space = Math.min(GAP, CROWD / Math.sqrt(list.length));
   spreadUnits(
-    list.map((u) => ({ id: u.id, x: places.get(u.id)![0], y: places.get(u.id)![1] * DEPTH, gap: known.get(u.id)!.size * GAP * unitRoom(u.unit_type), settled: settled.has(u.id) })),
+    list.map((u) => ({ id: u.id, x: places.get(u.id)![0], y: places.get(u.id)![1] * DEPTH, gap: known.get(u.id)!.size * space * unitRoom(u.unit_type), settled: settled.has(u.id) })),
     shifts,
     { settledStep: SETTLED_STEP },
   );
   for (const r of list) {
     const u = known.get(r.id)!;
     const s = shifts.get(r.id)!;
-    u.x += s[0];
-    u.y += s[1] / DEPTH;
-    u.depth = u.y;
+    const [x, y] = keepOnFloor(u.x + s[0], u.y + s[1] / DEPTH, Math.max(FLOOR.edge, toEdge(u.x, u.y)), fires);
+    s[0] = x - u.x;
+    s[1] = (y - u.y) * DEPTH;
+    u.x = x;
+    u.y = y;
+    u.depth = y;
   }
   for (const [id, u] of known) {
     if (places.has(id)) continue;
@@ -120,15 +153,15 @@ export function placeArena(troops: Troops, list: Listed, { healers, patients, wi
   return [...known.values()].sort((a, b) => a.depth - b.depth);
 }
 
-/** Kamera: alle Einheiten im Bild, so nah wie möglich. */
+/** Kamera: alle Einheiten im Bild, so nah wie möglich. Der Kampf sitzt etwas unter der Mitte, darüber sieht man Höhle und Tor. */
 export function frameArena(units: readonly ArenaUnit[], width: number, height: number): View {
   let x0 = Infinity, x1 = -Infinity, y0 = Infinity, y1 = -Infinity;
   for (const u of units) {
     x0 = Math.min(x0, u.x - 32 * u.size); x1 = Math.max(x1, u.x + 32 * u.size);
     y0 = Math.min(y0, u.y - 58 * u.size); y1 = Math.max(y1, u.y + 12);
   }
-  const zoom = Math.max(0.78, Math.min(1.25, width / (x1 - x0 + 16), (height * 0.72) / (y1 - y0 + 24)));
-  return { x: (x0 + x1) / 2, y: (y0 + y1) / 2 - 34 / zoom, zoom };
+  const zoom = Math.max(0.78, Math.min(1.2, width / (x1 - x0 + 16), (height * 0.72) / (y1 - y0 + 24)));
+  return { x: (x0 + x1) / 2, y: (y0 + y1) / 2 - 95 / zoom, zoom };
 }
 
 /** Überzug für Gegner: nur die blauen Flächen werden rot (Deckung = Blau minus Rot), Gesicht, Stahl und Gold bleiben. */

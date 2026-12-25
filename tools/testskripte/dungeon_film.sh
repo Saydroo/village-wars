@@ -33,6 +33,10 @@ print("KNOPF NICHT GEFUNDEN",sys.argv[1]); sys.exit(1)
 PY
 }
 bash start.sh || exit 1; $A logcat -c
+if [ -n "$TOR" ]; then   # TOR=1: vorher die Portalinsel mit offenem Tor filmen (tor.png, tor.mp4)
+  for i in 1 2 3; do $A shell input swipe 500 1500 900 700 350; sleep 0.4; done; $A shell input swipe 200 1200 800 1200 400; sleep 1.2; $A shell input swipe 950 1200 250 1050 700; sleep 1.5; F tor
+  $A shell "screenrecord --time-limit 5 --size 720x1600 --bit-rate 9000000 /sdcard/t.mp4"; $A pull /sdcard/t.mp4 "$O/tor.mp4" >/dev/null; $A shell rm -f /sdcard/t.mp4
+fi
 $A shell input tap 742 2205; sleep 0.9; $A shell input tap 667 2175; sleep 2; F offen
 knopf "${LILA:-8e68e0}" || { F fehler; exit 1; }; sleep 1.5; F lauf
 $A shell "screenrecord --time-limit ${SEK:-18} --size 720x1600 --bit-rate 9000000 /sdcard/d.mp4" & V=$!; sleep 0.7

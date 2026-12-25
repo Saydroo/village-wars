@@ -92,6 +92,11 @@ Gradle 9.4.1, NDK 27.1, compileSdk 37. Voller Neubau ~6 min. Das Config-Plugin
   Bauteile wie Waffen, Statue und Glaskolben in `militaer_teile.py`), Clanburg (`clanburg_anime.py`), Goldmine und
   Steinbruch (`bergbau_anime.py`), Holzfällerlager und Holzlager (`holz_anime.py`), Steinlager (`steinlager_anime.py`), Handelsposten (`handelsposten_anime.py`;
   alle v01, gemeinsame Bauteile wie Fels, Stämme, Kräne und Loren in `wirtschaft_teile.py`).
+- **Stufe 10 ohne Flügel** (2026-12-25): überall `strahlenkranz()` aus dem Rathaus-Skript. Einzelne Stufen ersetzen:
+  `town_hall_export.py <ordner> <fassung> 10 --typ=…`, die übrigen Stufen und das Manifest bleiben.
+- **Dungeon-Tor (v01, `portal_anime.py`, Typ `dungeon_portal`, 10 Stufen nach Rathausstufe):** steht auf einer eigenen Insel mit
+  Brücke vor der Küste (`PORTAL_SPOT` in `groundLayout.ts`, Boden v02), gezeichnet von `components/village/DungeonGate.tsx`.
+  Zu: versiegelt mit Ketten. Offen: Ebenen, Lichter und Teilchen mit `open` im Manifest (`closedSprite()` lässt sie weg). Im Kampf immer zu.
 - **Verteidigung zielt und schießt:** Kanone (alle Stufen) und Wachturm (außer 4, 7, 10: dort schießt die Spitze ohne
   Drehung) haben die Waffe als eigene Ebene in 24 Richtungen (`waffe()`/`schuss()` im Rathaus-Skript, Manifest `turn` und
   `shot`). Im Dorf schaut sie ruhig umher (`idleTurn`), im Kampf zielt sie auf das vom Server gemeldete `target_id`;
@@ -155,8 +160,9 @@ Gradle 9.4.1, NDK 27.1, compileSdk 37. Voller Neubau ~6 min. Das Config-Plugin
   - Kopfbilder je Bildschirm: `tools/build_ui_kopfbilder.py`; Bänder, Strahlen, Muster: `ui_schmuck.py`.
   - Gegnersuche: `components/battle/MatchIntro.tsx` + `rendering/matchScene.ts` (Suche, Fund, Gegenüberstellung, Wolkenvorhang), Bilder aus
     `suche_szene.py`/`suche_inseln.py` → `tools/build_ui_szenen.py`. Antippen überspringt die Gegenüberstellung.
-  - Dungeon-Kampf: `components/battle/DungeonBattleView.tsx` + `rendering/dungeonScene.ts`, Kampfplatz `dungeon_arena.py`. Dieselben Figuren
-    wie im Kampf, Gegner per Farbüberzug rot; Einheiten ohne eigene Bilder als Wappenscheibe.
+  - Dungeon-Kampf: `components/battle/DungeonBattleView.tsx` + `rendering/dungeonScene.ts`, Kampfplatz `dungeon_arena.py` (v02). Dieselben Figuren
+    wie im Kampf, Gegner per Farbüberzug rot; Einheiten ohne eigene Bilder als Wappenscheibe. Kampfachse (`toArena`), Abstände (`GAP`, `CROWD`, `DEPTH`)
+    und Bodengrenze (`FLOOR`, `BOWL`) sind reine Anzeige und müssen zu `R`, `DREH`, `LANG` und `FEUER` des Platzes passen. Ohne Emulator ansehen: `arena_vorschau.mjs`.
   - Rückfragen nur über `confirm()` aus `components/ui/ConfirmDialog.tsx`, Zurück-Taste nur über `components/ui/useBack.ts`.
   - Prüfen: `anmelden.sh` (Login), `ui_schnell.py` (Bildschirme), `kampf_rundgang.sh`, `suche_pruefen.sh`, `zurueck_pruefen.sh`, `serie.sh`,
     `kampf_film.sh` (Kampf mit eigener Armee filmen, stellt die Testkonten zurück), `dungeon_film.sh` (eine Dungeon-Welle filmen,

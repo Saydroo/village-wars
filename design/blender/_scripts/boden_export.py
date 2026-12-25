@@ -161,7 +161,8 @@ def bepflanzen(saison):
           "autumn": lambda: (streue(6, ["kuerbisse"], 0.72, vorn, (0.95, 1.05), 400, r=0.3), streue(3, ["kuerbisse"], 0.75, saum, (0.95, 1.05), r=0.3), streue(150, ["blaetter", "blaetter_b"], 0.7, lambda p: land(p, 0.6), (0.85, 1.05))),
           "winter": lambda: (streue(3, ["schneemann"], 1.1, vorn, (0.95, 1.0), 300, r=0.4), streue(2, ["schneemann"], 0.8, saum, (0.95, 1.0), 300, r=0.4), streue_see(26))}
     print(saison, "Extras", EX[saison]())
-    out = [e for e in out if e[0].startswith("gras") or not (abs(e[1][0] - KA["bruecke"]) < 1.15 and 43.4 < e[1][1] < 49)]     # Weg zur Bruecke frei
+    im_weg = lambda n, p: not n.startswith("gras") and abs(p[0] - KA["bruecke"]) < 1.9 and 43.0 < p[1] < 49.6     # Weg zur Bruecke frei
+    print("Weg frei:", [(n, round(p[0], 2), round(p[1], 2)) for n, p, _ in out if im_weg(n, p)]); out = [e for e in out if not im_weg(*e[:2])]
     out.sort(key=lambda e: e[1][0] + e[1][1])
     items = []
     for n, p, s in out:
