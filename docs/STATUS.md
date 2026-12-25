@@ -6,7 +6,7 @@
 > `git show a92f466:docs/STATUS.md`.
 
 **Stand 2026-12-24:** Alle 6 Briefing-Phasen und das Programm „CoC-Level" (P1–P9) fertig.
-Grafik im Anime-Look: alle 15 Menschen-Gebäude mit je 10 Stufen, Baustelle, Ruinen, Boden (Insel), Milizionär, Bogenschütze, Ritter, Speerkämpfer, Axtkämpfer, Schildträgerin, Armbrustschütze, Lanzenreiterin, Katapult und Heilerin fertig, Magier wartet auf Abnahme; danach Erzengel.
+Grafik im Anime-Look: alle 15 Menschen-Gebäude mit je 10 Stufen, Baustelle, Ruinen, Boden (Insel), Milizionär, Bogenschütze, Ritter, Speerkämpfer, Axtkämpfer, Schildträgerin, Armbrustschütze, Lanzenreiterin, Katapult, Heilerin und Magier fertig; danach Erzengel.
 Einheiten-Liste gekürzt (2026-12-24): Menschen 12, jedes andere Volk künftig 10 eigene, siehe `docs/EINHEITEN_PLAN.md`.
 Interface seit 2026-12-23 komplett neu (siehe „Interface" unten).
 Tests: Shared 305, Server 198 (`npm test`, `npm run test:server`, `npm run test:types`). DB-Migration 021.

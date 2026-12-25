@@ -20,7 +20,7 @@ Die Ideen der anderen Völker stammen aus Ufuks Übersichtsbildern (`design/refe
 | Lanzenreiterin | 5 | schnell, Ansturm | Brasilianerin, bronzefarbene Haut, Locken | fertig |
 | Katapult | 6 | Belagerung aus der Ferne | zwei Bediener: brasilianischer Mann und arabischer Mann | fertig |
 | Heilerin | 7 | Heilung | asiatische Frau | fertig |
-| Magier | 8 | Flächenschaden | dunkelhäutiger Mann | fertig, wartet auf Abnahme der Bewegungen |
+| Magier | 8 | Flächenschaden | dunkelhäutiger Mann | fertig |
 | Erzengel | 10 | stärkste Einheit, heilt und schlägt zu | hellhäutige Frau | offen |
 
 **Vielfalt ist Pflicht** (Ufuk, 2026-12-24, „sehr wichtig"): Unter den Menschen müssen hellhäutige, dunkelhäutige, asiatische und

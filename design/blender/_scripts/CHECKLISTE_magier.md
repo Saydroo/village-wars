@@ -52,7 +52,7 @@ Nur Magier: jetzt 85/93/87, Vorschlag 91/93/93; nur Bogenschützen 92/98/93. Dun
 Verworfen: weniger Schaden durch Wachtürme (ändert in gemischten Armeen nichts), mehr Schaden durch Kanonen (macht ihn wieder
 zu schwach), −25 % gegen Einheiten (im Dungeon mit 4 Magiern nur noch 19 bis 30 %).
 
-## Bewegungen v01 (2026-12-25, warten auf Abnahme)
+## Bewegungen v01 (abgenommen 2026-12-25)
 
 - [x] **Stehen:** ruhiger Atem, das Buch schwebt auf und ab, der Stab steht am Boden, Bart, Hutspitze und Umhang schwingen nach.
 - [x] **Laufen:** der Stab geht bei jedem zweiten Schritt mit, das Gewand folgt den Schienbeinen.
