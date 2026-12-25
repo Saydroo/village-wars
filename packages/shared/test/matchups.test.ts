@@ -120,15 +120,17 @@ test('Dungeon: die Lanzenreiterin reitet im Schritt des Ritters, im Dorfkampf bl
 test('unitTraits: Vorteile zuerst, Werte aus der Config, Held ohne Eintrag', () => {
   for (const [unit, v] of Object.entries(m)) {
     const traits = unitTraits(cfg, unit, 'humans');
-    const range = findUnitDefinition(cfg, unit, 'humans')!.range_tiles ? 1 : 0;
+    const def = findUnitDefinition(cfg, unit, 'humans')!;
+    const eigen = (def.range_tiles ? 1 : 0) + (def.splash_damage ? 1 : 0);
     const zeilen = (w?: object) => new Set(Object.values(w ?? {})).size; // gleiche Prozentwerte teilen sich eine Zeile
-    assert.equal(traits.length, range + (v.charge ? 1 : 0) + zeilen(v.damage_vs_percent) + zeilen(v.damage_from_percent));
+    assert.equal(traits.length, eigen + (v.charge ? 1 : 0) + zeilen(v.damage_vs_percent) + zeilen(v.damage_from_percent));
     assert.deepEqual(traits.map((t) => t.good), [...traits.map((t) => t.good)].sort((a, b) => Number(b) - Number(a)));
   }
   assert.ok(unitTraits(cfg, 'knight', 'humans').some((t) => t.good && t.text.includes('durch Wachtürme')), 'weniger Schaden durch Türme ist ein Vorteil');
   assert.ok(unitTraits(cfg, 'archer', 'humans').some((t) => !t.good && t.text.includes('Mauern und Verteidigung')), 'gleiche Werte in einer Zeile');
   assert.ok(unitTraits(cfg, 'shieldbearer', 'humans').some((t) => !t.good && t.text.endsWith('gegen Mauern, Lager und Rohstoffgebäude')), 'Aufzählung mit einem einzigen „und“');
   assert.ok(unitTraits(cfg, 'lancer', 'humans').some((t) => t.good && t.short === 'Ansturm'));
+  assert.ok(unitTraits(cfg, 'mage', 'humans').some((t) => t.good && t.short === 'Fläche' && t.text.includes(`${cfg.combat.splash_radius_tiles} Feldern`)));
   const heilerin = unitTraits(cfg, 'healer', 'humans');
   assert.deepEqual(heilerin.map((t) => t.good), [true, false, false], 'heilt | greift nie an, heilt nicht doppelt');
   assert.ok(heilerin[0]!.text.includes(`${findUnitDefinition(cfg, 'healer', 'humans')!.heal_per_second} Leben`), 'Heilwert aus der Config');

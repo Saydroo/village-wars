@@ -20,7 +20,7 @@ Die Ideen der anderen Völker stammen aus Ufuks Übersichtsbildern (`design/refe
 | Lanzenreiterin | 5 | schnell, Ansturm | Brasilianerin, bronzefarbene Haut, Locken | fertig |
 | Katapult | 6 | Belagerung aus der Ferne | zwei Bediener: brasilianischer Mann und arabischer Mann | fertig |
 | Heilerin | 7 | Heilung | asiatische Frau | fertig |
-| Magier | 8 | Flächenschaden | dunkelhäutiger Mann | Entwurf v01 abgenommen, Bewegungen in Arbeit |
+| Magier | 8 | Flächenschaden | dunkelhäutiger Mann | fertig, wartet auf Abnahme der Bewegungen |
 | Erzengel | 10 | stärkste Einheit, heilt und schlägt zu | hellhäutige Frau | offen |
 
 **Vielfalt ist Pflicht** (Ufuk, 2026-12-24, „sehr wichtig"): Unter den Menschen müssen hellhäutige, dunkelhäutige, asiatische und
@@ -57,7 +57,7 @@ Insgesamt 82 Einheiten, 10 fertig, 72 offen.
 ## Reihenfolge
 
 1. Erledigt 2026-12-24: die 24 Menschen-Einheiten sind aus Config, Texten und Tests, die Figur der Langbogenschützin ist gelöscht.
-2. Die 2 offenen Menschen-Figuren bauen (Magier, Erzengel), danach Volk für Volk.
+2. Die letzte offene Menschen-Figur bauen (Erzengel), danach Volk für Volk.
 3. Ein anderes Volk behält Milizionär, Bogenschütze, Ritter, Katapult und Heilerin, bis seine eigenen Einheiten fertig sind.
 4. Werte und Freischaltung je Einheit wie bisher erst simulieren, dann freigeben.
 

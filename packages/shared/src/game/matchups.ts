@@ -67,12 +67,15 @@ function joinWords(names: string[]): string {
   return words.length < 2 ? words.join('') : `${words.slice(0, -1).join(', ')} und ${words[words.length - 1]}`;
 }
 
-/** Vor- und Nachteile einer Einheit in Worten (samt Reichweite der Schützen und Heilung), Vorteile zuerst. */
+/** Vor- und Nachteile einer Einheit in Worten (samt Reichweite, Flächenschaden und Heilung), Vorteile zuerst. */
 export function unitTraits(config: GameConfig, unitType: string, faction: FactionId): UnitTrait[] {
   const m = config.unit_matchups?.units[unitType] ?? {};
   const out: UnitTrait[] = [];
   const def = findUnitDefinition(config, unitType, faction);
   if (def?.range_tiles) out.push({ good: true, text: `Trifft aus ${def.range_tiles} Feldern Entfernung`, short: 'Reichweite' });
+  if (def?.splash_damage) {
+    out.push({ good: true, text: `Flächenschaden: trifft auch Gebäude im Umkreis von ${config.combat.splash_radius_tiles} Feldern (halber Schaden)`, short: 'Fläche' });
+  }
   if (def && def.heal_per_second > 0) {
     out.push({ good: true, text: `Heilt im Umkreis von ${config.combat.healer_range_tiles} Feldern den am schwersten Verletzten (${def.heal_per_second} Leben pro Sekunde)`, short: 'Heilung' });
     if (def.damage_per_second <= 0) out.push({ good: false, text: 'Greift nie an', short: 'kein Angriff' });

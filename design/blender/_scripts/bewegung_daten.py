@@ -1140,4 +1140,5 @@ CLIPS["catapult"] = {
         (10, dict(kipp=84.0, j=0.50, v=-5.0, k=(14, -8, 0))),
     ]),
 }
+ANZEIGE["mage"] = dict(platz=1.6)   # breite Krempe, Stab und Buch: sonst verschmelzen zwei Magier zu einer Figur
 ANZEIGE["catapult"] = dict(ppu=68, oben=3.05, schatten=1.75, stich=2.0, platz=3.6)

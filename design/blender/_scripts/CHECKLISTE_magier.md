@@ -51,3 +51,29 @@ Nur Magier: jetzt 85/93/87, Vorschlag 91/93/93; nur Bogenschützen 92/98/93. Dun
 48 % gegen 43 % mit Bogenschützen, Albtraum (Rathaus 10) 41 gegen 37 %, mit 8 statt 4 Magiern 78 %.
 Verworfen: weniger Schaden durch Wachtürme (ändert in gemischten Armeen nichts), mehr Schaden durch Kanonen (macht ihn wieder
 zu schwach), −25 % gegen Einheiten (im Dungeon mit 4 Magiern nur noch 19 bis 30 %).
+
+## Bewegungen v01 (2026-12-25, warten auf Abnahme)
+
+- [x] **Stehen:** ruhiger Atem, das Buch schwebt auf und ab, der Stab steht am Boden, Bart, Hutspitze und Umhang schwingen nach.
+- [x] **Laufen:** der Stab geht bei jedem zweiten Schritt mit, das Gewand folgt den Schienbeinen.
+- [x] **Zauber 1, Stabstoß:** Stab hoch, dann auf den Boden; Sternringe am Boden, der Stern löst sich vom Kristall.
+- [x] **Zauber 2, Buch:** das Buch wirbelt seitlich in die Höhe, der Stern kommt aus den Seiten, der Stab steht am Boden.
+- [x] **Jubel** (Stab hoch, das Buch dreht sich) und **Umfallen** (auf den Rücken, Stab und Buch fallen mit).
+
+Regeln:
+
+- **Buch seitlich heben,** nicht vor die Brust: Von hinten verdeckt es dort der Kopf, der zweite Zauber wäre unsichtbar.
+- **Lichtschein hinter der Figur zeichnen** (Abstand 5,0), sonst liegt er über dem Gesicht oder dem Hut.
+- **Bart beim Fallen nach vorn** (`ba`), sonst steckt er im Schulterkragen.
+- **Zauberstern** (`battleMagic.ts`): fliegt im Bogen über den Hut (`STAR_LIFT`), nicht vor dem Gesicht vorbei. Der Ring am Boden zeigt den
+  Flächenschaden; kein Blitzen, keine Zahlen.
+- **Mehr Platz** (`ANZEIGE["mage"]`, `platz=1.6`): Mit breiter Krempe, Stab und Buch verschmolzen zwei Magier sonst zu einer Figur.
+
+### Export und Prüfung (2026-12-25)
+- 77 Bilder, 276 mit allen Richtungen; sprite_qa 276/276 und 8/8 Posenbilder OK, size_check 257/257 OK, 85 MB im Speicher.
+- Blau ist in jeder Pose die größte zusammenhängende Fläche (16 bis 22 %), Braun mit Haut 4 bis 9 %, Bart und Haar 1 bis 7 %.
+- Hingenommen, weil unsichtbar: Gewand berührt den Stiefelschaft (Angriff 14 und 27, Umfallen 04 bis 06).
+- `augen_pruefen.py` meldet 29 Bildpaare: Es zählt helle Stellen am Bart mit. Vergrößert nachgesehen, beide Augen sind da.
+- Das abgenommene Referenz-Blatt ist nach dem Umbau des Skripts pixelgleich.
+- Testkämpfe auf dem Emulator (2026-12-25): Dorf von vorn und von hinten, eine Dungeon-Welle und ein Sieg mit 8 Magiern und 14 Rittern. Der
+  Stern startet am Kristall bzw. am Buch und trifft; der Jubel ist zu sehen. Im Dungeon stehen die Truppen eng, die Hüte überdecken sich dort.
