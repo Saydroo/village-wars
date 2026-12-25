@@ -1,4 +1,4 @@
-import { useEffect } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 import { useFonts } from 'expo-font';
 import { StatusBar } from 'expo-status-bar';
@@ -21,12 +21,16 @@ import { EventScreen } from './src/screens/EventScreen';
 import { ScreenFade } from './src/components/ui/ScreenFade';
 import { ConfirmDialog } from './src/components/ui/ConfirmDialog';
 import { DailyRewardSheet } from './src/components/ui/DailyRewardSheet';
+import { GameButton } from './src/components/ui/GameButton';
 import { Icon } from './src/components/ui/Icon';
 import { Card, Loading } from './src/components/ui/Panel';
 import { Logo, TitleScene } from './src/components/ui/TitleScene';
 import { Txt } from './src/components/ui/Txt';
 import { freeMemory } from './src/rendering/freeMemory';
 import { colors, fontSources } from './src/theme';
+
+/** So lange wartet die App ohne Verbindung bis zum nächsten eigenen Versuch. */
+const RETRY_MS = 5_000;
 
 /**
  * App-Shell (Phase 2–4): lädt zuerst die game-config (GET /api/config), zeigt
@@ -35,17 +39,31 @@ import { colors, fontSources } from './src/theme';
  * den Clan- bzw. Rangliste-Screen (Phase 4).
  */
 export default function App() {
-  const { config, configLoading, configError, token, authBootstrapping, battlePhase, activeScreen, reduceEffects, initConfig, tryAutoLogin } =
+  const { config, configLoading, configError, loginError, token, authBootstrapping, battlePhase, activeScreen, reduceEffects, initConfig, tryAutoLogin } =
     useAppStore();
   const [fontReady, fontError] = useFonts(fontSources);
 
-  useEffect(() => {
-    void (async () => {
-      await initConfig();
-      // Gespeicherten Token laden und ohne Eingabe einloggen (überspringt Anmelden-Screen).
-      await tryAutoLogin();
-    })();
+  const busy = useRef(false);
+  const [starting, setStarting] = useState(true);
+  const start = useCallback(async () => {
+    if (busy.current) return;
+    busy.current = true;
+    setStarting(true);
+    if (!useAppStore.getState().config) await initConfig();
+    // Gespeicherten Token laden und ohne Eingabe einloggen (überspringt Anmelden-Screen).
+    if (useAppStore.getState().config) await tryAutoLogin();
+    busy.current = false;
+    setStarting(false);
   }, [initConfig, tryAutoLogin]);
+  useEffect(() => void start(), [start]);
+
+  // Ohne Verbindung versucht es die App von selbst weiter, bis der Server antwortet.
+  const offline = !config ? configError : authBootstrapping ? loginError : null;
+  useEffect(() => {
+    if (!offline || starting) return;
+    const id = setTimeout(() => void start(), RETRY_MS);
+    return () => clearTimeout(id);
+  }, [offline, starting, start]);
 
   // Welcher Screen ist aktiv? (steuert den Fade-Übergang)
   const screenKey = !config || authBootstrapping
@@ -62,18 +80,20 @@ export default function App() {
     return () => clearTimeout(id);
   }, [screenKey]);
 
-  const screen = !config ? (
+  const screen = offline ? (
     <Start>
-      {configError ? (
-        <Card style={styles.offline}>
-          <Icon name="schloss" size={64} />
-          <Txt v="title" center>Keine Verbindung zum Server</Txt>
-          <Txt tone="soft" center>{configError}</Txt>
-          <Txt v="small" tone="soft" center>Läuft das Backend? EXPO_PUBLIC_API_URL prüfen.</Txt>
-        </Card>
-      ) : (
-        <Loading>{configLoading ? 'Dein Dorf wird geladen …' : 'Starte …'}</Loading>
-      )}
+      <Card style={styles.offline}>
+        <Icon name="schloss" size={64} />
+        <Txt v="title" center>Dein Dorf ist gerade nicht erreichbar</Txt>
+        <Txt tone="soft" center>{offline}</Txt>
+        <Txt v="small" tone="soft" center>{loginError ? 'Du bleibst angemeldet. ' : ''}Die App versucht es von selbst weiter.</Txt>
+        {__DEV__ ? <Txt v="tiny" tone="soft" center>Läuft das Backend? EXPO_PUBLIC_API_URL prüfen.</Txt> : null}
+        <GameButton title="Erneut versuchen" loading={starting} onPress={() => void start()} />
+      </Card>
+    </Start>
+  ) : !config ? (
+    <Start>
+      <Loading>{configLoading ? 'Dein Dorf wird geladen …' : 'Starte …'}</Loading>
     </Start>
   ) : authBootstrapping ? (
     <Start>
@@ -145,5 +165,5 @@ const styles = StyleSheet.create({
   safe: { flex: 1, backgroundColor: colors.night },
   logo: { position: 'absolute', top: '6.5%', alignSelf: 'center' },
   start: { position: 'absolute', top: '56%', left: 24, right: 24 },
-  offline: { alignItems: 'center' },
+  offline: { alignItems: 'center', gap: 10 },
 });

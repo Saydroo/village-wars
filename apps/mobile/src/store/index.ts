@@ -1,3 +1,4 @@
+import { isAxiosError } from 'axios';
 import { create } from 'zustand';
 import type {
   ArmyResponse,
@@ -129,6 +130,8 @@ interface AppState {
   token: string | null;
   /** true, solange der Auto-Login beim Start läuft (verhindert AuthScreen-Flackern). */
   authBootstrapping: boolean;
+  /** Störung beim automatischen Anmelden: Die Anmeldung bleibt gespeichert, die App versucht es weiter. */
+  loginError: string | null;
   player: Player | null;
   capacities: ResourceCapacities | null;
 
@@ -341,6 +344,7 @@ function errMsg(e: unknown): string {
     const resp = (e as { response?: { data?: { error?: { message?: string } } } }).response;
     if (resp?.data?.error?.message) return resp.data.error.message;
   }
+  if (isAxiosError(e) && !e.response) return 'Keine Verbindung zum Server. Prüfe dein Internet.';
   return e instanceof Error ? e.message : 'Unbekannter Fehler';
 }
 
@@ -350,6 +354,7 @@ export const useAppStore = create<AppState>((set, get) => ({
   configError: null,
   token: null,
   authBootstrapping: true,
+  loginError: null,
   player: null,
   capacities: null,
   village: null,
@@ -421,11 +426,11 @@ export const useAppStore = create<AppState>((set, get) => ({
   initConfig: async () => {
     // Bei endgültig fehlgeschlagenem Token-Refresh sauber ausloggen (→ AuthScreen).
     setOnAuthFailure(() => get().logout());
-    set({ configLoading: true, configError: null });
+    set({ configLoading: true });
     try {
       const config = await loadGameConfig();
       preloadGround(mapSeasonAt(config.effects.map_season, new Date()));
-      set({ config, configLoading: false, reduceEffects: config.effects?.reduce_effects_default ?? false });
+      set({ config, configLoading: false, configError: null, reduceEffects: config.effects?.reduce_effects_default ?? false });
     } catch (e) {
       set({ configLoading: false, configError: errMsg(e) });
     }
@@ -448,18 +453,30 @@ export const useAppStore = create<AppState>((set, get) => ({
   },
 
   tryAutoLogin: async () => {
+    if (!apiClient.getAccessToken()) await apiClient.loadStoredTokens();
+    if (!apiClient.getAccessToken()) {
+      set({ authBootstrapping: false }); // kein gespeicherter Token → Anmelden-Screen
+      return;
+    }
+    let me;
     try {
-      await apiClient.loadStoredTokens();
-      if (!apiClient.getAccessToken()) return; // kein gespeicherter Token → Anmelden-Screen
       // Player laden; ist das Access-Token abgelaufen, refresht der Interceptor
       // transparent via Refresh-Token. Erst danach gilt der Nutzer als eingeloggt.
-      const me = await apiClient.fetchMe();
-      set({ token: apiClient.getAccessToken(), player: me.player, capacities: me.capacities });
+      me = await apiClient.fetchMe();
+    } catch (e) {
+      if (apiClient.getAccessToken() && !apiClient.isRejected(e)) {
+        set({ loginError: errMsg(e) }); // nur eine Störung: angemeldet bleiben, App.tsx versucht es erneut
+        return;
+      }
+      // Der Server lehnt die Anmeldung ab → Anmelden-Screen.
+      get().logout();
+      set({ authBootstrapping: false, loginError: null });
+      return;
+    }
+    set({ token: apiClient.getAccessToken(), player: me.player, capacities: me.capacities, loginError: null });
+    try {
       connectPresence();
       await get().refreshAll();
-    } catch {
-      // Token ungültig/abgelaufen ohne gültiges Refresh (oder Netzfehler) → sauber ausloggen.
-      get().logout();
     } finally {
       set({ authBootstrapping: false });
     }

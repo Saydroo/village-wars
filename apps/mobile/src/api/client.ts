@@ -62,12 +62,12 @@ export function resolveBaseUrl(): string {
 
 let accessToken: string | null = null;
 let refreshToken: string | null = null;
-/** Wird aufgerufen, wenn das Refresh endgültig scheitert (→ Store loggt aus). */
+/** Wird aufgerufen, wenn der Server die Anmeldung ablehnt (→ Store loggt aus). */
 let onAuthFailure: (() => void) | null = null;
 
 // --- Token-Persistenz (expo-secure-store, Android-Keystore) ---
-// Überlebt App-Neustart/force-stop; nur bei explizitem Logout oder endgültig
-// gescheitertem Refresh (401) gelöscht. So springt der Kaltstart direkt ins
+// Überlebt App-Neustart/force-stop; nur bei explizitem Logout gelöscht oder wenn der Server
+// die Anmeldung ablehnt, nie bei einer Störung (siehe isRejected). So springt der Kaltstart direkt ins
 // Dorf statt auf den Anmelden-Screen (siehe store.tryAutoLogin + App-Bootstrap).
 const TOKEN_ACCESS_KEY = 'vw_access_token';
 const TOKEN_REFRESH_KEY = 'vw_refresh_token';
@@ -82,6 +82,13 @@ async function persistTokens(access: string | null, refresh: string | null): Pro
   } catch {
     // SecureStore nicht verfügbar → still ignorieren, In-Memory-Tokens bleiben gültig.
   }
+}
+
+let saving: Promise<void> = Promise.resolve();
+/** Speichert den aktuellen Stand, immer nacheinander: Sonst könnte ein altes Paar ein neues überschreiben. */
+function saveTokens(): void {
+  const [access, refresh] = [accessToken, refreshToken];
+  saving = saving.then(() => persistTokens(access, refresh));
 }
 
 /** Lädt gespeicherte Tokens beim App-Start in den Speicher (für Auto-Login). */
@@ -105,17 +112,15 @@ export function getAccessToken(): string | null {
 export function setTokens(access: string | null, refresh: string | null): void {
   accessToken = access;
   refreshToken = refresh;
-  void persistTokens(access, refresh);
+  saveTokens();
 }
 /** Nur das Access-Token setzen (Abwärtskompatibilität); persistiert das Paar mit. */
 export function setAccessToken(token: string | null): void {
   accessToken = token;
-  void persistTokens(token, refreshToken);
+  saveTokens();
 }
 export function clearTokens(): void {
-  accessToken = null;
-  refreshToken = null;
-  void persistTokens(null, null);
+  setTokens(null, null);
 }
 export function setOnAuthFailure(cb: (() => void) | null): void {
   onAuthFailure = cb;
@@ -135,17 +140,29 @@ api.interceptors.request.use((cfg) => {
 type RetriableConfig = InternalAxiosRequestConfig & { _retry?: boolean };
 let refreshPromise: Promise<string> | null = null;
 
-/** Holt mit dem Refresh-Token ein neues Token-Paar; teilt parallele Aufrufe. */
+/**
+ * Hat der Server die Anfrage wirklich abgelehnt? Kein Netz, Zeitüberschreitung, Überlastung (429)
+ * und Serverfehler gehen vorbei und sind kein Grund, jemanden abzumelden.
+ */
+export function isRejected(error: unknown): boolean {
+  const status = axios.isAxiosError(error) ? error.response?.status : undefined;
+  return status !== undefined && status >= 400 && status < 500 && status !== 408 && status !== 429;
+}
+
+/** Holt mit dem Refresh-Token ein neues Token-Paar und speichert es; teilt parallele Aufrufe. */
 async function refreshAccessToken(): Promise<string> {
   if (!refreshToken) throw new Error('Kein Refresh-Token');
   if (!refreshPromise) {
+    const used = refreshToken;
     // Bare-axios (ohne unsere Interceptoren) gegen Rekursion.
     refreshPromise = axios
-      .post<{ tokens: AuthTokens }>(`${resolveBaseUrl()}/api/auth/refresh`, { refreshToken })
+      .post<{ tokens: AuthTokens }>(`${resolveBaseUrl()}/api/auth/refresh`, { refreshToken: used }, { timeout: 10_000 })
       .then((res) => {
-        accessToken = res.data.tokens.accessToken;
-        refreshToken = res.data.tokens.refreshToken;
-        return accessToken;
+        const { accessToken: access, refreshToken: next } = res.data.tokens;
+        // Inzwischen abgemeldet oder mit einem anderen Konto angemeldet: nichts überschreiben.
+        if (refreshToken !== used) throw new Error('Anmeldung hat sich geändert');
+        setTokens(access, next);
+        return access;
       })
       .finally(() => {
         refreshPromise = null;
@@ -166,7 +183,8 @@ api.interceptors.response.use(
         const fresh = await refreshAccessToken();
         original.headers.Authorization = `Bearer ${fresh}`;
         return api(original); // Original-Request mit frischem Token wiederholen
-      } catch {
+      } catch (e) {
+        if (!isRejected(e)) return Promise.reject(e); // nur eine Störung → angemeldet bleiben
         clearTokens();
         onAuthFailure?.(); // Refresh-Token ebenfalls abgelaufen → ausloggen
       }

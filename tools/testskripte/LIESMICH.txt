@@ -4,7 +4,7 @@ gegenseitig auf und müssen deshalb zusammen in diesem Ordner bleiben.
 Ergebnisse landen in "ausgabe". Der Ordner wird nach jeder Aufgabe geleert.
 
 ALLE TESTS AUF EINMAL (server\ gehört dazu)
-  alle_tests.sh  server_tests.sh
+  alle_tests.sh  server_tests.sh  anmeldung_pruefen.mjs
 
 APP STARTEN UND TESTKONTO
   start.sh  anmelden.sh  konto.sh  kampf_konto.sh
