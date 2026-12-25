@@ -9,7 +9,7 @@
 Grafik im Anime-Look: alle 15 Menschen-Gebäude mit je 10 Stufen, Baustelle, Ruinen, Boden (Insel), alle 12 Menschen-Einheiten fertig; danach Volk für Volk.
 Einheiten-Liste gekürzt (2026-12-24): Menschen 12, jedes andere Volk künftig 10 eigene, siehe `docs/EINHEITEN_PLAN.md`.
 Interface seit 2026-12-23 komplett neu (siehe „Interface" unten).
-Tests: Shared 307, Server 198 (`npm test`, `npm run test:server`, `npm run test:types`). DB-Migration 021.
+Tests: Shared 311, Server 199 (`npm test`, `npm run test:server`, `npm run test:types`). DB-Migration 021.
 
 ---
 
@@ -253,7 +253,10 @@ Sonst ist `game-config.json` 1:1 der Appendix. Ergänzt wurden:
   damit Windows den Android-Speicher nicht auslagert. Sauber beenden mit `adb emu kill`.
 - Nach Energiesparmodus/Neustart des PCs laufen die Dienste nicht mehr → `.\dev-up.ps1`.
 - Screenshots in der Bash-Shell: `adb exec-out screencap -p > datei.png` (PowerShell-Umleitung zerstört Binärdaten).
-- `adb shell am force-stop` löscht das Login-Token, danach neu anmelden.
+- **Angemeldet bleiben (2026-12-25):** Nur eine Ablehnung des Servers meldet ab (`isRejected` in `api/client.ts`), nie eine Störung
+  (kein Netz, 429, 5xx). Die erneuerte Anmeldung wird gespeichert. Ohne Verbindung zeigt `App.tsx` das an und versucht es alle 5 s neu.
+  `force-stop` meldet also nicht mehr ab. Prüfung: `tools/testskripte/anmeldung_pruefen.mjs` (läuft in `alle_tests.sh` mit).
+  Kurzlebige Anmeldung zum Testen: Backend mit `JWT_ACCESS_EXPIRES=15s JWT_REFRESH_EXPIRES=60s` starten.
 - Bilder über ~2000 px vor dem Ansehen verkleinern (1080×2400 sprengt das Bild-Limit).
 
 **Build und Pakete**
