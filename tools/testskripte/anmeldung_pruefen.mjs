@@ -18,6 +18,7 @@ const server = http.createServer((req, res) => {
       if (lage === 'abgelaufen' || !/^r\d+$/.test(JSON.parse(text).refreshToken)) return antwort(res, 401, { error: { message: 'Refresh abgelaufen' } });
       nr++; gueltig = `a${nr}`; return antwort(res, 200, { tokens: { accessToken: gueltig, refreshToken: `r${nr}` } });
     }
+    if (req.url === '/api/config') return antwort(res, 200, JSON.parse(fs.readFileSync(W + 'server/config/game-config.json', 'utf8')));
     if (lage === 'geloescht') return antwort(res, 404, { error: { message: 'Spieler nicht gefunden' } });
     if (req.headers.authorization !== `Bearer ${gueltig}`) return antwort(res, 401, { error: { message: 'Token abgelaufen' } });
     antwort(res, 200, { player: { id: 'p1', username: 'test' }, capacities: null });
@@ -52,6 +53,7 @@ await test('Server lehnt ab: abmelden und Speicher leeren', async () => { await 
 await test('Abmelden waehrend des Erneuerns bleibt abgemeldet', async () => { await neu('langsam'); const p = assert.rejects(client.fetchMe()); await ruhe(); client.clearTokens(); await p; await ruhe(); assert.deepEqual(paar(), [undefined, undefined]); });
 await test('viele Abrufe gleichzeitig erneuern nur einmal', async () => { await neu('gut'); const vorher = nr; await Promise.all(Array.from({ length: 8 }, () => client.fetchMe())); assert.equal(nr, vorher + 1); });
 
+await test('App-Start ohne Server: Spielwerte laden beim naechsten Versuch', async () => { await neu('weg'); const s = useAppStore; await s.getState().initConfig(); assert.equal(s.getState().config, null); assert.ok(s.getState().configError); lage = 'gut'; await s.getState().initConfig(); assert.ok(s.getState().config); assert.equal(s.getState().configError, null); });
 const start = async (l) => { await neu(l); const s = useAppStore; client.setOnAuthFailure(() => s.getState().logout()); s.setState({ token: null, player: null, authBootstrapping: true, loginError: null }); await s.getState().tryAutoLogin(); await ruhe(); return s.getState(); };
 for (const l of ['weg', 'voll', 'kaputt', 'erneuern-weg']) await test(`App-Start bei Stoerung (${l}): nicht abmelden, neuer Versuch klappt`, async () => {
   let s = await start(l); assert.equal(s.authBootstrapping, true); assert.ok(s.loginError); assert.deepEqual(paar(), ['alt', 'r1']);

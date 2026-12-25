@@ -12,11 +12,14 @@ let inflight: Promise<GameConfig> | null = null;
 export async function loadGameConfig(force = false): Promise<GameConfig> {
   if (cached && !force) return cached;
   if (inflight && !force) return inflight;
-  inflight = fetchGameConfig().then((cfg) => {
-    cached = cfg;
-    inflight = null;
-    return cfg;
-  });
+  inflight = fetchGameConfig()
+    .then((cfg) => {
+      cached = cfg;
+      return cfg;
+    })
+    .finally(() => {
+      inflight = null; // auch nach einem Fehler, sonst bekäme jeder neue Versuch denselben Fehler
+    });
   return inflight;
 }
 
