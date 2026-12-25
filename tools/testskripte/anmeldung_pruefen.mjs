@@ -50,6 +50,7 @@ const ruhe = async () => { let still = 0; await bis(() => (still = globalThis.__
 const neu = async (l, access = 'alt') => { lage = l; raus = 0; client.setOnAuthFailure(() => raus++); client.setTokens(access, 'r1'); await ruhe(); };
 const test = async (name, f) => { try { await f(); console.log('✔', name); } catch (e) { process.exitCode = 1; console.log('✖', name, '\n ', String(e.message).split('\n').slice(0, 6).join(' ')); } };
 
+await test('neues Geraet: zuerst "Neues Konto"', async () => { await client.loadStoredTokens(); assert.equal(client.hasAccount(), false); });
 await test('abgelaufene Anmeldung wird erneuert und gespeichert', async () => { await neu('gut'); assert.equal((await client.fetchMe()).player.id, 'p1'); await ruhe(); assert.deepEqual(paar(), [gueltig, `r${nr}`]); assert.equal(raus, 0); });
 for (const l of ['erneuern-weg', 'erneuern-voll']) await test(`Stoerung beim Erneuern (${l}): angemeldet bleiben, danach geht es weiter`, async () => {
   await neu(l); await assert.rejects(client.fetchMe()); await ruhe(); assert.equal(raus, 0); assert.deepEqual(paar(), ['alt', 'r1']); lage = 'gut'; assert.equal((await client.fetchMe()).player.id, 'p1'); });
@@ -64,4 +65,5 @@ for (const l of ['weg', 'voll', 'kaputt', 'erneuern-weg']) await test(`App-Start
   lage = 'gut'; await s.tryAutoLogin(); s = useAppStore.getState(); assert.equal(s.authBootstrapping, false); assert.equal(s.loginError, null); assert.equal(s.player.id, 'p1'); });
 for (const l of ['abgelaufen', 'geloescht']) await test(`App-Start, Server lehnt ab (${l}): Anmelden-Bildschirm`, async () => { const s = await start(l); assert.equal(s.token, null); assert.equal(s.authBootstrapping, false); assert.equal(s.loginError, null); assert.deepEqual(paar(), [undefined, undefined]); });
 await test('App-Start ohne gespeicherte Anmeldung: Anmelden-Bildschirm, kein Abruf', async () => { client.clearTokens(); await ruhe(); lage = 'gut'; abrufe = 0; useAppStore.setState({ token: null, player: null, authBootstrapping: true }); await useAppStore.getState().tryAutoLogin(); assert.equal(useAppStore.getState().authBootstrapping, false); assert.equal(abrufe, 0); });
+await test('bekannter Spieler: nach Ablauf und Neustart zuerst "Anmelden"', async () => { await neu('abgelaufen'); await assert.rejects(client.fetchMe()); await ruhe(); assert.deepEqual(paar(), [undefined, undefined]); assert.equal(fach.get('vw_known'), '1'); await client.loadStoredTokens(); assert.equal(client.hasAccount(), true); });
 server.close(); setTimeout(() => process.exit(), 50).unref();

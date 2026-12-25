@@ -2,6 +2,7 @@ import React, { useState } from 'react';
 import { ScrollView, StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import type { FactionId } from '@village-wars/shared';
+import { hasAccount } from '../api/client';
 import { Tabs } from '../components/ui/Bits';
 import { Field } from '../components/ui/Field';
 import { GameButton } from '../components/ui/GameButton';
@@ -16,7 +17,7 @@ import { colors, gradient, radius, shadows, space } from '../theme';
 export function AuthScreen(): React.ReactElement {
   const { config, authLogin, authRegister } = useAppStore();
   const insets = useSafeAreaInsets();
-  const [mode, setMode] = useState<'login' | 'register'>('register');
+  const [mode, setMode] = useState<'login' | 'register'>(hasAccount() ? 'login' : 'register');
   const [username, setUsername] = useState('');
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');

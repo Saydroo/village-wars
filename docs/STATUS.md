@@ -255,7 +255,7 @@ Sonst ist `game-config.json` 1:1 der Appendix. Ergänzt wurden:
 - Screenshots in der Bash-Shell: `adb exec-out screencap -p > datei.png` (PowerShell-Umleitung zerstört Binärdaten).
 - **Angemeldet bleiben (2026-12-25):** Nur eine Ablehnung des Servers meldet ab (`isRejected` in `api/client.ts`), nie eine Störung
   (kein Netz, 429, 5xx). Die erneuerte Anmeldung wird gespeichert. Ohne Verbindung zeigt `App.tsx` das an und versucht es alle 5 s neu.
-  `force-stop` meldet also nicht mehr ab. Prüfung: `tools/testskripte/anmeldung_pruefen.mjs` (läuft in `alle_tests.sh` mit).
+  `force-stop` meldet also nicht mehr ab. War auf dem Gerät schon jemand angemeldet (`hasAccount`), steht „Anmelden" vorn. Prüfung: `tools/testskripte/anmeldung_pruefen.mjs` (läuft in `alle_tests.sh` mit).
   Kurzlebige Anmeldung zum Testen: Backend mit `JWT_ACCESS_EXPIRES=15s JWT_REFRESH_EXPIRES=60s` starten.
 - Bilder über ~2000 px vor dem Ansehen verkleinern (1080×2400 sprengt das Bild-Limit).
 

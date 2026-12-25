@@ -71,6 +71,13 @@ let onAuthFailure: (() => void) | null = null;
 // Dorf statt auf den Anmelden-Screen (siehe store.tryAutoLogin + App-Bootstrap).
 const TOKEN_ACCESS_KEY = 'vw_access_token';
 const TOKEN_REFRESH_KEY = 'vw_refresh_token';
+/** Merkt nur, DASS hier schon jemand angemeldet war (kein Name); bleibt nach dem Abmelden stehen. */
+const KNOWN_KEY = 'vw_known';
+let known = false;
+/** War auf diesem Gerät schon jemand angemeldet? Dann zeigt der Anmelden-Screen zuerst „Anmelden". */
+export function hasAccount(): boolean {
+  return known;
+}
 
 /** Persistiert das Token-Paar im sicheren Gerätespeicher (fire-and-forget). */
 async function persistTokens(access: string | null, refresh: string | null): Promise<void> {
@@ -79,6 +86,7 @@ async function persistTokens(access: string | null, refresh: string | null): Pro
     else await SecureStore.deleteItemAsync(TOKEN_ACCESS_KEY);
     if (refresh) await SecureStore.setItemAsync(TOKEN_REFRESH_KEY, refresh);
     else await SecureStore.deleteItemAsync(TOKEN_REFRESH_KEY);
+    if (known) await SecureStore.setItemAsync(KNOWN_KEY, '1');
   } catch {
     // SecureStore nicht verfügbar → still ignorieren, In-Memory-Tokens bleiben gültig.
   }
@@ -98,6 +106,7 @@ export async function loadStoredTokens(): Promise<{ access: string | null; refre
     const refresh = await SecureStore.getItemAsync(TOKEN_REFRESH_KEY);
     accessToken = access;
     refreshToken = refresh;
+    known = !!access || (await SecureStore.getItemAsync(KNOWN_KEY)) === '1';
     return { access, refresh };
   } catch {
     return { access: null, refresh: null };
@@ -112,6 +121,7 @@ export function getAccessToken(): string | null {
 export function setTokens(access: string | null, refresh: string | null): void {
   accessToken = access;
   refreshToken = refresh;
+  if (access) known = true;
   saveTokens();
 }
 /** Nur das Access-Token setzen (Abwärtskompatibilität); persistiert das Paar mit. */
