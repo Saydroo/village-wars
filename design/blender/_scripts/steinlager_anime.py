@@ -220,7 +220,7 @@ def stein_9():
 
 
 def stein_10():
-    """Goettlich: Marmortempel ueber goldgefassten Bloecken, blaues Dach, Fluegel, Heiligenschein, Kristallkrone."""
+    """Goettlich: Marmortempel ueber goldgefassten Bloecken, blaues Dach, Strahlenkranz, Heiligenschein, Kristallkrone."""
     P = thema(10, S3)
     x0, x1, y0, y1 = HF; FOOT.append(HF)
     box("hboden", (*HC, P + 0.05), (x1 - x0 + 0.24, y1 - y0 + 0.24, 0.1), "gold", bev=0.02, olw=OLW_S)
@@ -233,7 +233,7 @@ def stein_10():
     for face, plane, u in (('x', x1 + 0.15, HC[1]), ('y', y1 + 0.15, HC[0])):
         fprism(f"tafel{face}", face, plane, [(u + a, zt + 0.07 + b) for a, b in star_pts(0.1, 0.045, 4, 90)], 0.02, "gold_l", olw=0, shadow=False)
     cyl("ksockel", (*HC, zt + 0.46), 0.36, 0.24, "gold", n=26, olw=OLW_S * 1.2)
-    goettlich(HC, zt + 0.7, zt + 0.68, off=0.44, span=1.06, k=0.8, schein=0.44)
+    goettlich(HC, zt + 0.7, zt + 0.68, R=0.49, k=0.8, schein=0.44)
     vorplatz(P, kasten="marble", rand="gold", rad="gold", kante="gold", kopf="crystal", stiel="gold"); kristallbund("kb", (1.16, 1.14, P), 0.7, glow="#BFF4FF", seed=5); garden(P, [(-0.4, 1.24, 0.42, "white")])
 
 

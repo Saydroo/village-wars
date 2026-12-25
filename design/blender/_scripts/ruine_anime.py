@@ -221,11 +221,12 @@ def motiv(L, z):
         PARTS.append(dict(at=m, w=1.4 * K, h=0.9 * Q, n=5, period=4.4, kind="star", color="#E3D8FF")); GLOWS.append(dict(at=m, r=0.6 * Q, color="#B9A6FF"))
     else:
         torus("schein", c + Vector((0.02, 0.02, 0.22 * Q)), 0.42 * Q, 0.045 * Q, "gold", n=40, k=8, rot=(52, -40, 0), olw=OLW_S)
-        with fx_layer("fluegel", "front_cut", swing=2.0, period=4.0, pivot=c):
-            wing("fl", c + Vector((0, 0, 0.08)) + R_SCR * 0.1, 1, span=0.95 * Q, rise=0.8, n=6)
+        rm = Euler((math.radians(52), math.radians(-40), 0)).to_matrix(); mr = c + Vector((0.02, 0.02, 0.22 * Q))       # Strahlen am umgestuerzten Ring, einer fehlt
+        for k in range(7):
+            w = 2 * math.pi * k / 8 + 0.3; n = rm @ Vector((math.cos(w), math.sin(w), 0)); zacke(f"strahl{k}", mr + n * 0.43 * Q, n, (0.085 if k % 2 else 0.055) * Q, (0.36 if k % 2 else 0.2) * Q, "crystal" if k % 2 else "gold_l", sides=4)
         kristallbund("krone", c + Vector((0.34 * K, 0.06 * K, -0.1)), 1.15 * Q, seed=3); kristallbund("kb", (0.2 * K, 0.98 * K, 0.03), 0.8 * Q, seed=5)
         saeulenrest("sl", (0.78 * K, -0.56 * K, 0.03), 0.12 * Q, 0.44 * Q, liegend=76, m="white"); saeulenrest("sl2", (-0.56 * K, 0.8 * K, 0.03), 0.11 * Q, 0.28 * Q)
-        PARTS.append(dict(at=c + Vector((0, 0, 0.5 * Q)), w=1.3 * K, h=1.0 * Q, n=3, period=6.0, kind="feather", color="#FFFFFF"))
+        PARTS.append(dict(at=c + Vector((0, 0, 0.5 * Q)), w=1.3 * K, h=1.0 * Q, n=3, period=5.0, kind="mote", color="#FFF3C4"))
 
 
 def gebaeude(L):

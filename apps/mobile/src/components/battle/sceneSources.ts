@@ -42,8 +42,8 @@ export const ISLANDS: Record<MapSeason, readonly Island[]> = {
   ],
 };
 
-/** Kampfplatz im Dungeon in Weltpixeln: Groesse, Bodenmitte (Abstand von oben), Flammen ab Bodenmitte (die letzten zwei am Tor). */
-export const ARENA = { src: require('../../assets/ui/szene/arena.webp') as number, w: 660, h: 1240, floor: 710, fires: [[-50, -230], [254, -128], [-288, -49], [-6, 92], [139, -236], [277, -168]] } as const;
+/** Kampfplatz im Dungeon in Weltpixeln: Groesse, Bodenmitte (Abstand von oben), Flammen ab Bodenmitte, Wirbel im Tor (Mitte, Radius). */
+export const ARENA = { src: require('../../assets/ui/szene/arena.webp') as number, w: 800, h: 1240, floor: 680, fires: [[-71, -262], [309, -157], [-309, 7], [62, 111]], gate: [219, -300, 58] } as const;
 
 /** Rathaus je Stufe, Bildkante = Kante der Zeichnung. */
 export const TOWN_HALLS: readonly ScenePart[] = [
@@ -56,22 +56,22 @@ export const TOWN_HALLS: readonly ScenePart[] = [
   { src: require('../../assets/ui/szene/rathaus_7.webp') as number, w: 312, h: 460 },
   { src: require('../../assets/ui/szene/rathaus_8.webp') as number, w: 335, h: 460 },
   { src: require('../../assets/ui/szene/rathaus_9.webp') as number, w: 312, h: 461 },
-  { src: require('../../assets/ui/szene/rathaus_10.webp') as number, w: 316, h: 459 },
+  { src: require('../../assets/ui/szene/rathaus_10.webp') as number, w: 311, h: 460 },
 ];
 
 /** Breite der Zeichnung im quadratischen Gebaeudebild (Anteil der Kante), unten mittig. */
 export const PICTURE_WIDTH: Readonly<Record<string, number>> = {
-  barracks_1: 0.933, barracks_2: 0.923, barracks_3: 1.0, barracks_4: 0.952, barracks_5: 0.971, barracks_6: 0.938, barracks_7: 0.74, barracks_8: 0.861, barracks_9: 0.837, barracks_10: 0.865,
-  cannon_1: 0.904, cannon_2: 0.957, cannon_3: 0.769, cannon_4: 0.827, cannon_5: 0.865, cannon_6: 0.784, cannon_7: 0.644, cannon_8: 0.76, cannon_9: 0.918, cannon_10: 1.0,
-  clan_castle_1: 0.707, clan_castle_2: 0.76, clan_castle_3: 0.726, clan_castle_4: 0.663, clan_castle_5: 0.692, clan_castle_6: 0.625, clan_castle_7: 0.558, clan_castle_8: 0.587, clan_castle_9: 0.538, clan_castle_10: 0.663,
-  gold_mine_1: 1.0, gold_mine_2: 1.0, gold_mine_3: 1.0, gold_mine_4: 0.865, gold_mine_5: 0.913, gold_mine_6: 0.788, gold_mine_7: 0.75, gold_mine_8: 0.817, gold_mine_9: 0.865, gold_mine_10: 0.841,
+  barracks_1: 0.933, barracks_2: 0.923, barracks_3: 1.0, barracks_4: 0.952, barracks_5: 0.971, barracks_6: 0.938, barracks_7: 0.74, barracks_8: 0.861, barracks_9: 0.837, barracks_10: 0.899,
+  cannon_1: 0.904, cannon_2: 0.957, cannon_3: 0.769, cannon_4: 0.827, cannon_5: 0.865, cannon_6: 0.784, cannon_7: 0.644, cannon_8: 0.76, cannon_9: 0.918, cannon_10: 0.899,
+  clan_castle_1: 0.707, clan_castle_2: 0.76, clan_castle_3: 0.726, clan_castle_4: 0.663, clan_castle_5: 0.692, clan_castle_6: 0.625, clan_castle_7: 0.558, clan_castle_8: 0.587, clan_castle_9: 0.538, clan_castle_10: 0.63,
+  gold_mine_1: 1.0, gold_mine_2: 1.0, gold_mine_3: 1.0, gold_mine_4: 0.865, gold_mine_5: 0.913, gold_mine_6: 0.788, gold_mine_7: 0.75, gold_mine_8: 0.817, gold_mine_9: 0.865, gold_mine_10: 0.856,
   hero_hall_1: 1.0, hero_hall_2: 1.0, hero_hall_3: 1.0, hero_hall_4: 1.0, hero_hall_5: 1.0, hero_hall_6: 0.942, hero_hall_7: 0.726, hero_hall_8: 0.808, hero_hall_9: 0.942, hero_hall_10: 0.812,
   lumber_camp_1: 1.0, lumber_camp_2: 1.0, lumber_camp_3: 1.0, lumber_camp_4: 1.0, lumber_camp_5: 1.0, lumber_camp_6: 0.764, lumber_camp_7: 0.817, lumber_camp_8: 0.87, lumber_camp_9: 0.938, lumber_camp_10: 0.846,
-  quarry_1: 1.0, quarry_2: 0.995, quarry_3: 0.942, quarry_4: 0.942, quarry_5: 0.88, quarry_6: 0.788, quarry_7: 0.846, quarry_8: 0.798, quarry_9: 0.837, quarry_10: 0.837,
+  quarry_1: 1.0, quarry_2: 0.995, quarry_3: 0.942, quarry_4: 0.942, quarry_5: 0.88, quarry_6: 0.788, quarry_7: 0.846, quarry_8: 0.798, quarry_9: 0.837, quarry_10: 0.846,
   research_lab_1: 0.904, research_lab_2: 0.764, research_lab_3: 0.803, research_lab_4: 0.764, research_lab_5: 0.76, research_lab_6: 0.678, research_lab_7: 0.673, research_lab_8: 0.712, research_lab_9: 0.721, research_lab_10: 0.721,
-  storage_gold_1: 1.0, storage_gold_2: 1.0, storage_gold_3: 1.0, storage_gold_4: 1.0, storage_gold_5: 1.0, storage_gold_6: 0.962, storage_gold_7: 0.942, storage_gold_8: 0.889, storage_gold_9: 0.865, storage_gold_10: 0.904,
-  storage_stone_1: 1.0, storage_stone_2: 1.0, storage_stone_3: 1.0, storage_stone_4: 1.0, storage_stone_5: 1.0, storage_stone_6: 0.904, storage_stone_7: 0.875, storage_stone_8: 0.976, storage_stone_9: 1.0, storage_stone_10: 0.952,
-  storage_wood_1: 1.0, storage_wood_2: 1.0, storage_wood_3: 1.0, storage_wood_4: 1.0, storage_wood_5: 1.0, storage_wood_6: 0.817, storage_wood_7: 0.837, storage_wood_8: 0.856, storage_wood_9: 0.875, storage_wood_10: 0.942,
-  trade_post_1: 1.0, trade_post_2: 0.923, trade_post_3: 0.952, trade_post_4: 0.918, trade_post_5: 0.875, trade_post_6: 0.76, trade_post_7: 0.779, trade_post_8: 0.75, trade_post_9: 0.788, trade_post_10: 0.721,
-  watchtower_1: 0.596, watchtower_2: 0.587, watchtower_3: 0.572, watchtower_4: 0.587, watchtower_5: 0.567, watchtower_6: 0.562, watchtower_7: 0.5, watchtower_8: 0.519, watchtower_9: 0.529, watchtower_10: 0.596,
+  storage_gold_1: 1.0, storage_gold_2: 1.0, storage_gold_3: 1.0, storage_gold_4: 1.0, storage_gold_5: 1.0, storage_gold_6: 0.962, storage_gold_7: 0.942, storage_gold_8: 0.889, storage_gold_9: 0.865, storage_gold_10: 0.856,
+  storage_stone_1: 1.0, storage_stone_2: 1.0, storage_stone_3: 1.0, storage_stone_4: 1.0, storage_stone_5: 1.0, storage_stone_6: 0.904, storage_stone_7: 0.875, storage_stone_8: 0.976, storage_stone_9: 1.0, storage_stone_10: 1.0,
+  storage_wood_1: 1.0, storage_wood_2: 1.0, storage_wood_3: 1.0, storage_wood_4: 1.0, storage_wood_5: 1.0, storage_wood_6: 0.817, storage_wood_7: 0.837, storage_wood_8: 0.856, storage_wood_9: 0.875, storage_wood_10: 1.0,
+  trade_post_1: 1.0, trade_post_2: 0.923, trade_post_3: 0.952, trade_post_4: 0.918, trade_post_5: 0.875, trade_post_6: 0.76, trade_post_7: 0.779, trade_post_8: 0.75, trade_post_9: 0.788, trade_post_10: 0.755,
+  watchtower_1: 0.596, watchtower_2: 0.587, watchtower_3: 0.572, watchtower_4: 0.587, watchtower_5: 0.567, watchtower_6: 0.562, watchtower_7: 0.5, watchtower_8: 0.519, watchtower_9: 0.529, watchtower_10: 0.5,
 };

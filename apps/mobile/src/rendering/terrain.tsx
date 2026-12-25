@@ -28,13 +28,13 @@ interface Props {
   tint?: string;
 }
 
-const BASE: readonly number[] = [require('../assets/terrain/meadow/karte_v01.png'), require('../assets/terrain/meadow/gras_v01.png')];
+const BASE: readonly number[] = [require('../assets/terrain/meadow/karte_v02.png'), require('../assets/terrain/meadow/gras_v02.png')];
 /** Fest je Jahreszeit (stabile Listen, damit useImages nicht neu lädt): Landkarte, Graskachel, Sammelbild. */
 const SOURCES: Record<MapSeason, readonly number[]> = {
-  spring: [...BASE, require('../assets/terrain/meadow/atlas_spring_v01.png')],
-  summer: [...BASE, require('../assets/terrain/meadow/atlas_summer_v01.png')],
-  autumn: [...BASE, require('../assets/terrain/meadow/atlas_autumn_v01.png')],
-  winter: [...BASE, require('../assets/terrain/meadow/atlas_winter_v01.png')],
+  spring: [...BASE, require('../assets/terrain/meadow/atlas_spring_v02.png')],
+  summer: [...BASE, require('../assets/terrain/meadow/atlas_summer_v02.png')],
+  autumn: [...BASE, require('../assets/terrain/meadow/atlas_autumn_v02.png')],
+  winter: [...BASE, require('../assets/terrain/meadow/atlas_winter_v02.png')],
 };
 /** Sobald die Jahreszeit feststeht (Spielwerte geladen): der Boden steht dann, bevor das Dorf erscheint. */
 export function preloadGround(season: MapSeason): void {

@@ -3,14 +3,13 @@ import { StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Canvas, Picture, createPicture, type SkImage, type SkPicture } from '@shopify/react-native-skia';
 import { useDerivedValue, useFrameCallback, useSharedValue } from 'react-native-reanimated';
-import { findUnitDefinition, isPureHealer, patientsOf, spreadUnits, type DungeonReplay, type UnitShift } from '@village-wars/shared';
+import { findUnitDefinition, isPureHealer, patientsOf, type DungeonReplay } from '@village-wars/shared';
 import { rgba } from '../../rendering/effects/battleFx';
-import { FALL_MS } from '../../rendering/battleUnits';
-import { drawArena, facingFor, toArena, type ArenaKit, type ArenaMemory, type ArenaUnit, type View as ArenaView } from '../../rendering/dungeonScene';
+import { drawArena, frameArena, placeArena, type ArenaKit, type ArenaMemory, type ArenaUnit, type Troops, type View as ArenaView } from '../../rendering/dungeonScene';
 import { preloadImages, useImages } from '../../rendering/imageCache';
 import { recordFrame } from '../../rendering/pictureRing';
 import { batched } from '../../rendering/uiValues';
-import { hasUnitSheet, preloadUnitSheets, unitRoom, useUnitSheets } from '../../rendering/unitSheets';
+import { hasUnitSheet, preloadUnitSheets, useUnitSheets } from '../../rendering/unitSheets';
 import { useAppStore } from '../../store';
 import { space } from '../../theme';
 import { Bar } from '../ui/Bits';
@@ -46,11 +45,6 @@ const MAX_SECONDS = 18;
 /** Jubel am Ende, bevor das Ergebnis erscheint. */
 const CHEER_MS = 1900;
 const TICK_MS = 30;
-/** So viel Abstand hält jede Figur auf dem Schirm (Weltpixel, in der Tiefe die Hälfte). */
-const GAP = 27;
-/** So weit rutscht eine Figur im Hieb höchstens je Meldung, sonst bricht der Hieb ab (stepUnits). */
-const SETTLED_STEP = 1.4;
-const BOSS_SIZE = 2;
 const OWN_BAR = rgba('#4ADE80');
 const FOE_BAR = rgba('#FF5A5A');
 const FOE_BODY = rgba('#C8443E');
@@ -92,7 +86,7 @@ export function DungeonBattleView({ width, height, replay, isBoss, waveLabel, un
     if (!floor) return null;
     const icons: Record<number, SkImage> = {};
     sources.forEach((s, i) => { if (i > 0 && images[i]) icons[s] = images[i]!; });
-    return { floor, w: ARENA.w, h: ARENA.h, top: ARENA.floor, fires: ARENA.fires, icons };
+    return { floor, w: ARENA.w, h: ARENA.h, top: ARENA.floor, fires: ARENA.fires, gate: ARENA.gate, icons };
   }, [images, sources]);
   // Erst anfangen, wenn alles da ist (sonst ständen kurz Scheiben statt Figuren da); spätestens nach 6 s trotzdem.
   const [late, setLate] = useState(false);
@@ -104,7 +98,7 @@ export function DungeonBattleView({ width, height, replay, isBoss, waveLabel, un
 
   // --- Ablauf (JS-Thread): je Aufzeichnungsbild die Einheiten an die Zeichenfläche geben ---
   const units = useSharedValue<ArenaUnit[]>([]);
-  const goal = useSharedValue<ArenaView>({ x: 0, y: -60, zoom: 0.8 });
+  const goal = useSharedValue<ArenaView>({ x: 0, y: -40, zoom: 0.8 });
   const start = useSharedValue(0);
   const total = useMemo(() => {
     const sum = (side: string): Force => {
@@ -134,9 +128,7 @@ export function DungeonBattleView({ width, height, replay, isBoss, waveLabel, un
     start.value = t0;
     const lastT = frames[frames.length - 1]!.t;
     const speed = Math.max(Math.min(SPEED, Math.max(0.8, lastT / MIN_SECONDS)), lastT / MAX_SECONDS);
-    const known = new Map<string, ArenaUnit>();
-    const raw = new Map<string, readonly [number, number]>();
-    const shifts = new Map<string, UnitShift>();
+    const troops: Troops = { known: new Map(), raw: new Map(), shifts: new Map() };
     const skin: Record<string, ArenaUnit['body']> = {};
     let shown = -1;
     let timer: ReturnType<typeof setTimeout>;
@@ -144,69 +136,16 @@ export function DungeonBattleView({ width, height, replay, isBoss, waveLabel, un
     const show = (index: number, now: number) => {
       const last = index === frames.length - 1;
       const list = frames[index]!.units;
-      const places = new Map(list.map((u) => [u.id, toArena(u.x, u.y)] as const));
-      const settled = new Set<string>();
-      // Wer wen heilt, steht nicht in der Aufzeichnung: dieselbe Regel wie beim Server.
-      const patients = config ? patientsOf(config, list, (u) => u.hp) : null;
-      for (const r of list) {
-        const [x, y] = places.get(r.id)!;
-        const old = known.get(r.id);
-        const was = raw.get(r.id);
-        raw.set(r.id, [x, y]);
-        let foe = '';
-        let near = Infinity;
-        for (const o of list) {
-          if (o.side === r.side) continue;
-          const d = (o.x - r.x) ** 2 + (o.y - r.y) ** 2;
-          if (d < near) { near = d; foe = o.id; }
-        }
-        const patient = patients?.get(r.id) ?? '';
-        const heals = healers.has(r.unit_type);
-        if (heals) foe = patient;
-        const dx = was ? x - was[0] : 0;
-        const dy = was ? y - was[1] : 0;
-        const moved = Math.hypot(dx, dy) > 0.8;
-        if (!moved) settled.add(r.id);
-        const to = foe ? places.get(foe)! : null;
-        const own = r.side === 'player';
-        const side = old?.facing ?? (own ? 'az135' : 'az45');
-        known.set(r.id, {
-          id: r.id, type: r.unit_type, x, y, depth: y, ratio: r.hp, foe, ally: last || heals ? '' : patient, aim: null, fell: null, defender: !own,
-          facing: moved ? facingFor(dx, dy, side) : to ? facingFor(to[0] - x, to[1] - y, side) : side,
-          anim: last ? (own === replay.cleared ? 'victory' : 'idle') : moved || !old ? 'walk' : foe ? 'attack' : 'idle',
-          phase: old?.phase ?? known.size % 10,
-          size: isBoss && !own ? BOSS_SIZE : 1, icon: iconOf[r.unit_type] ?? 0,
-          bar: own ? OWN_BAR : FOE_BAR, body: own ? (skin[r.unit_type] ??= rgba(unitSkins?.[r.unit_type]?.primary ?? OWN_BODY)) : FOE_BODY, head: OWN_BAR, outline: EDGE,
-        });
-      }
-      // In der Schrägsicht zählt ein Schritt nach hinten auf dem Schirm nur halb, daher y doppelt.
-      spreadUnits(
-        list.map((u) => ({ id: u.id, x: places.get(u.id)![0], y: places.get(u.id)![1] * 2, gap: known.get(u.id)!.size * GAP * unitRoom(known.get(u.id)!.type), settled: settled.has(u.id) })),
-        shifts,
-        { settledStep: SETTLED_STEP },
-      );
-      for (const r of list) {
-        const u = known.get(r.id)!;
-        const s = shifts.get(r.id)!;
-        u.x += s[0];
-        u.y += s[1] / 2;
-        u.depth = u.y;
-      }
-      for (const [id, u] of known) {
-        if (places.has(id)) continue;
-        if (u.fell === null) known.set(id, { ...u, fell: now, anim: 'death', ratio: 0 });
-        else if (now - u.fell > FALL_MS) known.delete(id);
-      }
-      units.value = [...known.values()].sort((a, b) => a.depth - b.depth);
-      let x0 = Infinity, x1 = -Infinity, y0 = Infinity, y1 = -Infinity;
-      for (const u of known.values()) {
-        x0 = Math.min(x0, u.x - 32 * u.size); x1 = Math.max(x1, u.x + 32 * u.size);
-        y0 = Math.min(y0, u.y - 58 * u.size); y1 = Math.max(y1, u.y + 12);
-      }
-      if (!calm && x1 >= x0) {
-        const zoom = Math.max(0.85, Math.min(1.6, width / (x1 - x0 + 24), (height * 0.6) / (y1 - y0 + 40)));
-        goal.value = { x: (x0 + x1) / 2, y: (y0 + y1) / 2 - 24 / zoom, zoom };
-      }
+      units.value = placeArena(troops, list, {
+        // Wer wen heilt, steht nicht in der Aufzeichnung: dieselbe Regel wie beim Server.
+        patients: config ? patientsOf(config, list, (u) => u.hp) : null,
+        healers, winner: last ? (replay.cleared ? 'player' : 'enemy') : null, boss: isBoss, now,
+        look: (type, own) => ({
+          icon: iconOf[type] ?? 0, bar: own ? OWN_BAR : FOE_BAR, head: OWN_BAR, outline: EDGE,
+          body: own ? (skin[type] ??= rgba(unitSkins?.[type]?.primary ?? OWN_BODY)) : FOE_BODY,
+        }),
+      });
+      if (!calm && units.value.length > 0) goal.value = frameArena(units.value, width, height);
       const next = { own: { count: 0, hp: 0 }, foe: { count: 0, hp: 0 } };
       for (const u of list) {
         const f = u.side === 'player' ? next.own : next.foe;

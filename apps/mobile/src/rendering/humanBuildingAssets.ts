@@ -27,9 +27,9 @@ interface ManifestEffects {
     file: string; box?: number[]; z?: string; move?: number[]; period?: number; phase?: number;
     spin?: number; swing?: number; ring?: number; pivot?: number[]; cloth?: string; amp?: number;
     kind?: string; windows?: number[][]; warm?: boolean; slots?: number[]; rest?: boolean;
-    turn?: number; cols?: number; load?: boolean;
+    turn?: number; cols?: number; load?: boolean; open?: boolean;
   }[];
-  glows?: { at?: number[]; r?: number; color?: string }[];
+  glows?: { at?: number[]; r?: number; color?: string; open?: boolean }[];
   smoke?: number[][];
   lightning?: { every?: number; color?: string; bolts?: { a?: number[]; b?: number[]; layer?: number }[] };
   clocks?: { c?: number[]; u?: number[]; v?: number[] }[];
@@ -90,11 +90,11 @@ const isVec2 = (v: unknown): v is Vec2 =>
 const isNum = (...v: unknown[]): boolean => v.every((x) => typeof x === 'number' && Number.isFinite(x));
 
 /** Punkte mit Radius und Farbe; null = ein Eintrag ist kaputt. */
-function parseSpots(list: { at?: number[]; r?: number; color?: string }[] | undefined): EffectSpot[] | null {
+function parseSpots(list: { at?: number[]; r?: number; color?: string; open?: boolean }[] | undefined): EffectSpot[] | null {
   const out: EffectSpot[] = [];
   for (const g of list ?? []) {
     if (!isVec2(g.at) || typeof g.r !== 'number' || typeof g.color !== 'string') return null;
-    out.push({ at: g.at, r: g.r, color: g.color });
+    out.push({ at: g.at, r: g.r, color: g.color, open: g.open });
   }
   return out;
 }
@@ -102,7 +102,7 @@ function parseSpots(list: { at?: number[]; r?: number; color?: string }[] | unde
 const CLOTHS = ['flag', 'banner', 'bush'];
 const ORBIT_KINDS = ['dot', 'star', 'bird', 'ball'];
 const SHOT_KINDS = ['bolt', 'ball', 'orb', 'lightning', 'beam'];
-const PART_KINDS = ['ember', 'mote', 'star', 'rain', 'feather', 'meteor'];
+const PART_KINDS = ['ember', 'mote', 'star', 'rain', 'meteor'];
 
 /**
  * Effekt-Block prüfen. null = keine Effekte; undefined = kaputt (dann fällt der
@@ -142,6 +142,7 @@ function parseEffects(fx: ManifestEffects | undefined): EffectsEntry | null | un
       turn: l.turn,
       cols: l.cols,
       load: l.load,
+      open: l.open,
     });
   }
   const glows = parseSpots(fx.glows);
@@ -263,6 +264,30 @@ function spriteFromCache(entry: LevelEntry): LevelBuildingSprite | null {
   };
   levelSpriteCache.set(entry, sprite);
   return sprite;
+}
+
+const closedCache = new WeakMap<LevelBuildingSprite, LevelBuildingSprite>();
+
+/** Dungeon-Tor im verschlossenen Zustand: ohne Wirbel, Feuer und Runenlicht (alles, was `open` trägt). */
+export function closedSprite(sprite: LevelBuildingSprite): LevelBuildingSprite {
+  let out = closedCache.get(sprite);
+  if (!out) {
+    const fx = sprite.effects;
+    const layers = fx?.layers.filter((l) => !l.open) ?? [];
+    out = !fx ? sprite : {
+      ...sprite,
+      effects: {
+        ...fx,
+        layers,
+        glows: fx.glows.filter((g) => !g.open),
+        parts: fx.parts.filter((p) => !p.open),
+        // Blitze hängen an einer Ebene; deren Nummer ändert sich, wenn Ebenen wegfallen.
+        lightning: fx.lightning && { ...fx.lightning, bolts: fx.lightning.bolts.map((b) => ({ ...b, layer: layers.indexOf(fx.layers[b.layer]!) })) },
+      },
+    };
+    closedCache.set(sprite, out);
+  }
+  return out;
 }
 
 /**

@@ -79,9 +79,11 @@ Blitzspulen an der Kanone, Mauer aus dunklem Schiefer, Funken am Bogen).
 | 7     | Sturm     | Schiefer #8E97B5, Nachtblau #24448E | Gewitterwolke, Regen, Blitze             |
 | 8     | Sonne     | Sandstein #F3E3C4, Gold             | Sonnenscheibe, Strahlen, Zwiebelkuppel   |
 | 9     | Kosmos    | Flieder #ECE7F6, Violett #4B3FA8    | Sterne, Mond, Planetenringe              |
-| 10    | Göttlich  | Marmor, Gold, Eiskristall #BFF4FF   | Flügel, Heiligenschein, Kristallkrone    |
+| 10    | Göttlich  | Marmor, Gold, Eiskristall #BFF4FF   | Strahlenkranz, Heiligenschein, Kristalle |
 
-- Vorbild: `design/blender/buildings/town_hall_anime/menschen_town-hall_stufen_v04.png`.
+- Vorbild: `design/blender/buildings/town_hall_anime/menschen_town-hall_stufen_v05.png`.
+- Keine Flügel an Strukturen (Ufuk, 2026-12-25). Himmlisch wirkt Stufe 10 durch den Strahlenkranz: feiner Goldring mit
+  Kristallstrahlen, dreht sich langsam hinter dem Bauteil (`strahlenkranz()` in `town_hall_anime.py`). Der Erzengel behält seine Flügel.
 - Die Fraktionsfarbe bleibt nach 2.2 die größte Fläche der Einheiten; das Thema
   bestimmt ihren Ton, die Nebenfarben und die Akzente.
 

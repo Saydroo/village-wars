@@ -685,13 +685,6 @@ def halo(c, R, r=0.045):
     ORBITS.append(dict(c=Vector(c), u=hm @ Vector((R, 0, 0)), v=hm @ Vector((0, R, 0)), n=3, period=5.5, r=0.11, color="#FFF6D0", kind="star"))
 
 
-def wings(c, off, span, n=7):
-    for side in (-1, 1):
-        p = Vector(c) + R_SCR * (side * off) - TO_CAM * 0.5
-        with fx_layer(f"fluegel{side}", "back", swing=-7.0 * side, period=3.2, phase=0.0, pivot=p):
-            wing(f"fluegel{side}", p, side, span=span, n=n, m="wing", edge="gold")
-
-
 def gold_9():
     """Kosmos: Flieder-Tresor mit Sternenkuppel, darueber schwebt ein Goldplanet mit Ringen, dahinter die Mondsichel."""
     kosmos_pal()
@@ -742,7 +735,7 @@ def gold_9():
 
 
 def gold_10():
-    """Goettlich: Marmorschrein, der Goldberg liegt offen im Saeulentempel, darueber Kristallkrone und Heiligenschein, Fluegel."""
+    """Goettlich: Marmorschrein, der Goldberg liegt offen im Saeulentempel, darueber Kristallkrone und Heiligenschein, Strahlenkranz."""
     PAL["crystal"] = ("#BFF4FF", (0.50, 0.72, 0.96), 1.0, False)
     P = plinth(s=2.74, h=0.17, tiers=2, trim="gold", side="stone_d", curb="marble", shrink=0.24)
     x0, x1, y0, y1 = -0.95, 0.78, -0.95, 0.78
@@ -770,7 +763,7 @@ def gold_10():
     cyl("kronreif", (cx, cy, kc[2]), 0.3, 0.1, "gold", n=20, olw=OLW_S)
     top = crystal_crown("krone", (cx, cy, kc[2] + 0.04), k=0.95, main=0.66)
     halo((cx, cy, kc[2] + 0.66), 0.54)
-    wings((cx, cy, zb + 0.5), 0.56, 1.3)
+    strahlenkranz((cx, cy, zk + 0.42), 0.84, tief=0.8)
     for i, q in enumerate(((x1 + 0.06, y0 - 0.06), (x0 - 0.06, y1 + 0.06))):
         cyl(f"pfeiler{i}_fuss", (*q, P), 0.2, 0.14, "gold", n=16, olw=OLW_S)
         cyl(f"pfeiler{i}", (*q, P + 0.1), 0.14, 1.2, "marble", n=16)
@@ -779,7 +772,7 @@ def gold_10():
         GLOWS.append(dict(at=Vector((*q, P + 1.66)) + TO_CAM * 0.1, r=0.26, color="#BFF4FF"))
         twinkle((*q, P + 1.86), 0.14, "#E8FCFF")
     GLOWS.append(dict(at=Vector((cx, cy, zb + 0.4)) + TO_CAM * 0.4, r=0.6, color="#FFE7A0"))
-    PARTS.append(dict(at=Vector((cx, cy, zt + 0.9)), w=2.6, h=2.2, n=4, period=7.0, kind="feather", color="#FFFFFF"))
+    PARTS.append(dict(at=Vector((cx, cy, zt + 0.9)), w=2.6, h=2.2, n=4, period=5.0, kind="mote", color="#FFF3C4"))
     PARTS.append(dict(at=Vector((cx, cy, kc[2] + 0.4)), w=1.3, h=1.5, n=5, period=3.6, kind="star", color="#E8FCFF"))
     heap("schatz", (0.96, 0.94, P), 0.26, 0.3, seed=10, n=16, gems=4, bars=2, tw=2)
     bar_stack("barren", (0.36, 1.06, P + 0.02), rz=90, s=0.84)
@@ -1155,7 +1148,7 @@ def turm_9():
 
 
 def turm_10():
-    """Goettlich: Marmorturm mit Fluegeln, im Goldpavillon schwebt der Lichtkristall, oben Kristallkrone und Heiligenschein."""
+    """Goettlich: Marmorturm mit Strahlenkranz, im Goldpavillon schwebt der Lichtkristall, oben Kristallkrone und Heiligenschein."""
     PAL["crystal"] = ("#BFF4FF", (0.50, 0.72, 0.96), 1.0, False)
     P = plinth(s=1.8, h=0.15, tiers=2, trim="gold", side="stone_d", curb="marble", shrink=0.22, steps=('x', 0.0, 0.56))
     r = 0.47; h = 2.36
@@ -1188,8 +1181,8 @@ def turm_10():
     kz = zp + 1.88
     crystal_crown("krone", (0, 0, kz), k=0.8, main=0.7)
     halo((0, 0, kz + 0.58), 0.44, r=0.04)
-    wings((0, 0, zp + 0.72), 0.42, 1.12)
-    PARTS.append(dict(at=Vector((0, 0, zp + 0.5)), w=2.0, h=2.4, n=4, period=7.0, kind="feather", color="#FFFFFF"))
+    strahlenkranz((0, 0, zp + 0.98), 0.66, hoehe=-0.45)
+    PARTS.append(dict(at=Vector((0, 0, zp + 0.5)), w=2.0, h=2.4, n=4, period=5.0, kind="mote", color="#FFF3C4"))
     PARTS.append(dict(at=Vector((0, 0, kz + 0.3)), w=1.1, h=1.4, n=5, period=3.6, kind="star", color="#E8FCFF"))
     flag("fahne", (0.7, -0.7, P), 1.0, L=0.42, H=0.26, pole="gold")
     garden(P, [(0.64, 0.64, 0.45, "white"), (-0.42, 0.7, 0.42, "white")])

@@ -213,7 +213,7 @@ def camp_9():
 
 
 def camp_10():
-    """Goettlich: Weltenbaum mit Kristalllaub auf dem Marmortempel, Fluegel, Heiligenschein, Kristallkrone."""
+    """Goettlich: Weltenbaum mit Kristalllaub auf dem Marmortempel, Strahlenkranz, Heiligenschein, Kristallkrone."""
     P = thema(10, S3); farbe("laub", "#9FE4F6", (0.56, 0.74, 0.96), hell=0.55, dunkel=0.16)
     zt, pl, fz = werk(P, h=1.12, post="white", wand="marble:quader", giebel="marble", kante="gold", saeule=True, rh=0.52, rows=2, cap="gold")
     crystal("giebelk", (pl + 0.05, -0.44, zt + 0.24), 0.1, 0.1, 0.18, shadow=False); GLOWS.append(dict(at=Vector((pl + 0.1, -0.44, zt + 0.26)), r=0.4, color="#BFF4FF"))
@@ -222,9 +222,9 @@ def camp_10():
     m = laubbaum("weltenbaum", (*c, fz + 0.04), 1.3, tone=("laub_d", "laub", "laub_l"), holz="rinde", h=0.42, wind=True)
     for i, (du, dz) in enumerate(((-0.3, 0.1), (0.34, 0.16), (0.02, 0.0))):
         crystal(f"frucht{i}", m + R_SCR * du + TO_CAM * 0.46 + Vector((0, 0, dz)), 0.065, 0.09, 0.14, m="gold_l", shadow=False)
-    wings((*c, m.z - 0.12), 0.5, 1.05); halo((*c, m.z + 0.78), 0.44, r=0.038)
+    strahlenkranz((*c, m.z - 0.02), 0.62); halo((*c, m.z + 0.78), 0.44, r=0.038)
     crystal_crown("krone", (*c, m.z + 0.5), k=0.5, main=0.7)
-    PARTS.append(dict(at=m, w=2.2, h=2.0, n=4, period=7.0, kind="feather", color="#FFFFFF")); PARTS.append(dict(at=m + Vector((0, 0, 0.3)), w=1.3, h=1.2, n=6, period=3.6, kind="star", color="#E8FCFF"))
+    PARTS.append(dict(at=m, w=2.2, h=2.0, n=4, period=5.0, kind="mote", color="#FFF3C4")); PARTS.append(dict(at=m + Vector((0, 0, 0.3)), w=1.3, h=1.2, n=6, period=3.6, kind="star", color="#E8FCFF"))
     saegebank(P, R=0.42, m="gold_l", nabe="crystal", ring="white", holz="white", eisen="gold", stern=4, spin=55)
     band_m[0] = "gold"; vorrat(P, band=(0.72,), stiel="gold", blatt="crystal"); stammstapel("st2", (0.28, 1.12, P), rz=0, n=2, L=0.5, r=0.095, band=(0.7,))
     kristallbund("kb", (1.02, -1.04, P), 1.0, glow="#BFF4FF", seed=2); garden(P, [(1.14, 1.12, 0.5, "white"), (-1.12, 1.12, 0.5, "white")])
@@ -409,7 +409,7 @@ def lager_9():
 
 
 def lager_10():
-    """Goettlich: Marmortempel, weisse Staemme mit Goldkern, Giebel mit Kristall, Fluegel, Heiligenschein, Kristallkrone."""
+    """Goettlich: Marmortempel, weisse Staemme mit Goldkern, Giebel mit Kristall, Strahlenkranz, Heiligenschein, Kristallkrone."""
     P = thema(10, S3); band_m[0] = "gold"
     z = regal(P, 7, 5, post="white", seite="marble:quader", boden="gold", band=(0.93,), riegel="gold", rund="gold", breite=0.14)
     cx, cy = RC
@@ -419,7 +419,7 @@ def lager_10():
         rod(f"ortgang{sg}", (RX[1] + 0.24, cy + sg * 1.12, z + 0.02), (RX[1] + 0.24, cy, z + 0.58), 0.05, "gold", n=8, olw=OLW_S)
     crystal("giebelk", (RX[1] + 0.27, cy, z + 0.17), 0.11, 0.1, 0.2, shadow=False); GLOWS.append(dict(at=Vector((RX[1] + 0.36, cy, z + 0.2)), r=0.42, color="#BFF4FF"))
     c = (cx, cy); cyl("ksockel", (*c, z + 0.36), 0.36, 0.26, "gold", n=26, olw=OLW_S * 1.2)
-    goettlich(c, z + 0.62, z + 0.6, off=0.44, span=1.06, k=0.8, schein=0.44)
+    goettlich(c, z + 0.62, z + 0.6, R=0.49, k=0.8, schein=0.44)
     for i, u in enumerate((-0.68, -0.06)):
         window('y', RX[3] + 0.04, u, P + 0.72, 0.21, 0.6, frame="gold", glass="glass_m", arch=True, cross=False, name=f"sf{i}")
     hof(P, band=(0.7,), kasten="marble", rand="gold", stiel="gold", blatt="crystal"); kristallbund("kb", (0.3, 1.14, P), 0.7, glow="#BFF4FF", seed=3); garden(P, [(-0.8, 1.16, 0.5, "white"), (1.18, 1.18, 0.42, "white")])

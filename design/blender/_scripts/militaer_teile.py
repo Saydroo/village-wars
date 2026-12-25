@@ -280,11 +280,10 @@ def held(name, c, s=1.0, koerper="stone", metall="stone", stoff="stone", zier="g
             sphere(name + "_kronstein", (0, -0.185, 1.135), 0.032, "rot", seg=10, olw=OLW_S * 0.6, shadow=False)
         elif kopf == "spitz":
             lathe(name + "_spitze", (0, 0, 1.17), [(0.1, 0), (0.05, 0.08), (0, 0.32)], zier, n=12, olw=OLW_S)
-        elif kopf == "fluegel":
-            for sg in (-1, 1):
-                for k in range(3):
-                    pts = [(sg * (0.18 + 0.02 * k), 0.98 + 0.05 * k), (sg * (0.36 - 0.03 * k), 1.13 + 0.09 * k), (sg * (0.42 - 0.06 * k), 1.27 + 0.08 * k), (sg * (0.2 + 0.0 * k), 1.1 + 0.05 * k)]
-                    platte(f"{name}_hf{sg}{k}", pts if sg < 0 else pts[::-1], 0.03, "wing" if k % 2 == 0 else "wing_s", y=0.03 * k)
+        elif kopf == "strahlen":                      # goldenes Strahlendiadem
+            for k in range(5):
+                w = math.radians(-56 + 28 * k); h = 0.20 if k % 2 else 0.27; u, v = math.sin(w), math.cos(w)
+                platte(f"{name}_sd{k}", [(0.19 * u - 0.036 * v, 1.0 + 0.19 * v + 0.036 * u), (0.19 * u + 0.036 * v, 1.0 + 0.19 * v - 0.036 * u), ((0.19 + h) * u, 1.0 + (0.19 + h) * v)], 0.03, "gold_l" if k % 2 else "gold", y=0.02)
         elif kopf == "kristall":
             for k, (x, h) in enumerate(((-0.11, 0.18), (0.0, 0.28), (0.11, 0.18))):
                 crystal(f"{name}_kk{k}", (x, -0.02, 1.2), 0.05, 0.06, h, tilt=(0, x * 130, 0), shadow=False)

@@ -407,7 +407,7 @@ def kas_9():
 
 
 def kas_10():
-    """Goettlich: Marmor-Arena mit Saeulen, darueber das gefluegelte Kristallschwert im Heiligenschein."""
+    """Goettlich: Marmor-Arena mit Saeulen, darueber das Kristallschwert im Strahlenkranz im Heiligenschein."""
     PAL["crystal"] = ("#BFF4FF", (0.50, 0.72, 0.96), 1.0, False)
     P = plinth(s=2.74, h=0.17, tiers=2, trim="gold", side="stone_d", curb="marble", shrink=0.22, steps=('x', -0.1, 0.9))
     x0, x1, y0, y1 = -1.0, 0.44, -0.94, 0.74
@@ -434,8 +434,8 @@ def kas_10():
             sphere("lichtstein", (0, -0.08, 0), 0.085, "crystal", seg=16, olw=OLW_S)
     GLOWS.append(dict(at=pc - Vector((0, 0, 0.4)), r=0.7, color="#BFF4FF")); twinkle(pc + CAMD * 0.1 - Vector((0, 0, 0.35)), 0.24, "#E8FCFF")
     halo((cx, cy, pc.z + 0.62), 0.44)
-    wings((cx, cy, pc.z - 0.18), 0.32, 1.2)
-    PARTS.append(dict(at=Vector((cx, cy, zt + 0.9)), w=2.6, h=2.2, n=4, period=7.0, kind="feather", color="#FFFFFF"))
+    strahlenkranz((cx, cy, pc.z - 0.18), 0.55)
+    PARTS.append(dict(at=Vector((cx, cy, zt + 0.9)), w=2.6, h=2.2, n=4, period=5.0, kind="mote", color="#FFF3C4"))
     PARTS.append(dict(at=pc, w=1.3, h=1.5, n=5, period=3.6, kind="star", color="#E8FCFF"))
     ruestung("wache0", (1.0, cy - 0.62, P), s=0.72, m="white", zier="gold", dreh=-6, busch="flag")
     ruestung("wache1", (1.0, cy + 0.62, P), s=0.72, m="white", zier="gold", dreh=-6, busch="flag")

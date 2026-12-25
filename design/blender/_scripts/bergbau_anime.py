@@ -232,7 +232,7 @@ def mine_9():
 
 
 def mine_10():
-    """Goettlich: Marmorberg mit Kristallgipfel, Fluegeln, Heiligenschein; Goldtempel als Eingang."""
+    """Goettlich: Marmorberg mit Kristallgipfel, Strahlenkranz, Heiligenschein; Goldtempel als Eingang."""
     P = thema(10, S3)
     gz, ad = berge(P, 1.42); ader("ader", ad + ((0.72, 0.62, 1.1), (0.34, 1.62, 1.1)), gross=1.2)
     ader("kr", ((-0.42, 1.28, 1.4), (0.62, 1.2, 1.3), (-0.98, 0.62, 1.2)), m="crystal", h=0.26, glow="#BFF4FF")
@@ -242,7 +242,7 @@ def mine_10():
     crystal("giebelk", (PX + 0.2, UY, P + 1.42), 0.07, 0.06, 0.12, shadow=False)
     gleis("gl", PX, 1.3, UY, P, eisen="gold"); lore("lore", (1.08, UY, P + 0.05), s=0.86, kasten="marble", rand="gold", rad="gold", seed=5)
     cyl("gipfel", (-0.54, -0.52, gz - 0.02), 0.42, 0.14, "gold", n=26)
-    goettlich((-0.54, -0.52), gz + 0.1, gz + 0.12, off=0.46, span=1.12, k=0.95, schein=0.5)
+    goettlich((-0.54, -0.52), gz + 0.1, gz + 0.12, R=0.52, k=0.95, schein=0.5)
     foerderturm("ft", (-0.26, 0.78, P), 1.42, b=0.26, holz="gold", rad="white", nabe="crystal", R=0.3, tip="crystal")
     heap("haufen", (0.54, 0.98, P), 0.36, 0.38, seed=4, n=22, gems=5, bars=2, tw=3); ground_coins("muenze", ((0.94, 1.16), (1.2, 0.36)), P + 0.03)
     kristallbund("kb", (1.08, -1.04, P), 0.8, glow="#BFF4FF"); garden(P, [(-0.96, 1.12, 0.5, "white")])
@@ -436,14 +436,14 @@ def bruch_9():
 
 
 def bruch_10():
-    """Goettlich: Marmorterrassen mit Tempeltor, der gefluegelte Grundstein traegt Kristallkrone und Heiligenschein."""
+    """Goettlich: Marmorterrassen mit Tempeltor, der Grundstein im Strahlenkranz traegt Kristallkrone und Heiligenschein."""
     P = thema(10, S3)
     terrassen(P, kante="gold")
     c = (-0.8, -0.8); z = P + 1.5
     saeulen("tempel", [(c[0] + sx * 0.3, c[1] + sy * 0.3) for sx, sy in ((-1, -1), (1, -1), (-1, 1), (1, 1))], z, 0.62, r=0.065, m="white")
     box("tempel_d", (*c, z + 0.66), (0.86, 0.86, 0.12), "marble", bev=0.02); box("tempel_g", (*c, z + 0.74), (0.92, 0.92, 0.06), "gold", olw=OLW_S); box("grundstein", (*c, z + 0.94), (0.5, 0.5, 0.36), "block_l", bev=0.03); box("grundstein_g", (*c, z + 0.94), (0.53, 0.53, 0.07), "gold", olw=OLW_S)
     crystal("tempelk", (*c, z + 0.26), 0.15, 0.2, 0.3, shadow=False); GLOWS.append(dict(at=Vector((*c, z + 0.3)) + TO_CAM * 0.3, r=0.5, color="#BFF4FF"))
-    goettlich(c, z + 0.86, z + 1.1, off=0.4, span=1.0, k=0.7, schein=0.42)
+    goettlich(c, z + 0.86, z + 1.1, R=0.46, k=0.7, schein=0.42)
     kran("kran", (-0.66, 0.1, P + 1.5), 0.96, (-0.1, 1), 0.9, blocklast(0.32, seil="gold"), m="gold", seil="gold_l", eisen="gold", tief=0.62, gewicht="crystal")
     kristallbund("k1", (0.24, -1.0, P + 1.06), 1.0, seed=3, glow="#BFF4FF"); kristallbund("k3", (0.78, -1.0, P + 0.52), 0.8, seed=6, glow="#BFF4FF")
     lore("lore", (1.02, 0.02, P + 0.02), rz=-6, kasten="marble", rand="gold", rad="gold", inhalt="stein"); blockstapel("st0", (0.34, 0.86, P), 3, 3, 3, s=(0.26, 0.26, 0.19), rz=4, kante="gold"); crystal("stk", (0.34, 0.86, P + 0.7), 0.1, 0.08, 0.26, shadow=False)

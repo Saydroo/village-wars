@@ -140,37 +140,8 @@ def podest():
         form(f"st{x}", stern5(min(0.034, h * 0.19), None, x, -0.45 + h * 0.52), 0.008, "weiss_x", y=y - 0.19, bev=0, olw=0, shadow=False)
 
 
-def dungeontor():
-    """Felsentor mit leuchtendem Portal und Fackeln."""
-    from wirtschaft_teile import fels
-    for i, (x, z, r, h) in enumerate(((-0.36, -0.46, 0.17, 0.50), (0.36, -0.46, 0.17, 0.46), (-0.27, -0.10, 0.16, 0.36), (0.27, -0.12, 0.16, 0.38), (0.0, 0.10, 0.27, 0.32), (-0.45, -0.47, 0.10, 0.24), (0.46, -0.47, 0.10, 0.20))):
-        fels(f"f{i}", (x, 0.16, z), r, h, seed=20 + i, olw=G)
-    bogen = [(0.20 * math.cos(math.radians(a)), 0.02 + 0.20 * math.sin(math.radians(a))) for a in range(0, 181, 10)]
-    form("nacht", [(0.20, -0.44)] + bogen + [(-0.20, -0.44)], 0.004, "portal_d", y=-0.02, bev=0, olw=0, shadow=False)
-    for k, (s, m) in enumerate(((0.80, "portal"), (0.46, "portal_l"))):
-        pts = [(x * s * (1 + 0.10 * math.sin(i * 1.9 + k)), (z + 0.16) * s - 0.16) for i, (x, z) in enumerate([(0.20, -0.40)] + bogen + [(-0.20, -0.40)])]
-        form(f"glut{k}", pts, 0.004, m, y=-0.03 - 0.01 * k, bev=0, olw=0, shadow=False)
-    n = 9
-    for i in range(n):                                              # Bogensteine
-        a0, a1 = 180 * i / n, 180 * (i + 1) / n
-        p = [(r * math.cos(math.radians(a)), 0.02 + r * math.sin(math.radians(a))) for r, a in ((0.20, a0 + 1), (0.30, a0 + 1), (0.30, a1 - 1), (0.20, a1 - 1))]
-        form(f"bs{i}", p, 0.08, "stein_l" if i % 2 else "stein_m", y=0.0, bev=0.010, olw=K * 1.5)
-    for sg in (-1, 1):
-        for j in range(4):
-            form(f"ps{sg}{j}", rund(0.105, 0.108, 0.008, cx=sg * 0.25, cz=-0.385 + 0.113 * j), 0.08, "stein_m" if (j + (sg > 0)) % 2 else "stein_l", y=0.0, bev=0.010, olw=K * 1.5)
-        rod(f"fk{sg}", (sg * 0.385, -0.06, -0.20), (sg * 0.385, -0.06, -0.03), 0.016, "rinde2", n=10, olw=K * 1.2)
-        for q, m, y in ((1.0, "glut", -0.08), (0.62, "glut_l", -0.09)):
-            form(f"fl{sg}{m}", [(sg * 0.385 + x * q, -0.03 + z * q) for x, z in ((-0.045, 0.0), (-0.052, 0.05), (-0.018, 0.09), (0.004, 0.15), (0.022, 0.08), (0.052, 0.05), (0.045, 0.0))], 0.004, m, y=y, bev=0, olw=K if m == "glut" else 0, shadow=False)
-    for i, (w, z) in enumerate(((0.56, -0.455), (0.66, -0.485))):
-        box(f"stufe{i}", (0, -0.10 - 0.05 * i, z), (w, 0.16, 0.035), "stein_l", bev=0.008, olw=K * 1.4)
-    form("schaedel", circle(0, 0.285, 0.062, 22), 0.05, "knochen", y=-0.075, bev=0.018, olw=K * 1.5)
-    form("kiefer", rund(0.070, 0.045, 0.010, cz=0.226), 0.045, "knochen", y=-0.075, bev=0.010, olw=K * 1.5)
-    for sg in (-1, 1):
-        form(f"auge{sg}", circle(sg * 0.024, 0.280, 0.0165, 14), 0.004, "nacht", y=-0.127, bev=0, olw=0, shadow=False)
-
-
 TEILE = dict(band_blau=lambda: schriftband("b"), band_rot=lambda: schriftband("r"), band_grau=lambda: schriftband("g"), ecke=ecke,
-             truhe_zu=truhe_zu, truhe_auf=truhe_auf, lorbeer=lorbeer, podest=podest, dungeontor=dungeontor)
+             truhe_zu=truhe_zu, truhe_auf=truhe_auf, lorbeer=lorbeer, podest=podest)
 
 if __name__ == "__main__":
     U.ZIEL = os.path.abspath(U.ZIEL)                                # Blender loest relative Pfade sonst gegen C:/ auf

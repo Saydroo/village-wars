@@ -46,6 +46,8 @@ export interface EffectLayer {
   /** Lage [l, t, r, b] in 0..1 des Grundbilds (Ruheposition). */
   box: [number, number, number, number];
   z: 'back' | 'front';
+  /** Dungeon-Tor: nur zu sehen, solange es offen ist. */
+  open?: boolean;
   /** Hin-und-her-Bewegung (Weltpixel), als Sinus über `period` Sekunden. */
   move?: Vec2;
   period?: number;
@@ -304,7 +306,7 @@ function spotSpec(kind: SparkKind, spots: EffectSpot[], scale: number): SparkSpe
 }
 
 /** So weit reichen Teilchen über ihre Fläche hinaus (Pendeln + eigener Radius). */
-const PART_MARGIN: Partial<Record<EffectParts['kind'], number>> = { ember: 7, mote: 11, star: 7, rain: 17, feather: 19 };
+const PART_MARGIN: Partial<Record<EffectParts['kind'], number>> = { ember: 7, mote: 11, star: 7, rain: 17 };
 
 function renderSpark(key: string, v: V | null, kind: SparkKind, n: number, x: number, y: number, w: number, h: number, fixed?: Uniforms): React.ReactElement | null {
   const source = sparkEffect(kind, sparkSlots(n));
@@ -607,7 +609,7 @@ function FxImage({ fx, frame, image, still, part }: FxImageProps): React.ReactEl
       {clock && renderSmoke(fx.smoke, fx.soot === true, v)}
       {clock && renderOrbits(fx.orbits, frame, v, 'f')}
       {clock && renderArcs(arcColors, v)}
-      {clock && renderParts(fx.parts, frame, v, ['ember', 'mote', 'star', 'feather'])}
+      {clock && renderParts(fx.parts, frame, v, ['ember', 'mote', 'star'])}
       {clock && renderSpots('T', v, 'twinkle', fx.twinkles, frame, 1.8)}
       {clock && fx.lightning && renderLightning(fx.lightning, frame, v)}
     </>

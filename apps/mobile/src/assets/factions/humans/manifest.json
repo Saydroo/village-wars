@@ -202,29 +202,30 @@
           ]
         }
       },
-      "10": { "file": "town_hall_l10_v04.png", "theme": "Göttlich", "anchor": [0.5, 0.8283], "display_width": 245.78, "content_box": [0.0101, 0.0067, 0.9899, 0.9933],
+      "10": { "file": "town_hall_l10_v05.png", "theme": "Göttlich", "anchor": [0.5, 0.8283], "display_width": 229.9, "content_box": [0.0099, 0.0067, 0.9901, 0.9933],
         "effects": {
           "layers": [
-            {"file": "town_hall_l10_fx_ban1_v03.png", "box": [0.6031, 0.6872, 0.6892, 0.8056], "z": "front", "cloth": "banner", "amp": 1.7},
-            {"file": "town_hall_l10_fx_fahne1_tuch_v03.png", "box": [0.18, 0.6804, 0.2938, 0.7408], "z": "front", "cloth": "flag", "amp": 2.426666666666667},
-            {"file": "town_hall_l10_fx_fahne2_tuch_v03.png", "box": [0.8046, 0.6804, 0.9369, 0.7408], "z": "front", "cloth": "flag", "amp": 2.426666666666667},
-            {"file": "town_hall_l10_fx_busch0_v03.png", "box": [0.3631, 0.8201, 0.4585, 0.8771], "z": "front", "cloth": "bush", "amp": 1.3},
-            {"file": "town_hall_l10_fx_busch1_v03.png", "box": [0.54, 0.8201, 0.6354, 0.8782], "z": "front", "cloth": "bush", "amp": 1.3},
-            {"file": "town_hall_l10_fx_licht_a_v03.png", "box": [0.1415, 0.5095, 0.7646, 0.8257], "z": "front", "kind": "light", "windows": [[0.4085, 0.5584, 33.4], [0.1772, 0.6517, 19.7], [0.7249, 0.6444, 13.8], [0.2707, 0.7138, 35.4], [0.4306, 0.7717, 35.4]], "warm": false},
-            {"file": "town_hall_l10_fx_licht_b_v03.png", "box": [0.2354, 0.5095, 0.8585, 0.8257], "z": "front", "kind": "light", "windows": [[0.5853, 0.5584, 33.4], [0.2659, 0.6444, 13.8], [0.8167, 0.6517, 19.7], [0.7204, 0.7144, 35.4], [0.5639, 0.771, 35.4]], "warm": false},
-            {"file": "town_hall_l10_fx_glanz_v03.png", "box": [0.02, -0.0078, 0.98, 1.0034], "z": "front", "kind": "shine"},
-            {"file": "town_hall_l10_fx_fluegel-1_v03.png", "box": [0.0246, 0.2156, 0.4369, 0.4246], "z": "back", "period": 3.2, "phase": 0.0, "swing": 7.0, "pivot": [0.3988, 0.3803]},
-            {"file": "town_hall_l10_fx_fluegel1_v03.png", "box": [0.5631, 0.2156, 0.9754, 0.4246], "z": "back", "period": 3.2, "phase": 0.0, "swing": -7.0, "pivot": [0.6012, 0.3803]},
-            {"file": "town_hall_l10_fx_schein_back_v03.png", "box": [0.3631, 0.1877, 0.6369, 0.2425], "z": "back", "move": [0, -3], "period": 4.0, "phase": 0.0},
-            {"file": "town_hall_l10_fx_schein_front_v03.png", "box": [0.3631, 0.1955, 0.6369, 0.2503], "z": "front", "move": [0, -3], "period": 4.0, "phase": 0.0}
+            {"file": "town_hall_l10_fx_ban1_v05.png", "box": [0.6102, 0.6872, 0.7023, 0.8056], "z": "front", "cloth": "banner", "amp": 1.7},
+            {"file": "town_hall_l10_fx_fahne1_tuch_v05.png", "box": [0.1579, 0.6804, 0.2796, 0.7408], "z": "front", "cloth": "flag", "amp": 2.426666666666667},
+            {"file": "town_hall_l10_fx_fahne2_tuch_v05.png", "box": [0.8257, 0.6804, 0.9671, 0.7408], "z": "front", "cloth": "flag", "amp": 2.426666666666667},
+            {"file": "town_hall_l10_fx_busch0_v05.png", "box": [0.3536, 0.8201, 0.4556, 0.8771], "z": "front", "cloth": "bush", "amp": 1.3},
+            {"file": "town_hall_l10_fx_busch1_v05.png", "box": [0.5428, 0.8201, 0.6447, 0.8782], "z": "front", "cloth": "bush", "amp": 1.3},
+            {"file": "town_hall_l10_fx_licht_a_v05.png", "box": [0.1168, 0.5095, 0.7829, 0.8257], "z": "front", "kind": "light", "windows": [[0.4022, 0.5584, 33.4], [0.1549, 0.6517, 19.7], [0.7404, 0.6444, 13.8], [0.2548, 0.7138, 35.4], [0.4258, 0.7717, 35.4]], "warm": false},
+            {"file": "town_hall_l10_fx_licht_b_v05.png", "box": [0.2171, 0.5095, 0.8832, 0.8257], "z": "front", "kind": "light", "windows": [[0.5912, 0.5584, 33.4], [0.2497, 0.6444, 13.8], [0.8385, 0.6517, 19.7], [0.7356, 0.7144, 35.4], [0.5684, 0.771, 35.4]], "warm": false},
+            {"file": "town_hall_l10_fx_glanz_v05.png", "box": [-0.0132, -0.0078, 1.0132, 1.0034], "z": "front", "kind": "shine"},
+            {"file": "town_hall_l10_fx_kranz_v05.png", "box": [0.1678, 0.1285, 0.8322, 0.5788], "z": "back", "spin": 5.0, "pivot": [0.5, 0.3534]},
+            {"file": "town_hall_l10_fx_schwebkristall0_v05.png", "box": [0.0625, 0.2939, 0.1793, 0.4134], "z": "back", "move": [0, -4], "period": 3.8, "phase": 0.0},
+            {"file": "town_hall_l10_fx_schwebkristall1_v05.png", "box": [0.8207, 0.2939, 0.9375, 0.4134], "z": "back", "move": [0, -4], "period": 3.8, "phase": 0.5},
+            {"file": "town_hall_l10_fx_schein_back_v05.png", "box": [0.3536, 0.1877, 0.6464, 0.2425], "z": "back", "move": [0, -3], "period": 4.0, "phase": 0.0},
+            {"file": "town_hall_l10_fx_schein_front_v05.png", "box": [0.3536, 0.1955, 0.6464, 0.2503], "z": "front", "move": [0, -3], "period": 4.0, "phase": 0.0}
           ],
           "glows": [{"at": [0.5, 0.2623], "r": 24.9, "color": "#BFF4FF"}],
-          "twinkles": [{"at": [0.2267, 0.4449], "r": 5.9, "color": "#FFFFFF"}, {"at": [0.7733, 0.4449], "r": 5.9, "color": "#FFFFFF"}, {"at": [0.5, 0.3457], "r": 5.9, "color": "#FFFFFF"}, {"at": [0.5, 0.0235], "r": 11.8, "color": "#E8FCFF"}, {"at": [0.1877, 0.6806], "r": 6.8, "color": "#FFFFFF"}, {"at": [0.8123, 0.6806], "r": 6.8, "color": "#FFFFFF"}],
+          "twinkles": [{"at": [0.2078, 0.4449], "r": 5.9, "color": "#FFFFFF"}, {"at": [0.7922, 0.4449], "r": 5.9, "color": "#FFFFFF"}, {"at": [0.5, 0.3457], "r": 5.9, "color": "#FFFFFF"}, {"at": [0.1211, 0.33], "r": 5.4, "color": "#E8FCFF"}, {"at": [0.8789, 0.33], "r": 5.4, "color": "#E8FCFF"}, {"at": [0.5, 0.0235], "r": 11.8, "color": "#E8FCFF"}, {"at": [0.1661, 0.6806], "r": 6.8, "color": "#FFFFFF"}, {"at": [0.8339, 0.6806], "r": 6.8, "color": "#FFFFFF"}],
           "orbits": [
             {"c": [0.5, 0.2191], "u": [-19.4, 4.65], "v": [20.13, 1.45], "du": 0.436, "dv": 0.43, "n": 4, "period": 5.5, "r": 5.4, "color": "#FFF6D0", "kind": "star"}
           ],
           "parts": [
-            {"at": [0.5, 0.5039], "w": 171.9, "h": 135.7, "n": 5, "period": 7.0, "kind": "feather", "color": "#FFFFFF"},
+            {"at": [0.5, 0.5039], "w": 153.8, "h": 135.7, "n": 7, "period": 5.0, "kind": "mote", "color": "#FFF3C4"},
             {"at": [0.5, 0.2596], "w": 72.4, "h": 90.5, "n": 6, "period": 3.6, "kind": "star", "color": "#E8FCFF"}
           ]
         }
@@ -385,26 +386,27 @@
           ]
         }
       },
-      "10": { "file": "storage_gold_l10_v02.png", "theme": "Göttlich", "anchor": [0.5, 0.7722], "display_width": 184.53, "content_box": [0.0123, 0.011, 0.9877, 0.989],
+      "10": { "file": "storage_gold_l10_v05.png", "theme": "Göttlich", "anchor": [0.5, 0.8043], "display_width": 184.52, "content_box": [0.0123, 0.0106, 0.9877, 0.9905],
         "effects": {
           "layers": [
-            {"file": "storage_gold_l10_fx_ban1_v01.png", "box": [0.6107, 0.5635, 0.7152, 0.7348], "z": "front", "cloth": "banner", "amp": 1.7},
-            {"file": "storage_gold_l10_fx_busch0_v01.png", "box": [0.709, 0.7035, 0.8094, 0.779], "z": "front", "cloth": "bush", "amp": 1.3},
-            {"file": "storage_gold_l10_fx_licht_a_v01.png", "box": [0.5205, 0.5341, 0.8033, 0.779], "z": "front", "kind": "light", "windows": [[0.7377, 0.617, 33.4], [0.5776, 0.6869, 35.4]], "warm": false},
-            {"file": "storage_gold_l10_fx_glanz_v01.png", "box": [-0.0184, -0.0129, 1.0184, 1.0129], "z": "front", "kind": "shine"},
-            {"file": "storage_gold_l10_fx_schein_back_v01.png", "box": [0.3381, 0.0239, 0.6619, 0.1087], "z": "back", "move": [0, -3], "period": 4.0, "phase": 0.0},
-            {"file": "storage_gold_l10_fx_schein_front_v01.png", "box": [0.3381, 0.035, 0.6619, 0.1197], "z": "front", "move": [0, -3], "period": 4.0, "phase": 0.0},
-            {"file": "storage_gold_l10_fx_fluegel-1_v01.png", "box": [0.0225, 0.116, 0.4139, 0.3831], "z": "back", "period": 3.2, "phase": 0.0, "swing": 7.0, "pivot": [0.3627, 0.3089]},
-            {"file": "storage_gold_l10_fx_fluegel1_v01.png", "box": [0.5861, 0.116, 0.9775, 0.3831], "z": "back", "period": 3.2, "phase": 0.0, "swing": -7.0, "pivot": [0.6373, 0.3089]}
+            {"file": "storage_gold_l10_fx_ban1_v05.png", "box": [0.6107, 0.625, 0.7152, 0.7722], "z": "front", "cloth": "banner", "amp": 1.7},
+            {"file": "storage_gold_l10_fx_busch0_v05.png", "box": [0.709, 0.7453, 0.8094, 0.8101], "z": "front", "cloth": "bush", "amp": 1.3},
+            {"file": "storage_gold_l10_fx_licht_a_v05.png", "box": [0.5205, 0.5997, 0.8033, 0.8101], "z": "front", "kind": "light", "windows": [[0.7377, 0.6709, 33.4], [0.5776, 0.731, 35.4]], "warm": false},
+            {"file": "storage_gold_l10_fx_glanz_v05.png", "box": [-0.0184, 0.1297, 1.0184, 1.0111], "z": "front", "kind": "shine"},
+            {"file": "storage_gold_l10_fx_schein_back_v05.png", "box": [0.3381, 0.1614, 0.6619, 0.2342], "z": "back", "move": [0, -3], "period": 4.0, "phase": 0.0},
+            {"file": "storage_gold_l10_fx_schein_front_v05.png", "box": [0.3381, 0.1709, 0.6619, 0.2437], "z": "front", "move": [0, -3], "period": 4.0, "phase": 0.0},
+            {"file": "storage_gold_l10_fx_kranz_v05.png", "box": [0.1947, 0.0949, 0.8053, 0.5665], "z": "back", "spin": 5.0, "pivot": [0.5, 0.3306]},
+            {"file": "storage_gold_l10_fx_schwebkristall0_v05.png", "box": [0.2131, 0.3165, 0.3258, 0.443], "z": "back", "move": [0, -4], "period": 3.8, "phase": 0.0},
+            {"file": "storage_gold_l10_fx_schwebkristall1_v05.png", "box": [0.6742, 0.3165, 0.7869, 0.443], "z": "back", "move": [0, -4], "period": 3.8, "phase": 0.5}
           ],
-          "glows": [{"at": [0.5, 0.1092], "r": 19.3, "color": "#BFF4FF"}, {"at": [0.1793, 0.3884], "r": 11.8, "color": "#BFF4FF"}, {"at": [0.8207, 0.3884], "r": 11.8, "color": "#BFF4FF"}, {"at": [0.5, 0.4272], "r": 27.1, "color": "#FFE7A0"}],
-          "twinkles": [{"at": [0.2826, 0.6095], "r": 7.2, "color": "#FFFFFF"}, {"at": [0.4768, 0.3945], "r": 6.8, "color": "#FFF3C4"}, {"at": [0.5456, 0.4238], "r": 6.8, "color": "#FFF3C4"}, {"at": [0.5, 0.3724], "r": 6.8, "color": "#FFF3C4"}, {"at": [0.5, 0.0382], "r": 10.0, "color": "#E8FCFF"}, {"at": [0.1793, 0.3392], "r": 6.3, "color": "#E8FCFF"}, {"at": [0.8207, 0.3392], "r": 6.3, "color": "#E8FCFF"}, {"at": [0.4854, 0.8142], "r": 6.8, "color": "#FFF3C4"}, {"at": [0.5185, 0.8305], "r": 6.8, "color": "#FFF3C4"}, {"at": [0.6537, 0.767], "r": 5.9, "color": "#FFF3C4"}, {"at": [0.2118, 0.695], "r": 6.8, "color": "#FFF3C4"}],
+          "glows": [{"at": [0.5, 0.2346], "r": 19.3, "color": "#BFF4FF"}, {"at": [0.1793, 0.4745], "r": 11.8, "color": "#BFF4FF"}, {"at": [0.8207, 0.4745], "r": 11.8, "color": "#BFF4FF"}, {"at": [0.5, 0.5078], "r": 27.1, "color": "#FFE7A0"}],
+          "twinkles": [{"at": [0.2826, 0.6645], "r": 7.2, "color": "#FFFFFF"}, {"at": [0.4768, 0.4798], "r": 6.8, "color": "#FFF3C4"}, {"at": [0.5456, 0.5049], "r": 6.8, "color": "#FFF3C4"}, {"at": [0.5, 0.4607], "r": 6.8, "color": "#FFF3C4"}, {"at": [0.5, 0.1736], "r": 10.0, "color": "#E8FCFF"}, {"at": [0.2694, 0.3559], "r": 5.4, "color": "#E8FCFF"}, {"at": [0.7306, 0.3559], "r": 5.4, "color": "#E8FCFF"}, {"at": [0.1793, 0.4323], "r": 6.3, "color": "#E8FCFF"}, {"at": [0.8207, 0.4323], "r": 6.3, "color": "#E8FCFF"}, {"at": [0.4854, 0.8404], "r": 6.8, "color": "#FFF3C4"}, {"at": [0.5185, 0.8544], "r": 6.8, "color": "#FFF3C4"}, {"at": [0.6537, 0.7998], "r": 5.9, "color": "#FFF3C4"}, {"at": [0.2118, 0.7379], "r": 6.8, "color": "#FFF3C4"}],
           "orbits": [
-            {"c": [0.5, 0.0721], "u": [-16.9, 4.05], "v": [17.54, 1.27], "du": 0.38, "dv": 0.375, "n": 3, "period": 5.5, "r": 5.0, "color": "#FFF6D0", "kind": "star"}
+            {"c": [0.5, 0.2028], "u": [-16.9, 4.05], "v": [17.54, 1.27], "du": 0.38, "dv": 0.375, "n": 3, "period": 5.5, "r": 5.0, "color": "#FFF6D0", "kind": "star"}
           ],
           "parts": [
-            {"at": [0.5, 0.3163], "w": 117.6, "h": 99.5, "n": 4, "period": 7.0, "kind": "feather", "color": "#FFFFFF"},
-            {"at": [0.5, 0.1217], "w": 58.8, "h": 67.9, "n": 5, "period": 3.6, "kind": "star", "color": "#E8FCFF"}
+            {"at": [0.5, 0.4126], "w": 117.6, "h": 99.5, "n": 4, "period": 5.0, "kind": "mote", "color": "#FFF3C4"},
+            {"at": [0.5, 0.2454], "w": 58.8, "h": 67.9, "n": 5, "period": 3.6, "kind": "star", "color": "#E8FCFF"}
           ]
         }
       }
@@ -592,28 +594,29 @@
           "shot": {"kind": "orb", "color": "#A78BFA", "core": "#F3EDFF", "r": 5.9, "muzzles": [[0.2206, 0.286], [0.3025, 0.3023], [0.3978, 0.3126], [0.5, 0.3161], [0.6022, 0.3126], [0.6975, 0.3023], [0.7794, 0.286], [0.8422, 0.2646], [0.8816, 0.2398], [0.8951, 0.2131], [0.8816, 0.1865], [0.8422, 0.1616], [0.7794, 0.1403], [0.6975, 0.1239], [0.6022, 0.1137], [0.5, 0.1101], [0.3978, 0.1137], [0.3025, 0.1239], [0.2206, 0.1403], [0.1578, 0.1616], [0.1184, 0.1865], [0.1049, 0.2131], [0.1184, 0.2398], [0.1578, 0.2646]]}
         }
       },
-      "10": { "file": "watchtower_l10_v04.png", "theme": "Göttlich", "anchor": [0.5, 0.8704], "display_width": 155.03, "content_box": [0.0159, 0.0093, 0.9841, 0.9907],
+      "10": { "file": "watchtower_l10_v05.png", "theme": "Göttlich", "anchor": [0.5, 0.8704], "display_width": 125.54, "content_box": [0.0182, 0.0093, 0.9818, 0.9907],
         "effects": {
           "layers": [
-            {"file": "watchtower_l10_fx_ban1_v04.png", "box": [0.539, 0.5186, 0.6634, 0.6734], "z": "front", "cloth": "banner", "amp": 1.7},
-            {"file": "watchtower_l10_fx_fahne_tuch_v04.png", "box": [0.1976, 0.6533, 0.3683, 0.7291], "z": "front", "cloth": "flag", "amp": 1.8200000000000003},
-            {"file": "watchtower_l10_fx_busch0_v04.png", "box": [0.4439, 0.8622, 0.5561, 0.9226], "z": "front", "cloth": "bush", "amp": 1.3},
-            {"file": "watchtower_l10_fx_busch1_v04.png", "box": [0.678, 0.7972, 0.7854, 0.8576], "z": "front", "cloth": "bush", "amp": 1.3},
-            {"file": "watchtower_l10_fx_licht_a_v04.png", "box": [0.3317, 0.5418, 0.6707, 0.8297], "z": "front", "kind": "light", "windows": [[0.3935, 0.6062, 31.5], [0.5979, 0.765, 29.5]], "warm": false},
-            {"file": "watchtower_l10_fx_glanz_v04.png", "box": [0.078, -0.0124, 0.922, 1.0124], "z": "front", "kind": "shine"},
-            {"file": "watchtower_l10_fx_kristall_v04.png", "box": [0.4098, 0.2864, 0.5902, 0.4272], "z": "front", "move": [0, -3], "period": 3.6, "phase": 0.0},
-            {"file": "watchtower_l10_fx_schein_back_v04.png", "box": [0.3366, 0.0139, 0.6634, 0.0774], "z": "back", "move": [0, -3], "period": 4.0, "phase": 0.0},
-            {"file": "watchtower_l10_fx_schein_front_v04.png", "box": [0.3366, 0.0201, 0.6634, 0.0851], "z": "front", "move": [0, -3], "period": 4.0, "phase": 0.0},
-            {"file": "watchtower_l10_fx_fluegel-1_v04.png", "box": [0.0244, 0.1393, 0.4366, 0.3437], "z": "back", "period": 3.2, "phase": 0.0, "swing": 7.0, "pivot": [0.3775, 0.2821]},
-            {"file": "watchtower_l10_fx_fluegel1_v04.png", "box": [0.5634, 0.1393, 0.9756, 0.3437], "z": "back", "period": 3.2, "phase": 0.0, "swing": -7.0, "pivot": [0.6225, 0.2821]}
+            {"file": "watchtower_l10_fx_ban1_v05.png", "box": [0.5482, 0.5186, 0.7018, 0.6734], "z": "front", "cloth": "banner", "amp": 1.7},
+            {"file": "watchtower_l10_fx_fahne_tuch_v05.png", "box": [0.1265, 0.6533, 0.3373, 0.7291], "z": "front", "cloth": "flag", "amp": 1.8200000000000003},
+            {"file": "watchtower_l10_fx_busch0_v05.png", "box": [0.4307, 0.8622, 0.5693, 0.9226], "z": "front", "cloth": "bush", "amp": 1.3},
+            {"file": "watchtower_l10_fx_busch1_v05.png", "box": [0.7199, 0.7972, 0.8524, 0.8576], "z": "front", "cloth": "bush", "amp": 1.3},
+            {"file": "watchtower_l10_fx_licht_a_v05.png", "box": [0.2922, 0.5418, 0.7108, 0.8297], "z": "front", "kind": "light", "windows": [[0.3685, 0.6062, 31.5], [0.6208, 0.765, 29.5]], "warm": false},
+            {"file": "watchtower_l10_fx_glanz_v05.png", "box": [-0.0211, -0.0124, 1.0211, 1.0124], "z": "front", "kind": "shine"},
+            {"file": "watchtower_l10_fx_kristall_v05.png", "box": [0.3886, 0.2864, 0.6114, 0.4272], "z": "front", "move": [0, -3], "period": 3.6, "phase": 0.0},
+            {"file": "watchtower_l10_fx_schein_back_v05.png", "box": [0.2982, 0.0139, 0.7018, 0.0774], "z": "back", "move": [0, -3], "period": 4.0, "phase": 0.0},
+            {"file": "watchtower_l10_fx_schein_front_v05.png", "box": [0.2982, 0.0201, 0.7018, 0.0851], "z": "front", "move": [0, -3], "period": 4.0, "phase": 0.0},
+            {"file": "watchtower_l10_fx_kranz_v05.png", "box": [0.1416, 0.1022, 0.8584, 0.4706], "z": "back", "spin": 5.0, "pivot": [0.5, 0.2867]},
+            {"file": "watchtower_l10_fx_schwebkristall0_v05.png", "box": [0.1627, 0.2848, 0.3042, 0.3885], "z": "back", "move": [0, -4], "period": 3.8, "phase": 0.0},
+            {"file": "watchtower_l10_fx_schwebkristall1_v05.png", "box": [0.6958, 0.2848, 0.8373, 0.3885], "z": "back", "move": [0, -4], "period": 3.8, "phase": 0.5}
           ],
           "glows": [{"at": [0.5, 0.363], "r": 31.7, "color": "#BFF4FF"}, {"at": [0.5, 0.0885], "r": 16.3, "color": "#BFF4FF"}],
-          "twinkles": [{"at": [0.5, 0.3433], "r": 9.0, "color": "#E8FCFF"}, {"at": [0.5, 0.0295], "r": 10.0, "color": "#E8FCFF"}, {"at": [0.2112, 0.6539], "r": 6.8, "color": "#FFFFFF"}],
+          "twinkles": [{"at": [0.5, 0.3433], "r": 9.0, "color": "#E8FCFF"}, {"at": [0.5, 0.0295], "r": 10.0, "color": "#E8FCFF"}, {"at": [0.2337, 0.3183], "r": 5.4, "color": "#E8FCFF"}, {"at": [0.7663, 0.3183], "r": 5.4, "color": "#E8FCFF"}, {"at": [0.1433, 0.6539], "r": 6.8, "color": "#FFFFFF"}],
           "orbits": [
             {"c": [0.5, 0.0494], "u": [-13.76, 3.3], "v": [14.29, 1.03], "du": 0.309, "dv": 0.305, "n": 3, "period": 5.5, "r": 5.0, "color": "#FFF6D0", "kind": "star"}
           ],
           "parts": [
-            {"at": [0.5, 0.3637], "w": 90.5, "h": 108.6, "n": 4, "period": 7.0, "kind": "feather", "color": "#FFFFFF"},
+            {"at": [0.5, 0.3637], "w": 90.5, "h": 108.6, "n": 4, "period": 5.0, "kind": "mote", "color": "#FFF3C4"},
             {"at": [0.5, 0.0943], "w": 49.8, "h": 63.3, "n": 5, "period": 3.6, "kind": "star", "color": "#E8FCFF"}
           ],
           "shot": {"kind": "beam", "color": "#7FE3FF", "core": "#FFFFFF", "r": 5.9, "muzzles": [[0.5, 0.3444]]}
@@ -777,27 +780,28 @@
           "shot": {"kind": "orb", "color": "#A78BFA", "core": "#F3EDFF", "r": 6.8, "muzzles": [[0.2257, 0.5182], [0.2915, 0.5413], [0.368, 0.5558], [0.4501, 0.5607], [0.5323, 0.5558], [0.6088, 0.5413], [0.6745, 0.5182], [0.725, 0.4882], [0.7567, 0.4533], [0.7675, 0.4157], [0.7567, 0.3782], [0.725, 0.3432], [0.6745, 0.3132], [0.6088, 0.2901], [0.5323, 0.2757], [0.4501, 0.2707], [0.368, 0.2757], [0.2915, 0.2901], [0.2257, 0.3132], [0.1753, 0.3432], [0.1436, 0.3782], [0.1328, 0.4157], [0.1436, 0.4533], [0.1753, 0.4882]]}
         }
       },
-      "10": { "file": "cannon_l10_v03.png", "theme": "Göttlich", "anchor": [0.4752, 0.7808], "display_width": 152.76, "content_box": [0.016, 0.0174, 0.984, 0.9847],
+      "10": { "file": "cannon_l10_v05.png", "theme": "Göttlich", "anchor": [0.5, 0.778], "display_width": 127.05, "content_box": [0.0179, 0.0176, 0.9821, 0.9845],
         "effects": {
           "layers": [
-            {"file": "cannon_l10_fx_busch0_v03.png", "box": [0.0891, 0.665, 0.1881, 0.7621], "z": "front", "cloth": "bush", "amp": 1.3},
-            {"file": "cannon_l10_fx_busch1_v03.png", "box": [0.7624, 0.665, 0.8614, 0.7621], "z": "front", "cloth": "bush", "amp": 1.3},
-            {"file": "cannon_l10_fx_glanz_v03.png", "box": [0.0371, 0.445, 0.9134, 1.0179], "z": "front", "kind": "shine"},
-            {"file": "cannon_l10_fx_waffe_v03.png", "box": [0.1411, 0.0921, 0.8094, 0.6726], "z": "front", "turn": 24, "cols": 6},
-            {"file": "cannon_l10_fx_schein_back_v03.png", "box": [0.3168, 0.046, 0.6337, 0.1483], "z": "back", "move": [0, -3], "period": 4.0, "phase": 0.0},
-            {"file": "cannon_l10_fx_schein_front_v03.png", "box": [0.3168, 0.0563, 0.6337, 0.1611], "z": "front", "move": [0, -3], "period": 4.0, "phase": 0.0},
-            {"file": "cannon_l10_fx_fluegel-1_v03.png", "box": [0.0248, 0.0435, 0.4431, 0.3836], "z": "back", "period": 3.2, "phase": 0.0, "swing": 7.0, "pivot": [0.3819, 0.2807]},
-            {"file": "cannon_l10_fx_fluegel1_v03.png", "box": [0.5569, 0.0435, 0.9752, 0.3836], "z": "back", "period": 3.2, "phase": 0.0, "swing": -7.0, "pivot": [0.6188, 0.2807]}
+            {"file": "cannon_l10_fx_busch0_v05.png", "box": [0.0357, 0.6606, 0.1548, 0.7591], "z": "front", "cloth": "bush", "amp": 1.3},
+            {"file": "cannon_l10_fx_busch1_v05.png", "box": [0.8452, 0.6606, 0.9643, 0.7591], "z": "front", "cloth": "bush", "amp": 1.3},
+            {"file": "cannon_l10_fx_glanz_v05.png", "box": [-0.0268, 0.4378, 1.0268, 1.0181], "z": "front", "kind": "shine"},
+            {"file": "cannon_l10_fx_waffe_v05.png", "box": [0.0982, 0.0803, 0.9018, 0.6684], "z": "front", "turn": 24, "cols": 6},
+            {"file": "cannon_l10_fx_schein_back_v05.png", "box": [0.3095, 0.0337, 0.6905, 0.1373], "z": "back", "move": [0, -3], "period": 4.0, "phase": 0.0},
+            {"file": "cannon_l10_fx_schein_front_v05.png", "box": [0.3095, 0.044, 0.6905, 0.1503], "z": "front", "move": [0, -3], "period": 4.0, "phase": 0.0},
+            {"file": "cannon_l10_fx_kranz_v05.png", "box": [0.244, 0.0984, 0.8155, 0.5984], "z": "back", "spin": 5.0, "pivot": [0.5302, 0.3489]},
+            {"file": "cannon_l10_fx_schwebkristall0_v05.png", "box": [0.2619, 0.3238, 0.3839, 0.4715], "z": "back", "move": [0, -4], "period": 3.8, "phase": 0.0},
+            {"file": "cannon_l10_fx_schwebkristall1_v05.png", "box": [0.6756, 0.3238, 0.7976, 0.4715], "z": "back", "move": [0, -4], "period": 3.8, "phase": 0.5}
           ],
-          "twinkles": [{"at": [0.4752, 0.7823], "r": 5.0, "color": "#FFFFFF"}],
+          "twinkles": [{"at": [0.3229, 0.3744], "r": 5.4, "color": "#E8FCFF"}, {"at": [0.7376, 0.3744], "r": 5.4, "color": "#E8FCFF"}, {"at": [0.5, 0.7795], "r": 5.0, "color": "#FFFFFF"}],
           "orbits": [
-            {"c": [0.4752, 0.1027], "u": [-13.14, 3.15], "v": [13.64, 0.98], "du": 0.295, "dv": 0.292, "n": 3, "period": 5.5, "r": 5.0, "color": "#FFF6D0", "kind": "star"}
+            {"c": [0.5, 0.091], "u": [-13.14, 3.15], "v": [13.64, 0.98], "du": 0.295, "dv": 0.292, "n": 3, "period": 5.5, "r": 5.0, "color": "#FFF6D0", "kind": "star"}
           ],
           "parts": [
-            {"at": [0.4752, 0.3278], "w": 90.5, "h": 90.5, "n": 4, "period": 7.0, "kind": "feather", "color": "#FFFFFF"},
-            {"at": [0.4752, 0.1953], "w": 54.3, "h": 63.3, "n": 5, "period": 3.6, "kind": "star", "color": "#E8FCFF"}
+            {"at": [0.5, 0.319], "w": 90.5, "h": 90.5, "n": 4, "period": 5.0, "kind": "mote", "color": "#FFF3C4"},
+            {"at": [0.5, 0.1848], "w": 54.3, "h": 63.3, "n": 5, "period": 3.6, "kind": "star", "color": "#E8FCFF"}
           ],
-          "shot": {"kind": "beam", "color": "#7FE3FF", "core": "#FFFFFF", "r": 6.8, "muzzles": [[0.2801, 0.4278], [0.3373, 0.4505], [0.4038, 0.4647], [0.4752, 0.4696], [0.5467, 0.4647], [0.6132, 0.4505], [0.6704, 0.4278], [0.7143, 0.3983], [0.7418, 0.3639], [0.7512, 0.327], [0.7418, 0.2901], [0.7143, 0.2557], [0.6704, 0.2262], [0.6132, 0.2035], [0.5467, 0.1893], [0.4752, 0.1844], [0.4038, 0.1893], [0.3373, 0.2035], [0.2801, 0.2262], [0.2362, 0.2557], [0.2087, 0.2901], [0.1993, 0.327], [0.2087, 0.3639], [0.2362, 0.3983]]}
+          "shot": {"kind": "beam", "color": "#7FE3FF", "core": "#FFFFFF", "r": 6.8, "muzzles": [[0.2654, 0.4204], [0.3341, 0.4434], [0.4141, 0.4578], [0.5, 0.4627], [0.5859, 0.4578], [0.6659, 0.4434], [0.7346, 0.4204], [0.7874, 0.3905], [0.8205, 0.3557], [0.8318, 0.3183], [0.8205, 0.2809], [0.7874, 0.2461], [0.7346, 0.2162], [0.6659, 0.1932], [0.5859, 0.1788], [0.5, 0.1739], [0.4141, 0.1788], [0.3341, 0.1932], [0.2654, 0.2162], [0.2126, 0.2461], [0.1795, 0.2809], [0.1682, 0.3183], [0.1795, 0.3557], [0.2126, 0.3905]]}
         }
       }
     },
@@ -1025,18 +1029,17 @@
           ]
         }
       },
-      "10": { "file": "wall_tower_l10_v01.png", "theme": "Göttlich", "anchor": [0.5, 0.8909], "display_width": 88.21, "content_box": [0.0265, 0.0246, 0.9735, 0.9779],
+      "10": { "file": "wall_tower_l10_v05.png", "theme": "Göttlich", "anchor": [0.5, 0.9024], "display_width": 73.13, "content_box": [0.033, 0.0215, 0.967, 0.9803],
         "effects": {
           "layers": [
-            {"file": "wall_tower_l10_fx_licht_a_v01.png", "box": [0.2778, 0.4338, 0.7222, 0.6691], "z": "front", "kind": "light", "windows": [[0.373, 0.5441, 19.6], [0.6099, 0.5441, 19.6]], "warm": false},
-            {"file": "wall_tower_l10_fx_glanz_v01.png", "box": [0.2521, 0.0662, 0.7479, 1.0331], "z": "front", "kind": "shine"},
-            {"file": "wall_tower_l10_fx_fluegel-1_v01.png", "box": [0.0256, 0.1507, 0.5, 0.511], "z": "back", "period": 3.2, "phase": 0.0, "swing": 7.0, "pivot": [0.3872, 0.3652]},
-            {"file": "wall_tower_l10_fx_fluegel1_v01.png", "box": [0.5, 0.1507, 0.9744, 0.511], "z": "back", "period": 3.2, "phase": 0.0, "swing": -7.0, "pivot": [0.6128, 0.3652]},
-            {"file": "wall_tower_l10_fx_schein_back_v01.png", "box": [0.3333, 0.0221, 0.6667, 0.1397], "z": "back", "move": [0, -2], "period": 4.0, "phase": 0.0},
-            {"file": "wall_tower_l10_fx_schein_front_v01.png", "box": [0.3333, 0.0331, 0.6667, 0.1507], "z": "front", "move": [0, -2], "period": 4.0, "phase": 0.0}
+            {"file": "wall_tower_l10_fx_licht_a_v05.png", "box": [0.232, 0.4934, 0.768, 0.7039], "z": "front", "kind": "light", "windows": [[0.3468, 0.5921, 19.6], [0.6325, 0.5921, 19.6]], "warm": false},
+            {"file": "wall_tower_l10_fx_glanz_v05.png", "box": [0.201, 0.1645, 0.799, 1.0296], "z": "front", "kind": "shine"},
+            {"file": "wall_tower_l10_fx_kranz_v05.png", "box": [0.1392, 0.0888, 0.8608, 0.5493], "z": "back", "spin": 5.0, "pivot": [0.5, 0.3195]},
+            {"file": "wall_tower_l10_fx_schein_back_v05.png", "box": [0.299, 0.125, 0.701, 0.2303], "z": "back", "move": [0, -2], "period": 4.0, "phase": 0.0},
+            {"file": "wall_tower_l10_fx_schein_front_v05.png", "box": [0.299, 0.1349, 0.701, 0.2401], "z": "front", "move": [0, -2], "period": 4.0, "phase": 0.0}
           ],
-          "glows": [{"at": [0.5, 0.2318], "r": 22.6, "color": "#BFF4FF"}],
-          "twinkles": [{"at": [0.5, 0.1554], "r": 7.2, "color": "#E8FCFF"}]
+          "glows": [{"at": [0.5, 0.3127], "r": 22.6, "color": "#BFF4FF"}],
+          "twinkles": [{"at": [0.5, 0.2443], "r": 7.2, "color": "#E8FCFF"}]
         }
       }
     },
@@ -1138,18 +1141,17 @@
           ]
         }
       },
-      "10": { "file": "wall_tower_n_l10_v01.png", "theme": "Göttlich", "anchor": [0.5, 0.8909], "display_width": 88.21, "content_box": [0.0265, 0.0246, 0.9735, 0.9779],
+      "10": { "file": "wall_tower_n_l10_v05.png", "theme": "Göttlich", "anchor": [0.5, 0.9024], "display_width": 73.13, "content_box": [0.033, 0.0215, 0.967, 0.9803],
         "effects": {
           "layers": [
-            {"file": "wall_tower_n_l10_fx_licht_a_v01.png", "box": [0.2778, 0.4338, 0.7222, 0.6691], "z": "front", "kind": "light", "windows": [[0.373, 0.5441, 19.6], [0.6099, 0.5441, 19.6]], "warm": false},
-            {"file": "wall_tower_n_l10_fx_glanz_v01.png", "box": [0.2521, 0.0662, 0.9274, 1.0331], "z": "front", "kind": "shine"},
-            {"file": "wall_tower_n_l10_fx_fluegel-1_v01.png", "box": [0.0256, 0.1507, 0.5, 0.511], "z": "back", "period": 3.2, "phase": 0.0, "swing": 7.0, "pivot": [0.3872, 0.3652]},
-            {"file": "wall_tower_n_l10_fx_fluegel1_v01.png", "box": [0.5, 0.1507, 0.9744, 0.511], "z": "back", "period": 3.2, "phase": 0.0, "swing": -7.0, "pivot": [0.6128, 0.3652]},
-            {"file": "wall_tower_n_l10_fx_schein_back_v01.png", "box": [0.3333, 0.0221, 0.6667, 0.1397], "z": "back", "move": [0, -2], "period": 4.0, "phase": 0.0},
-            {"file": "wall_tower_n_l10_fx_schein_front_v01.png", "box": [0.3333, 0.0331, 0.6667, 0.1507], "z": "front", "move": [0, -2], "period": 4.0, "phase": 0.0}
+            {"file": "wall_tower_n_l10_fx_licht_a_v05.png", "box": [0.232, 0.4934, 0.768, 0.7039], "z": "front", "kind": "light", "windows": [[0.3468, 0.5921, 19.6], [0.6325, 0.5921, 19.6]], "warm": false},
+            {"file": "wall_tower_n_l10_fx_glanz_v05.png", "box": [0.201, 0.1645, 1.0155, 1.0296], "z": "front", "kind": "shine"},
+            {"file": "wall_tower_n_l10_fx_kranz_v05.png", "box": [0.1392, 0.0888, 0.8608, 0.5493], "z": "back", "spin": 5.0, "pivot": [0.5, 0.3195]},
+            {"file": "wall_tower_n_l10_fx_schein_back_v05.png", "box": [0.299, 0.125, 0.701, 0.2303], "z": "back", "move": [0, -2], "period": 4.0, "phase": 0.0},
+            {"file": "wall_tower_n_l10_fx_schein_front_v05.png", "box": [0.299, 0.1349, 0.701, 0.2401], "z": "front", "move": [0, -2], "period": 4.0, "phase": 0.0}
           ],
-          "glows": [{"at": [0.5, 0.2318], "r": 22.6, "color": "#BFF4FF"}],
-          "twinkles": [{"at": [0.5, 0.1554], "r": 7.2, "color": "#E8FCFF"}]
+          "glows": [{"at": [0.5, 0.3127], "r": 22.6, "color": "#BFF4FF"}],
+          "twinkles": [{"at": [0.5, 0.2443], "r": 7.2, "color": "#E8FCFF"}]
         }
       }
     },
@@ -1251,18 +1253,17 @@
           ]
         }
       },
-      "10": { "file": "wall_tower_w_l10_v01.png", "theme": "Göttlich", "anchor": [0.5, 0.8909], "display_width": 88.21, "content_box": [0.0265, 0.0246, 0.9735, 0.9779],
+      "10": { "file": "wall_tower_w_l10_v05.png", "theme": "Göttlich", "anchor": [0.5, 0.9024], "display_width": 73.13, "content_box": [0.033, 0.0215, 0.967, 0.9803],
         "effects": {
           "layers": [
-            {"file": "wall_tower_w_l10_fx_licht_a_v01.png", "box": [0.2778, 0.4338, 0.7222, 0.6691], "z": "front", "kind": "light", "windows": [[0.373, 0.5441, 19.6], [0.6099, 0.5441, 19.6]], "warm": false},
-            {"file": "wall_tower_w_l10_fx_glanz_v01.png", "box": [0.0726, 0.0662, 0.7479, 1.0331], "z": "front", "kind": "shine"},
-            {"file": "wall_tower_w_l10_fx_fluegel-1_v01.png", "box": [0.0256, 0.1507, 0.5, 0.511], "z": "back", "period": 3.2, "phase": 0.0, "swing": 7.0, "pivot": [0.3872, 0.3652]},
-            {"file": "wall_tower_w_l10_fx_fluegel1_v01.png", "box": [0.5, 0.1507, 0.9744, 0.511], "z": "back", "period": 3.2, "phase": 0.0, "swing": -7.0, "pivot": [0.6128, 0.3652]},
-            {"file": "wall_tower_w_l10_fx_schein_back_v01.png", "box": [0.3333, 0.0221, 0.6667, 0.1397], "z": "back", "move": [0, -2], "period": 4.0, "phase": 0.0},
-            {"file": "wall_tower_w_l10_fx_schein_front_v01.png", "box": [0.3333, 0.0331, 0.6667, 0.1507], "z": "front", "move": [0, -2], "period": 4.0, "phase": 0.0}
+            {"file": "wall_tower_w_l10_fx_licht_a_v05.png", "box": [0.232, 0.4934, 0.768, 0.7039], "z": "front", "kind": "light", "windows": [[0.3468, 0.5921, 19.6], [0.6325, 0.5921, 19.6]], "warm": false},
+            {"file": "wall_tower_w_l10_fx_glanz_v05.png", "box": [-0.0155, 0.1645, 0.799, 1.0296], "z": "front", "kind": "shine"},
+            {"file": "wall_tower_w_l10_fx_kranz_v05.png", "box": [0.1392, 0.0888, 0.8608, 0.5493], "z": "back", "spin": 5.0, "pivot": [0.5, 0.3195]},
+            {"file": "wall_tower_w_l10_fx_schein_back_v05.png", "box": [0.299, 0.125, 0.701, 0.2303], "z": "back", "move": [0, -2], "period": 4.0, "phase": 0.0},
+            {"file": "wall_tower_w_l10_fx_schein_front_v05.png", "box": [0.299, 0.1349, 0.701, 0.2401], "z": "front", "move": [0, -2], "period": 4.0, "phase": 0.0}
           ],
-          "glows": [{"at": [0.5, 0.2318], "r": 22.6, "color": "#BFF4FF"}],
-          "twinkles": [{"at": [0.5, 0.1554], "r": 7.2, "color": "#E8FCFF"}]
+          "glows": [{"at": [0.5, 0.3127], "r": 22.6, "color": "#BFF4FF"}],
+          "twinkles": [{"at": [0.5, 0.2443], "r": 7.2, "color": "#E8FCFF"}]
         }
       }
     },
@@ -1364,18 +1365,17 @@
           ]
         }
       },
-      "10": { "file": "wall_tower_nw_l10_v01.png", "theme": "Göttlich", "anchor": [0.5, 0.8909], "display_width": 88.21, "content_box": [0.0265, 0.0246, 0.9735, 0.9779],
+      "10": { "file": "wall_tower_nw_l10_v05.png", "theme": "Göttlich", "anchor": [0.5, 0.9024], "display_width": 73.13, "content_box": [0.033, 0.0215, 0.967, 0.9803],
         "effects": {
           "layers": [
-            {"file": "wall_tower_nw_l10_fx_licht_a_v01.png", "box": [0.2778, 0.4338, 0.7222, 0.6691], "z": "front", "kind": "light", "windows": [[0.373, 0.5441, 19.6], [0.6099, 0.5441, 19.6]], "warm": false},
-            {"file": "wall_tower_nw_l10_fx_glanz_v01.png", "box": [0.0726, 0.0662, 0.9274, 1.0331], "z": "front", "kind": "shine"},
-            {"file": "wall_tower_nw_l10_fx_fluegel-1_v01.png", "box": [0.0256, 0.1507, 0.5, 0.511], "z": "back", "period": 3.2, "phase": 0.0, "swing": 7.0, "pivot": [0.3872, 0.3652]},
-            {"file": "wall_tower_nw_l10_fx_fluegel1_v01.png", "box": [0.5, 0.1507, 0.9744, 0.511], "z": "back", "period": 3.2, "phase": 0.0, "swing": -7.0, "pivot": [0.6128, 0.3652]},
-            {"file": "wall_tower_nw_l10_fx_schein_back_v01.png", "box": [0.3333, 0.0221, 0.6667, 0.1397], "z": "back", "move": [0, -2], "period": 4.0, "phase": 0.0},
-            {"file": "wall_tower_nw_l10_fx_schein_front_v01.png", "box": [0.3333, 0.0331, 0.6667, 0.1507], "z": "front", "move": [0, -2], "period": 4.0, "phase": 0.0}
+            {"file": "wall_tower_nw_l10_fx_licht_a_v05.png", "box": [0.232, 0.4934, 0.768, 0.7039], "z": "front", "kind": "light", "windows": [[0.3468, 0.5921, 19.6], [0.6325, 0.5921, 19.6]], "warm": false},
+            {"file": "wall_tower_nw_l10_fx_glanz_v05.png", "box": [-0.0155, 0.1645, 1.0155, 1.0296], "z": "front", "kind": "shine"},
+            {"file": "wall_tower_nw_l10_fx_kranz_v05.png", "box": [0.1392, 0.0888, 0.8608, 0.5493], "z": "back", "spin": 5.0, "pivot": [0.5, 0.3195]},
+            {"file": "wall_tower_nw_l10_fx_schein_back_v05.png", "box": [0.299, 0.125, 0.701, 0.2303], "z": "back", "move": [0, -2], "period": 4.0, "phase": 0.0},
+            {"file": "wall_tower_nw_l10_fx_schein_front_v05.png", "box": [0.299, 0.1349, 0.701, 0.2401], "z": "front", "move": [0, -2], "period": 4.0, "phase": 0.0}
           ],
-          "glows": [{"at": [0.5, 0.2318], "r": 22.6, "color": "#BFF4FF"}],
-          "twinkles": [{"at": [0.5, 0.1554], "r": 7.2, "color": "#E8FCFF"}]
+          "glows": [{"at": [0.5, 0.3127], "r": 22.6, "color": "#BFF4FF"}],
+          "twinkles": [{"at": [0.5, 0.2443], "r": 7.2, "color": "#E8FCFF"}]
         }
       }
     },
@@ -1551,28 +1551,29 @@
           ]
         }
       },
-      "10": { "file": "barracks_l10_v02.png", "theme": "Göttlich", "anchor": [0.5, 0.7882], "display_width": 184.52, "content_box": [0.0123, 0.0114, 0.9877, 0.9897],
+      "10": { "file": "barracks_l10_v05.png", "theme": "Göttlich", "anchor": [0.5, 0.7864], "display_width": 184.52, "content_box": [0.0123, 0.0108, 0.9877, 0.9896],
         "effects": {
           "layers": [
-            {"file": "barracks_l10_fx_ban0_v01.png", "box": [0.6393, 0.5531, 0.7316, 0.7106], "z": "front", "cloth": "banner", "amp": 1.7},
-            {"file": "barracks_l10_fx_busch0_v01.png", "box": [0.4508, 0.8408, 0.5471, 0.9092], "z": "front", "cloth": "bush", "amp": 1.3},
-            {"file": "barracks_l10_fx_busch1_v01.png", "box": [0.0656, 0.6798, 0.1557, 0.7466], "z": "front", "cloth": "bush", "amp": 1.3},
-            {"file": "barracks_l10_fx_licht_a_v01.png", "box": [0.5635, 0.5616, 0.8217, 0.7568], "z": "front", "kind": "light", "windows": [[0.7553, 0.6354, 33.4], [0.6142, 0.6613, 15.7]], "warm": false},
-            {"file": "barracks_l10_fx_glanz_v01.png", "box": [-0.0184, 0.262, 1.0184, 1.012], "z": "front", "kind": "shine"},
-            {"file": "barracks_l10_fx_lichtschwert_v01.png", "box": [0.4303, 0.0993, 0.6332, 0.4041], "z": "front", "move": [0, -3], "period": 4.0, "phase": 0.0},
-            {"file": "barracks_l10_fx_schein_back_v01.png", "box": [0.3934, 0.0668, 0.6701, 0.1404], "z": "back", "move": [0, -3], "period": 4.0, "phase": 0.0},
-            {"file": "barracks_l10_fx_schein_front_v01.png", "box": [0.3934, 0.0753, 0.668, 0.149], "z": "front", "move": [0, -3], "period": 4.0, "phase": 0.0},
-            {"file": "barracks_l10_fx_fluegel-1_v01.png", "box": [0.1373, 0.0308, 0.5041, 0.2671], "z": "back", "period": 3.2, "phase": 0.0, "swing": 7.0, "pivot": [0.4528, 0.1986]},
-            {"file": "barracks_l10_fx_fluegel1_v01.png", "box": [0.5594, 0.0308, 0.9242, 0.2671], "z": "back", "period": 3.2, "phase": 0.0, "swing": -7.0, "pivot": [0.6096, 0.1986]}
+            {"file": "barracks_l10_fx_ban0_v05.png", "box": [0.6393, 0.5492, 0.7316, 0.7081], "z": "front", "cloth": "banner", "amp": 1.7},
+            {"file": "barracks_l10_fx_busch0_v05.png", "box": [0.4508, 0.8394, 0.5471, 0.9085], "z": "front", "cloth": "bush", "amp": 1.3},
+            {"file": "barracks_l10_fx_busch1_v05.png", "box": [0.0656, 0.677, 0.1557, 0.7444], "z": "front", "cloth": "bush", "amp": 1.3},
+            {"file": "barracks_l10_fx_licht_a_v05.png", "box": [0.5635, 0.5579, 0.8217, 0.7547], "z": "front", "kind": "light", "windows": [[0.7553, 0.6322, 33.4], [0.6142, 0.6584, 15.7]], "warm": false},
+            {"file": "barracks_l10_fx_glanz_v05.png", "box": [-0.0184, 0.2556, 1.0184, 1.0121], "z": "front", "kind": "shine"},
+            {"file": "barracks_l10_fx_lichtschwert_v05.png", "box": [0.4303, 0.0915, 0.6332, 0.399], "z": "front", "move": [0, -3], "period": 4.0, "phase": 0.0},
+            {"file": "barracks_l10_fx_schein_back_v05.png", "box": [0.3934, 0.0587, 0.6701, 0.133], "z": "back", "move": [0, -3], "period": 4.0, "phase": 0.0},
+            {"file": "barracks_l10_fx_schein_front_v05.png", "box": [0.3934, 0.0674, 0.668, 0.1416], "z": "front", "move": [0, -3], "period": 4.0, "phase": 0.0},
+            {"file": "barracks_l10_fx_kranz_v05.png", "box": [0.3238, 0.0691, 0.7377, 0.418], "z": "back", "spin": 5.0, "pivot": [0.5312, 0.2433]},
+            {"file": "barracks_l10_fx_schwebkristall0_v05.png", "box": [0.3381, 0.2263, 0.4242, 0.3299], "z": "back", "move": [0, -4], "period": 3.8, "phase": 0.0},
+            {"file": "barracks_l10_fx_schwebkristall1_v05.png", "box": [0.6393, 0.2263, 0.7254, 0.3299], "z": "back", "move": [0, -4], "period": 3.8, "phase": 0.5}
           ],
-          "glows": [{"at": [0.5312, 0.4153], "r": 27.1, "color": "#FFE7A0"}, {"at": [0.5312, 0.2888], "r": 31.7, "color": "#BFF4FF"}],
-          "twinkles": [{"at": [0.2714, 0.5295], "r": 5.4, "color": "#FFFFFF"}, {"at": [0.5312, 0.2799], "r": 10.9, "color": "#E8FCFF"}],
+          "glows": [{"at": [0.5312, 0.4103], "r": 27.1, "color": "#FFE7A0"}, {"at": [0.5312, 0.2827], "r": 31.7, "color": "#BFF4FF"}],
+          "twinkles": [{"at": [0.2714, 0.5255], "r": 5.4, "color": "#FFFFFF"}, {"at": [0.5312, 0.2737], "r": 10.9, "color": "#E8FCFF"}, {"at": [0.3802, 0.2613], "r": 5.4, "color": "#E8FCFF"}, {"at": [0.6822, 0.2613], "r": 5.4, "color": "#E8FCFF"}],
           "orbits": [
-            {"c": [0.5312, 0.1079], "u": [-13.77, 3.3], "v": [14.29, 1.03], "du": 0.309, "dv": 0.305, "n": 3, "period": 5.5, "r": 5.0, "color": "#FFF6D0", "kind": "star"}
+            {"c": [0.5312, 0.1002], "u": [-13.77, 3.3], "v": [14.29, 1.03], "du": 0.309, "dv": 0.305, "n": 3, "period": 5.5, "r": 5.0, "color": "#FFF6D0", "kind": "star"}
           ],
           "parts": [
-            {"at": [0.5312, 0.3207], "w": 117.6, "h": 99.5, "n": 4, "period": 7.0, "kind": "feather", "color": "#FFFFFF"},
-            {"at": [0.5312, 0.2178], "w": 58.8, "h": 67.9, "n": 5, "period": 3.6, "kind": "star", "color": "#E8FCFF"}
+            {"at": [0.5312, 0.3149], "w": 117.6, "h": 99.5, "n": 4, "period": 5.0, "kind": "mote", "color": "#FFF3C4"},
+            {"at": [0.5312, 0.2111], "w": 58.8, "h": 67.9, "n": 5, "period": 3.6, "kind": "star", "color": "#E8FCFF"}
           ]
         }
       }
@@ -1753,25 +1754,26 @@
           ]
         }
       },
-      "10": { "file": "research_lab_l10_v01.png", "theme": "Göttlich", "anchor": [0.5, 0.8181], "display_width": 136.12, "content_box": [0.0179, 0.0126, 0.9821, 0.9876],
+      "10": { "file": "research_lab_l10_v05.png", "theme": "Göttlich", "anchor": [0.5, 0.8181], "display_width": 130.07, "content_box": [0.0174, 0.0126, 0.9826, 0.9876],
         "effects": {
           "layers": [
-            {"file": "research_lab_l10_fx_licht_a_v01.png", "box": [0.5417, 0.5498, 0.6944, 0.7552], "z": "front", "kind": "light", "windows": [[0.6103, 0.6493, 37.4]], "warm": false},
-            {"file": "research_lab_l10_fx_glanz_v01.png", "box": [0.0, 0.0332, 1.0, 1.0145], "z": "front", "kind": "shine"},
-            {"file": "research_lab_l10_fx_schein_back_v01.png", "box": [0.3417, 0.0166, 0.6583, 0.0954], "z": "back", "move": [0, -3], "period": 4.0, "phase": 0.0},
-            {"file": "research_lab_l10_fx_schein_front_v01.png", "box": [0.3417, 0.0249, 0.6583, 0.1037], "z": "front", "move": [0, -3], "period": 4.0, "phase": 0.0},
-            {"file": "research_lab_l10_fx_fluegel-1_v01.png", "box": [0.025, 0.0954, 0.45, 0.3527], "z": "back", "period": 3.2, "phase": 0.0, "swing": 7.0, "pivot": [0.3804, 0.2691]},
-            {"file": "research_lab_l10_fx_fluegel1_v01.png", "box": [0.55, 0.0954, 0.975, 0.3527], "z": "back", "period": 3.2, "phase": 0.0, "swing": -7.0, "pivot": [0.6196, 0.2691]}
+            {"file": "research_lab_l10_fx_licht_a_v05.png", "box": [0.5436, 0.5498, 0.7035, 0.7552], "z": "front", "kind": "light", "windows": [[0.6154, 0.6493, 37.4]], "warm": false},
+            {"file": "research_lab_l10_fx_glanz_v05.png", "box": [-0.0233, 0.0332, 1.0233, 1.0145], "z": "front", "kind": "shine"},
+            {"file": "research_lab_l10_fx_schein_back_v05.png", "box": [0.3343, 0.0166, 0.6657, 0.0954], "z": "back", "move": [0, -3], "period": 4.0, "phase": 0.0},
+            {"file": "research_lab_l10_fx_schein_front_v05.png", "box": [0.3343, 0.0249, 0.6657, 0.1037], "z": "front", "move": [0, -3], "period": 4.0, "phase": 0.0},
+            {"file": "research_lab_l10_fx_kranz_v05.png", "box": [0.2529, 0.1556, 0.7471, 0.5062], "z": "back", "spin": 5.0, "pivot": [0.5, 0.3312]},
+            {"file": "research_lab_l10_fx_schwebkristall0_v05.png", "box": [0.2703, 0.3112, 0.3808, 0.4191], "z": "back", "move": [0, -4], "period": 3.8, "phase": 0.0},
+            {"file": "research_lab_l10_fx_schwebkristall1_v05.png", "box": [0.6192, 0.3112, 0.7297, 0.4191], "z": "back", "move": [0, -4], "period": 3.8, "phase": 0.5}
           ],
-          "glows": [{"at": [0.5, 0.3538], "r": 28.5, "color": "#FFF0B8"}, {"at": [0.5, 0.1531], "r": 12.6, "color": "#BFF4FF"}, {"at": [0.1522, 0.5296], "r": 10.9, "color": "#BFF4FF"}, {"at": [0.8478, 0.5296], "r": 10.9, "color": "#BFF4FF"}],
-          "twinkles": [{"at": [0.5, 0.0848], "r": 10.0, "color": "#E8FCFF"}, {"at": [0.5, 0.3226], "r": 10.9, "color": "#FFFFFF"}],
+          "glows": [{"at": [0.5, 0.3538], "r": 28.5, "color": "#FFF0B8"}, {"at": [0.5, 0.1531], "r": 12.6, "color": "#BFF4FF"}, {"at": [0.1361, 0.5296], "r": 10.9, "color": "#BFF4FF"}, {"at": [0.8639, 0.5296], "r": 10.9, "color": "#BFF4FF"}],
+          "twinkles": [{"at": [0.5, 0.0848], "r": 10.0, "color": "#E8FCFF"}, {"at": [0.5, 0.3226], "r": 10.9, "color": "#FFFFFF"}, {"at": [0.3247, 0.3489], "r": 5.4, "color": "#E8FCFF"}, {"at": [0.6753, 0.3489], "r": 5.4, "color": "#E8FCFF"}],
           "orbits": [
             {"c": [0.5, 0.0602], "u": [-11.26, 2.7], "v": [11.69, 0.84], "du": 0.253, "dv": 0.25, "n": 3, "period": 5.5, "r": 5.0, "color": "#FFF6D0", "kind": "star"}
           ],
           "parts": [
             {"at": [0.5, 0.3316], "w": 20.9, "h": 20.9, "n": 5, "period": 2.6, "kind": "mote", "color": "#FFF0B8"},
             {"at": [0.5, 0.1397], "w": 11.4, "h": 27.1, "n": 3, "period": 2.8, "kind": "mote", "color": "#FFF0B8"},
-            {"at": [0.5, 0.3441], "w": 90.5, "h": 90.5, "n": 4, "period": 7.0, "kind": "feather", "color": "#FFFFFF"},
+            {"at": [0.5, 0.3441], "w": 90.5, "h": 90.5, "n": 4, "period": 5.0, "kind": "mote", "color": "#FFF3C4"},
             {"at": [0.5, 0.129], "w": 49.8, "h": 54.3, "n": 5, "period": 3.6, "kind": "star", "color": "#E8FCFF"}
           ]
         }
@@ -1878,21 +1880,21 @@
           ]
         }
       },
-      "6": { "file": "hero_hall_l06_v02.png", "theme": "Himmel", "anchor": [0.5, 0.7612], "display_width": 184.52, "content_box": [0.0123, 0.0116, 0.9877, 0.9884],
+      "6": { "file": "hero_hall_l06_v05.png", "theme": "Himmel", "anchor": [0.5, 0.7612], "display_width": 184.52, "content_box": [0.0123, 0.0116, 0.9877, 0.9884],
         "effects": {
           "layers": [
-            {"file": "hero_hall_l06_fx_held_umhang_v01.png", "box": [0.3852, 0.5097, 0.5943, 0.6834], "z": "front", "cloth": "banner", "amp": 1.5},
-            {"file": "hero_hall_l06_fx_busch0_v01.png", "box": [0.0943, 0.6486, 0.1906, 0.7259], "z": "front", "cloth": "bush", "amp": 1.3},
-            {"file": "hero_hall_l06_fx_busch1_v01.png", "box": [0.8094, 0.6486, 0.9037, 0.7278], "z": "front", "cloth": "bush", "amp": 1.3},
-            {"file": "hero_hall_l06_fx_licht_a_v01.png", "box": [0.291, 0.3417, 0.709, 0.6564], "z": "front", "kind": "light", "windows": [[0.3279, 0.3784, 7.9], [0.6639, 0.3784, 7.9], [0.5697, 0.4324, 13.8], [0.6226, 0.5591, 31.5]], "warm": false},
-            {"file": "hero_hall_l06_fx_licht_b_v01.png", "box": [0.4303, 0.1409, 0.6824, 0.4884], "z": "front", "kind": "light", "windows": [[0.4959, 0.204, 21.6], [0.6316, 0.4074, 13.8], [0.4959, 0.444, 13.8]], "warm": false},
-            {"file": "hero_hall_l06_fx_glanz_v01.png", "box": [-0.0184, 0.1776, 1.0184, 1.0135], "z": "front", "kind": "shine"},
-            {"file": "hero_hall_l06_fx_insel0_v01.png", "box": [0.1475, 0.112, 0.3033, 0.3494], "z": "front", "move": [0, 5], "period": 4.2, "phase": 0.0},
-            {"file": "hero_hall_l06_fx_insel1_v01.png", "box": [0.6967, 0.1467, 0.8525, 0.3861], "z": "front", "move": [0, -5], "period": 4.9, "phase": 0.3},
-            {"file": "hero_hall_l06_fx_wolke0_v01.png", "box": [0.2561, 0.7722, 0.5, 0.8919], "z": "front", "move": [4, 0], "period": 8.5, "phase": 0.0},
-            {"file": "hero_hall_l06_fx_wolke1_v01.png", "box": [0.502, 0.7819, 0.7439, 0.8996], "z": "front", "move": [-4, 0], "period": 9.5, "phase": 0.27},
-            {"file": "hero_hall_l06_fx_wolke2_v01.png", "box": [0.3832, 0.8089, 0.6168, 0.917], "z": "front", "move": [3, 0], "period": 10.5, "phase": 0.54},
-            {"file": "hero_hall_l06_fx_wolke_h_v01.png", "box": [0.5307, 0.0, 0.7746, 0.1197], "z": "back", "move": [-7, 0], "period": 12.0, "phase": 0.4}
+            {"file": "hero_hall_l06_fx_held_umhang_v05.png", "box": [0.3852, 0.5097, 0.5943, 0.6834], "z": "front", "cloth": "banner", "amp": 1.5},
+            {"file": "hero_hall_l06_fx_busch0_v05.png", "box": [0.0943, 0.6486, 0.1906, 0.7259], "z": "front", "cloth": "bush", "amp": 1.3},
+            {"file": "hero_hall_l06_fx_busch1_v05.png", "box": [0.8094, 0.6486, 0.9037, 0.7278], "z": "front", "cloth": "bush", "amp": 1.3},
+            {"file": "hero_hall_l06_fx_licht_a_v05.png", "box": [0.291, 0.3417, 0.709, 0.6564], "z": "front", "kind": "light", "windows": [[0.3279, 0.3784, 7.9], [0.6639, 0.3784, 7.9], [0.4223, 0.4333, 13.8], [0.5701, 0.4337, 13.8], [0.6226, 0.5591, 31.5]], "warm": false},
+            {"file": "hero_hall_l06_fx_licht_b_v05.png", "box": [0.4303, 0.1409, 0.6824, 0.4884], "z": "front", "kind": "light", "windows": [[0.4959, 0.204, 21.6], [0.6316, 0.4074, 13.8], [0.4945, 0.4427, 13.8]], "warm": false},
+            {"file": "hero_hall_l06_fx_glanz_v05.png", "box": [-0.0184, 0.1776, 1.0184, 1.0135], "z": "front", "kind": "shine"},
+            {"file": "hero_hall_l06_fx_insel0_v05.png", "box": [0.1475, 0.112, 0.3033, 0.3494], "z": "front", "move": [0, 5], "period": 4.2, "phase": 0.0},
+            {"file": "hero_hall_l06_fx_insel1_v05.png", "box": [0.6967, 0.1467, 0.8525, 0.3861], "z": "front", "move": [0, -5], "period": 4.9, "phase": 0.3},
+            {"file": "hero_hall_l06_fx_wolke0_v05.png", "box": [0.2561, 0.7722, 0.5, 0.8919], "z": "front", "move": [4, 0], "period": 8.5, "phase": 0.0},
+            {"file": "hero_hall_l06_fx_wolke1_v05.png", "box": [0.502, 0.7819, 0.7439, 0.8996], "z": "front", "move": [-4, 0], "period": 9.5, "phase": 0.27},
+            {"file": "hero_hall_l06_fx_wolke2_v05.png", "box": [0.3832, 0.8089, 0.6168, 0.917], "z": "front", "move": [3, 0], "period": 10.5, "phase": 0.54},
+            {"file": "hero_hall_l06_fx_wolke_h_v05.png", "box": [0.5307, 0.0, 0.7746, 0.1197], "z": "back", "move": [-7, 0], "period": 12.0, "phase": 0.4}
           ],
           "glows": [{"at": [0.5, 0.2295], "r": 18.1, "color": "#8DEBFF"}],
           "twinkles": [{"at": [0.5473, 0.636], "r": 5.4, "color": "#FFFFFF"}, {"at": [0.3553, 0.3979], "r": 7.7, "color": "#FFFFFF"}],
@@ -1964,26 +1966,27 @@
           ]
         }
       },
-      "10": { "file": "hero_hall_l10_v02.png", "theme": "Göttlich", "anchor": [0.5, 0.7942], "display_width": 184.52, "content_box": [0.0123, 0.01, 0.9877, 0.99],
+      "10": { "file": "hero_hall_l10_v05.png", "theme": "Göttlich", "anchor": [0.5, 0.7942], "display_width": 184.52, "content_box": [0.0123, 0.01, 0.9877, 0.99],
         "effects": {
           "layers": [
-            {"file": "hero_hall_l10_fx_held_umhang_v01.png", "box": [0.3832, 0.2063, 0.5963, 0.3577], "z": "front", "cloth": "banner", "amp": 1.5},
-            {"file": "hero_hall_l10_fx_busch0_v01.png", "box": [0.2684, 0.7637, 0.3627, 0.8286], "z": "front", "cloth": "bush", "amp": 1.3},
-            {"file": "hero_hall_l10_fx_busch1_v01.png", "box": [0.6373, 0.7621, 0.7295, 0.8286], "z": "front", "cloth": "bush", "amp": 1.3},
-            {"file": "hero_hall_l10_fx_licht_a_v01.png", "box": [0.5574, 0.5607, 0.6742, 0.7338], "z": "front", "kind": "light", "windows": [[0.6107, 0.6439, 39.3]], "warm": false},
-            {"file": "hero_hall_l10_fx_glanz_v01.png", "box": [-0.0184, -0.0133, 1.0184, 1.0116], "z": "front", "kind": "shine"},
-            {"file": "hero_hall_l10_fx_fluegel-1_v01.png", "box": [0.125, 0.0483, 0.4918, 0.2779], "z": "back", "period": 3.2, "phase": 0.0, "swing": 7.0, "pivot": [0.4412, 0.2115]},
-            {"file": "hero_hall_l10_fx_fluegel1_v01.png", "box": [0.5082, 0.0483, 0.875, 0.2779], "z": "back", "period": 3.2, "phase": 0.0, "swing": -7.0, "pivot": [0.5588, 0.2115]},
-            {"file": "hero_hall_l10_fx_schein_back_v01.png", "box": [0.3873, 0.0649, 0.6127, 0.1281], "z": "back", "move": [0, -3], "period": 4.0, "phase": 0.0},
-            {"file": "hero_hall_l10_fx_schein_front_v01.png", "box": [0.3873, 0.0699, 0.6127, 0.1348], "z": "front", "move": [0, -3], "period": 4.0, "phase": 0.0}
+            {"file": "hero_hall_l10_fx_held_umhang_v05.png", "box": [0.3832, 0.2063, 0.5963, 0.3577], "z": "front", "cloth": "banner", "amp": 1.5},
+            {"file": "hero_hall_l10_fx_busch0_v05.png", "box": [0.2684, 0.7637, 0.3627, 0.8286], "z": "front", "cloth": "bush", "amp": 1.3},
+            {"file": "hero_hall_l10_fx_busch1_v05.png", "box": [0.6373, 0.7621, 0.7295, 0.8286], "z": "front", "cloth": "bush", "amp": 1.3},
+            {"file": "hero_hall_l10_fx_licht_a_v05.png", "box": [0.5574, 0.5607, 0.6742, 0.7338], "z": "front", "kind": "light", "windows": [[0.6107, 0.6439, 39.3]], "warm": false},
+            {"file": "hero_hall_l10_fx_glanz_v05.png", "box": [-0.0184, -0.0133, 1.0184, 1.0116], "z": "front", "kind": "shine"},
+            {"file": "hero_hall_l10_fx_kranz_v05.png", "box": [0.293, 0.0932, 0.707, 0.4293], "z": "back", "spin": 5.0, "pivot": [0.5, 0.2612]},
+            {"file": "hero_hall_l10_fx_schwebkristall0_v05.png", "box": [0.3053, 0.2446, 0.3914, 0.3444], "z": "back", "move": [0, -4], "period": 3.8, "phase": 0.0},
+            {"file": "hero_hall_l10_fx_schwebkristall1_v05.png", "box": [0.6086, 0.2446, 0.6947, 0.3444], "z": "back", "move": [0, -4], "period": 3.8, "phase": 0.5},
+            {"file": "hero_hall_l10_fx_schein_back_v05.png", "box": [0.3873, 0.0649, 0.6127, 0.1281], "z": "back", "move": [0, -3], "period": 4.0, "phase": 0.0},
+            {"file": "hero_hall_l10_fx_schein_front_v05.png", "box": [0.3873, 0.0699, 0.6127, 0.1348], "z": "front", "move": [0, -3], "period": 4.0, "phase": 0.0}
           ],
           "glows": [{"at": [0.5, 0.2203], "r": 40.7, "color": "#FFF3C4"}, {"at": [0.1429, 0.6119], "r": 11.8, "color": "#BFF4FF"}, {"at": [0.8571, 0.6119], "r": 11.8, "color": "#BFF4FF"}, {"at": [0.5, 0.8001], "r": 11.8, "color": "#BFF4FF"}],
-          "twinkles": [{"at": [0.5482, 0.3166], "r": 5.4, "color": "#FFFFFF"}, {"at": [0.3525, 0.1075], "r": 7.7, "color": "#FFFFFF"}],
+          "twinkles": [{"at": [0.5482, 0.3166], "r": 5.4, "color": "#FFFFFF"}, {"at": [0.3525, 0.1075], "r": 7.7, "color": "#FFFFFF"}, {"at": [0.349, 0.2786], "r": 5.4, "color": "#E8FCFF"}, {"at": [0.651, 0.2786], "r": 5.4, "color": "#E8FCFF"}],
           "orbits": [
             {"c": [0.5, 0.0992], "u": [-10.64, 2.55], "v": [11.04, 0.8], "du": 0.239, "dv": 0.236, "n": 3, "period": 5.5, "r": 5.0, "color": "#FFF6D0", "kind": "star"}
           ],
           "parts": [
-            {"at": [0.5, 0.2647], "w": 108.6, "h": 90.5, "n": 5, "period": 7.0, "kind": "feather", "color": "#FFFFFF"},
+            {"at": [0.5, 0.2647], "w": 108.6, "h": 90.5, "n": 5, "period": 5.0, "kind": "mote", "color": "#FFF3C4"},
             {"at": [0.5, 0.213], "w": 63.3, "h": 63.3, "n": 5, "period": 3.6, "kind": "star", "color": "#E8FCFF"}
           ]
         }
@@ -2152,26 +2155,27 @@
           ]
         }
       },
-      "10": { "file": "clan_castle_l10_v02.png", "theme": "Göttlich", "anchor": [0.5, 0.8385], "display_width": 142.93, "content_box": [0.0166, 0.0112, 0.9834, 0.989],
+      "10": { "file": "clan_castle_l10_v05.png", "theme": "Göttlich", "anchor": [0.5, 0.8496], "display_width": 130.07, "content_box": [0.0174, 0.0108, 0.9826, 0.9897],
         "effects": {
           "layers": [
-            {"file": "clan_castle_l10_fx_busch0_v01.png", "box": [0.3677, 0.8287, 0.4841, 0.9042], "z": "front", "cloth": "bush", "amp": 1.3},
-            {"file": "clan_castle_l10_fx_busch1_v01.png", "box": [0.7011, 0.7643, 0.828, 0.8416], "z": "front", "cloth": "bush", "amp": 1.3},
-            {"file": "clan_castle_l10_fx_licht_a_v01.png", "box": [0.3254, 0.2818, 0.6746, 0.418], "z": "front", "kind": "light", "windows": [[0.396, 0.3427, 25.6], [0.5938, 0.3435, 25.6]], "warm": false},
-            {"file": "clan_castle_l10_fx_glanz_v01.png", "box": [0.0238, -0.011, 0.9762, 1.0129], "z": "front", "kind": "shine"},
-            {"file": "clan_castle_l10_fx_schein_back_v01.png", "box": [0.3307, 0.0147, 0.6693, 0.0884], "z": "back", "move": [0, -3], "period": 4.0, "phase": 0.0},
-            {"file": "clan_castle_l10_fx_schein_front_v01.png", "box": [0.3307, 0.0221, 0.6693, 0.0958], "z": "front", "move": [0, -3], "period": 4.0, "phase": 0.0},
-            {"file": "clan_castle_l10_fx_fluegel-1_v01.png", "box": [0.0238, 0.0737, 0.4339, 0.3039], "z": "back", "period": 3.2, "phase": 0.0, "swing": 7.0, "pivot": [0.3671, 0.2305]},
-            {"file": "clan_castle_l10_fx_fluegel1_v01.png", "box": [0.5661, 0.0737, 0.9762, 0.3039], "z": "back", "period": 3.2, "phase": 0.0, "swing": -7.0, "pivot": [0.6329, 0.2305]}
+            {"file": "clan_castle_l10_fx_busch0_v05.png", "box": [0.3547, 0.8405, 0.4826, 0.9108], "z": "front", "cloth": "bush", "amp": 1.3},
+            {"file": "clan_castle_l10_fx_busch1_v05.png", "box": [0.7209, 0.7804, 0.8605, 0.8542], "z": "front", "cloth": "bush", "amp": 1.3},
+            {"file": "clan_castle_l10_fx_licht_a_v05.png", "box": [0.3081, 0.331, 0.6919, 0.458], "z": "front", "kind": "light", "windows": [[0.3857, 0.3878, 25.6], [0.603, 0.3885, 25.6]], "warm": false},
+            {"file": "clan_castle_l10_fx_glanz_v05.png", "box": [-0.0233, 0.0583, 1.0233, 1.012], "z": "front", "kind": "shine"},
+            {"file": "clan_castle_l10_fx_schein_back_v05.png", "box": [0.314, 0.0823, 0.686, 0.1509], "z": "back", "move": [0, -3], "period": 4.0, "phase": 0.0},
+            {"file": "clan_castle_l10_fx_schein_front_v05.png", "box": [0.314, 0.0892, 0.686, 0.1578], "z": "front", "move": [0, -3], "period": 4.0, "phase": 0.0},
+            {"file": "clan_castle_l10_fx_kranz_v05.png", "box": [0.1628, 0.0789, 0.8372, 0.4768], "z": "back", "spin": 5.0, "pivot": [0.5, 0.2777]},
+            {"file": "clan_castle_l10_fx_schwebkristall0_v05.png", "box": [0.1831, 0.2607, 0.3169, 0.3739], "z": "back", "move": [0, -4], "period": 3.8, "phase": 0.0},
+            {"file": "clan_castle_l10_fx_schwebkristall1_v05.png", "box": [0.6831, 0.2607, 0.8169, 0.3739], "z": "back", "move": [0, -4], "period": 3.8, "phase": 0.5}
           ],
-          "glows": [{"at": [0.2136, 0.5197], "r": 13.6, "color": "#BFF4FF"}, {"at": [0.7864, 0.5197], "r": 13.6, "color": "#BFF4FF"}, {"at": [0.5, 0.6805], "r": 13.6, "color": "#BFF4FF"}, {"at": [0.5, 0.1094], "r": 15.9, "color": "#BFF4FF"}],
-          "twinkles": [{"at": [0.4596, 0.4395], "r": 5.4, "color": "#FFFFFF"}, {"at": [0.5, 0.0372], "r": 10.0, "color": "#E8FCFF"}],
+          "glows": [{"at": [0.1852, 0.5527], "r": 13.6, "color": "#BFF4FF"}, {"at": [0.8148, 0.5527], "r": 13.6, "color": "#BFF4FF"}, {"at": [0.5, 0.7024], "r": 13.6, "color": "#BFF4FF"}, {"at": [0.5, 0.1705], "r": 15.9, "color": "#BFF4FF"}],
+          "twinkles": [{"at": [0.4556, 0.478], "r": 5.4, "color": "#FFFFFF"}, {"at": [0.5, 0.1032], "r": 10.0, "color": "#E8FCFF"}, {"at": [0.2507, 0.2986], "r": 5.4, "color": "#E8FCFF"}, {"at": [0.7493, 0.2986], "r": 5.4, "color": "#E8FCFF"}],
           "orbits": [
-            {"c": [0.5, 0.0551], "u": [-13.14, 3.15], "v": [13.64, 0.98], "du": 0.295, "dv": 0.292, "n": 3, "period": 5.5, "r": 5.0, "color": "#FFF6D0", "kind": "star"}
+            {"c": [0.5, 0.1199], "u": [-13.14, 3.15], "v": [13.64, 0.98], "du": 0.295, "dv": 0.292, "n": 3, "period": 5.5, "r": 5.0, "color": "#FFF6D0", "kind": "star"}
           ],
           "parts": [
-            {"at": [0.5, 0.2665], "w": 99.5, "h": 90.5, "n": 4, "period": 7.0, "kind": "feather", "color": "#FFFFFF"},
-            {"at": [0.5, 0.1139], "w": 49.8, "h": 54.3, "n": 5, "period": 3.6, "kind": "star", "color": "#E8FCFF"}
+            {"at": [0.5, 0.26], "w": 99.5, "h": 90.5, "n": 5, "period": 5.0, "kind": "mote", "color": "#FFF3C4"},
+            {"at": [0.5, 0.1747], "w": 49.8, "h": 54.3, "n": 5, "period": 3.6, "kind": "star", "color": "#E8FCFF"}
           ]
         }
       }
@@ -2347,26 +2351,27 @@
           ]
         }
       },
-      "10": { "file": "gold_mine_l10_v02.png", "theme": "Göttlich", "anchor": [0.5, 0.7938], "display_width": 183.77, "content_box": [0.0123, 0.0114, 0.9877, 0.9899],
+      "10": { "file": "gold_mine_l10_v05.png", "theme": "Göttlich", "anchor": [0.5, 0.7917], "display_width": 183.77, "content_box": [0.0123, 0.0111, 0.9877, 0.9898],
         "effects": {
           "layers": [
-            {"file": "gold_mine_l10_fx_busch0_v01.png", "box": [0.8128, 0.7025, 0.9115, 0.7714], "z": "front", "cloth": "bush", "amp": 1.3},
-            {"file": "gold_mine_l10_fx_licht_a_v01.png", "box": [0.358, 0.6303, 0.4609, 0.7143], "z": "front", "kind": "light", "windows": [[0.4048, 0.6693, 13.8]], "warm": true},
-            {"file": "gold_mine_l10_fx_glanz_v01.png", "box": [-0.0165, 0.0353, 1.0165, 1.0134], "z": "front", "kind": "shine"},
-            {"file": "gold_mine_l10_fx_schein_back_v01.png", "box": [0.3519, 0.0622, 0.6543, 0.1345], "z": "back", "move": [0, -3], "period": 4.0, "phase": 0.0},
-            {"file": "gold_mine_l10_fx_schein_front_v01.png", "box": [0.3519, 0.0723, 0.6543, 0.1429], "z": "front", "move": [0, -3], "period": 4.0, "phase": 0.0},
-            {"file": "gold_mine_l10_fx_fluegel-1_v01.png", "box": [0.0926, 0.0303, 0.4403, 0.2521], "z": "back", "period": 3.2, "phase": 0.0, "swing": 7.0, "pivot": [0.3903, 0.1852]},
-            {"file": "gold_mine_l10_fx_fluegel1_v01.png", "box": [0.5658, 0.0286, 0.9136, 0.2521], "z": "back", "period": 3.2, "phase": 0.0, "swing": -7.0, "pivot": [0.6167, 0.1852]},
-            {"file": "gold_mine_l10_fx_ft_rad_v01.png", "box": [0.5782, 0.4521, 0.784, 0.6218], "z": "front", "spin": 26.0, "pivot": [0.681, 0.5363]}
+            {"file": "gold_mine_l10_fx_busch0_v05.png", "box": [0.8128, 0.6995, 0.9115, 0.7691], "z": "front", "cloth": "bush", "amp": 1.3},
+            {"file": "gold_mine_l10_fx_licht_a_v05.png", "box": [0.358, 0.6265, 0.4609, 0.7114], "z": "front", "kind": "light", "windows": [[0.4048, 0.6659, 13.8]], "warm": true},
+            {"file": "gold_mine_l10_fx_glanz_v05.png", "box": [-0.0165, 0.0255, 1.0165, 1.0136], "z": "front", "kind": "shine"},
+            {"file": "gold_mine_l10_fx_schein_back_v05.png", "box": [0.3519, 0.0526, 0.6543, 0.1256], "z": "back", "move": [0, -3], "period": 4.0, "phase": 0.0},
+            {"file": "gold_mine_l10_fx_schein_front_v05.png", "box": [0.3519, 0.0628, 0.6543, 0.1341], "z": "front", "move": [0, -3], "period": 4.0, "phase": 0.0},
+            {"file": "gold_mine_l10_fx_kranz_v05.png", "box": [0.3066, 0.0645, 0.7016, 0.3905], "z": "back", "spin": 5.0, "pivot": [0.5035, 0.2276]},
+            {"file": "gold_mine_l10_fx_schwebkristall0_v05.png", "box": [0.3189, 0.2105, 0.4012, 0.309], "z": "back", "move": [0, -4], "period": 3.8, "phase": 0.0},
+            {"file": "gold_mine_l10_fx_schwebkristall1_v05.png", "box": [0.6049, 0.2105, 0.6893, 0.309], "z": "back", "move": [0, -4], "period": 3.8, "phase": 0.5},
+            {"file": "gold_mine_l10_fx_ft_rad_v05.png", "box": [0.5782, 0.4465, 0.784, 0.618], "z": "front", "spin": 26.0, "pivot": [0.681, 0.5315]}
           ],
-          "glows": [{"at": [0.4045, 0.5751], "r": 16.5, "color": "#BFF4FF"}, {"at": [0.6472, 0.5893], "r": 15.3, "color": "#BFF4FF"}, {"at": [0.2764, 0.6869], "r": 14.1, "color": "#BFF4FF"}, {"at": [0.4008, 0.6757], "r": 15.4, "color": "#FFC46B"}, {"at": [0.5035, 0.1578], "r": 19.3, "color": "#BFF4FF"}, {"at": [0.131, 0.7165], "r": 13.0, "color": "#BFF4FF"}],
-          "twinkles": [{"at": [0.3464, 0.589], "r": 5.9, "color": "#FFF3C4"}, {"at": [0.6176, 0.546], "r": 5.9, "color": "#FFF3C4"}, {"at": [0.2689, 0.7009], "r": 5.9, "color": "#FFF3C4"}, {"at": [0.599, 0.5163], "r": 5.9, "color": "#FFF3C4"}, {"at": [0.4045, 0.5751], "r": 5.9, "color": "#D9FBFF"}, {"at": [0.2764, 0.6869], "r": 5.9, "color": "#D9FBFF"}, {"at": [0.2919, 0.7143], "r": 6.8, "color": "#FFF3C4"}, {"at": [0.5035, 0.0831], "r": 10.0, "color": "#E8FCFF"}, {"at": [0.681, 0.4164], "r": 5.9, "color": "#FFFFFF"}, {"at": [0.5611, 0.803], "r": 6.8, "color": "#FFF3C4"}, {"at": [0.6071, 0.8224], "r": 6.8, "color": "#FFF3C4"}, {"at": [0.5766, 0.7887], "r": 6.8, "color": "#FFF3C4"}, {"at": [0.131, 0.6942], "r": 6.3, "color": "#D9FBFF"}],
+          "glows": [{"at": [0.4045, 0.5708], "r": 16.5, "color": "#BFF4FF"}, {"at": [0.6472, 0.5851], "r": 15.3, "color": "#BFF4FF"}, {"at": [0.2764, 0.6837], "r": 14.1, "color": "#BFF4FF"}, {"at": [0.4008, 0.6724], "r": 15.4, "color": "#FFC46B"}, {"at": [0.5035, 0.1492], "r": 19.3, "color": "#BFF4FF"}, {"at": [0.131, 0.7136], "r": 13.0, "color": "#BFF4FF"}],
+          "twinkles": [{"at": [0.3464, 0.5848], "r": 5.9, "color": "#FFF3C4"}, {"at": [0.6176, 0.5414], "r": 5.9, "color": "#FFF3C4"}, {"at": [0.2689, 0.6978], "r": 5.9, "color": "#FFF3C4"}, {"at": [0.599, 0.5114], "r": 5.9, "color": "#FFF3C4"}, {"at": [0.4045, 0.5708], "r": 5.9, "color": "#D9FBFF"}, {"at": [0.2764, 0.6837], "r": 5.9, "color": "#D9FBFF"}, {"at": [0.2919, 0.7114], "r": 6.8, "color": "#FFF3C4"}, {"at": [0.5035, 0.0737], "r": 10.0, "color": "#E8FCFF"}, {"at": [0.3601, 0.2444], "r": 5.4, "color": "#E8FCFF"}, {"at": [0.6468, 0.2444], "r": 5.4, "color": "#E8FCFF"}, {"at": [0.681, 0.4104], "r": 5.9, "color": "#FFFFFF"}, {"at": [0.5611, 0.801], "r": 6.8, "color": "#FFF3C4"}, {"at": [0.6071, 0.8206], "r": 6.8, "color": "#FFF3C4"}, {"at": [0.5766, 0.7866], "r": 6.8, "color": "#FFF3C4"}, {"at": [0.131, 0.6911], "r": 6.3, "color": "#D9FBFF"}],
           "orbits": [
-            {"c": [0.5035, 0.1029], "u": [-15.64, 3.75], "v": [16.24, 1.17], "du": 0.351, "dv": 0.347, "n": 3, "period": 5.5, "r": 5.0, "color": "#FFF6D0", "kind": "star"}
+            {"c": [0.5035, 0.0938], "u": [-15.64, 3.75], "v": [16.24, 1.17], "du": 0.351, "dv": 0.347, "n": 3, "period": 5.5, "r": 5.0, "color": "#FFF6D0", "kind": "star"}
           ],
           "parts": [
-            {"at": [0.5035, 0.218], "w": 99.5, "h": 90.5, "n": 4, "period": 7.0, "kind": "feather", "color": "#FFFFFF"},
-            {"at": [0.5035, 0.1797], "w": 49.8, "h": 54.3, "n": 5, "period": 3.6, "kind": "star", "color": "#E8FCFF"}
+            {"at": [0.5035, 0.21], "w": 99.5, "h": 90.5, "n": 5, "period": 5.0, "kind": "mote", "color": "#FFF3C4"},
+            {"at": [0.5035, 0.1713], "w": 49.8, "h": 54.3, "n": 5, "period": 3.6, "kind": "star", "color": "#E8FCFF"}
           ]
         }
       }
@@ -2537,26 +2542,27 @@
           ]
         }
       },
-      "10": { "file": "quarry_l10_v02.png", "theme": "Göttlich", "anchor": [0.5, 0.7941], "display_width": 183.77, "content_box": [0.0123, 0.0108, 0.9877, 0.9899],
+      "10": { "file": "quarry_l10_v05.png", "theme": "Göttlich", "anchor": [0.5, 0.7906], "display_width": 183.77, "content_box": [0.0123, 0.0117, 0.9877, 0.9898],
         "effects": {
           "layers": [
-            {"file": "quarry_l10_fx_busch0_v01.png", "box": [0.4218, 0.8389, 0.5226, 0.9077], "z": "front", "cloth": "bush", "amp": 1.3},
-            {"file": "quarry_l10_fx_busch1_v01.png", "box": [0.7737, 0.7198, 0.8745, 0.7919], "z": "front", "cloth": "bush", "amp": 1.3},
-            {"file": "quarry_l10_fx_glanz_v01.png", "box": [-0.0165, 0.0235, 1.0165, 1.0134], "z": "front", "kind": "shine"},
-            {"file": "quarry_l10_fx_schein_back_v01.png", "box": [0.3683, 0.0436, 0.6317, 0.1141], "z": "back", "move": [0, -3], "period": 4.0, "phase": 0.0},
-            {"file": "quarry_l10_fx_schein_front_v01.png", "box": [0.3683, 0.052, 0.6317, 0.1191], "z": "front", "move": [0, -3], "period": 4.0, "phase": 0.0},
-            {"file": "quarry_l10_fx_fluegel-1_v01.png", "box": [0.1337, 0.0252, 0.4527, 0.2349], "z": "back", "period": 3.2, "phase": 0.0, "swing": 7.0, "pivot": [0.4016, 0.1681]},
-            {"file": "quarry_l10_fx_fluegel1_v01.png", "box": [0.5473, 0.0252, 0.8663, 0.2349], "z": "back", "period": 3.2, "phase": 0.0, "swing": -7.0, "pivot": [0.5984, 0.1681]},
-            {"file": "quarry_l10_fx_kran_last_v01.png", "box": [0.7325, 0.3406, 0.8745, 0.5604], "z": "front", "period": 3.6, "swing": 3.0, "pivot": [0.8037, 0.3383]}
+            {"file": "quarry_l10_fx_busch0_v05.png", "box": [0.4218, 0.8362, 0.5226, 0.9061], "z": "front", "cloth": "bush", "amp": 1.3},
+            {"file": "quarry_l10_fx_busch1_v05.png", "box": [0.7737, 0.715, 0.8745, 0.7884], "z": "front", "cloth": "bush", "amp": 1.3},
+            {"file": "quarry_l10_fx_glanz_v05.png", "box": [-0.0165, 0.0068, 1.0165, 1.0137], "z": "front", "kind": "shine"},
+            {"file": "quarry_l10_fx_schein_back_v05.png", "box": [0.3683, 0.0273, 0.6317, 0.099], "z": "back", "move": [0, -3], "period": 4.0, "phase": 0.0},
+            {"file": "quarry_l10_fx_schein_front_v05.png", "box": [0.3683, 0.0358, 0.6317, 0.1041], "z": "front", "move": [0, -3], "period": 4.0, "phase": 0.0},
+            {"file": "quarry_l10_fx_kranz_v05.png", "box": [0.323, 0.058, 0.677, 0.3515], "z": "back", "spin": 5.0, "pivot": [0.5, 0.2049]},
+            {"file": "quarry_l10_fx_schwebkristall0_v05.png", "box": [0.3333, 0.1877, 0.4115, 0.2799], "z": "back", "move": [0, -4], "period": 3.8, "phase": 0.0},
+            {"file": "quarry_l10_fx_schwebkristall1_v05.png", "box": [0.5885, 0.1877, 0.6667, 0.2799], "z": "back", "move": [0, -4], "period": 3.8, "phase": 0.5},
+            {"file": "quarry_l10_fx_kran_last_v05.png", "box": [0.7325, 0.3294, 0.8745, 0.5529], "z": "front", "period": 3.6, "swing": 3.0, "pivot": [0.8037, 0.327]}
           ],
-          "glows": [{"at": [0.5, 0.3457], "r": 22.6, "color": "#BFF4FF"}, {"at": [0.5, 0.1286], "r": 14.2, "color": "#BFF4FF"}, {"at": [0.2842, 0.469], "r": 16.3, "color": "#BFF4FF"}, {"at": [0.1902, 0.6082], "r": 13.0, "color": "#BFF4FF"}],
-          "twinkles": [{"at": [0.5, 0.067], "r": 10.0, "color": "#E8FCFF"}, {"at": [0.2842, 0.4412], "r": 6.3, "color": "#D9FBFF"}, {"at": [0.1902, 0.5859], "r": 6.3, "color": "#D9FBFF"}],
+          "glows": [{"at": [0.5, 0.3345], "r": 22.6, "color": "#BFF4FF"}, {"at": [0.5, 0.1137], "r": 14.2, "color": "#BFF4FF"}, {"at": [0.2842, 0.46], "r": 16.3, "color": "#BFF4FF"}, {"at": [0.1902, 0.6015], "r": 13.0, "color": "#BFF4FF"}],
+          "twinkles": [{"at": [0.5, 0.0511], "r": 10.0, "color": "#E8FCFF"}, {"at": [0.3732, 0.2198], "r": 5.4, "color": "#E8FCFF"}, {"at": [0.6268, 0.2198], "r": 5.4, "color": "#E8FCFF"}, {"at": [0.2842, 0.4317], "r": 6.3, "color": "#D9FBFF"}, {"at": [0.1902, 0.5789], "r": 6.3, "color": "#D9FBFF"}],
           "orbits": [
-            {"c": [0.5, 0.0816], "u": [-13.14, 3.15], "v": [13.64, 0.98], "du": 0.295, "dv": 0.292, "n": 3, "period": 5.5, "r": 5.0, "color": "#FFF6D0", "kind": "star"}
+            {"c": [0.5, 0.0659], "u": [-13.14, 3.15], "v": [13.64, 0.98], "du": 0.295, "dv": 0.292, "n": 3, "period": 5.5, "r": 5.0, "color": "#FFF6D0", "kind": "star"}
           ],
           "parts": [
-            {"at": [0.5, 0.2008], "w": 99.5, "h": 90.5, "n": 4, "period": 7.0, "kind": "feather", "color": "#FFFFFF"},
-            {"at": [0.5, 0.1244], "w": 49.8, "h": 54.3, "n": 5, "period": 3.6, "kind": "star", "color": "#E8FCFF"}
+            {"at": [0.5, 0.1872], "w": 99.5, "h": 90.5, "n": 5, "period": 5.0, "kind": "mote", "color": "#FFF3C4"},
+            {"at": [0.5, 0.1094], "w": 49.8, "h": 54.3, "n": 5, "period": 3.6, "kind": "star", "color": "#E8FCFF"}
           ]
         }
       }
@@ -2743,28 +2749,29 @@
           ]
         }
       },
-      "10": { "file": "lumber_camp_l10_v02.png", "theme": "Göttlich", "anchor": [0.5, 0.7888], "display_width": 183.77, "content_box": [0.0123, 0.0116, 0.9877, 0.9897],
+      "10": { "file": "lumber_camp_l10_v05.png", "theme": "Göttlich", "anchor": [0.5, 0.8005], "display_width": 183.77, "content_box": [0.0123, 0.0105, 0.9877, 0.9902],
         "effects": {
           "layers": [
-            {"file": "lumber_camp_l10_fx_weltenbaum_v01.png", "box": [0.3333, 0.0757, 0.6831, 0.2926], "z": "front", "cloth": "bush", "amp": 1.6},
-            {"file": "lumber_camp_l10_fx_busch0_v01.png", "box": [0.4444, 0.8468, 0.5473, 0.9191], "z": "front", "cloth": "bush", "amp": 1.3},
-            {"file": "lumber_camp_l10_fx_busch1_v01.png", "box": [0.8395, 0.6816, 0.9403, 0.7556], "z": "front", "cloth": "bush", "amp": 1.3},
-            {"file": "lumber_camp_l10_fx_glanz_v01.png", "box": [-0.0165, 0.0017, 1.0165, 1.0138], "z": "front", "kind": "shine"},
-            {"file": "lumber_camp_l10_fx_fluegel-1_v01.png", "box": [0.107, 0.0275, 0.4383, 0.2478], "z": "back", "period": 3.2, "phase": 0.0, "swing": 7.0, "pivot": [0.3874, 0.1789]},
-            {"file": "lumber_camp_l10_fx_fluegel1_v01.png", "box": [0.5823, 0.0275, 0.9136, 0.2478], "z": "back", "period": 3.2, "phase": 0.0, "swing": -7.0, "pivot": [0.6335, 0.1789]},
-            {"file": "lumber_camp_l10_fx_schein_back_v01.png", "box": [0.3745, 0.031, 0.6461, 0.1015], "z": "back", "move": [0, -3], "period": 4.0, "phase": 0.0},
-            {"file": "lumber_camp_l10_fx_schein_front_v01.png", "box": [0.3745, 0.0379, 0.6461, 0.1084], "z": "front", "move": [0, -3], "period": 4.0, "phase": 0.0},
-            {"file": "lumber_camp_l10_fx_saege_v01.png", "box": [0.3498, 0.6127, 0.6008, 0.8227], "z": "front", "spin": 55, "pivot": [0.4756, 0.7175]}
+            {"file": "lumber_camp_l10_fx_weltenbaum_v05.png", "box": [0.3333, 0.1268, 0.6831, 0.3317], "z": "front", "cloth": "bush", "amp": 1.6},
+            {"file": "lumber_camp_l10_fx_busch0_v05.png", "box": [0.4444, 0.8553, 0.5473, 0.9236], "z": "front", "cloth": "bush", "amp": 1.3},
+            {"file": "lumber_camp_l10_fx_busch1_v05.png", "box": [0.8395, 0.6992, 0.9403, 0.7691], "z": "front", "cloth": "bush", "amp": 1.3},
+            {"file": "lumber_camp_l10_fx_glanz_v05.png", "box": [-0.0165, 0.0569, 1.0165, 1.013], "z": "front", "kind": "shine"},
+            {"file": "lumber_camp_l10_fx_kranz_v05.png", "box": [0.2778, 0.0732, 0.7428, 0.439], "z": "back", "spin": 5.0, "pivot": [0.5105, 0.2561]},
+            {"file": "lumber_camp_l10_fx_schwebkristall0_v05.png", "box": [0.2922, 0.2407, 0.3868, 0.3447], "z": "back", "move": [0, -4], "period": 3.8, "phase": 0.0},
+            {"file": "lumber_camp_l10_fx_schwebkristall1_v05.png", "box": [0.6358, 0.2407, 0.7284, 0.3447], "z": "back", "move": [0, -4], "period": 3.8, "phase": 0.5},
+            {"file": "lumber_camp_l10_fx_schein_back_v05.png", "box": [0.3745, 0.0846, 0.6461, 0.1512], "z": "back", "move": [0, -3], "period": 4.0, "phase": 0.0},
+            {"file": "lumber_camp_l10_fx_schein_front_v05.png", "box": [0.3745, 0.0911, 0.6461, 0.1577], "z": "front", "move": [0, -3], "period": 4.0, "phase": 0.0},
+            {"file": "lumber_camp_l10_fx_saege_v05.png", "box": [0.3498, 0.6341, 0.6008, 0.8325], "z": "front", "spin": 55, "pivot": [0.4756, 0.7331]}
           ],
-          "glows": [{"at": [0.3256, 0.4981], "r": 18.1, "color": "#BFF4FF"}, {"at": [0.5105, 0.0921], "r": 10.2, "color": "#BFF4FF"}, {"at": [0.1415, 0.6982], "r": 16.3, "color": "#BFF4FF"}],
-          "twinkles": [{"at": [0.5105, 0.0414], "r": 10.0, "color": "#E8FCFF"}, {"at": [0.4136, 0.6743], "r": 6.8, "color": "#FFFFFF"}, {"at": [0.1415, 0.6697], "r": 6.3, "color": "#D9FBFF"}],
+          "glows": [{"at": [0.3256, 0.5259], "r": 18.1, "color": "#BFF4FF"}, {"at": [0.5105, 0.1423], "r": 10.2, "color": "#BFF4FF"}, {"at": [0.1415, 0.7149], "r": 16.3, "color": "#BFF4FF"}],
+          "twinkles": [{"at": [0.3395, 0.2752], "r": 5.4, "color": "#E8FCFF"}, {"at": [0.6814, 0.2752], "r": 5.4, "color": "#E8FCFF"}, {"at": [0.5105, 0.0944], "r": 10.0, "color": "#E8FCFF"}, {"at": [0.4136, 0.6923], "r": 6.8, "color": "#FFFFFF"}, {"at": [0.1415, 0.6879], "r": 6.3, "color": "#D9FBFF"}],
           "orbits": [
-            {"c": [0.5105, 0.0699], "u": [-13.77, 3.3], "v": [14.29, 1.03], "du": 0.309, "dv": 0.305, "n": 3, "period": 5.5, "r": 5.0, "color": "#FFF6D0", "kind": "star"}
+            {"c": [0.5105, 0.1213], "u": [-13.77, 3.3], "v": [14.29, 1.03], "du": 0.309, "dv": 0.305, "n": 3, "period": 5.5, "r": 5.0, "color": "#FFF6D0", "kind": "star"}
           ],
           "parts": [
-            {"at": [0.5105, 0.209], "w": 99.5, "h": 90.5, "n": 4, "period": 7.0, "kind": "feather", "color": "#FFFFFF"},
-            {"at": [0.5105, 0.1555], "w": 58.8, "h": 54.3, "n": 6, "period": 3.6, "kind": "star", "color": "#E8FCFF"},
-            {"at": [0.4582, 0.7394], "w": 22.6, "h": 22.6, "n": 5, "period": 1.0, "kind": "mote", "color": "#FFE2A8"}
+            {"at": [0.5105, 0.2527], "w": 99.5, "h": 90.5, "n": 4, "period": 5.0, "kind": "mote", "color": "#FFF3C4"},
+            {"at": [0.5105, 0.2022], "w": 58.8, "h": 54.3, "n": 6, "period": 3.6, "kind": "star", "color": "#E8FCFF"},
+            {"at": [0.4582, 0.7538], "w": 22.6, "h": 22.6, "n": 5, "period": 1.0, "kind": "mote", "color": "#FFE2A8"}
           ]
         }
       }
@@ -2926,26 +2933,27 @@
           ]
         }
       },
-      "10": { "file": "storage_wood_l10_v02.png", "theme": "Göttlich", "anchor": [0.5, 0.7685], "display_width": 183.77, "content_box": [0.0123, 0.0125, 0.9877, 0.9887],
+      "10": { "file": "storage_wood_l10_v05.png", "theme": "Göttlich", "anchor": [0.5, 0.7654], "display_width": 183.77, "content_box": [0.0123, 0.0131, 0.9877, 0.9885],
         "effects": {
           "layers": [
-            {"file": "storage_wood_l10_fx_busch0_v01.png", "box": [0.7901, 0.6811, 0.8909, 0.7585], "z": "front", "cloth": "bush", "amp": 1.3},
-            {"file": "storage_wood_l10_fx_busch1_v01.png", "box": [0.4547, 0.8453, 0.5453, 0.9189], "z": "front", "cloth": "bush", "amp": 1.3},
-            {"file": "storage_wood_l10_fx_licht_a_v01.png", "box": [0.6214, 0.4962, 0.8457, 0.7453], "z": "front", "kind": "light", "windows": [[0.7837, 0.5906, 39.3], [0.6763, 0.64, 41.3]], "warm": false},
-            {"file": "storage_wood_l10_fx_glanz_v01.png", "box": [-0.0165, 0.066, 1.0165, 1.0151], "z": "front", "kind": "shine"},
-            {"file": "storage_wood_l10_fx_schein_back_v01.png", "box": [0.4095, 0.0925, 0.6811, 0.1698], "z": "back", "move": [0, -3], "period": 4.0, "phase": 0.0},
-            {"file": "storage_wood_l10_fx_schein_front_v01.png", "box": [0.4095, 0.1019, 0.6811, 0.1774], "z": "front", "move": [0, -3], "period": 4.0, "phase": 0.0},
-            {"file": "storage_wood_l10_fx_fluegel-1_v01.png", "box": [0.1543, 0.0302, 0.4877, 0.2717], "z": "back", "period": 3.2, "phase": 0.0, "swing": 7.0, "pivot": [0.4369, 0.1967]},
-            {"file": "storage_wood_l10_fx_fluegel1_v01.png", "box": [0.6029, 0.0302, 0.9362, 0.2717], "z": "back", "period": 3.2, "phase": 0.0, "swing": -7.0, "pivot": [0.6535, 0.1967]}
+            {"file": "storage_wood_l10_fx_busch0_v05.png", "box": [0.7901, 0.6769, 0.8909, 0.7553], "z": "front", "cloth": "bush", "amp": 1.3},
+            {"file": "storage_wood_l10_fx_busch1_v05.png", "box": [0.4547, 0.8432, 0.5453, 0.9178], "z": "front", "cloth": "bush", "amp": 1.3},
+            {"file": "storage_wood_l10_fx_licht_a_v05.png", "box": [0.6214, 0.4895, 0.8457, 0.7419], "z": "front", "kind": "light", "windows": [[0.7837, 0.5851, 39.3], [0.6763, 0.6352, 41.3]], "warm": false},
+            {"file": "storage_wood_l10_fx_glanz_v05.png", "box": [-0.0165, 0.0535, 1.0165, 1.0153], "z": "front", "kind": "shine"},
+            {"file": "storage_wood_l10_fx_schein_back_v05.png", "box": [0.4095, 0.0803, 0.6811, 0.1587], "z": "back", "move": [0, -3], "period": 4.0, "phase": 0.0},
+            {"file": "storage_wood_l10_fx_schein_front_v05.png", "box": [0.4095, 0.0899, 0.6811, 0.1663], "z": "front", "move": [0, -3], "period": 4.0, "phase": 0.0},
+            {"file": "storage_wood_l10_fx_kranz_v05.png", "box": [0.358, 0.0688, 0.7325, 0.4168], "z": "back", "spin": 5.0, "pivot": [0.5452, 0.2431]},
+            {"file": "storage_wood_l10_fx_schwebkristall0_v05.png", "box": [0.3704, 0.2237, 0.4506, 0.3308], "z": "back", "move": [0, -4], "period": 3.8, "phase": 0.0},
+            {"file": "storage_wood_l10_fx_schwebkristall1_v05.png", "box": [0.6399, 0.2237, 0.7202, 0.3308], "z": "back", "move": [0, -4], "period": 3.8, "phase": 0.5}
           ],
-          "glows": [{"at": [0.3642, 0.4182], "r": 19.0, "color": "#BFF4FF"}, {"at": [0.5452, 0.1914], "r": 16.3, "color": "#BFF4FF"}, {"at": [0.6462, 0.7974], "r": 11.4, "color": "#BFF4FF"}],
-          "twinkles": [{"at": [0.5452, 0.1163], "r": 10.0, "color": "#E8FCFF"}, {"at": [0.6462, 0.7755], "r": 6.3, "color": "#D9FBFF"}],
+          "glows": [{"at": [0.3642, 0.4104], "r": 19.0, "color": "#BFF4FF"}, {"at": [0.5452, 0.1806], "r": 16.3, "color": "#BFF4FF"}, {"at": [0.6462, 0.7947], "r": 11.4, "color": "#BFF4FF"}],
+          "twinkles": [{"at": [0.5452, 0.1044], "r": 10.0, "color": "#E8FCFF"}, {"at": [0.4102, 0.2609], "r": 5.4, "color": "#E8FCFF"}, {"at": [0.6803, 0.2609], "r": 5.4, "color": "#E8FCFF"}, {"at": [0.6462, 0.7725], "r": 6.3, "color": "#D9FBFF"}],
           "orbits": [
-            {"c": [0.5452, 0.135], "u": [-13.76, 3.3], "v": [14.29, 1.03], "du": 0.309, "dv": 0.305, "n": 3, "period": 5.5, "r": 5.0, "color": "#FFF6D0", "kind": "star"}
+            {"c": [0.5452, 0.1235], "u": [-13.76, 3.3], "v": [14.29, 1.03], "du": 0.309, "dv": 0.305, "n": 3, "period": 5.5, "r": 5.0, "color": "#FFF6D0", "kind": "star"}
           ],
           "parts": [
-            {"at": [0.5452, 0.2336], "w": 99.5, "h": 90.5, "n": 4, "period": 7.0, "kind": "feather", "color": "#FFFFFF"},
-            {"at": [0.5452, 0.1984], "w": 49.8, "h": 54.3, "n": 5, "period": 3.6, "kind": "star", "color": "#E8FCFF"}
+            {"at": [0.5452, 0.2233], "w": 99.5, "h": 90.5, "n": 5, "period": 5.0, "kind": "mote", "color": "#FFF3C4"},
+            {"at": [0.5452, 0.1877], "w": 49.8, "h": 54.3, "n": 5, "period": 3.6, "kind": "star", "color": "#E8FCFF"}
           ]
         }
       }
@@ -3112,24 +3120,25 @@
           ]
         }
       },
-      "10": { "file": "storage_stone_l10_v02.png", "theme": "Göttlich", "anchor": [0.5, 0.7672], "display_width": 183.77, "content_box": [0.0123, 0.0126, 0.9877, 0.9886],
+      "10": { "file": "storage_stone_l10_v05.png", "theme": "Göttlich", "anchor": [0.5, 0.764], "display_width": 183.77, "content_box": [0.0123, 0.0122, 0.9877, 0.9885],
         "effects": {
           "layers": [
-            {"file": "storage_stone_l10_fx_busch0_v01.png", "box": [0.7407, 0.723, 0.8313, 0.797], "z": "front", "cloth": "bush", "amp": 1.3},
-            {"file": "storage_stone_l10_fx_glanz_v01.png", "box": [-0.0165, 0.0664, 1.0165, 1.0152], "z": "front", "kind": "shine"},
-            {"file": "storage_stone_l10_fx_schein_back_v01.png", "box": [0.4053, 0.093, 0.677, 0.1708], "z": "back", "move": [0, -3], "period": 4.0, "phase": 0.0},
-            {"file": "storage_stone_l10_fx_schein_front_v01.png", "box": [0.4053, 0.1025, 0.677, 0.1784], "z": "front", "move": [0, -3], "period": 4.0, "phase": 0.0},
-            {"file": "storage_stone_l10_fx_fluegel-1_v01.png", "box": [0.1523, 0.0304, 0.4835, 0.2732], "z": "back", "period": 3.2, "phase": 0.0, "swing": 7.0, "pivot": [0.4335, 0.198]},
-            {"file": "storage_stone_l10_fx_fluegel1_v01.png", "box": [0.5988, 0.0304, 0.9321, 0.2732], "z": "back", "period": 3.2, "phase": 0.0, "swing": -7.0, "pivot": [0.6501, 0.198]}
+            {"file": "storage_stone_l10_fx_busch0_v05.png", "box": [0.7407, 0.7192, 0.8313, 0.7962], "z": "front", "cloth": "bush", "amp": 1.3},
+            {"file": "storage_stone_l10_fx_glanz_v05.png", "box": [-0.0165, 0.0538, 1.0165, 1.0154], "z": "front", "kind": "shine"},
+            {"file": "storage_stone_l10_fx_schein_back_v05.png", "box": [0.4053, 0.0808, 0.677, 0.1596], "z": "back", "move": [0, -3], "period": 4.0, "phase": 0.0},
+            {"file": "storage_stone_l10_fx_schein_front_v05.png", "box": [0.4053, 0.0904, 0.677, 0.1673], "z": "front", "move": [0, -3], "period": 4.0, "phase": 0.0},
+            {"file": "storage_stone_l10_fx_kranz_v05.png", "box": [0.3539, 0.0692, 0.7305, 0.4192], "z": "back", "spin": 5.0, "pivot": [0.5418, 0.2447]},
+            {"file": "storage_stone_l10_fx_schwebkristall0_v05.png", "box": [0.3663, 0.225, 0.4465, 0.3327], "z": "back", "move": [0, -4], "period": 3.8, "phase": 0.0},
+            {"file": "storage_stone_l10_fx_schwebkristall1_v05.png", "box": [0.6358, 0.225, 0.7181, 0.3327], "z": "back", "move": [0, -4], "period": 3.8, "phase": 0.5}
           ],
-          "glows": [{"at": [0.5418, 0.1926], "r": 16.3, "color": "#BFF4FF"}, {"at": [0.4965, 0.8653], "r": 11.4, "color": "#BFF4FF"}],
-          "twinkles": [{"at": [0.5418, 0.1171], "r": 10.0, "color": "#E8FCFF"}, {"at": [0.4965, 0.8433], "r": 6.3, "color": "#D9FBFF"}],
+          "glows": [{"at": [0.5418, 0.1818], "r": 16.3, "color": "#BFF4FF"}, {"at": [0.4965, 0.8635], "r": 11.4, "color": "#BFF4FF"}],
+          "twinkles": [{"at": [0.5418, 0.1052], "r": 10.0, "color": "#E8FCFF"}, {"at": [0.4067, 0.2626], "r": 5.4, "color": "#E8FCFF"}, {"at": [0.6769, 0.2626], "r": 5.4, "color": "#E8FCFF"}, {"at": [0.4965, 0.8411], "r": 6.3, "color": "#D9FBFF"}],
           "orbits": [
-            {"c": [0.5418, 0.136], "u": [-13.76, 3.3], "v": [14.29, 1.03], "du": 0.309, "dv": 0.305, "n": 3, "period": 5.5, "r": 5.0, "color": "#FFF6D0", "kind": "star"}
+            {"c": [0.5418, 0.1243], "u": [-13.76, 3.3], "v": [14.29, 1.03], "du": 0.309, "dv": 0.305, "n": 3, "period": 5.5, "r": 5.0, "color": "#FFF6D0", "kind": "star"}
           ],
           "parts": [
-            {"at": [0.5418, 0.235], "w": 99.5, "h": 90.5, "n": 4, "period": 7.0, "kind": "feather", "color": "#FFFFFF"},
-            {"at": [0.5418, 0.1997], "w": 49.8, "h": 54.3, "n": 5, "period": 3.6, "kind": "star", "color": "#E8FCFF"}
+            {"at": [0.5418, 0.2247], "w": 99.5, "h": 90.5, "n": 5, "period": 5.0, "kind": "mote", "color": "#FFF3C4"},
+            {"at": [0.5418, 0.1889], "w": 49.8, "h": 54.3, "n": 5, "period": 3.6, "kind": "star", "color": "#E8FCFF"}
           ]
         }
       }
@@ -3320,30 +3329,31 @@
           ]
         }
       },
-      "10": { "file": "trade_post_l10_v01.png", "theme": "Göttlich", "anchor": [0.5, 0.8217], "display_width": 183.77, "content_box": [0.0123, 0.0096, 0.9877, 0.9913],
+      "10": { "file": "trade_post_l10_v05.png", "theme": "Göttlich", "anchor": [0.5, 0.8204], "display_width": 183.77, "content_box": [0.0123, 0.0089, 0.9877, 0.9912],
         "effects": {
           "layers": [
-            {"file": "trade_post_l10_fx_zelt_saum_v01.png", "box": [0.1132, 0.6759, 0.2695, 0.7616], "z": "front", "cloth": "banner", "amp": 0.9},
-            {"file": "trade_post_l10_fx_busch0_v01.png", "box": [0.6111, 0.8285, 0.7016, 0.8866], "z": "front", "cloth": "bush", "amp": 1.3},
-            {"file": "trade_post_l10_fx_busch1_v01.png", "box": [0.5144, 0.8517, 0.6111, 0.9113], "z": "front", "cloth": "bush", "amp": 1.3},
-            {"file": "trade_post_l10_fx_licht_a_v01.png", "box": [0.3971, 0.4142, 0.6029, 0.7762], "z": "front", "kind": "light", "windows": [[0.4962, 0.4601, 21.6], [0.442, 0.6945, 41.3], [0.5498, 0.6945, 41.3]], "warm": false},
-            {"file": "trade_post_l10_fx_glanz_v01.png", "box": [-0.0165, 0.0683, 1.0165, 1.0116], "z": "front", "kind": "shine"},
-            {"file": "trade_post_l10_fx_schein_back_v01.png", "box": [0.3786, 0.0872, 0.6214, 0.1424], "z": "back", "move": [0, -3], "period": 4.0, "phase": 0.0},
-            {"file": "trade_post_l10_fx_schein_front_v01.png", "box": [0.3786, 0.093, 0.6214, 0.1483], "z": "front", "move": [0, -3], "period": 4.0, "phase": 0.0},
-            {"file": "trade_post_l10_fx_fluegel-1_v01.png", "box": [0.1091, 0.0262, 0.4774, 0.2267], "z": "back", "period": 3.2, "phase": 0.0, "swing": 7.0, "pivot": [0.4261, 0.1683]},
-            {"file": "trade_post_l10_fx_fluegel1_v01.png", "box": [0.5226, 0.0262, 0.8909, 0.2267], "z": "back", "period": 3.2, "phase": 0.0, "swing": -7.0, "pivot": [0.5739, 0.1683]},
-            {"file": "trade_post_l10_fx_schale_l_v01.png", "box": [0.1811, 0.202, 0.3663, 0.359], "z": "front", "move": [0, -2.9], "period": 4.4, "phase": 0.0},
-            {"file": "trade_post_l10_fx_schale_r_v01.png", "box": [0.6337, 0.202, 0.8189, 0.359], "z": "front", "move": [0, 2.9], "period": 4.4, "phase": 0.0},
-            {"file": "trade_post_l10_fx_waagbalken_v01.png", "box": [0.2387, 0.1744, 0.7613, 0.2544], "z": "front", "period": 4.4, "phase": 0.0, "swing": 4.0, "pivot": [0.5, 0.2178]}
+            {"file": "trade_post_l10_fx_zelt_saum_v05.png", "box": [0.1132, 0.6735, 0.2695, 0.7599], "z": "front", "cloth": "banner", "amp": 0.9},
+            {"file": "trade_post_l10_fx_busch0_v05.png", "box": [0.6111, 0.8272, 0.7016, 0.8858], "z": "front", "cloth": "bush", "amp": 1.3},
+            {"file": "trade_post_l10_fx_busch1_v05.png", "box": [0.5144, 0.8507, 0.6111, 0.9107], "z": "front", "cloth": "bush", "amp": 1.3},
+            {"file": "trade_post_l10_fx_licht_a_v05.png", "box": [0.3971, 0.41, 0.6029, 0.7745], "z": "front", "kind": "light", "windows": [[0.4962, 0.4562, 21.6], [0.442, 0.6923, 41.3], [0.5498, 0.6923, 41.3]], "warm": false},
+            {"file": "trade_post_l10_fx_glanz_v05.png", "box": [-0.0165, 0.0615, 1.0165, 1.0117], "z": "front", "kind": "shine"},
+            {"file": "trade_post_l10_fx_schein_back_v05.png", "box": [0.3786, 0.0805, 0.6214, 0.1362], "z": "back", "move": [0, -3], "period": 4.0, "phase": 0.0},
+            {"file": "trade_post_l10_fx_schein_front_v05.png", "box": [0.3786, 0.0864, 0.6214, 0.142], "z": "front", "move": [0, -3], "period": 4.0, "phase": 0.0},
+            {"file": "trade_post_l10_fx_kranz_v05.png", "box": [0.2922, 0.0586, 0.7078, 0.3543], "z": "back", "spin": 5.0, "pivot": [0.5, 0.206]},
+            {"file": "trade_post_l10_fx_schwebkristall0_v05.png", "box": [0.3045, 0.1918, 0.3909, 0.2796], "z": "back", "move": [0, -4], "period": 3.8, "phase": 0.0},
+            {"file": "trade_post_l10_fx_schwebkristall1_v05.png", "box": [0.6091, 0.1918, 0.6955, 0.2796], "z": "back", "move": [0, -4], "period": 3.8, "phase": 0.5},
+            {"file": "trade_post_l10_fx_schale_l_v05.png", "box": [0.1811, 0.1962, 0.3663, 0.3543], "z": "front", "move": [0, -2.9], "period": 4.4, "phase": 0.0},
+            {"file": "trade_post_l10_fx_schale_r_v05.png", "box": [0.6337, 0.1962, 0.8189, 0.3543], "z": "front", "move": [0, 2.9], "period": 4.4, "phase": 0.0},
+            {"file": "trade_post_l10_fx_waagbalken_v05.png", "box": [0.2387, 0.1684, 0.7613, 0.2489], "z": "front", "period": 4.4, "phase": 0.0, "swing": 4.0, "pivot": [0.5, 0.212]}
           ],
-          "glows": [{"at": [0.5, 0.465], "r": 22.6, "color": "#BFF4FF"}, {"at": [0.5, 0.1564], "r": 12.6, "color": "#BFF4FF"}, {"at": [0.2076, 0.7347], "r": 11.9, "color": "#8DEBFF"}, {"at": [0.4513, 0.8729], "r": 13.0, "color": "#BFF4FF"}],
-          "twinkles": [{"at": [0.5, 0.1048], "r": 10.0, "color": "#E8FCFF"}, {"at": [0.5123, 0.2178], "r": 6.3, "color": "#FFFFFF"}, {"at": [0.3717, 0.8154], "r": 6.8, "color": "#FFF3C4"}, {"at": [0.4513, 0.8536], "r": 6.3, "color": "#D9FBFF"}],
+          "glows": [{"at": [0.5, 0.461], "r": 22.6, "color": "#BFF4FF"}, {"at": [0.5, 0.1502], "r": 12.6, "color": "#BFF4FF"}, {"at": [0.2076, 0.7327], "r": 11.9, "color": "#8DEBFF"}, {"at": [0.4513, 0.872], "r": 13.0, "color": "#BFF4FF"}],
+          "twinkles": [{"at": [0.5, 0.0982], "r": 10.0, "color": "#E8FCFF"}, {"at": [0.3484, 0.2212], "r": 5.4, "color": "#E8FCFF"}, {"at": [0.6516, 0.2212], "r": 5.4, "color": "#E8FCFF"}, {"at": [0.5123, 0.212], "r": 6.3, "color": "#FFFFFF"}, {"at": [0.3717, 0.8141], "r": 6.8, "color": "#FFF3C4"}, {"at": [0.4513, 0.8526], "r": 6.3, "color": "#D9FBFF"}],
           "orbits": [
-            {"c": [0.5, 0.1178], "u": [-11.89, 2.85], "v": [12.34, 0.89], "du": 0.267, "dv": 0.264, "n": 3, "period": 5.5, "r": 5.0, "color": "#FFF6D0", "kind": "star"}
+            {"c": [0.5, 0.1114], "u": [-11.89, 2.85], "v": [12.34, 0.89], "du": 0.267, "dv": 0.264, "n": 3, "period": 5.5, "r": 5.0, "color": "#FFF6D0", "kind": "star"}
           ],
           "parts": [
-            {"at": [0.5, 0.2178], "w": 99.5, "h": 81.4, "n": 4, "period": 7.0, "kind": "feather", "color": "#FFFFFF"},
-            {"at": [0.5, 0.1726], "w": 49.8, "h": 54.3, "n": 5, "period": 3.6, "kind": "star", "color": "#E8FCFF"}
+            {"at": [0.5, 0.212], "w": 99.5, "h": 81.4, "n": 4, "period": 5.0, "kind": "mote", "color": "#FFF3C4"},
+            {"at": [0.5, 0.1665], "w": 49.8, "h": 54.3, "n": 5, "period": 3.6, "kind": "star", "color": "#E8FCFF"}
           ]
         }
       }
@@ -3585,19 +3595,18 @@
           ]
         }
       },
-      "10": { "file": "ruin_2_l10_v01.png", "theme": "Göttlich", "anchor": [0.5085, 0.6915], "display_width": 89.24, "content_box": [0.0254, 0.03, 0.9719, 0.97],
+      "10": { "file": "ruin_2_l10_v05.png", "theme": "Göttlich", "anchor": [0.5263, 0.6915], "display_width": 86.21, "content_box": [0.0263, 0.03, 0.9737, 0.97],
         "effects": {
           "layers": [
-            {"file": "ruin_2_l10_fx_glanz_v01.png", "box": [0.25, 0.17, 0.8771, 1.045], "z": "front", "kind": "shine"},
-            {"file": "ruin_2_l10_fx_fluegel_v01.png", "box": [0.4534, 0.1, 0.9873, 0.635], "z": "front", "period": 4.0, "swing": 2.0, "pivot": [0.5085, 0.4783]},
-            {"file": "ruin_2_l10_fx_flamme0_v01.png", "box": [0.5169, 0.465, 0.7331, 0.77], "z": "front", "period": 0.8, "swing": 6.0, "pivot": [0.6223, 0.7002]}
+            {"file": "ruin_2_l10_fx_glanz_v05.png", "box": [0.2588, 0.09, 0.9079, 1.045], "z": "front", "kind": "shine"},
+            {"file": "ruin_2_l10_fx_flamme0_v05.png", "box": [0.5351, 0.465, 0.7588, 0.77], "z": "front", "period": 0.8, "swing": 6.0, "pivot": [0.6441, 0.7002]}
           ],
-          "glows": [{"at": [0.4421, 0.4908], "r": 15.0, "color": "#8DEBFF"}, {"at": [0.6934, 0.7748], "r": 10.4, "color": "#8DEBFF"}, {"at": [0.6223, 0.6743], "r": 12.3, "color": "#FF8A3C"}],
-          "smoke": [[0.6223, 0.55]],
-          "twinkles": [{"at": [0.4421, 0.4145], "r": 6.3, "color": "#D9FBFF"}, {"at": [0.6934, 0.7217], "r": 6.3, "color": "#D9FBFF"}],
+          "glows": [{"at": [0.4576, 0.4908], "r": 15.0, "color": "#8DEBFF"}, {"at": [0.7178, 0.7748], "r": 10.4, "color": "#8DEBFF"}, {"at": [0.6441, 0.6743], "r": 12.3, "color": "#FF8A3C"}],
+          "smoke": [[0.6441, 0.55]],
+          "twinkles": [{"at": [0.4576, 0.4145], "r": 6.3, "color": "#D9FBFF"}, {"at": [0.7178, 0.7217], "r": 6.3, "color": "#D9FBFF"}],
           "parts": [
-            {"at": [0.5085, 0.2712], "w": 38.9, "h": 36.2, "n": 3, "period": 6.0, "kind": "feather", "color": "#FFFFFF"},
-            {"at": [0.6223, 0.542], "w": 26.9, "h": 32.6, "n": 5, "period": 2.2, "kind": "ember", "color": "#FF9A3C"}
+            {"at": [0.5263, 0.2712], "w": 38.9, "h": 36.2, "n": 3, "period": 5.0, "kind": "mote", "color": "#FFF3C4"},
+            {"at": [0.6441, 0.542], "w": 26.9, "h": 32.6, "n": 5, "period": 2.2, "kind": "ember", "color": "#FF9A3C"}
           ]
         }
       }
@@ -3743,20 +3752,19 @@
           ]
         }
       },
-      "10": { "file": "ruin_3_l10_v01.png", "theme": "Göttlich", "anchor": [0.5085, 0.6909], "display_width": 133.86, "content_box": [0.0169, 0.0219, 0.9831, 0.9781],
+      "10": { "file": "ruin_3_l10_v05.png", "theme": "Göttlich", "anchor": [0.5085, 0.6909], "display_width": 133.86, "content_box": [0.0169, 0.0219, 0.9831, 0.9781],
         "effects": {
           "layers": [
-            {"file": "ruin_3_l10_fx_fahne_tuch_v01.png", "box": [0.0311, 0.2591, 0.2571, 0.4489], "z": "front", "cloth": "flag", "amp": 1.8333333333333335},
-            {"file": "ruin_3_l10_fx_glanz_v01.png", "box": [-0.0282, 0.1788, 0.9096, 1.0], "z": "front", "kind": "shine"},
-            {"file": "ruin_3_l10_fx_fluegel_v01.png", "box": [0.4718, 0.1715, 0.8927, 0.6058], "z": "front", "period": 4.0, "swing": 2.0, "pivot": [0.5085, 0.4935]},
-            {"file": "ruin_3_l10_fx_flamme0_v01.png", "box": [0.5424, 0.5073, 0.709, 0.7664], "z": "front", "period": 0.8, "swing": 6.0, "pivot": [0.6232, 0.7162]},
-            {"file": "ruin_3_l10_fx_flamme1_v01.png", "box": [0.274, 0.5803, 0.3814, 0.719], "z": "front", "period": 0.8, "swing": 6.0, "pivot": [0.3269, 0.7385]}
+            {"file": "ruin_3_l10_fx_fahne_tuch_v05.png", "box": [0.0311, 0.2591, 0.2571, 0.4489], "z": "front", "cloth": "flag", "amp": 1.8333333333333335},
+            {"file": "ruin_3_l10_fx_glanz_v05.png", "box": [-0.0282, 0.1533, 0.9096, 1.0], "z": "front", "kind": "shine"},
+            {"file": "ruin_3_l10_fx_flamme0_v05.png", "box": [0.5424, 0.5073, 0.709, 0.7664], "z": "front", "period": 0.8, "swing": 6.0, "pivot": [0.6232, 0.7162]},
+            {"file": "ruin_3_l10_fx_flamme1_v05.png", "box": [0.274, 0.5803, 0.3814, 0.719], "z": "front", "period": 0.8, "swing": 6.0, "pivot": [0.3269, 0.7385]}
           ],
           "glows": [{"at": [0.4416, 0.5061], "r": 18.7, "color": "#8DEBFF"}, {"at": [0.6949, 0.8012], "r": 13.0, "color": "#8DEBFF"}, {"at": [0.6232, 0.6972], "r": 15.4, "color": "#FF8A3C"}, {"at": [0.3269, 0.7196], "r": 15.4, "color": "#FF8A3C"}],
           "smoke": [[0.6232, 0.5838]],
           "twinkles": [{"at": [0.4416, 0.4366], "r": 6.3, "color": "#D9FBFF"}, {"at": [0.6949, 0.7528], "r": 6.3, "color": "#D9FBFF"}],
           "parts": [
-            {"at": [0.5085, 0.3045], "w": 58.8, "h": 45.2, "n": 3, "period": 6.0, "kind": "feather", "color": "#FFFFFF"},
+            {"at": [0.5085, 0.3045], "w": 58.8, "h": 45.2, "n": 3, "period": 5.0, "kind": "mote", "color": "#FFF3C4"},
             {"at": [0.6232, 0.5694], "w": 40.7, "h": 40.7, "n": 5, "period": 2.2, "kind": "ember", "color": "#FF9A3C"}
           ]
         }
@@ -3912,22 +3920,266 @@
           ]
         }
       },
-      "10": { "file": "ruin_4_l10_v01.png", "theme": "Göttlich", "anchor": [0.5023, 0.6786], "display_width": 165.62, "content_box": [0.0137, 0.0181, 0.9863, 0.9819],
+      "10": { "file": "ruin_4_l10_v05.png", "theme": "Göttlich", "anchor": [0.5023, 0.6786], "display_width": 165.62, "content_box": [0.0137, 0.0181, 0.9863, 0.9819],
         "effects": {
           "layers": [
-            {"file": "ruin_4_l10_fx_fahne_tuch_v01.png", "box": [0.0297, 0.2711, 0.226, 0.4428], "z": "front", "cloth": "flag", "amp": 2.0533333333333337},
-            {"file": "ruin_4_l10_fx_glanz_v01.png", "box": [-0.0183, 0.2048, 0.9087, 0.9578], "z": "front", "kind": "shine"},
-            {"file": "ruin_4_l10_fx_fluegel_v01.png", "box": [0.4749, 0.2018, 0.8447, 0.5542], "z": "front", "period": 4.0, "swing": 2.0, "pivot": [0.5023, 0.4883]},
-            {"file": "ruin_4_l10_fx_flamme0_v01.png", "box": [0.5479, 0.5241, 0.6963, 0.759], "z": "front", "period": 0.8, "swing": 6.0, "pivot": [0.6199, 0.7119]},
-            {"file": "ruin_4_l10_fx_flamme1_v01.png", "box": [0.2626, 0.5873, 0.3699, 0.75], "z": "front", "period": 0.8, "swing": 6.0, "pivot": [0.316, 0.7315]},
-            {"file": "ruin_4_l10_fx_flamme2_v01.png", "box": [0.2306, 0.7139, 0.3059, 0.8795], "z": "front", "period": 0.8, "swing": 6.0, "pivot": [0.2817, 0.8407]}
+            {"file": "ruin_4_l10_fx_fahne_tuch_v05.png", "box": [0.0297, 0.2711, 0.226, 0.4428], "z": "front", "cloth": "flag", "amp": 2.0533333333333337},
+            {"file": "ruin_4_l10_fx_glanz_v05.png", "box": [-0.0183, 0.1807, 0.9087, 0.9578], "z": "front", "kind": "shine"},
+            {"file": "ruin_4_l10_fx_flamme0_v05.png", "box": [0.5479, 0.5241, 0.6963, 0.759], "z": "front", "period": 0.8, "swing": 6.0, "pivot": [0.6199, 0.7119]},
+            {"file": "ruin_4_l10_fx_flamme1_v05.png", "box": [0.2626, 0.5873, 0.3699, 0.75], "z": "front", "period": 0.8, "swing": 6.0, "pivot": [0.316, 0.7315]},
+            {"file": "ruin_4_l10_fx_flamme2_v05.png", "box": [0.2306, 0.7139, 0.3059, 0.8795], "z": "front", "period": 0.8, "swing": 6.0, "pivot": [0.2817, 0.8407]}
           ],
           "glows": [{"at": [0.4336, 0.5038], "r": 21.0, "color": "#8DEBFF"}, {"at": [0.6935, 0.8042], "r": 14.6, "color": "#8DEBFF"}, {"at": [0.6199, 0.6963], "r": 17.2, "color": "#FF8A3C"}, {"at": [0.316, 0.7159], "r": 17.2, "color": "#FF8A3C"}, {"at": [0.2817, 0.8251], "r": 17.2, "color": "#FF8A3C"}],
           "smoke": [[0.6199, 0.5914], [0.316, 0.611]],
           "twinkles": [{"at": [0.4336, 0.4395], "r": 6.3, "color": "#D9FBFF"}, {"at": [0.6935, 0.7594], "r": 6.3, "color": "#D9FBFF"}],
           "parts": [
-            {"at": [0.5023, 0.3136], "w": 74.6, "h": 50.7, "n": 3, "period": 6.0, "kind": "feather", "color": "#FFFFFF"},
+            {"at": [0.5023, 0.3136], "w": 74.6, "h": 50.7, "n": 3, "period": 5.0, "kind": "mote", "color": "#FFF3C4"},
             {"at": [0.6199, 0.577], "w": 51.7, "h": 45.6, "n": 5, "period": 2.2, "kind": "ember", "color": "#FF9A3C"}
+          ]
+        }
+      }
+    },
+    "dungeon_portal": {
+      "1": { "file": "dungeon_portal_l01_v01.png", "theme": "Holz", "anchor": [0.4987, 0.7702], "display_width": 147.85, "content_box": [0.0153, 0.013, 0.9825, 0.987],
+        "effects": {
+          "layers": [
+            {"file": "dungeon_portal_l01_fx_offen_grund_v01.png", "box": [0.2148, 0.1783, 0.7826, 0.6457], "z": "front", "move": [0, 0], "period": 4.0, "open": true},
+            {"file": "dungeon_portal_l01_fx_offen_arme_a_v01.png", "box": [0.2941, 0.2239, 0.7263, 0.6], "z": "front", "spin": -24, "open": true, "pivot": [0.4987, 0.4145]},
+            {"file": "dungeon_portal_l01_fx_offen_arme_b_v01.png", "box": [0.2609, 0.213, 0.7366, 0.6152], "z": "front", "spin": -52, "open": true, "pivot": [0.4987, 0.4145]},
+            {"file": "dungeon_portal_l01_fx_offen_arme_c_v01.png", "box": [0.3836, 0.3087, 0.624, 0.5043], "z": "front", "spin": -92, "open": true, "pivot": [0.4987, 0.4145]},
+            {"file": "dungeon_portal_l01_fx_offen_feuer_l_v01.png", "box": [0.0179, 0.3935, 0.1714, 0.5826], "z": "front", "period": 0.9, "swing": 5.0, "open": true, "pivot": [0.0918, 0.5377]},
+            {"file": "dungeon_portal_l01_fx_offen_feuer_r_v01.png", "box": [0.8312, 0.3935, 0.9847, 0.5826], "z": "front", "period": 0.9, "swing": 5.0, "open": true, "pivot": [0.9056, 0.5377]},
+            {"file": "dungeon_portal_l01_fx_offen_runen_v01.png", "box": [0.422, 0.1174, 0.5754, 0.1804], "z": "front", "move": [0, 0], "period": 4.0, "open": true}
+          ],
+          "glows": [{"at": [0.4987, 0.4308], "r": 56.5, "color": "#B07BFF", "open": true}, {"at": [0.4987, 0.4308], "r": 24.9, "color": "#E9D8FF", "open": true}, {"at": [0.0918, 0.5017], "r": 20.8, "color": "#B07BFF", "open": true}, {"at": [0.9056, 0.5017], "r": 20.8, "color": "#B07BFF", "open": true}, {"at": [0.4987, 0.1668], "r": 9.0, "color": "#B07BFF", "open": true}, {"at": [0.4987, 0.1668], "r": 9.0, "color": "#B07BFF", "open": true}],
+          "parts": [
+            {"at": [0.4987, 0.4297], "w": 85.9, "h": 99.5, "n": 12, "period": 3.2, "kind": "mote", "color": "#D9B8FF", "open": true},
+            {"at": [0.0918, 0.4026], "w": 13.6, "h": 40.7, "n": 5, "period": 1.6, "kind": "ember", "color": "#C99BFF", "open": true},
+            {"at": [0.9056, 0.4026], "w": 13.6, "h": 40.7, "n": 5, "period": 1.6, "kind": "ember", "color": "#C99BFF", "open": true}
+          ]
+        }
+      },
+      "2": { "file": "dungeon_portal_l02_v01.png", "theme": "Stein", "anchor": [0.5, 0.777], "display_width": 163.35, "content_box": [0.0139, 0.0127, 0.9861, 0.9873],
+        "effects": {
+          "layers": [
+            {"file": "dungeon_portal_l02_fx_offen_grund_v01.png", "box": [0.2616, 0.2257, 0.7384, 0.6371], "z": "front", "move": [0, 0], "period": 4.0, "open": true},
+            {"file": "dungeon_portal_l02_fx_offen_arme_a_v01.png", "box": [0.3148, 0.2426, 0.706, 0.6076], "z": "front", "spin": -24, "open": true, "pivot": [0.5, 0.4274]},
+            {"file": "dungeon_portal_l02_fx_offen_arme_b_v01.png", "box": [0.2847, 0.2321, 0.7153, 0.6224], "z": "front", "spin": -52, "open": true, "pivot": [0.5, 0.4274]},
+            {"file": "dungeon_portal_l02_fx_offen_arme_c_v01.png", "box": [0.3958, 0.3249, 0.6134, 0.5148], "z": "front", "spin": -92, "open": true, "pivot": [0.5, 0.4274]},
+            {"file": "dungeon_portal_l02_fx_offen_feuer_l_v01.png", "box": [0.0625, 0.3418, 0.206, 0.519], "z": "front", "period": 0.9, "swing": 5.0, "open": true, "pivot": [0.1317, 0.4885]},
+            {"file": "dungeon_portal_l02_fx_offen_feuer_r_v01.png", "box": [0.7986, 0.3418, 0.9421, 0.519], "z": "front", "period": 0.9, "swing": 5.0, "open": true, "pivot": [0.8683, 0.4885]},
+            {"file": "dungeon_portal_l02_fx_offen_runen_v01.png", "box": [0.1829, 0.1392, 0.8079, 0.711], "z": "front", "move": [0, 0], "period": 4.0, "open": true}
+          ],
+          "glows": [{"at": [0.5, 0.4432], "r": 56.5, "color": "#B07BFF", "open": true}, {"at": [0.5, 0.4432], "r": 24.9, "color": "#E9D8FF", "open": true}, {"at": [0.1317, 0.4518], "r": 21.8, "color": "#B07BFF", "open": true}, {"at": [0.8683, 0.4518], "r": 21.8, "color": "#B07BFF", "open": true}, {"at": [0.2824, 0.2933], "r": 9.0, "color": "#B07BFF", "open": true}, {"at": [0.2287, 0.5079], "r": 9.0, "color": "#B07BFF", "open": true}, {"at": [0.3793, 0.68], "r": 9.0, "color": "#B07BFF", "open": true}, {"at": [0.6207, 0.68], "r": 9.0, "color": "#B07BFF", "open": true}, {"at": [0.7713, 0.5079], "r": 9.0, "color": "#B07BFF", "open": true}, {"at": [0.7176, 0.2933], "r": 9.0, "color": "#B07BFF", "open": true}, {"at": [0.5, 0.1871], "r": 9.0, "color": "#B07BFF", "open": true}, {"at": [0.5, 0.1871], "r": 9.0, "color": "#B07BFF", "open": true}],
+          "parts": [
+            {"at": [0.5, 0.4422], "w": 85.9, "h": 99.5, "n": 12, "period": 3.2, "kind": "mote", "color": "#D9B8FF", "open": true},
+            {"at": [0.1317, 0.3508], "w": 14.2, "h": 42.7, "n": 5, "period": 1.6, "kind": "ember", "color": "#C99BFF", "open": true},
+            {"at": [0.8683, 0.3508], "w": 14.2, "h": 42.7, "n": 5, "period": 1.6, "kind": "ember", "color": "#C99BFF", "open": true}
+          ]
+        }
+      },
+      "3": { "file": "dungeon_portal_l03_v01.png", "theme": "Metall", "anchor": [0.5, 0.7784], "display_width": 163.35, "content_box": [0.0139, 0.0126, 0.9861, 0.9874],
+        "effects": {
+          "layers": [
+            {"file": "dungeon_portal_l03_fx_glanz_v01.png", "box": [-0.0162, -0.0147, 1.0162, 0.9832], "z": "front", "kind": "shine"},
+            {"file": "dungeon_portal_l03_fx_offen_grund_v01.png", "box": [0.2616, 0.2306, 0.7384, 0.6394], "z": "front", "move": [0, 0], "period": 4.0, "open": true},
+            {"file": "dungeon_portal_l03_fx_offen_arme_a_v01.png", "box": [0.3148, 0.2474, 0.706, 0.6101], "z": "front", "spin": -24, "open": true, "pivot": [0.5, 0.431]},
+            {"file": "dungeon_portal_l03_fx_offen_arme_b_v01.png", "box": [0.2847, 0.2369, 0.7153, 0.6247], "z": "front", "spin": -52, "open": true, "pivot": [0.5, 0.431]},
+            {"file": "dungeon_portal_l03_fx_offen_arme_c_v01.png", "box": [0.3958, 0.3291, 0.6134, 0.5178], "z": "front", "spin": -92, "open": true, "pivot": [0.5, 0.431]},
+            {"file": "dungeon_portal_l03_fx_offen_feuer_l_v01.png", "box": [0.0625, 0.3459, 0.206, 0.522], "z": "front", "period": 0.9, "swing": 5.0, "open": true, "pivot": [0.1317, 0.4917]},
+            {"file": "dungeon_portal_l03_fx_rad-1_v01.png", "box": [0.0509, 0.5765, 0.213, 0.7233], "z": "front", "spin": -22, "pivot": [0.1317, 0.6497]},
+            {"file": "dungeon_portal_l03_fx_offen_feuer_r_v01.png", "box": [0.7986, 0.3459, 0.9421, 0.522], "z": "front", "period": 0.9, "swing": 5.0, "open": true, "pivot": [0.8683, 0.4917]},
+            {"file": "dungeon_portal_l03_fx_rad1_v01.png", "box": [0.7894, 0.5765, 0.9491, 0.7233], "z": "front", "spin": 22, "pivot": [0.8683, 0.6497]},
+            {"file": "dungeon_portal_l03_fx_offen_runen_v01.png", "box": [0.1782, 0.1447, 0.8218, 0.6562], "z": "front", "move": [0, 0], "period": 4.0, "open": true}
+          ],
+          "glows": [{"at": [0.5, 0.4467], "r": 56.5, "color": "#B07BFF", "open": true}, {"at": [0.5, 0.4467], "r": 24.9, "color": "#E9D8FF", "open": true}, {"at": [0.1317, 0.4552], "r": 21.8, "color": "#B07BFF", "open": true}, {"at": [0.8683, 0.4552], "r": 21.8, "color": "#B07BFF", "open": true}, {"at": [0.3032, 0.2767], "r": 9.0, "color": "#B07BFF", "open": true}, {"at": [0.2217, 0.4549], "r": 9.0, "color": "#B07BFF", "open": true}, {"at": [0.3032, 0.6331], "r": 9.0, "color": "#B07BFF", "open": true}, {"at": [0.6968, 0.6331], "r": 9.0, "color": "#B07BFF", "open": true}, {"at": [0.7783, 0.4549], "r": 9.0, "color": "#B07BFF", "open": true}, {"at": [0.6968, 0.2767], "r": 9.0, "color": "#B07BFF", "open": true}, {"at": [0.5, 0.1922], "r": 9.0, "color": "#B07BFF", "open": true}, {"at": [0.5, 0.1922], "r": 9.0, "color": "#B07BFF", "open": true}],
+          "parts": [
+            {"at": [0.5, 0.4457], "w": 85.9, "h": 99.5, "n": 12, "period": 3.2, "kind": "mote", "color": "#D9B8FF", "open": true},
+            {"at": [0.1317, 0.3549], "w": 14.2, "h": 42.7, "n": 5, "period": 1.6, "kind": "ember", "color": "#C99BFF", "open": true},
+            {"at": [0.8683, 0.3549], "w": 14.2, "h": 42.7, "n": 5, "period": 1.6, "kind": "ember", "color": "#C99BFF", "open": true}
+          ]
+        }
+      },
+      "4": { "file": "dungeon_portal_l04_v01.png", "theme": "Magie", "anchor": [0.5, 0.783], "display_width": 154.27, "content_box": [0.0147, 0.0123, 0.9853, 0.9877],
+        "effects": {
+          "layers": [
+            {"file": "dungeon_portal_l04_fx_glanz_v01.png", "box": [-0.0172, -0.0144, 1.0172, 0.9836], "z": "front", "kind": "shine"},
+            {"file": "dungeon_portal_l04_fx_offen_grund_v01.png", "box": [0.2475, 0.2218, 0.7525, 0.6242], "z": "front", "move": [0, 0], "period": 4.0, "open": true},
+            {"file": "dungeon_portal_l04_fx_offen_arme_a_v01.png", "box": [0.3039, 0.2402, 0.7181, 0.5934], "z": "front", "spin": -24, "open": true, "pivot": [0.5, 0.4193]},
+            {"file": "dungeon_portal_l04_fx_offen_arme_b_v01.png", "box": [0.2721, 0.23, 0.7279, 0.6099], "z": "front", "spin": -52, "open": true, "pivot": [0.5, 0.4193]},
+            {"file": "dungeon_portal_l04_fx_offen_arme_c_v01.png", "box": [0.3897, 0.3203, 0.6201, 0.5051], "z": "front", "spin": -92, "open": true, "pivot": [0.5, 0.4193]},
+            {"file": "dungeon_portal_l04_fx_offen_feuer_l_v01.png", "box": [0.0368, 0.3778, 0.1887, 0.5626], "z": "front", "period": 0.9, "swing": 5.0, "open": true, "pivot": [0.11, 0.5192]},
+            {"file": "dungeon_portal_l04_fx_offen_feuer_r_v01.png", "box": [0.8162, 0.3778, 0.9681, 0.5483], "z": "front", "period": 0.9, "swing": 5.0, "open": true, "pivot": [0.89, 0.5192]},
+            {"file": "dungeon_portal_l04_fx_zring_back_v01.png", "box": [0.0441, 0.0678, 0.9657, 0.5339], "z": "back", "move": [0, -3], "period": 4.4, "phase": 0.2},
+            {"file": "dungeon_portal_l04_fx_zring_front_v01.png", "box": [0.0343, 0.2752, 0.9559, 0.7433], "z": "front", "move": [0, -3], "period": 4.4, "phase": 0.2},
+            {"file": "dungeon_portal_l04_fx_offen_runen_v01.png", "box": [0.1569, 0.1396, 0.8456, 0.6899], "z": "front", "move": [0, 0], "period": 4.0, "open": true}
+          ],
+          "glows": [{"at": [0.5, 0.4347], "r": 56.5, "color": "#B07BFF", "open": true}, {"at": [0.5, 0.4347], "r": 24.9, "color": "#E9D8FF", "open": true}, {"at": [0.11, 0.4834], "r": 21.8, "color": "#B07BFF", "open": true}, {"at": [0.2303, 0.8374], "r": 14.7, "color": "#8DEBFF"}, {"at": [0.89, 0.4834], "r": 21.8, "color": "#B07BFF", "open": true}, {"at": [0.7697, 0.8374], "r": 14.7, "color": "#8DEBFF"}, {"at": [0.3527, 0.2333], "r": 9.0, "color": "#B07BFF", "open": true}, {"at": [0.2053, 0.4471], "r": 9.0, "color": "#B07BFF", "open": true}, {"at": [0.3527, 0.6609], "r": 9.0, "color": "#B07BFF", "open": true}, {"at": [0.6473, 0.6609], "r": 9.0, "color": "#B07BFF", "open": true}, {"at": [0.7947, 0.4471], "r": 9.0, "color": "#B07BFF", "open": true}, {"at": [0.6473, 0.2333], "r": 9.0, "color": "#B07BFF", "open": true}, {"at": [0.5, 0.1854], "r": 9.0, "color": "#B07BFF", "open": true}, {"at": [0.5, 0.1854], "r": 9.0, "color": "#B07BFF", "open": true}],
+          "twinkles": [{"at": [0.896, 0.3131], "r": 5.9, "color": "#D9FBFF"}, {"at": [0.8011, 0.1966], "r": 5.9, "color": "#D9FBFF"}, {"at": [0.1959, 0.1945], "r": 5.9, "color": "#D9FBFF"}, {"at": [0.0961, 0.3239], "r": 5.9, "color": "#D9FBFF"}, {"at": [0.8763, 0.4869], "r": 5.9, "color": "#D9FBFF"}, {"at": [0.1198, 0.4877], "r": 5.9, "color": "#D9FBFF"}, {"at": [0.2303, 0.8068], "r": 6.3, "color": "#D9FBFF"}, {"at": [0.7697, 0.8068], "r": 6.3, "color": "#D9FBFF"}],
+          "orbits": [
+            {"c": [0.5, 0.4058], "u": [-46.55, 37.49], "v": [48.39, 43.39], "du": 0.71, "dv": 0.431, "n": 4, "period": 7.0, "r": 5.4, "color": "#BFF4FF", "kind": "star"}
+          ],
+          "parts": [
+            {"at": [0.5, 0.4337], "w": 85.9, "h": 99.5, "n": 12, "period": 3.2, "kind": "mote", "color": "#D9B8FF", "open": true},
+            {"at": [0.11, 0.3852], "w": 14.2, "h": 42.7, "n": 5, "period": 1.6, "kind": "ember", "color": "#C99BFF", "open": true},
+            {"at": [0.89, 0.3852], "w": 14.2, "h": 42.7, "n": 5, "period": 1.6, "kind": "ember", "color": "#C99BFF", "open": true},
+            {"at": [0.5, 0.4058], "w": 131.2, "h": 108.6, "n": 7, "period": 3.4, "kind": "mote", "color": "#A5F3FF"}
+          ]
+        }
+      },
+      "5": { "file": "dungeon_portal_l05_v01.png", "theme": "Legendär", "anchor": [0.5, 0.7928], "display_width": 163.35, "content_box": [0.0139, 0.0118, 0.9861, 0.9882],
+        "effects": {
+          "layers": [
+            {"file": "dungeon_portal_l05_fx_banner-1_v01.png", "box": [0.0694, 0.5745, 0.1944, 0.7686], "z": "front", "cloth": "banner", "amp": 1.5},
+            {"file": "dungeon_portal_l05_fx_banner1_v01.png", "box": [0.8056, 0.5745, 0.9306, 0.7686], "z": "front", "cloth": "banner", "amp": 1.5},
+            {"file": "dungeon_portal_l05_fx_glanz_v01.png", "box": [-0.0162, -0.0157, 1.0162, 0.9843], "z": "front", "kind": "shine"},
+            {"file": "dungeon_portal_l05_fx_offen_grund_v01.png", "box": [0.2616, 0.2784, 0.7384, 0.6627], "z": "front", "move": [0, 0], "period": 4.0, "open": true},
+            {"file": "dungeon_portal_l05_fx_offen_arme_a_v01.png", "box": [0.3148, 0.2961, 0.706, 0.6353], "z": "front", "spin": -24, "open": true, "pivot": [0.5, 0.4679]},
+            {"file": "dungeon_portal_l05_fx_offen_arme_b_v01.png", "box": [0.2847, 0.2863, 0.7153, 0.649], "z": "front", "spin": -52, "open": true, "pivot": [0.5, 0.4679]},
+            {"file": "dungeon_portal_l05_fx_offen_arme_c_v01.png", "box": [0.3958, 0.3725, 0.6134, 0.549], "z": "front", "spin": -92, "open": true, "pivot": [0.5, 0.4679]},
+            {"file": "dungeon_portal_l05_fx_offen_feuer_l_v01.png", "box": [0.0625, 0.3647, 0.206, 0.5314], "z": "front", "period": 0.9, "swing": 5.0, "open": true, "pivot": [0.1317, 0.5002]},
+            {"file": "dungeon_portal_l05_fx_offen_feuer_r_v01.png", "box": [0.7986, 0.3647, 0.9421, 0.5314], "z": "front", "period": 0.9, "swing": 5.0, "open": true, "pivot": [0.8683, 0.5002]},
+            {"file": "dungeon_portal_l05_fx_offen_runen_v01.png", "box": [0.2199, 0.202, 0.7847, 0.7314], "z": "front", "move": [0, 0], "period": 4.0, "open": true}
+          ],
+          "glows": [{"at": [0.5, 0.4825], "r": 56.5, "color": "#B07BFF", "open": true}, {"at": [0.5, 0.4825], "r": 24.9, "color": "#E9D8FF", "open": true}, {"at": [0.1317, 0.4661], "r": 21.8, "color": "#B07BFF", "open": true}, {"at": [0.8683, 0.4661], "r": 21.8, "color": "#B07BFF", "open": true}, {"at": [0.2824, 0.3432], "r": 9.0, "color": "#B07BFF", "open": true}, {"at": [0.2287, 0.5426], "r": 9.0, "color": "#B07BFF", "open": true}, {"at": [0.3793, 0.7026], "r": 9.0, "color": "#B07BFF", "open": true}, {"at": [0.6207, 0.7026], "r": 9.0, "color": "#B07BFF", "open": true}, {"at": [0.7713, 0.5426], "r": 9.0, "color": "#B07BFF", "open": true}, {"at": [0.7176, 0.3432], "r": 9.0, "color": "#B07BFF", "open": true}, {"at": [0.5, 0.2444], "r": 9.0, "color": "#B07BFF", "open": true}, {"at": [0.5, 0.2444], "r": 9.0, "color": "#B07BFF", "open": true}],
+          "twinkles": [{"at": [0.4561, 0.2044], "r": 5.9, "color": "#FFFFFF"}, {"at": [0.5439, 0.2044], "r": 5.9, "color": "#FFFFFF"}, {"at": [0.606, 0.1781], "r": 5.9, "color": "#FFFFFF"}, {"at": [0.394, 0.1781], "r": 5.9, "color": "#FFFFFF"}, {"at": [0.5, 0.0468], "r": 9.0, "color": "#FFF3C4"}],
+          "parts": [
+            {"at": [0.5, 0.4816], "w": 85.9, "h": 99.5, "n": 12, "period": 3.2, "kind": "mote", "color": "#D9B8FF", "open": true},
+            {"at": [0.1317, 0.3723], "w": 14.2, "h": 42.7, "n": 5, "period": 1.6, "kind": "ember", "color": "#C99BFF", "open": true},
+            {"at": [0.8683, 0.3723], "w": 14.2, "h": 42.7, "n": 5, "period": 1.6, "kind": "ember", "color": "#C99BFF", "open": true}
+          ]
+        }
+      },
+      "6": { "file": "dungeon_portal_l06_v01.png", "theme": "Himmel", "anchor": [0.5, 0.7865], "display_width": 180.74, "content_box": [0.0134, 0.0137, 0.9866, 0.9879],
+        "effects": {
+          "layers": [
+            {"file": "dungeon_portal_l06_fx_glanz_v01.png", "box": [0.0607, 0.0141, 0.9393, 0.9838], "z": "front", "kind": "shine"},
+            {"file": "dungeon_portal_l06_fx_offen_grund_v01.png", "box": [0.2845, 0.2566, 0.7155, 0.6505], "z": "front", "move": [0, 0], "period": 4.0, "open": true},
+            {"file": "dungeon_portal_l06_fx_offen_arme_a_v01.png", "box": [0.3326, 0.2727, 0.6862, 0.6242], "z": "front", "spin": -24, "open": true, "pivot": [0.5, 0.4496]},
+            {"file": "dungeon_portal_l06_fx_offen_arme_b_v01.png", "box": [0.3054, 0.2626, 0.6946, 0.6364], "z": "front", "spin": -52, "open": true, "pivot": [0.5, 0.4496]},
+            {"file": "dungeon_portal_l06_fx_offen_arme_c_v01.png", "box": [0.4059, 0.3515, 0.6025, 0.5333], "z": "front", "spin": -92, "open": true, "pivot": [0.5, 0.4496]},
+            {"file": "dungeon_portal_l06_fx_offen_feuer_l_v01.png", "box": [0.1046, 0.3596, 0.2343, 0.5434], "z": "front", "period": 0.9, "swing": 5.0, "open": true, "pivot": [0.1671, 0.4998]},
+            {"file": "dungeon_portal_l06_fx_insel-1_v01.png", "box": [0.0042, 0.0949, 0.1862, 0.3192], "z": "back", "move": [0, -5], "period": 5.2, "phase": 0.0},
+            {"file": "dungeon_portal_l06_fx_offen_feuer_r_v01.png", "box": [0.7699, 0.3596, 0.8996, 0.5273], "z": "front", "period": 0.9, "swing": 5.0, "open": true, "pivot": [0.8329, 0.4998]},
+            {"file": "dungeon_portal_l06_fx_insel1_v01.png", "box": [0.8138, 0.0283, 0.9958, 0.2525], "z": "back", "move": [0, -5], "period": 5.2, "phase": 0.5},
+            {"file": "dungeon_portal_l06_fx_wolke0_v01.png", "box": [0.023, 0.5172, 0.3828, 0.6828], "z": "back", "move": [-4, -1], "period": 7.0, "phase": 0.0},
+            {"file": "dungeon_portal_l06_fx_wolke1_v01.png", "box": [0.6339, 0.5293, 0.977, 0.6869], "z": "back", "move": [4, -1], "period": 8.0, "phase": 0.2},
+            {"file": "dungeon_portal_l06_fx_wolke2_v01.png", "box": [0.1297, 0.802, 0.3808, 0.9192], "z": "front", "move": [-4, -1], "period": 9.0, "phase": 0.4},
+            {"file": "dungeon_portal_l06_fx_wolke3_v01.png", "box": [0.6318, 0.7899, 0.8933, 0.9192], "z": "front", "move": [4, -1], "period": 10.0, "phase": 0.6000000000000001},
+            {"file": "dungeon_portal_l06_fx_offen_runen_v01.png", "box": [0.2113, 0.1737, 0.7845, 0.6949], "z": "front", "move": [0, 0], "period": 4.0, "open": true}
+          ],
+          "glows": [{"at": [0.5, 0.4648], "r": 56.5, "color": "#B07BFF", "open": true}, {"at": [0.5, 0.4648], "r": 24.9, "color": "#E9D8FF", "open": true}, {"at": [0.1671, 0.4646], "r": 21.8, "color": "#B07BFF", "open": true}, {"at": [0.8329, 0.4646], "r": 21.8, "color": "#B07BFF", "open": true}, {"at": [0.3131, 0.3101], "r": 9.0, "color": "#B07BFF", "open": true}, {"at": [0.2499, 0.498], "r": 9.0, "color": "#B07BFF", "open": true}, {"at": [0.3522, 0.6691], "r": 9.0, "color": "#B07BFF", "open": true}, {"at": [0.6478, 0.6691], "r": 9.0, "color": "#B07BFF", "open": true}, {"at": [0.7501, 0.498], "r": 9.0, "color": "#B07BFF", "open": true}, {"at": [0.6869, 0.3101], "r": 9.0, "color": "#B07BFF", "open": true}, {"at": [0.5, 0.2195], "r": 9.0, "color": "#B07BFF", "open": true}, {"at": [0.5, 0.2195], "r": 9.0, "color": "#B07BFF", "open": true}],
+          "parts": [
+            {"at": [0.5, 0.4638], "w": 85.9, "h": 99.5, "n": 12, "period": 3.2, "kind": "mote", "color": "#D9B8FF", "open": true},
+            {"at": [0.1671, 0.3679], "w": 14.2, "h": 42.7, "n": 5, "period": 1.6, "kind": "ember", "color": "#C99BFF", "open": true},
+            {"at": [0.8329, 0.3679], "w": 14.2, "h": 42.7, "n": 5, "period": 1.6, "kind": "ember", "color": "#C99BFF", "open": true},
+            {"at": [0.5, 0.3736], "w": 117.6, "h": 99.5, "n": 5, "period": 5.0, "kind": "star", "color": "#FFFFFF"}
+          ]
+        }
+      },
+      "7": { "file": "dungeon_portal_l07_v01.png", "theme": "Sturm", "anchor": [0.5045, 0.8187], "display_width": 169.4, "content_box": [0.0137, 0.0103, 0.9863, 0.9897],
+        "effects": {
+          "layers": [
+            {"file": "dungeon_portal_l07_fx_licht_a_v01.png", "box": [0.0737, 0.4648, 0.9353, 0.5798], "z": "front", "kind": "light", "windows": [[0.1439, 0.5176, 21.6], [0.8561, 0.5176, 21.6]], "warm": false},
+            {"file": "dungeon_portal_l07_fx_glanz_v01.png", "box": [0.0067, 0.1509, 1.0022, 0.9863], "z": "front", "kind": "shine"},
+            {"file": "dungeon_portal_l07_fx_offen_grund_v01.png", "box": [0.2746, 0.3688, 0.7344, 0.7033], "z": "front", "move": [0, 0], "period": 4.0, "open": true},
+            {"file": "dungeon_portal_l07_fx_offen_arme_a_v01.png", "box": [0.3259, 0.3825, 0.7031, 0.681], "z": "front", "spin": -24, "open": true, "pivot": [0.5045, 0.5327]},
+            {"file": "dungeon_portal_l07_fx_offen_arme_b_v01.png", "box": [0.2969, 0.3739, 0.7121, 0.6913], "z": "front", "spin": -52, "open": true, "pivot": [0.5045, 0.5327]},
+            {"file": "dungeon_portal_l07_fx_offen_arme_c_v01.png", "box": [0.404, 0.4494, 0.6138, 0.6038], "z": "front", "spin": -92, "open": true, "pivot": [0.5045, 0.5327]},
+            {"file": "dungeon_portal_l07_fx_gewitter0_v01.png", "box": [0.0357, 0.0137, 0.5379, 0.1955], "z": "back", "move": [6, 0], "period": 9.0, "phase": 0.0},
+            {"file": "dungeon_portal_l07_fx_gewitter1_v01.png", "box": [0.4643, 0.0, 0.9643, 0.1784], "z": "back", "move": [-6, 0], "period": 10.3, "phase": 0.3},
+            {"file": "dungeon_portal_l07_fx_offen_runen_v01.png", "box": [0.1942, 0.2985, 0.8147, 0.7427], "z": "front", "move": [0, 0], "period": 4.0, "open": true}
+          ],
+          "glows": [{"at": [0.5045, 0.5456], "r": 56.5, "color": "#B07BFF", "open": true}, {"at": [0.5045, 0.5456], "r": 24.9, "color": "#E9D8FF", "open": true}, {"at": [0.1493, 0.5227], "r": 15.4, "color": "#8DEBFF"}, {"at": [0.8596, 0.5227], "r": 15.4, "color": "#8DEBFF"}, {"at": [0.2508, 0.8698], "r": 13.0, "color": "#8DEBFF"}, {"at": [0.305, 0.4142], "r": 9.0, "color": "#B07BFF", "open": true}, {"at": [0.2376, 0.5738], "r": 9.0, "color": "#B07BFF", "open": true}, {"at": [0.3467, 0.719], "r": 9.0, "color": "#B07BFF", "open": true}, {"at": [0.6622, 0.7211], "r": 9.0, "color": "#B07BFF", "open": true}, {"at": [0.7713, 0.5758], "r": 9.0, "color": "#B07BFF", "open": true}, {"at": [0.7039, 0.4163], "r": 9.0, "color": "#B07BFF", "open": true}, {"at": [0.5045, 0.3373], "r": 9.0, "color": "#B07BFF", "open": true}, {"at": [0.5045, 0.3373], "r": 9.0, "color": "#B07BFF", "open": true}],
+          "lightning": {"every": 3.2, "color": "#C9F6FF", "bolts": [{"a": [0.3443, 0.1617], "b": [0.1882, 0.1837], "layer": 6}, {"a": [0.6647, 0.1439], "b": [0.8208, 0.1837], "layer": 7}, {"a": [0.3443, 0.1617], "b": [0.1493, 0.5227], "layer": 6}, {"a": [0.6647, 0.1439], "b": [0.8596, 0.5227], "layer": 7}]},
+          "twinkles": [{"at": [0.2508, 0.847], "r": 6.3, "color": "#D9FBFF"}],
+          "parts": [
+            {"at": [0.5045, 0.5447], "w": 85.9, "h": 99.5, "n": 12, "period": 3.2, "kind": "mote", "color": "#D9B8FF", "open": true},
+            {"at": [0.5045, 0.4326], "w": 131.2, "h": 135.7, "n": 20, "period": 1.15, "kind": "rain", "color": "#BFD9FF"}
+          ],
+          "arcs": [{"at": [0.1882, 0.1837], "r": 11.8, "color": "#C9F6FF"}, {"at": [0.1493, 0.5227], "r": 16.9, "color": "#C9F6FF"}, {"at": [0.8208, 0.1837], "r": 11.8, "color": "#C9F6FF"}, {"at": [0.8596, 0.5227], "r": 16.9, "color": "#C9F6FF"}]
+        }
+      },
+      "8": { "file": "dungeon_portal_l08_v01.png", "theme": "Sonne", "anchor": [0.5, 0.8054], "display_width": 244.27, "content_box": [0.0095, 0.0096, 0.9905, 0.9906],
+        "effects": {
+          "layers": [
+            {"file": "dungeon_portal_l08_fx_glanz_v01.png", "box": [0.1548, 0.1889, 0.8452, 0.9567], "z": "front", "kind": "shine"},
+            {"file": "dungeon_portal_l08_fx_offen_grund_v01.png", "box": [0.3406, 0.3994, 0.6594, 0.7012], "z": "front", "move": [0, 0], "period": 4.0, "open": true},
+            {"file": "dungeon_portal_l08_fx_offen_arme_a_v01.png", "box": [0.3762, 0.4118, 0.6378, 0.6811], "z": "front", "spin": -24, "open": true, "pivot": [0.5, 0.5473]},
+            {"file": "dungeon_portal_l08_fx_offen_arme_b_v01.png", "box": [0.356, 0.404, 0.644, 0.6904], "z": "front", "spin": -52, "open": true, "pivot": [0.5, 0.5473]},
+            {"file": "dungeon_portal_l08_fx_offen_arme_c_v01.png", "box": [0.4303, 0.4721, 0.5759, 0.6115], "z": "front", "spin": -92, "open": true, "pivot": [0.5, 0.5473]},
+            {"file": "dungeon_portal_l08_fx_strahlen0_v01.png", "box": [0.1486, 0.1393, 0.8514, 0.8607], "z": "back", "spin": 5, "pivot": [0.5, 0.5001]},
+            {"file": "dungeon_portal_l08_fx_strahlen1_v01.png", "box": [0.1842, 0.192, 0.8158, 0.808], "z": "back", "spin": -4, "pivot": [0.5, 0.5001]},
+            {"file": "dungeon_portal_l08_fx_offen_feuer_l_v01.png", "box": [0.2074, 0.4783, 0.3034, 0.6192], "z": "front", "period": 0.9, "swing": 5.0, "open": true, "pivot": [0.2537, 0.5857]},
+            {"file": "dungeon_portal_l08_fx_offen_feuer_r_v01.png", "box": [0.6997, 0.4783, 0.7957, 0.6068], "z": "front", "period": 0.9, "swing": 5.0, "open": true, "pivot": [0.7463, 0.5857]},
+            {"file": "dungeon_portal_l08_fx_offen_runen_v01.png", "box": [0.2864, 0.3359, 0.7105, 0.7353], "z": "front", "move": [0, 0], "period": 4.0, "open": true}
+          ],
+          "glows": [{"at": [0.5, 0.5589], "r": 56.5, "color": "#B07BFF", "open": true}, {"at": [0.5, 0.5589], "r": 24.9, "color": "#E9D8FF", "open": true}, {"at": [0.2537, 0.5588], "r": 21.8, "color": "#B07BFF", "open": true}, {"at": [0.7463, 0.5588], "r": 21.8, "color": "#B07BFF", "open": true}, {"at": [0.3617, 0.4404], "r": 9.0, "color": "#B07BFF", "open": true}, {"at": [0.3149, 0.5844], "r": 9.0, "color": "#B07BFF", "open": true}, {"at": [0.3906, 0.7155], "r": 9.0, "color": "#B07BFF", "open": true}, {"at": [0.6094, 0.7155], "r": 9.0, "color": "#B07BFF", "open": true}, {"at": [0.6851, 0.5844], "r": 9.0, "color": "#B07BFF", "open": true}, {"at": [0.6383, 0.4404], "r": 9.0, "color": "#B07BFF", "open": true}, {"at": [0.5, 0.371], "r": 9.0, "color": "#B07BFF", "open": true}, {"at": [0.5, 0.371], "r": 9.0, "color": "#B07BFF", "open": true}],
+          "twinkles": [{"at": [0.3111, 0.4558], "r": 5.9, "color": "#FFFFFF"}, {"at": [0.6889, 0.4558], "r": 5.9, "color": "#FFFFFF"}, {"at": [0.5, 0.285], "r": 9.0, "color": "#FFF3C4"}],
+          "parts": [
+            {"at": [0.5, 0.5581], "w": 85.9, "h": 99.5, "n": 12, "period": 3.2, "kind": "mote", "color": "#D9B8FF", "open": true},
+            {"at": [0.2537, 0.4847], "w": 14.2, "h": 42.7, "n": 5, "period": 1.6, "kind": "ember", "color": "#C99BFF", "open": true},
+            {"at": [0.7463, 0.4847], "w": 14.2, "h": 42.7, "n": 5, "period": 1.6, "kind": "ember", "color": "#C99BFF", "open": true},
+            {"at": [0.5, 0.489], "w": 117.6, "h": 90.5, "n": 6, "period": 4.2, "kind": "star", "color": "#FFE38C"}
+          ]
+        }
+      },
+      "9": { "file": "dungeon_portal_l09_v01.png", "theme": "Kosmos", "anchor": [0.5211, 0.7928], "display_width": 161.08, "content_box": [0.0141, 0.0119, 0.9859, 0.9882],
+        "effects": {
+          "layers": [
+            {"file": "dungeon_portal_l09_fx_glanz_v01.png", "box": [0.0258, 0.1078, 1.0164, 0.9843], "z": "front", "kind": "shine"},
+            {"file": "dungeon_portal_l09_fx_offen_grund_v01.png", "box": [0.2793, 0.2686, 0.7629, 0.6529], "z": "front", "move": [0, 0], "period": 4.0, "open": true},
+            {"file": "dungeon_portal_l09_fx_offen_arme_a_v01.png", "box": [0.3333, 0.2863, 0.73, 0.6255], "z": "front", "spin": -24, "open": true, "pivot": [0.5211, 0.4577]},
+            {"file": "dungeon_portal_l09_fx_offen_arme_b_v01.png", "box": [0.3028, 0.2765, 0.7394, 0.6392], "z": "front", "spin": -52, "open": true, "pivot": [0.5211, 0.4577]},
+            {"file": "dungeon_portal_l09_fx_offen_arme_c_v01.png", "box": [0.4155, 0.3627, 0.6362, 0.5392], "z": "front", "spin": -92, "open": true, "pivot": [0.5211, 0.4577]},
+            {"file": "dungeon_portal_l09_fx_offen_feuer_l_v01.png", "box": [0.0775, 0.3882, 0.223, 0.5529], "z": "front", "period": 0.9, "swing": 5.0, "open": true, "pivot": [0.1476, 0.5246]},
+            {"file": "dungeon_portal_l09_fx_offen_feuer_r_v01.png", "box": [0.8239, 0.3882, 0.9695, 0.5529], "z": "front", "period": 0.9, "swing": 5.0, "open": true, "pivot": [0.8946, 0.5246]},
+            {"file": "dungeon_portal_l09_fx_bahn_back_v01.png", "box": [0.0657, 0.1157, 0.9671, 0.5549], "z": "back", "move": [0, -2], "period": 4.4, "phase": 0.2},
+            {"file": "dungeon_portal_l09_fx_bahn_front_v01.png", "box": [0.0751, 0.3333, 0.9765, 0.7725], "z": "front", "move": [0, -2], "period": 4.4, "phase": 0.2},
+            {"file": "dungeon_portal_l09_fx_mond_v01.png", "box": [0.0, 0.0686, 0.1596, 0.2157], "z": "back", "move": [0, -4], "period": 6.0, "phase": 0.5},
+            {"file": "dungeon_portal_l09_fx_planet_v01.png", "box": [0.3991, 0.0157, 0.6432, 0.1569], "z": "front", "move": [0, -3], "period": 5.0, "phase": 0.1},
+            {"file": "dungeon_portal_l09_fx_offen_runen_v01.png", "box": [0.1995, 0.1902, 0.8427, 0.7216], "z": "front", "move": [0, 0], "period": 4.0, "open": true}
+          ],
+          "glows": [{"at": [0.5211, 0.4724], "r": 56.5, "color": "#B07BFF", "open": true}, {"at": [0.5211, 0.4724], "r": 24.9, "color": "#E9D8FF", "open": true}, {"at": [0.1476, 0.4905], "r": 21.8, "color": "#B07BFF", "open": true}, {"at": [0.8946, 0.4905], "r": 21.8, "color": "#B07BFF", "open": true}, {"at": [0.2543, 0.8471], "r": 14.7, "color": "#B9A6FF"}, {"at": [0.8019, 0.8461], "r": 12.2, "color": "#B9A6FF"}, {"at": [0.3005, 0.333], "r": 9.0, "color": "#B07BFF", "open": true}, {"at": [0.246, 0.5325], "r": 9.0, "color": "#B07BFF", "open": true}, {"at": [0.3987, 0.6924], "r": 9.0, "color": "#B07BFF", "open": true}, {"at": [0.6436, 0.6924], "r": 9.0, "color": "#B07BFF", "open": true}, {"at": [0.7963, 0.5325], "r": 9.0, "color": "#B07BFF", "open": true}, {"at": [0.7418, 0.333], "r": 9.0, "color": "#B07BFF", "open": true}, {"at": [0.5211, 0.2343], "r": 9.0, "color": "#B07BFF", "open": true}, {"at": [0.5211, 0.2343], "r": 9.0, "color": "#B07BFF", "open": true}],
+          "twinkles": [{"at": [0.246, 0.417], "r": 5.9, "color": "#FFF6D0"}, {"at": [0.7963, 0.417], "r": 5.9, "color": "#FFF6D0"}, {"at": [0.2543, 0.8178], "r": 6.3, "color": "#D9FBFF"}, {"at": [0.8019, 0.8217], "r": 6.3, "color": "#D9FBFF"}],
+          "orbits": [
+            {"c": [0.5211, 0.4448], "u": [-44.06, 47.19], "v": [52.14, 34.16], "du": 0.522, "dv": 0.641, "n": 3, "period": 8.0, "r": 6.8, "color": "#FFE9A6", "kind": "star"}
+          ],
+          "parts": [
+            {"at": [0.5211, 0.4714], "w": 85.9, "h": 99.5, "n": 12, "period": 3.2, "kind": "mote", "color": "#D9B8FF", "open": true},
+            {"at": [0.1476, 0.3967], "w": 14.2, "h": 42.7, "n": 5, "period": 1.6, "kind": "ember", "color": "#C99BFF", "open": true},
+            {"at": [0.8946, 0.3967], "w": 14.2, "h": 42.7, "n": 5, "period": 1.6, "kind": "ember", "color": "#C99BFF", "open": true},
+            {"at": [0.5211, 0.4042], "w": 135.7, "h": 117.6, "n": 8, "period": 4.4, "kind": "star", "color": "#E3D8FF"},
+            {"at": [0.5211, 0.201], "w": 126.7, "h": 45.2, "n": 1, "period": 7.5, "kind": "meteor", "color": "#EAF6FF"}
+          ]
+        }
+      },
+      "10": { "file": "dungeon_portal_l10_v01.png", "theme": "Göttlich", "anchor": [0.5, 0.7648], "display_width": 256.37, "content_box": [0.009, 0.0101, 0.991, 0.9907],
+        "effects": {
+          "layers": [
+            {"file": "dungeon_portal_l10_fx_glanz_v01.png", "box": [0.1903, 0.1487, 0.8097, 0.9087], "z": "front", "kind": "shine"},
+            {"file": "dungeon_portal_l10_fx_offen_grund_v01.png", "box": [0.3481, 0.3711, 0.6519, 0.6598], "z": "front", "move": [0, 0], "period": 4.0, "open": true},
+            {"file": "dungeon_portal_l10_fx_offen_arme_a_v01.png", "box": [0.382, 0.3844, 0.6313, 0.6392], "z": "front", "spin": -24, "open": true, "pivot": [0.5, 0.5132]},
+            {"file": "dungeon_portal_l10_fx_offen_arme_b_v01.png", "box": [0.3628, 0.377, 0.6372, 0.6495], "z": "front", "spin": -52, "open": true, "pivot": [0.5, 0.5132]},
+            {"file": "dungeon_portal_l10_fx_offen_arme_c_v01.png", "box": [0.4336, 0.4418, 0.5723, 0.5744], "z": "front", "spin": -92, "open": true, "pivot": [0.5, 0.5132]},
+            {"file": "dungeon_portal_l10_fx_offen_feuer_l_v01.png", "box": [0.2212, 0.4536, 0.3127, 0.5876], "z": "front", "period": 0.9, "swing": 5.0, "open": true, "pivot": [0.2653, 0.5558]},
+            {"file": "dungeon_portal_l10_fx_offen_feuer_r_v01.png", "box": [0.6903, 0.4536, 0.7817, 0.5758], "z": "front", "period": 0.9, "swing": 5.0, "open": true, "pivot": [0.7347, 0.5558]},
+            {"file": "dungeon_portal_l10_fx_schein_back_v01.png", "box": [0.3997, 0.1664, 0.6018, 0.2268], "z": "back", "move": [0, -3], "period": 4.0, "phase": 0.0},
+            {"file": "dungeon_portal_l10_fx_schein_front_v01.png", "box": [0.3982, 0.1738, 0.6003, 0.2342], "z": "front", "move": [0, -3], "period": 4.0, "phase": 0.0},
+            {"file": "dungeon_portal_l10_fx_kranz_v01.png", "box": [0.1445, 0.1443, 0.8555, 0.8557], "z": "back", "spin": 5.0, "pivot": [0.5, 0.5004]},
+            {"file": "dungeon_portal_l10_fx_offen_runen_v01.png", "box": [0.2979, 0.3122, 0.6976, 0.7113], "z": "front", "move": [0, 0], "period": 4.0, "open": true}
+          ],
+          "glows": [{"at": [0.5, 0.5242], "r": 56.5, "color": "#B07BFF", "open": true}, {"at": [0.5, 0.5242], "r": 24.9, "color": "#E9D8FF", "open": true}, {"at": [0.2653, 0.5301], "r": 21.8, "color": "#B07BFF", "open": true}, {"at": [0.3377, 0.8069], "r": 13.0, "color": "#BFF4FF"}, {"at": [0.7347, 0.5301], "r": 21.8, "color": "#B07BFF", "open": true}, {"at": [0.6623, 0.8069], "r": 13.0, "color": "#BFF4FF"}, {"at": [0.5, 0.2417], "r": 14.7, "color": "#BFF4FF"}, {"at": [0.3614, 0.4195], "r": 9.0, "color": "#B07BFF", "open": true}, {"at": [0.3271, 0.5693], "r": 9.0, "color": "#B07BFF", "open": true}, {"at": [0.4231, 0.6894], "r": 9.0, "color": "#B07BFF", "open": true}, {"at": [0.5769, 0.6894], "r": 9.0, "color": "#B07BFF", "open": true}, {"at": [0.6729, 0.5693], "r": 9.0, "color": "#B07BFF", "open": true}, {"at": [0.6386, 0.4195], "r": 9.0, "color": "#B07BFF", "open": true}, {"at": [0.5, 0.3453], "r": 9.0, "color": "#B07BFF", "open": true}, {"at": [0.5, 0.3453], "r": 9.0, "color": "#B07BFF", "open": true}],
+          "twinkles": [{"at": [0.7414, 0.4713], "r": 5.9, "color": "#D9FBFF"}, {"at": [0.7142, 0.3817], "r": 5.9, "color": "#D9FBFF"}, {"at": [0.2858, 0.3817], "r": 5.9, "color": "#D9FBFF"}, {"at": [0.2586, 0.4713], "r": 5.9, "color": "#D9FBFF"}, {"at": [0.3377, 0.7874], "r": 6.3, "color": "#D9FBFF"}, {"at": [0.6623, 0.7874], "r": 6.3, "color": "#D9FBFF"}, {"at": [0.5, 0.1867], "r": 10.0, "color": "#E8FCFF"}],
+          "orbits": [
+            {"c": [0.5, 0.1999], "u": [-14.39, 3.45], "v": [14.94, 1.08], "du": 0.323, "dv": 0.319, "n": 3, "period": 5.5, "r": 5.0, "color": "#FFF6D0", "kind": "star"}
+          ],
+          "parts": [
+            {"at": [0.5, 0.5234], "w": 85.9, "h": 99.5, "n": 12, "period": 3.2, "kind": "mote", "color": "#D9B8FF", "open": true},
+            {"at": [0.2653, 0.4597], "w": 14.2, "h": 42.7, "n": 5, "period": 1.6, "kind": "ember", "color": "#C99BFF", "open": true},
+            {"at": [0.7347, 0.4597], "w": 14.2, "h": 42.7, "n": 5, "period": 1.6, "kind": "ember", "color": "#C99BFF", "open": true},
+            {"at": [0.5, 0.4851], "w": 99.5, "h": 90.5, "n": 5, "period": 5.0, "kind": "mote", "color": "#FFF3C4"},
+            {"at": [0.5, 0.2398], "w": 49.8, "h": 54.3, "n": 5, "period": 3.6, "kind": "star", "color": "#E8FCFF"}
           ]
         }
       }

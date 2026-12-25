@@ -167,7 +167,7 @@ def held_5():
 
 
 def held_6():
-    """Himmel: Marmorrotunde mit Himmelskuppel, der gefluegelte Held steht auf Wolken, zwei kleine schwebende Saeuleninseln."""
+    """Himmel: Marmorrotunde mit Himmelskuppel, der Held mit Strahlendiadem steht auf Wolken, zwei kleine schwebende Saeuleninseln."""
     P = plinth(s=2.74, h=0.16, tiers=2, trim="gold", side="stone_d", curb="marble", shrink=0.24, steps=None, path=None)
     c = (-0.36, -0.36); r = 0.66
     zt = rundbau("rotunde", c, r, P, 1.12, "marble")
@@ -183,7 +183,7 @@ def held_6():
     door('x', c[0] + r - 0.01, c[1], P, 0.4, 0.7, wood="roof", frame="gold", band="gold"); window('y', c[1] + r - 0.02, c[0], P + 0.6, 0.26, 0.52, frame="gold", glass="glass_m", arch=True, cross=False, name="fy")
     q = (0.68, 0.68)
     top = podest("podest", (*q, P), r=0.42, h=0.46, m="marble", rand="gold", tafel=False)
-    held("held", (*q, top), s=1.04, koerper="marble", metall="marble", stoff="roof", zier="gold", klinge_m="steel", kopf="fluegel")
+    held("held", (*q, top), s=1.04, koerper="marble", metall="marble", stoff="roof", zier="gold", klinge_m="steel", kopf="strahlen")
     for i, sg in enumerate((-1, 1)):               # schwebende Saeuleninseln
         p = Vector((*c, zt + (0.72 if i else 0.9))) + R_SCR * sg * 1.12 + TO_CAM * 0.2
         with fx_layer(f"insel{i}", "front", move=(0, -5 if i else 5), period=4.2 + 0.7 * i, phase=0.3 * i):
@@ -290,7 +290,7 @@ def held_9():
 
 
 def held_10():
-    """Goettlich: Marmor-Rundtempel, darauf der gefluegelte Lichtheld mit Kristallschwert, Kristallkrone und Heiligenschein."""
+    """Goettlich: Marmor-Rundtempel, darauf der Lichtheld im Strahlenkranz mit Kristallschwert, Kristallkrone und Heiligenschein."""
     PAL["crystal"] = ("#BFF4FF", (0.50, 0.72, 0.96), 1.0, False)
     P = plinth(s=2.74, h=0.17, tiers=2, trim="gold", side="stone_d", curb="marble", shrink=0.24, steps=None, path=None)
     c = (-0.1, -0.1); r = 0.62
@@ -307,10 +307,10 @@ def held_10():
         crystal(f"dachkristall{k}", (c[0] + (r + 0.26) * math.cos(t), c[1] + (r + 0.26) * math.sin(t), zt + 0.23), 0.06, 0.05, 0.18, shadow=False)
     top = podest("podest", (*c, zt + 0.44), r=0.42, h=0.28, m="marble", rand="gold", tafel=False)
     held("held", (*c, top), s=1.06, koerper="marble", metall="gold", stoff="roof", zier="gold_l", klinge_m="crystal", kopf="kristall")
-    wings((*c, top + 0.72), 0.24, 1.2)
+    strahlenkranz((*c, top + 0.72), 0.55)
     halo((*c, top + 1.66), 0.34, r=0.04)
     GLOWS.append(dict(at=Vector((*c, top + 0.9)) - TO_CAM * 0.1, r=0.9, color="#FFF3C4"))
-    PARTS.append(dict(at=Vector((*c, top + 0.7)), w=2.4, h=2.0, n=5, period=7.0, kind="feather", color="#FFFFFF"))
+    PARTS.append(dict(at=Vector((*c, top + 0.7)), w=2.4, h=2.0, n=5, period=5.0, kind="mote", color="#FFF3C4"))
     PARTS.append(dict(at=Vector((*c, top + 1.0)), w=1.4, h=1.4, n=5, period=3.6, kind="star", color="#E8FCFF"))
     door('x', c[0] + r - 0.01, c[1], z0, 0.44, 0.7, wood="roof", frame="gold", band="gold", studs="crystal")
     window('y', c[1] + r - 0.02, c[0], z0 + 0.6, 0.21, 0.62, frame="gold", glass="glass_m", arch=True, cross=False, name="fy")

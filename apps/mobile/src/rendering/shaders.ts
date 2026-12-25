@@ -161,7 +161,7 @@ half4 main(float2 xy){
  * jedes Bild einzeln abholt — auf Stufe 10 fast die halbe Dauerlast des Dorfs.
  * u_p = [x, y, Größe, Deckkraft] je Platz (Deckkraft 0 = leer), u_r = Drehung.
  */
-export type SparkKind = 'ember' | 'mote' | 'star' | 'rain' | 'feather' | 'orbit' | 'twinkle' | 'glow' | 'window' | 'impact';
+export type SparkKind = 'ember' | 'mote' | 'star' | 'rain' | 'orbit' | 'twinkle' | 'glow' | 'window' | 'impact';
 
 const SPARK_LIB = `
 float cov(float x){ return clamp(x / 0.6 + 0.5, 0.0, 1.0); }
@@ -190,12 +190,6 @@ const SPARK_SHAPES: Record<SparkKind, { reach: number; body: string }> = {
     float2 a = d - float2(1.5, -5.0);
     float2 b = float2(-2.0, 10.0);
     return ink(col, cov(0.65 - length(a - b * clamp(dot(a, b) / 104.0, 0.0, 1.0))));` },
-  feather: { reach: 9.5, body: `
-    float2 q = d / s;
-    float t = clamp((sqrt(max(64.0 + 8.0 * (q.y + 7.0), 0.0)) - 8.0) / 4.0, 0.0, 1.0);
-    float w = q.y < 3.0 ? 6.8 * t * (1.0 - t) + 1.6 * t * t : 1.6 - 1.2 * (q.y - 3.0) / 3.5;
-    float e = min(w - abs(q.x), min(q.y + 7.0, 6.5 - q.y)) * s;
-    return over(ink(col, cov(e)), ink(float3(0.561, 0.651, 0.8), cov(e + 0.7)));` },
   orbit: { reach: 14, body: `
     float r = u_size * s;
     float g = max(0.0, 1.0 - length(d) / (r * 1.5));
@@ -258,7 +252,7 @@ half4 main(float2 xy){
 
 /** Dreht sich die Art? (Sonst braucht der Shader keine Winkel.) */
 export function sparkTurns(kind: SparkKind): boolean {
-  return kind === 'star' || kind === 'feather' || kind === 'orbit' || kind === 'twinkle';
+  return kind === 'star' || kind === 'orbit' || kind === 'twinkle';
 }
 
 export function compile(src: string): SkRuntimeEffect | null {

@@ -1,6 +1,7 @@
 """Gebaeude-Stufen aus den 2560er-Renders von town_hall_anime.py / gebaeude_anime.py fuer die App aufbereiten.
 
   python design/blender/_scripts/town_hall_export.py <render_dir> <tag> [stufen] [--typ=storage_gold] [--entwurf]
+  Nur einzelne Stufen: sie ersetzen ihre Vorgaenger im Manifest, alte Bilder dieser Stufen werden geloescht
   Baustelle: --typ=site_3 | site_2 (drei Bauabschnitte), Ruinen: --typ=ruin_1 .. ruin_4 (Seitenlaenge in Feldern)
   Mauer: einmal je Teil, --typ=wall_run_n | wall_run_w | wall_lamp_n | wall_lamp_w | wall_tower[_n|_w|_nw]
 
@@ -240,6 +241,8 @@ def export_level(src, tag, L):
         for k in ("move", "period", "phase", "spin", "swing", "ring", "cloth", "amp", "kind", "slots", "rest"):
             if ly.get(k) is not None:
                 e[k] = list(ly[k]) if isinstance(ly[k], (list, tuple)) else ly[k]
+        if ly["name"].startswith("offen_"):          # nur bei offenem Dungeon-Tor (portal_anime.py)
+            e["open"] = True
         if ly.get("pivot") is not None:
             e["pivot"] = npt(ly["pivot"])
         if ly["name"] in turns:
@@ -255,7 +258,7 @@ def export_level(src, tag, L):
     if fx_layers:
         effects["layers"] = fx_layers
     if meta.get("glows"):
-        effects["glows"] = [{"at": npt(g["at"]), "r": round(g["r"] * WPX_PER_TILE, 1), "color": g["color"]}
+        effects["glows"] = [{"at": npt(g["at"]), "r": round(g["r"] * WPX_PER_TILE, 1), "color": g["color"], **({"open": True} if g.get("offen") else {})}
                             for g in meta["glows"]]
     if meta.get("smoke"):
         effects["smoke"] = [npt(p) for p in meta["smoke"]]
@@ -278,7 +281,7 @@ def export_level(src, tag, L):
                              for o in meta["orbits"]]
     if meta.get("parts"):
         effects["parts"] = [{"at": npt(q["at"]), "w": tl(q["w"]), "h": tl(q["h"]), "n": q["n"], "period": q["period"],
-                             "kind": q["kind"], "color": q["color"]} for q in meta["parts"]]
+                             "kind": q["kind"], "color": q["color"], **({"open": True} if q.get("offen") else {})} for q in meta["parts"]]
     if meta.get("arcs"):
         effects["arcs"] = [{"at": npt(q["at"]), "r": tl(q["r"]), "color": q["color"]} for q in meta["arcs"]]
     if meta.get("schuss"):
@@ -433,11 +436,23 @@ def main():
         all_files += files
         rests.append(rest)
         print(f"L{L}: {e['file']}  Anzeige {e['display_width']} px  Ebenen {len(e.get('effects', {}).get('layers', []))}")
+    if levels != alle and not ENTWURF:               # einzelne Stufen ersetzen: die uebrigen bleiben, wie sie sind
+        vorher = {int(L): e for L, e in json.load(open(MANIFEST, encoding="utf-8"))["building_levels"][TYP].items()}
+        weg = {f for L in levels for f in (vorher[L]["file"], *(ly["file"] for ly in vorher[L].get("effects", {}).get("layers", [])))} - set(all_files)
+        master = lambda L, e: os.path.join(DESIGN_DIR, f"menschen_{SLUG}_l{L:02d}_{re.search(r'_(v[0-9]+)[.]png$', e['file']).group(1)}.png")
+        neu, alt = dict(zip(levels, rests)), [master(L, vorher[L]) for L in levels]
+        entries = {**vorher, **entries}
+        rests = [neu[L] if L in neu else Image.open(master(L, entries[L])).convert("RGBA") for L in alle]
+        levels = alle
+    else:
+        weg, alt = set(), []
     if levels == alle:
         if not MAUER:                                # die Mauer bekommt ihren Bogen als Ring (mauer_bogen.py)
             sheet(rests, tag)
         if not ENTWURF:
             write_manifest(entries)
+            for f in [os.path.join(APP_DIR, f) for f in weg] + [f for f in alt if not f.endswith(f"_{tag}.png")]:
+                os.path.exists(f) and os.remove(f)
     if ENTWURF:
         for L, e in entries.items():
             e["master"] = f"menschen_{SLUG}_l{L:02d}_{tag}.png"

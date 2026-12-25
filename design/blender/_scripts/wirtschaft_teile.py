@@ -481,12 +481,12 @@ def schwebefels(name, c, r, tiefe, seed=5, gras="leaf"):
         cyl(name + "_gras", (c[0], c[1], c[2] - 0.03), r * 1.04, 0.09, gras, n=20, olw=OLW_S, fx=True)
 
 
-def goettlich(c, z_fluegel, z_krone, off=0.4, span=1.0, k=0.62, schein=0.42):
-    """Kristallkrone, Heiligenschein und Fluegel (Stufe 10)."""
+def goettlich(c, z_kranz, z_krone, R=0.52, k=0.62, schein=0.42, **kw):
+    """Kristallkrone, Heiligenschein und Strahlenkranz (Stufe 10)."""
     top = crystal_crown("krone", (c[0], c[1], z_krone), k=k, main=0.72)
     halo((c[0], c[1], z_krone + 0.78 * k), schein, r=0.036)
-    wings((c[0], c[1], z_fluegel), off, span)
-    PARTS.append(dict(at=Vector((c[0], c[1], z_fluegel + 0.1)), w=2.2, h=2.0, n=4, period=7.0, kind="feather", color="#FFFFFF"))
+    strahlenkranz((c[0], c[1], z_kranz), R, **kw)
+    PARTS.append(dict(at=Vector((c[0], c[1], z_kranz + 0.1)), w=2.2, h=2.0, n=5, period=5.0, kind="mote", color="#FFF3C4"))
     PARTS.append(dict(at=Vector((c[0], c[1], z_krone + 0.3)), w=1.1, h=1.2, n=5, period=3.6, kind="star", color="#E8FCFF"))
     return top
 

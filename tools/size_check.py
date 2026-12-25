@@ -40,6 +40,7 @@ def main():
     foot_ts = (GAME / "footprints.ts").read_text(encoding="utf-8")
     foot = {k: int(a) * int(b) for k, a, b in re.findall(r"^\s+(\w+): \[(\d+), (\d+)\]", foot_ts, re.M)}
     foot |= {f"site_{n}": n * n for n in (2, 3)}   # Baustellen (constructionSite.ts)
+    foot |= {"dungeon_portal": 11}                    # Tor auf der Portalinsel (portal_anime.py: 3,28 x 3,28 Felder)
     foot |= {f"ruin_{n}": n * n for n in (1, 2, 3)} | {"ruin_4": 0}   # Ruinen (battleRuin.tsx); ruin_4 liegt auf der Flaeche des Rathauses selbst
 
     man = json.loads((ASSETS / "manifest.json").read_text(encoding="utf-8"))

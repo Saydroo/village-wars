@@ -426,10 +426,12 @@ def insel(cx, cy, r, seed):
     return verbeult(P, seed, (2, 3, 5), r * 0.14)
 
 
+PORTAL = (40.0, 52.3)        # Portalinsel: Mitte (gx, gy); das Tor selbst zeichnet die App (portal_anime.py)
 HAUPT = verbeult(rund_eck(-4.2, -4.2, GRID + 2.9, GRID + 2.9, 6.5), 5, (5, 7, 11, 17, 23, 31), 0.62)
-INSELN = [HAUPT, insel(GRID + 7.2, 11.0, 1.7, 3), insel(3.0, GRID + 7.6, 2.0, 8), insel(-8.6, 27.0, 1.6, 12)]
+INSELN = [HAUPT, insel(GRID + 7.2, 11.0, 1.7, 3), insel(3.0, GRID + 7.6, 2.0, 8), insel(-8.6, 27.0, 1.6, 12), insel(*PORTAL, 2.55, 21)]
 SEEFELSEN = [(GRID + 5.6, 30.5, 0.62, 0.95, 4), (GRID + 6.6, 31.6, 0.42, 0.5, 6), (19.5, GRID + 5.9, 0.55, 0.8, 9), (18.4, GRID + 6.4, 0.34, 0.4, 10),
-             (GRID + 4.9, GRID - 4.0, 0.5, 0.7, 13), (GRID - 7.5, GRID + 5.2, 0.45, 0.62, 17), (GRID + 5.4, 3.5, 0.5, 0.75, 19), (36.0, GRID + 6.4, 0.36, 0.42, 23)]
+             (GRID + 4.9, GRID - 4.0, 0.5, 0.7, 13), (34.2, GRID + 5.6, 0.45, 0.62, 17), (GRID + 5.4, 3.5, 0.5, 0.75, 19), (33.4, GRID + 6.7, 0.36, 0.42, 23)]
+BRUECKE = 41.15               # gx der Steinbruecke zur Portalinsel
 STEG = 27.0                  # gx des Stegs an der vorderen linken Kueste
 
 
@@ -514,6 +516,31 @@ def steg():
     rod("ruder", c + Vector((-0.6, 0.1, 0.36)), c + Vector((0.62, -0.08, 0.37)), 0.024, "schnitt", olw=OLW_S); box("blatt", c + Vector((0.72, -0.1, 0.38)), (0.24, 0.12, 0.03), "schnitt", olw=OLW_S)
 
 
+def bruecke():
+    """Steinbruecke vom Dorf zur Portalinsel, dahinter Trittsteine bis vor die Stufen des Tors."""
+    a = max(p[1] for p in HAUPT if abs(p[0] - BRUECKE) < 0.5) - 0.35; e = min(p[1] for p in INSELN[4] if abs(p[0] - BRUECKE) < 0.5) + 0.35
+    o = b3((BRUECKE, 0)); x0, x1 = a - GRID / 2, e - GRID / 2; y = o.y; b = 0.52; L = x1 - x0; mitte = (x0 + x1) / 2
+    hoch = lambda t: 0.05 + 0.30 * math.sin(math.pi * t)                     # leicht gewoelbt
+    r = min(0.92, L * 0.33); zb = -HK + 0.10; n = 14
+    oben = [(x0 + L * i / n, hoch(i / n)) for i in range(n + 1)]
+    pts = [(x0, -HK - 0.2)] + oben + [(x1, -HK - 0.2), (mitte + r, -HK - 0.2)] + arc(mitte, zb, r, 0, 180, 14) + [(mitte - r, -HK - 0.2)]
+    fprism("br_koerper", 'y', y - b, pts[::-1], 2 * b, "fels", smooth=False, olw=OLW)
+    arch_ring("br_bogen", 'y', y + b, mitte, zb, r - 0.01, r + 0.17, "fels_l", n=9, key="fels_l", d=0.05)
+    for i in range(n):                                                      # Platten
+        t = (i + 0.5) / n; box(f"br_pl{i}", (x0 + L * t, y, hoch(t) + 0.01), (L / n * 0.93, 2 * b - 0.10, 0.07), ("fels_l", "fels", "fels_l")[i % 3], rot=(0, -math.degrees(math.atan(0.30 * math.pi / L * math.cos(math.pi * t))), 0), olw=OLW_S * 0.9)
+    for sg in (-1, 1):                                                      # Bruestung aus Bloecken, an den Enden Pfosten mit Laterne
+        for i in range(7):
+            t = (i + 0.5) / 7; box(f"br_br{sg}{i}", (x0 + L * t, y + sg * b, hoch(t) + 0.13), (L / 7 * 0.80, 0.15, 0.24), "fels_l" if i % 2 else "fels", bev=0.03, olw=OLW_S)
+            if JAHR == "winter" and i % 3 != 1:
+                box(f"br_sn{sg}{i}", (x0 + L * t, y + sg * b, hoch(t) + 0.27), (L / 7 * 0.72, 0.16, 0.06), "schnee", bev=0.02, olw=OLW_S * 0.7, shadow=False)
+        for j, x in enumerate((x0 + 0.02, x1 - 0.02)):
+            box(f"br_pf{sg}{j}", (x, y + sg * b, 0.22), (0.24, 0.24, 0.5), "fels_l", bev=0.04, olw=OLW_S)
+            lathe(f"br_ph{sg}{j}", (x, y + sg * b, 0.46), [(0.18, 0), (0.18, 0.05), (0, 0.2)], "schnee" if JAHR == "winter" else "fels", n=4, a0=math.pi / 4, smooth=False, olw=OLW_S)
+    rnd = random.Random(8); m = b3(PORTAL)                                   # Trittsteine: vom Brueckenende aussen herum zur Treppe
+    for i, (dx, dy) in enumerate(((1.42, -1.36), (1.72, -0.92), (1.92, -0.42), (1.98, 0.12), (1.86, 0.62), (1.60, 1.06))):
+        lathe(f"tritt{i}", m + Vector((dy, dx, 0.0)), [(0.2 * rnd.uniform(0.85, 1.1), 0), (0.17, 0.05)], "fels_l" if i % 2 else "fels", n=7, a0=rnd.uniform(0, 3), smooth=False, olw=OLW_S * 0.9, shadow=False)
+
+
 def kueste(k):
     mx, my, hoch = SCHNITTE[k]; B = 920; res = 2.0        # 2 px je Weltpixel (doppelt gerendert); die laengere Bildseite bestimmt den Massstab der Kamera
     sc = szene(max(B, hoch) / PX, round(B * res * 2), 0.0, hoehe=14.0, res_y=round(hoch * res * 2))
@@ -523,6 +550,7 @@ def kueste(k):
     for i, (x, y, r, h, s) in enumerate(SEEFELSEN):
         fels(f"see{i}", b3((x, y), -HK - 0.1), r, h + 0.1, s, oben=0.6, ton="klippe")
     steg()
+    bruecke()
     bm = bmesh.new()                                      # Wasserflaeche: ausgestanzt, malt der Shader
     bm.faces.new([bm.verts.new(b3((x, y), -HK)) for x, y in ((-60, -60), (110, -60), (110, 110), (-60, 110))])
     w = mk("wasser", bm, "wiese_k", smooth=False, olw=0, shadow=False); w.data.materials[0] = T._holdout(False)
@@ -575,7 +603,7 @@ def karte():
     px = np.ones((h, w, 4), np.float32); px[..., :3] = rgb[::-1]
     im = bpy.data.images.new("karte", w, h, alpha=False, float_buffer=False); im.colorspace_settings.name = "Non-Color"
     im.pixels.foreach_set(px.ravel()); im.file_format = "PNG"; im.filepath_raw = f"{OUT_DIR}/karte.png"; im.save()
-    json.dump(dict(x0=KX0, y0=KY0, q=KQ, w=w, h=h, hk=HK, grid=GRID, kuesten=[[list(p) for p in P] for P in INSELN], seefelsen=[list(s) for s in SEEFELSEN], steg=STEG), open(f"{OUT_DIR}/karte.json", "w"))
+    json.dump(dict(x0=KX0, y0=KY0, q=KQ, w=w, h=h, hk=HK, grid=GRID, kuesten=[[list(p) for p in P] for P in INSELN], seefelsen=[list(s) for s in SEEFELSEN], steg=STEG, portal=list(PORTAL), bruecke=BRUECKE), open(f"{OUT_DIR}/karte.json", "w"))
     print("KARTE", w, h)
 
 

@@ -1355,26 +1355,34 @@ def sq_tower(name, c, s, z0, h, wall, roof="roof", roof_h=1.0, over=0.14, rows=3
     return top
 
 
-def wing(name, pivot, side, span=1.5, rise=1.2, n=6, m="white", edge="gold", z_off=0.0):
-    """Gefaecherter Fluegel zur Kamera gedreht; side -1 = Bild links, +1 = rechts."""
-    P0 = Vector(pivot)
-    for row, (cnt, scale, mk_, dep) in enumerate(((n, 1.0, m, 0.0), (n - 2, 0.58, "wing_s", 0.18))):
-        for k in range(cnt):
-            t = k / (cnt - 1)
-            a = math.radians(4 + 78 * t)
-            L = span * scale * (1.0 - 0.40 * t)
-            w = (0.20 + 0.06 * (1 - t)) * (1.0 if row == 0 else 0.8)
-            pts = [(i / 10 * L, w * math.sin(math.pi * i / 10) ** 0.7 * (1 - 0.35 * i / 10)) for i in range(11)]
-            pts += [(i / 10 * L, -w * 0.5 * math.sin(math.pi * i / 10) ** 0.7) for i in range(10, -1, -1)]
-            rp = [(side * (u * math.cos(a) - v * math.sin(a)), u * math.sin(a) + v * math.cos(a)) for u, v in pts]
-            if side < 0:
-                rp = rp[::-1]
-            cam_prism(f"{name}{row}{k}", P0 - TO_CAM * (0.03 * k + z_off - dep), rp, 0.02, mk_, olw=OLW_S, fx=True,
-                      shadow=False)
-    cam_prism(name + "_schulter", P0 + TO_CAM * 0.25, circle(0, 0, 0.13, 20), 0.05, edge, olw=OLW_S, fx=True,
-              shadow=False)
-    cam_prism(name + "_stein", P0 + TO_CAM * 0.31, circle(0, 0, 0.065, 16), 0.04, "crystal", olw=None, fx=True,
-              shadow=False)
+def strahlenkranz(c, R, kristalle=True, tief=0.5, spin=5.0, hoehe=-0.35, weit=1.12, q=1.0):
+    """Himmlisches Zeichen der Stufe 10 (Ufuk, 2026-12-25: keine Fluegel an Strukturen): feiner Goldring mit Strahlen aus
+    Eiskristall, dreht sich langsam hinter dem Bauteil; links und rechts schwebt je ein gefasster Kristall."""
+    hoch = CAMD.cross(R_SCR); m = Vector(c) - CAMD * tief
+    def flach(name, pts, d, stoff, vor=0.0, **kw):
+        prism(name, m + CAMD * vor, R_SCR, hoch, CAMD, pts, d, stoff, fx=True, shadow=False, smooth=False, **kw)
+    def strahl(a, r0, rm, r1, b):
+        s, k = math.sin(a), math.cos(a); return [(r * k - w * s, r * s + w * k) for r, w in ((r0, 0), (rm, -b), (r1, 0), (rm, b))]
+    with fx_layer("kranz", "back", spin=spin, pivot=m):
+        for k in range(16):
+            a = 2 * math.pi * k / 16 + math.pi / 4
+            if k % 4 == 0:
+                flach(f"kranz_l{k}", strahl(a, R * 0.96, R * 1.17, R * 1.62, R * 0.115), 0.02, "crystal", olw=OLW_S)
+            elif k % 2 == 0:
+                flach(f"kranz_m{k}", strahl(a, R * 0.98, R * 1.12, R * 1.38, R * 0.075), 0.02, "gold_l", olw=OLW_S)
+            else:
+                flach(f"kranz_k{k}", strahl(a, R * 0.98, R * 1.06, R * 1.20, R * 0.05), 0.02, "gold", olw=OLW_S)
+        flach("kranz_ring", [(R * 1.05 * math.cos(math.radians(g)), R * 1.05 * math.sin(math.radians(g))) for g in [6 * i for i in range(60)] + [359.9]] +
+              [(R * 0.91 * math.cos(math.radians(g)), R * 0.91 * math.sin(math.radians(g))) for g in [359.9] + [354 - 6 * i for i in range(60)]], 0.02, "gold", vor=0.03, olw=OLW_S)
+        for k in range(4):
+            a = 2 * math.pi * k / 4 + math.pi / 4; x, y = R * 0.98 * math.cos(a), R * 0.98 * math.sin(a)
+            flach(f"kranz_s{k}", [(x + u, y + v) for u, v in star_pts(R * 0.17, R * 0.07, 4, 90 + math.degrees(a))], 0.02, "white", vor=0.06, olw=OLW_S)
+    if kristalle:
+        for i, sg in enumerate((-1, 1)):
+            p = Vector(c) + R_SCR * sg * R * weit + hoch * R * hoehe - CAMD * tief * 0.6; g = R * 0.17 * q
+            with fx_layer(f"schwebkristall{i}", "back", move=(0, -4), period=3.8, phase=0.5 * i):
+                crystal(f"sk{i}", p, g, g * 1.7, g * 2.3, fx=True, shadow=False); cyl(f"sk{i}_r", p - Vector((0, 0, g * 0.16)), g * 1.12, g * 0.36, "gold", n=6, olw=OLW_S * 0.8, fx=True, shadow=False)
+            twinkle(p + Vector((0, 0, g * 1.3)), 0.12, "#E8FCFF")
 
 
 def star_pts(r_out, r_in, k=4, rot=90.0):
@@ -1654,7 +1662,7 @@ def level_4():
 
 
 def level_5():
-    """Legendaer: weisse Burg mit Gold, vier Ecktuerme, Kronen-Bergfried, kleine Goldfluegel."""
+    """Legendaer: weisse Burg mit Gold, vier Ecktuerme, Kronen-Bergfried."""
     PAL["stone"] = ("#ECE8E1", (0.66, 0.66, 0.90), 0, False)
     P = plinth(s=3.44, h=0.22, tiers=2, trim="gold", side="stone_d")
     x0, x1, y0, y1 = -1.1, 1.1, -1.1, 1.1
@@ -1913,7 +1921,7 @@ def level_9():
 
 
 def level_10():
-    """Goettlich: Marmor-Kathedralburg, Kristallkrone, Heiligenschein, grosse Fluegel."""
+    """Goettlich: Marmor-Kathedralburg, Kristallkrone, Heiligenschein, Strahlenkranz."""
     PAL["crystal"] = ("#BFF4FF", (0.50, 0.72, 0.96), 1.0, False)
     P = plinth(s=3.44, h=0.24, tiers=2, trim="gold", side="stone_d", curb="marble", top="pave")
     x0, x1, y0, y1 = -1.05, 1.05, -1.05, 1.05
@@ -1930,10 +1938,7 @@ def level_10():
         rd_tower(nm, (tx, ty), 0.32, P, 1.9, "marble", roof="roof", roof_h=0.9, rows=2, band="gold", tip="gold",
                  win="glass_m" if nm != "et4" else None)
     kc = (-0.15, -0.15)
-    for side in (-1, 1):
-        p = Vector((kc[0], kc[1], zt + 1.75)) + R_SCR * (side * 0.55) - TO_CAM * 0.55
-        with fx_layer(f"fluegel{side}", "back", swing=-7.0 * side, period=3.2, phase=0.0, pivot=p):
-            wing(f"fluegel{side}", p, side, span=1.95, n=8, m="wing", edge="gold")
+    strahlenkranz((kc[0], kc[1], zt + 2.3), 1.16, tief=1.1, hoehe=-0.05, weit=1.66, q=1.05)
     kt = rd_tower("bergfried", kc, 0.64, zt - 0.4, 1.95, "marble", roof=None, band="gold", win="glass_m", n=24)
     cyl("bf_ring", (kc[0], kc[1], kt - 0.95), 0.68, 0.08, "gold", n=24, olw=OLW_S)
     cone_roof("bf_dach", (kc[0], kc[1], kt - 0.04), 0.8, 1.05, "roof", rows=3, n=24)
@@ -1951,7 +1956,7 @@ def level_10():
     hm = Euler((math.radians(18), math.radians(-12), 0)).to_matrix()
     ORBITS.append(dict(c=Vector((kc[0], kc[1], ct + 0.95)), u=hm @ Vector((0.62, 0, 0)), v=hm @ Vector((0, 0.62, 0)), n=4,
                        period=5.5, r=0.12, color="#FFF6D0", kind="star"))
-    PARTS.append(dict(at=Vector((kc[0], kc[1], zt + 1.0)), w=3.8, h=3.0, n=5, period=7.0, kind="feather", color="#FFFFFF"))
+    PARTS.append(dict(at=Vector((kc[0], kc[1], zt + 1.0)), w=3.4, h=3.0, n=7, period=5.0, kind="mote", color="#FFF3C4"))
     PARTS.append(dict(at=Vector((kc[0], kc[1], ct + 0.6)), w=1.6, h=2.0, n=6, period=3.6, kind="star", color="#E8FCFF"))
     twinkle((kc[0], kc[1], HMAX[10] - 0.95), 0.26, "#E8FCFF")
     banner_wall('y', y1, 0.0, zt - 0.12, w=0.34, h=0.62, name="ban1")
@@ -2001,7 +2006,7 @@ def run(slug, level_fn, levels):
       if not (ONLY and os.path.exists(stem + ".png")):
           render(L, stem + ".png")
       meta = dict(level=L, res=RES, frame_display_width=484, anchor=[0.5, 0.7768], layers=[],
-                  glows=[dict(at=proj(g["at"]), r=g["r"], color=g["color"]) for g in GLOWS],
+                  glows=[dict(at=proj(g["at"]), r=g["r"], color=g["color"], offen=g.get("offen", False)) for g in GLOWS],
                   smoke=[proj(p_) for p_ in SMOKE], points={k: proj(v) for k, v in POINTS.items()},
                   lightning=None,
                   clocks=[dict(c=proj(k["c"]), u=projv(k["c"], k["u"]), v=projv(k["c"], k["v"])) for k in CLOCKS],
@@ -2010,7 +2015,7 @@ def run(slug, level_fn, levels):
                                du=round(Vector(o["u"]).dot(CAMD), 3), dv=round(Vector(o["v"]).dot(CAMD), 3),
                                n=o["n"], period=o["period"], r=o["r"], color=o["color"], kind=o["kind"]) for o in ORBITS],
                   parts=[dict(at=proj(q["at"]), w=q["w"], h=q["h"], n=q["n"], period=q["period"], kind=q["kind"],
-                              color=q["color"]) for q in PARTS],
+                              color=q["color"], offen=q.get("offen", False)) for q in PARTS],
                   arcs=[dict(at=proj(q["at"]), r=q["r"], color=q["color"]) for q in ARCS])
       if "schuss" in WAFFE:
           q = WAFFE["muendung"]

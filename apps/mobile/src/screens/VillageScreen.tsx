@@ -8,7 +8,6 @@ import { preloadMatchIntro } from '../components/battle/MatchIntro';
 import { VillageCanvas } from '../components/village/VillageCanvas';
 import { BuildSheet } from '../components/village/BuildSheet';
 import { BuildingInfoSheet } from '../components/village/BuildingInfoSheet';
-import { DungeonPortal } from '../components/village/DungeonPortal';
 import { Dock, HUD_BOTTOM, HUD_TOP, SideButtons, TopHud, type SideItem } from '../components/village/VillageHud';
 import { buildingName } from '../components/village/buildingNames';
 import { ArmyPanel } from '../components/units/ArmyPanel';
@@ -99,7 +98,7 @@ export function VillageScreen(): React.ReactElement {
 
   useEffect(() => {
     void refreshAll();
-    void loadDungeon(); // Dungeon-Status für das Welt-Portal
+    void loadDungeon(); // Dungeon-Status für das Tor auf der Portalinsel
   }, [refreshAll, loadDungeon]);
 
   // Auto-Refresh alle 30s für Upgrade-Timer/Produktion (+ Portal-Status)
@@ -132,6 +131,8 @@ export function VillageScreen(): React.ReactElement {
   const hudBottom = insets.bottom + HUD_BOTTOM;
   const hud = useMemo(() => ({ top: hudTop, bottom: hudBottom, panel: selected ? panel : 0 }), [hudTop, hudBottom, selected, panel]);
 
+  const gate = useMemo(() => ({ level: hall ?? 1, open: dungeonStatus?.open === true }), [hall, dungeonStatus?.open]);
+
   if (!config || !player) return <View style={styles.center}><Loading /></View>;
 
   const onLayout = (e: LayoutChangeEvent) => {
@@ -139,7 +140,6 @@ export function VillageScreen(): React.ReactElement {
     setSize({ w: width, h: height });
   };
   const maxLevelFor = (type: string) => getBuildingMaxLevel(config, type) ?? 10;
-  const portalOpen = dungeonStatus?.open === true && !placing;
 
   const onTapTile = (gx: number, gy: number) => {
     if (moveBuildingId) void commitMoveAt(gx, gy);
@@ -163,6 +163,7 @@ export function VillageScreen(): React.ReactElement {
   const side: SideItem[] = [
     ...(eventActive ? [{ id: 'event', icon: 'event', label: 'Event', badge: eventClaimable, onPress: () => setScreen('event') } as const] : []),
     ...(stepsLeft ? [{ id: 'steps', icon: 'schritte', label: 'Start', badge: onboardingClaimable, onPress: () => setScreen('onboarding') } as const] : []),
+    ...(gate.open ? [{ id: 'dungeon', icon: 'dungeon', label: 'Dungeon', onPress: () => setScreen('dungeon') } as const] : []),
     { id: 'quests', icon: 'quests', label: 'Quests', badge: questsClaimable, onPress: () => setScreen('quests') },
   ];
 
@@ -177,7 +178,7 @@ export function VillageScreen(): React.ReactElement {
           buildings={buildings}
           selectedId={selectedBuildingId}
           placing={placing}
-          portal={portalOpen}
+          gate={gate}
           paused={open !== null}
           hud={hud}
           effects={config.effects}
@@ -187,10 +188,9 @@ export function VillageScreen(): React.ReactElement {
           maxLevelFor={maxLevelFor}
           onTapBuilding={(id) => selectBuilding(id)}
           onTapTile={onTapTile}
+          onTapGate={() => setScreen('dungeon')}
         />
       ) : null}
-      {/* Dungeon-Portal: nur während der offenen Dungeon-Phase (Wochenende). */}
-      {portalOpen ? <DungeonPortal top={hudTop} onPress={() => setScreen('dungeon')} /> : null}
 
       <TopHud
         player={player}

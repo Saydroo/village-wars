@@ -85,7 +85,7 @@ SZENEN = {
     "pass": ("c", "gold", [X("lorbeer", 540, 470, 330, 0), X("truhe_auf", 540, 474, 210), F("archer", "victory-az45", 320, 482, 214), F("knight", "victory-az45", 766, 484, 218, True)]),
     "erfolge": ("a", "gold", [X("lorbeer", 540, 476, 330, 0), F("knight", "victory-az45", 540, 470, 246), F("militia", "victory-az45", 312, 482, 190), F("archer", "victory-az45", 772, 482, 196, True)]),
     "rangliste": ("b", "abend", [X("podest", 540, 486, 470, 0), F("knight", "victory-az45", 540, 356, 200), F("archer", "victory-az45", 392, 400, 176), F("militia", "victory-az45", 690, 428, 172, True)]),
-    "dungeon": ("c", "nacht", [X("dungeontor", 540, 462, 330, 0), F("knight", "idle-az135", 330, 492, 200), F("archer", "idle-az135", 750, 492, 186)]),
+    "dungeon": ("c", "nacht", [G("dungeon_portal", 5, y=476, b=330), F("knight", "idle-az135", 330, 492, 200), F("archer", "idle-az135", 750, 492, 186)]),
     "event": ("a", "tag", [G("town_hall", 4, y=474, b=330), F("archer", "victory-az45", 300, 480, 204), X("truhe_zu", 792, 480, 140)]),
 }
 
@@ -133,7 +133,7 @@ if __name__ == "__main__":
     with ProcessPoolExecutor(gleichzeitig(5)) as pool:
         t = pool.submit(titelbild, 0); list(pool.map(kopfbild, SZENEN)); t.result()
     masse = {}
-    for n, b in (("band_blau", 760), ("band_rot", 760), ("band_grau", 760), ("ecke", 132), ("truhe_zu", 420), ("truhe_auf", 420), ("lorbeer", 640), ("podest", 700), ("dungeontor", 520)):
+    for n, b in (("band_blau", 760), ("band_rot", 760), ("band_grau", 760), ("ecke", 132), ("truhe_zu", 420), ("truhe_auf", 420), ("lorbeer", 640), ("podest", 700)):
         im = schmuck(n); im = im.resize((b, round(im.height * b / im.width)), Image.LANCZOS); im.save(f"{DST}/{n}.webp", quality=88, method=6, alpha_quality=95); masse[n] = im.size
     for n, typ, pose, sp in (("jubel_ritter", "knight", "victory-az45", True), ("jubel_miliz", "militia", "victory-az45", False), ("jubel_schuetze", "archer", "victory-az45", False)):
         im = fig(typ, pose); im = im.transpose(Image.FLIP_LEFT_RIGHT) if sp else im

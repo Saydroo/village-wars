@@ -452,10 +452,7 @@ def t10(H):
     cyl("tkranz", (0, 0, H + 0.48), 0.32, 0.08, "gold", n=24, olw=OLW_S)
     cone_roof("dach", (0, 0, H + 0.54), 0.36, 0.38, "roof", rows=2, n=22)
     crystal("tk", (0, 0, H + 0.94), 0.12, 0.1, 0.32, shadow=False); twinkle((0, 0, H + 1.2), 0.16, "#E8FCFF")
-    for side in (-1, 1):
-        p = Vector((0, 0, H + 0.42)) + R_SCR * (side * 0.22) - TO_CAM * 0.4
-        with fx_layer(f"fluegel{side}", "back", swing=-7.0 * side, period=3.2, phase=0.0, pivot=p):
-            wing(f"fluegel{side}", p, side, span=0.62, n=6, m="wing", edge="gold")
+    strahlenkranz((0, 0, H + 0.98), 0.36, kristalle=False, tief=0.4)
     for part in ("back", "front"):
         with fx_layer(f"schein_{part}", part, move=(0, -2), period=4.0, phase=0.0):
             torus(f"heiligenschein_{part}", (0, 0, H + 1.38), 0.22, 0.028, "gold", rot=(18, -12, 0), n=36, k=8, olw=OLW_S, shadow=False, fx=True, part=part)

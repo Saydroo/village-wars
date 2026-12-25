@@ -14,7 +14,7 @@ import { VillageAnimContext, useAnimClock, useGlobalAnim, sel, type AnimValues, 
 import { Terrain } from '../../rendering/terrain';
 import { SeasonDrift } from '../../rendering/seasonDrift';
 import { GROUND_VIEW } from '../../rendering/groundLayout';
-import { PortalArt, PORTAL_W } from './DungeonPortal';
+import { DungeonGate, onDungeonGate } from './DungeonGate';
 import type { ActiveSkins } from '../../rendering/skins';
 import { playCue } from '../../rendering/effects';
 import { useBattleFx } from '../../rendering/effects/battleFx';
@@ -29,8 +29,8 @@ interface Props {
   selectedId: string | null;
   /** Im Platzier-/Verschieben-/Inventar-Modus: jeder Tap zählt als Feld-Tap. */
   placing?: boolean;
-  /** Dungeon-Portal über dem Dorf zeichnen (Tippfläche: <DungeonPortal>). */
-  portal?: boolean;
+  /** Dungeon-Tor auf der Portalinsel: Rathausstufe und ob der Dungeon gerade offen ist. */
+  gate: { level: number; open: boolean };
   /** Karte ist verdeckt (Menü, Armee): Umgebungs-Animation anhalten. */
   paused?: boolean;
   /** Von der Bedienung verdeckte Ränder (Punkte): oben, unten und Höhe des offenen Gebäude-Fensters. */
@@ -45,6 +45,7 @@ interface Props {
   maxLevelFor: (type: string) => number;
   onTapBuilding: (id: string) => void;
   onTapTile: (gx: number, gy: number) => void;
+  onTapGate: () => void;
 }
 
 const POP_MS = 360; // Pop-In-Dauer (easeOutBack)
@@ -84,7 +85,7 @@ export function VillageCanvas({
   buildings,
   selectedId,
   placing = false,
-  portal = false,
+  gate,
   paused = false,
   hud = NO_HUD,
   effects,
@@ -94,6 +95,7 @@ export function VillageCanvas({
   maxLevelFor,
   onTapBuilding,
   onTapTile,
+  onTapGate,
 }: Props): React.ReactElement {
   // Jahreszeit der Karte; beim Zurückkommen ins Dorf neu bestimmt (App kann über den Wechseltag offen bleiben).
   // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -189,6 +191,11 @@ export function VillageCanvas({
     // Keine Grundfläche getroffen: Tipp auf das sichtbare Bild (Dach, Turm)
     // zählt auch — herausgezoomt sind die Kacheln für den Finger zu klein.
     const slack = TAP_SLACK / cam.getTransform().zoom;
+    // Das Tor steht vor allem anderen (Insel vor der Klippe).
+    if (onDungeonGate(w.x, w.y, slack)) {
+      onTapGate();
+      return;
+    }
     const onSprite = spriteBoxes.current
       .filter((r) => w.x >= r.x0 - slack && w.x <= r.x1 + slack && w.y >= r.y0 - slack && w.y <= r.y1 + slack)
       .reduce<{ id: string; depth: number } | null>((a, r) => (!a || r.depth >= a.depth ? r : a), null);
@@ -421,6 +428,7 @@ export function VillageCanvas({
               </Group>
             );
           })}
+          <DungeonGate level={gate.level} open={gate.open} still={reduceEffects} />
           {/* Funken in Welt-Koordinaten (teilen die Kamera-Transform). */}
           <Picture picture={batched(fx.sparks)} />
         </Group>
@@ -430,7 +438,6 @@ export function VillageCanvas({
           motes.current.map((m, i) => (
             <Circle key={`m${i}`} cx={sel<number>(moteV, `m${i}x`)} cy={sel<number>(moteV, `m${i}y`)} r={m.r} color="#ffe9a8" opacity={sel<number>(moteV, `m${i}a`)} />
           ))}
-        {portal && <PortalArt x={(width - PORTAL_W) / 2} y={hud.top} clock={clockUI} />}
         {/* „LEVEL UP!" in Bildschirm-Koordinaten. */}
         <Picture picture={batched(fx.texts)} />
        </VillageAnimContext.Provider>

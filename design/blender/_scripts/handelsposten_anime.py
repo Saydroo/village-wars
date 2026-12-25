@@ -462,7 +462,7 @@ def posten_9():
 
 
 def posten_10():
-    """Goettlich: Marmortempel des Handels, Kristallwaage mit Fluegeln, Heiligenschein und Kristallkrone."""
+    """Goettlich: Marmortempel des Handels, Kristallwaage mit Strahlenkranz, Heiligenschein und Kristallkrone."""
     P = thema(10, S3); x0, x1, y0, y1 = -1.1, 0.36, -1.1, 0.36; c = ((x0 + x1) / 2, (y0 + y1) / 2)
     FOOT.append((x0 - 0.1, x1 + 0.1, y0 - 0.1, y1 + 0.1))
     box("stufe", (*c, P + 0.06), (x1 - x0 + 0.26, y1 - y0 + 0.26, 0.12), "gold", bev=0.02, olw=OLW_S); box("cella", (c[0] - 0.12, c[1] - 0.12, P + 0.6), (x1 - x0 - 0.42, y1 - y0 - 0.42, 1.0), "marble:quader", bev=0.02)
@@ -482,9 +482,9 @@ def posten_10():
     cyl("kron_f", p + Vector((0, 0, 0.1)), 0.13, 0.14, "gold", r2=0.19, n=20, olw=OLW_S)
     crystal_crown("krone", (p.x, p.y, p.z + 0.18), k=0.62, main=0.74)
     halo((p.x, p.y, p.z + 0.18 + 0.78 * 0.62), 0.38, r=0.034)
-    wings((p.x, p.y, p.z + 0.04), 0.3, 1.2)
+    strahlenkranz((p.x, p.y, p.z + 0.04), 0.55)
     waage(p, m="gold", seil="gold", schale="gold", nabe="crystal", stern=None, knauf="crystal", links=last_holz(), rechts=last_stein(kante="gold"), dicke=1.15, zeiger=None, b=0.92)
-    PARTS.append(dict(at=p, w=2.2, h=1.8, n=4, period=7.0, kind="feather", color="#FFFFFF")); PARTS.append(dict(at=p + Vector((0, 0, 0.3)), w=1.1, h=1.2, n=5, period=3.6, kind="star", color="#E8FCFF"))
+    PARTS.append(dict(at=p, w=2.2, h=1.8, n=4, period=5.0, kind="mote", color="#FFF3C4")); PARTS.append(dict(at=p + Vector((0, 0, 0.3)), w=1.1, h=1.2, n=5, period=3.6, kind="star", color="#E8FCFF"))
     planwagen("wagen", (-0.54, 0.98, P), rz=0, s=0.8, kasten="marble", rahmen="gold", rad="gold", nabe="roof", reif="roof")
     markise("zelt", 'x', 0.62, -1.0, -0.36, P + 0.72, t=0.46, fall=0.12, n=5, stange="gold", P=P, saum="gold", farben=("roof", "white"))
     for i, y in enumerate((-0.98, -0.38)):

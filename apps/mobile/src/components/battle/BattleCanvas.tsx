@@ -10,6 +10,7 @@ import { FALL_MS } from '../../rendering/battleUnits';
 import { BAR_MS } from '../../rendering/hpBar';
 import { useWorldCamera } from '../../rendering/useWorldCamera';
 import { Terrain } from '../../rendering/terrain';
+import { DungeonGate } from '../village/DungeonGate';
 import { freeMemory } from '../../rendering/freeMemory';
 import { SeasonDrift } from '../../rendering/seasonDrift';
 import { VillageAnimContext, useGlobalAnim, type VillageAnim } from '../../rendering/villageAnim';
@@ -103,9 +104,11 @@ function zonePicture(fill: string, edge: string): SkPicture {
  * Neuaufbau mitten im Kampf zeigt für ein Bild einen alten Stand (Einsturz springt zurück).
  */
 const BattleView = React.memo(function BattleView({
-  width, height, season, zone, camera, scene, sparks, anim,
+  width, height, season, hall, zone, camera, scene, sparks, anim,
 }: {
   season: MapSeason;
+  /** Rathausstufe des Gegners (Aussehen seines Dungeon-Tors, immer verschlossen). */
+  hall: number;
   anim: VillageAnim | null;
   width: number; height: number;
   camera: SharedValue<({ translateX: number } | { translateY: number } | { scale: number })[]>;
@@ -118,6 +121,7 @@ const BattleView = React.memo(function BattleView({
         {/* Mit der Kampf-Uhr bewegt sich auch das Meer. */}
         <VillageAnimContext.Provider value={anim}>
           <Terrain variant="battle" season={season} />
+          <DungeonGate level={hall} open={false} still={!anim} />
         </VillageAnimContext.Provider>
         <Picture picture={zone} />
         <Picture picture={scene} />
@@ -158,6 +162,8 @@ export function BattleCanvas({
     const wc = gridToScreen(gridWidth / 2, gridHeight / 2);
     return { x: width / 2 - wc.x, y: height / 2 - wc.y };
   }, [width, height, gridWidth, gridHeight]);
+
+  const hall = useMemo(() => buildings.find((q) => q.building_type === 'town_hall')?.level ?? 1, [buildings]);
 
   // Bewegungsbilder der Einheiten (Armee + aufgetauchte Verteidiger); ohne Bilder: einfache Spielfigur.
   const units = update?.units ?? [];
@@ -370,6 +376,7 @@ export function BattleCanvas({
     >
       <BattleView
         season={season}
+        hall={hall}
         width={width}
         height={height}
         zone={zone}

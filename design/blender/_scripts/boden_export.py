@@ -133,6 +133,8 @@ def bepflanzen(saison):
         m = (sum(p[0] for p in c) / len(c), sum(p[1] for p in c) / len(c))
         for n, d in zip(was, ((-0.35, -0.35), (0.65, -0.35), (-0.1, 0.75))):
             setze(n, (m[0] + d[0], m[1] + d[1]), 1.0)
+    for n, dx, dy, s in (("tanne_c", -1.75, 0.55, 0.95), ("busch_a", -1.25, 1.30, 0.9), ("fels_b", -0.55, 1.90, 0.85), ("blumen_w", 0.35, 2.05, 1.0), ("blumen_b", 1.05, 1.75, 1.0)):
+        setze(n, (KA["portal"][0] + dx, KA["portal"][1] + dy), s)      # Portalinsel: rund um das Tor, der Weg bleibt frei
     # Wiese: Blumen in kleinen Gruppen, Grasbueschel, Kiesel, Pilze (alles niedrig, liegt unter den Gebaeuden)
     for _ in range(46):
         c = (rnd.uniform(0.6, G - 0.6), rnd.uniform(0.6, G - 0.6)); f = rnd.choice(["blumen_w", "blumen_w", "blumen_r", "blumen_b", "blumen_g"])
@@ -159,6 +161,7 @@ def bepflanzen(saison):
           "autumn": lambda: (streue(6, ["kuerbisse"], 0.72, vorn, (0.95, 1.05), 400, r=0.3), streue(3, ["kuerbisse"], 0.75, saum, (0.95, 1.05), r=0.3), streue(150, ["blaetter", "blaetter_b"], 0.7, lambda p: land(p, 0.6), (0.85, 1.05))),
           "winter": lambda: (streue(3, ["schneemann"], 1.1, vorn, (0.95, 1.0), 300, r=0.4), streue(2, ["schneemann"], 0.8, saum, (0.95, 1.0), 300, r=0.4), streue_see(26))}
     print(saison, "Extras", EX[saison]())
+    out = [e for e in out if e[0].startswith("gras") or not (abs(e[1][0] - KA["bruecke"]) < 1.15 and 43.4 < e[1][1] < 49)]     # Weg zur Bruecke frei
     out.sort(key=lambda e: e[1][0] + e[1][1])
     items = []
     for n, p, s in out:
@@ -207,6 +210,7 @@ def main():
         f.write("// ERZEUGT von design/blender/_scripts/boden_export.py. Nicht von Hand aendern: Export neu laufen lassen.\n"
                 f"/** Kartengroesse in Feldern, fuer die die Insel gebaut ist. */\nexport const GROUND_GRID = {G};\n"
                 f"/** Insel samt Baeumen, Klippe und etwas Meer (Weltpixel): so weit laesst sich die Karte ziehen. */\nexport const GROUND_VIEW = {json.dumps(sicht).replace(chr(34), '')};\n"
+                f"/** Portalinsel vor der Kueste (Kartenfeld der Mitte): dort steht das Dungeon-Tor. */\nexport const PORTAL_SPOT = {{ x: {KA['portal'][0]}, y: {KA['portal'][1]} }};\n"
                 f"/** Lage der Landkarte: linke obere Ecke in Weltpixeln, Weltpixel je Bildpunkt. */\n"
                 f"export const GROUND_MAP = {{ x0: {KA['x0']}, y0: {KA['y0']}, q: {KA['q']} }};\n"
                 f"export const GROUND_TILE = {{ w: {KACHEL['w']}, h: {KACHEL['h']}, px: {KACHEL['px']} }};\n"

@@ -324,7 +324,7 @@ def burg_9():
 
 
 def burg_10():
-    """Goettlich: Marmorburg mit Kristalltuermen, gefluegelter Bergfried mit Kristallkrone und Heiligenschein."""
+    """Goettlich: Marmorburg mit Kristalltuermen, Bergfried im Strahlenkranz mit Kristallkrone und Heiligenschein."""
     P = thema(10, 1.88)
     mauern(P, 0.62, "marble", zinne="marble", trim="gold")
     tor(P, 0.92, "marble", wood="roof", frame="gold", band="gold", studs="crystal")
@@ -345,7 +345,7 @@ def burg_10():
         cyl(f"ecks{k}", (BF[0] + 0.41 * math.cos(t), BF[1] + 0.41 * math.sin(t), P + 0.1), 0.04, 2.46, "white", n=10, olw=OLW_S)
     clanwappen(P + 1.94, f + 0.02, 0.58)
     lathe("bdach", (*BF, z), [(0.52, 0), (0.3, 0.24)], "roof:ziegel", n=8, a0=a0, smooth=False, uv=("slope", z, z + 0.24, 0.15, None)); cyl("bdach_g", (*BF, z + 0.22), 0.33, 0.08, "gold", n=24, olw=OLW_S)
-    goettlich(BF, z - 0.3, z + 0.3, off=0.42, span=1.0, k=0.78, schein=0.42)
+    goettlich(BF, z + 0.02, z + 0.3, R=0.64, k=0.78, schein=0.42)
     garden(P, [(0.8, 0.5, 0.48, "white"), (-0.34, 0.84, 0.48, "white")])
 
 

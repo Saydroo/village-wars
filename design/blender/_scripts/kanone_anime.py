@@ -441,7 +441,7 @@ def kan_9():
 
 
 def kan_10():
-    """Goettlich: gefluegelte Lichtkanone aus Marmor und Gold, Kristallrohr, Kristallkrone und Heiligenschein."""
+    """Goettlich: Lichtkanone im Strahlenkranz aus Marmor und Gold, Kristallrohr, Kristallkrone und Heiligenschein."""
     PAL["crystal"] = ("#BFF4FF", (0.50, 0.72, 0.96), 1.0, False)
     PAL["stone"] = ("#F4F2F8", (0.70, 0.70, 0.94), 0, False)
     P = plinth(s=1.84, h=0.16, tiers=2, trim="gold", side="stone_d", curb="marble", shrink=0.22, steps=None, path=None)
@@ -465,8 +465,8 @@ def kan_10():
     dreh.__exit__()
     schuss("strahl", vorn(a, 18, 0.98), "#7FE3FF", kern="#FFFFFF", r=0.15)
     halo((kc.x, kc.y, top + 0.2), 0.42, r=0.04)
-    wings((-0.12, 0.0, a.z + 0.14), 0.4, 1.12)
-    PARTS.append(dict(at=a + Vector((0, 0, 0.3)), w=2.0, h=2.0, n=4, period=7.0, kind="feather", color="#FFFFFF"))
+    strahlenkranz((-0.12, 0.0, a.z + 0.14), 0.52)
+    PARTS.append(dict(at=a + Vector((0, 0, 0.3)), w=2.0, h=2.0, n=4, period=5.0, kind="mote", color="#FFF3C4"))
     PARTS.append(dict(at=kc + Vector((0, 0, 0.6)), w=1.2, h=1.4, n=5, period=3.6, kind="star", color="#E8FCFF"))
     kugeln("kugel", (0.74, 0.74, P), r=0.082, m="crystal")
     garden(P - 0.14, [(0.8, -0.8, 0.38, "white"), (-0.8, 0.8, 0.38, "white")])

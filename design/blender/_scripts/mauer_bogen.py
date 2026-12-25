@@ -37,8 +37,8 @@ def main():
         for x, y in sorted(RING, key=sum):
             typ = piece(x, y)
             e = levels[typ][str(L)]
-            assert e["file"].endswith(f"_{tag}.png"), e["file"]
-            im = Image.open(os.path.join(OUT, f"menschen_{typ.replace('_', '-')}_l{L:02d}_{tag}.png")).convert("RGBA")
+            fassung = e["file"].rsplit("_", 1)[1]              # jede Stufe zaehlt mit ihrer eigenen Fassung
+            im = Image.open(os.path.join(OUT, f"menschen_{typ.replace('_', '-')}_l{L:02d}_{fassung}")).convert("RGBA")
             w = round(e["display_width"] * Z)
             im = im.convert("RGBa").resize((w, round(w * im.height / im.width)), Image.LANCZOS).convert("RGBA")
             sx, sy = ox + (x - y) * 32 * Z, oy + (x + y + 1) * 16 * Z

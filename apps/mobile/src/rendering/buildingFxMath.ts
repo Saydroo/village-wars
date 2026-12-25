@@ -46,8 +46,10 @@ export interface EffectParts {
   h: number;
   n: number;
   period: number;
-  kind: 'ember' | 'mote' | 'star' | 'rain' | 'feather' | 'meteor';
+  kind: 'ember' | 'mote' | 'star' | 'rain' | 'meteor';
   color: string;
+  /** Dungeon-Tor: nur zu sehen, solange es offen ist. */
+  open?: boolean;
 }
 
 /** Uhr: Mitte (0..1), u = Vektor zur 3, v = Vektor zur 12 (Weltpixel, 60 % des Radius). */
@@ -62,6 +64,8 @@ export interface EffectSpot {
   at: Vec2;
   r: number;
   color: string;
+  /** Dungeon-Tor: nur zu sehen, solange es offen ist. */
+  open?: boolean;
 }
 
 /** Reine Zahlen für das Worklet (keine Bilder — die bleiben auf dem JS-Thread). */
@@ -354,11 +358,6 @@ function particle(q: EffectParts, i: number, k: number, t: number): { x: number;
     }
     case 'rain':
       return { x: ((k + 0.5) / q.n - 0.5) * q.w + rx * 8 - ph * 6, y: (ph - 0.5) * q.h, a: Math.min(1, ph * 6) * Math.min(1, (1 - ph) * 5) * 0.75, rot: 0, s: 1 };
-    case 'feather':
-      return {
-        x: rx * q.w + Math.sin(ph * 9 + k) * 9, y: (ph - 0.5) * q.h, a: Math.min(1, ph * 7) * Math.min(1, (1 - ph) * 4),
-        rot: 0.6 * Math.cos(ph * 9 + k) + (rx > 0 ? 0.5 : -0.5), s: 0.85 + 0.3 * ry,
-      };
     case 'meteor': {
       const f = ph / 0.11; // 0,11 der Periode sichtbar
       return f >= 1 ? { x: 0, y: 0, a: 0, rot: 0, s: 1 } : { x: q.w * (0.5 - f) + rx * 30, y: q.h * (f - 0.6) + ry * 14, a: Math.sin(Math.PI * f), rot: 0, s: 1 };

@@ -366,7 +366,7 @@ def lab_9():
 
 
 def lab_10():
-    """Goettlich: Marmortempel des Wissens, gefluegelter Lichtkolben mit Kristallkrone und Heiligenschein."""
+    """Goettlich: Marmortempel des Wissens, Lichtkolben im Strahlenkranz mit Kristallkrone und Heiligenschein."""
     PAL["crystal"] = ("#BFF4FF", (0.50, 0.72, 0.96), 1.0, False)
     saft("#FFD76A", "#FFF7D2", (0.92, 0.74, 0.60))
     P = plinth(s=1.88, h=0.15, tiers=2, trim="gold", side="stone_d", curb="marble", shrink=0.18, steps=None, path=None)
@@ -390,8 +390,8 @@ def lab_10():
         platte("lichtstern", [(x, z_ - 0.05) for x, z_ in star_pts(0.2, 0.06, 4, 90)], 0.012, "wing", olw=OLW_S * 0.6, shadow=False)
     twinkle(m + CAMD * 0.42, 0.24, "#FFFFFF")
     halo((*c, top + 0.62), 0.36, r=0.036)
-    wings((*c, m.z - 0.04), 0.36, 0.98)
-    PARTS.append(dict(at=Vector((*c, zt + 0.7)), w=2.0, h=2.0, n=4, period=7.0, kind="feather", color="#FFFFFF"))
+    strahlenkranz((*c, m.z - 0.04), 0.45)
+    PARTS.append(dict(at=Vector((*c, zt + 0.7)), w=2.0, h=2.0, n=4, period=5.0, kind="mote", color="#FFF3C4"))
     PARTS.append(dict(at=Vector((*c, top + 0.3)), w=1.1, h=1.2, n=5, period=3.6, kind="star", color="#E8FCFF"))
     for i, q in enumerate(((0.74, -0.74), (-0.74, 0.74))):
         cyl(f"pf{i}_fuss", (*q, P - 0.1), 0.14, 0.18, "gold", n=16, olw=OLW_S); cyl(f"pf{i}", (*q, P + 0.06), 0.095, 0.8, "marble", n=16)

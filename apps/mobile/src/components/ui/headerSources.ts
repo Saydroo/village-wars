@@ -26,7 +26,6 @@ export const DECOR = {
   truhe_auf: { src: require('../../assets/ui/kopf/truhe_auf.webp') as number, ratio: 0.827 },
   lorbeer: { src: require('../../assets/ui/kopf/lorbeer.webp') as number, ratio: 1.092 },
   podest: { src: require('../../assets/ui/kopf/podest.webp') as number, ratio: 2.431 },
-  dungeontor: { src: require('../../assets/ui/kopf/dungeontor.webp') as number, ratio: 1.097 },
   jubel_ritter: { src: require('../../assets/ui/kopf/jubel_ritter.webp') as number, ratio: 0.652 },
   jubel_miliz: { src: require('../../assets/ui/kopf/jubel_miliz.webp') as number, ratio: 0.700 },
   jubel_schuetze: { src: require('../../assets/ui/kopf/jubel_schuetze.webp') as number, ratio: 0.561 },
