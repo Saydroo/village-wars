@@ -2,6 +2,7 @@
  *  Andere Werte probieren: WERTE='{"splash_share_percent":20}' ueberschreibt Felder von config.dungeon, OHNE=1 schaltet Vor- und Nachteile ab,
  *  EINHEIT='{"lancer":{"speed":"slow"}}' ueberschreibt Felder einer Einheit,
  *  STAERKEN='{"crossbowman":{"damage_vs_percent":{"unit":50}}}' probiert andere Vor- und Nachteile,
+ *  STUFE=Albtraum rechnet nur diese Schwierigkeit,
  *  ARMEEN='[["Name",<Truppenstufe>,{"knight":7,"archer":12}]]' rechnet eigene Armeen. */
 import fs from 'node:fs'; import * as D from 'C:/Users/Ufuk/Claude Code/Village-Wars/packages/shared/src/index';
 const c = JSON.parse(fs.readFileSync('C:/Users/Ufuk/Claude Code/Village-Wars/server/config/game-config.json', 'utf8')); const n = Number(process.argv[2] ?? 100);
@@ -14,7 +15,7 @@ const armeen: [string, number, Record<string, number>][] = process.env.ARMEEN ? 
   ['RH 6 o.Speer', 4, { militia: 12, knight: 7, archer: 12 }], ['RH10 o.Speer', 8, { militia: 14, knight: 12, archer: 15 }],
 ];
 const z = c.dungeon.structure.waves; console.log(`je ${n} Laeufe: Wellen im Schnitt von ${z} | alle Wellen % | mit Boss % | Ueberlebende nach Sieg %`);
-for (const d of c.dungeon.difficulties) for (const [name, level, armee] of armeen) {
+for (const d of c.dungeon.difficulties.filter((x: any) => !process.env.STUFE || x.display_name === process.env.STUFE)) for (const [name, level, armee] of armeen) {
   const playerUnitLevels = Object.fromEntries(Object.keys(armee).map((u) => [u, level])); let w = 0, alle = 0, boss = 0, rest = 0; const start = Object.values(armee).reduce((a, b) => a + b, 0);
   const welle = (a: Record<string, number>, enemyGroups: D.DungeonEnemyGroup[]) => D.simulateDungeonWave(c, { playerArmy: a, playerFaction: 'humans', playerUnitLevels, enemyGroups, enemyFaction: 'humans' });
   for (let s = 1; s <= n; s++) {

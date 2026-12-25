@@ -180,6 +180,7 @@ export interface ExclusiveUnitConfig {
   housing_space: number;
   hp: number;
   damage_per_second?: number;
+  heal_per_second?: number;
   range_tiles?: number;
   splash_damage?: boolean;
   speed: string;

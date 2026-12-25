@@ -61,7 +61,7 @@ function normalizeExclusive(u: ExclusiveUnitConfig): UnitDefinition {
     housing_space: u.housing_space,
     hp: u.hp,
     damage_per_second: u.damage_per_second ?? 0,
-    heal_per_second: 0,
+    heal_per_second: u.heal_per_second ?? 0,
     range_tiles: typeof u.range_tiles === 'number' ? u.range_tiles : null,
     splash_damage: Boolean(u.splash_damage),
     speed: u.speed,
