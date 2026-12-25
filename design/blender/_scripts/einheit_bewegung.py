@@ -1107,7 +1107,7 @@ def bild(clip, i):
     if REITET:
         reiter.schwung(vl, t, st)
     bpy.ops.wm.read_factory_settings(use_empty=False)
-    sys.argv = ["x", "--", OUT, "bewegung", "anime", f"pose={vl.c['basis']}", "soft"]
+    sys.argv = ["x", "--", OUT, "bewegung", "anime", f"pose={vl.c['basis']}", "soft"] + [a for a in argv if a == "ohnefluegel"]      # Farbmessung des Erzengels (ART_STYLE 2.2)
     g = {"__name__": "figur", "__file__": os.path.join(HIER, SKRIPT), "_EINSATZ": lambda gl: setze(gl, st)}
     exec(compile(BAU, SKRIPT, "exec"), g)
     bewege(g, st)

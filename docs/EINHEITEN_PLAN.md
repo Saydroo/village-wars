@@ -21,7 +21,7 @@ Die Ideen der anderen Völker stammen aus Ufuks Übersichtsbildern (`design/refe
 | Katapult | 6 | Belagerung aus der Ferne | zwei Bediener: brasilianischer Mann und arabischer Mann | fertig |
 | Heilerin | 7 | Heilung | asiatische Frau | fertig |
 | Magier | 8 | Flächenschaden | dunkelhäutiger Mann | fertig |
-| Erzengel | 10 | stärkste Einheit, heilt und schlägt zu | hellhäutige Frau | Figur v03 abgenommen, Bewegungen in Arbeit |
+| Erzengel | 10 | stärkste Einheit, heilt und schlägt zu | hellhäutige Frau | Figur v03 abgenommen, Bewegungen v01 im Spiel (2026-12-25, wartet auf Abnahme) |
 
 **Vielfalt ist Pflicht** (Ufuk, 2026-12-24, „sehr wichtig"): Unter den Menschen müssen hellhäutige, dunkelhäutige, asiatische und
 brasilianische Frauen und Männer vorkommen. Ändert sich eine Figur in der Spalte „Wer", muss eine andere die Gruppe übernehmen.
@@ -52,12 +52,12 @@ Weggefallen (24):
 | Fischmenschen | Gezeitenkämpfer*, Harpunenschütze, Netzwerfer*, Seepferdreiter, Korallenheiler, Wellenrufer, Blasenwerfer, Naga-Krieger, Tiefenlauerer, Krakenmonarch |
 | Drachenmenschen | Drakonier, Schilddrakonier, Drachenbrut*, Kristallschütze, Feuermagier, Kristallzauberer (heilt), Wyvernreiter, Feuerkatapult, Flammendrache*, Drachenlord |
 
-Insgesamt 82 Einheiten, 10 fertig, 72 offen.
+Insgesamt 82 Einheiten, 12 fertig (alle Menschen), 70 offen.
 
 ## Reihenfolge
 
 1. Erledigt 2026-12-24: die 24 Menschen-Einheiten sind aus Config, Texten und Tests, die Figur der Langbogenschützin ist gelöscht.
-2. Die letzte offene Menschen-Figur bauen (Erzengel), danach Volk für Volk.
+2. Erledigt 2026-12-25: alle 12 Menschen-Figuren sind gebaut. Als Nächstes Volk für Volk, zuerst die Palette des Volks festlegen.
 3. Ein anderes Volk behält Milizionär, Bogenschütze, Ritter, Katapult und Heilerin, bis seine eigenen Einheiten fertig sind.
 4. Werte und Freischaltung je Einheit wie bisher erst simulieren, dann freigeben.
 

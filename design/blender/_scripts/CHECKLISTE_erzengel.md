@@ -81,3 +81,29 @@ Dungeon mit Boss (Truppenstufe 8, je 100 Läufe, Siege in %):
 
 Verworfen: Heilung ohne Nachteil (Albtraum mit 2 Erzengeln 91 %), 400 Leben (mit 4 Erzengeln 70 %), 25 Heilung (mit 4 Erzengeln 79 %),
 +50 % gegen Verteidigung (nur im Dorf stärker, dort ist sie schon vorn).
+
+## Bewegungen v01 (2026-12-25, wartet auf Abnahme)
+
+- [x] **Stehen:** ruhiger Atem, die vier Flügel öffnen und schließen sich leicht, Handfeuer und Klinge lodern.
+- [x] **Fliegen** (statt Laufen): dicht über dem Boden, der Schatten bleibt unten; kräftiger Schlag des großen Flügelpaars.
+- [x] **Angriff 1, Himmelsschlag:** Schwert weit außen hoch, dann von oben nach vorn; Lichtring am Boden, die Flammensichel fliegt los.
+- [x] **Angriff 2, Feuerkreis:** Drehhieb mit Feuerschweif; davor lodert das Handfeuer auf und schickt das Heil-Licht zum Verletzten.
+- [x] **Jubel:** schwebt mit hochgerecktem Flammenschwert, das Feuer in der Hand wächst.
+- [x] **Besiegt:** sinkt auf die Knie, die Feuer verlöschen, die Flügel legen sich an.
+
+Regeln:
+
+- **Schwert weit außen führen** (R x ab 0,9, `sw` x ab 0,3): Näher am Körper verdeckt die Klinge das Gesicht oder steckt in Schulter und Strahlenkranz.
+- **Handfeuer brennt nach oben,** auch wenn sie sich neigt (`_LR` im Figur-Skript); Größe über `fg` und `sg`.
+- **Gold und Wappen hängen am Rock** (`geheftet`), die Rockreihen dürfen sich nie überholen, sonst reißt der Saum.
+- **Flammensichel** (`battleFlame.ts`): Der Flammenkranz am Boden zeigt den Flächenschaden; kein Blitzen, keine Zahlen.
+- **Heilen nebenbei:** Bewegungen mit `segen` schicken das Heil-Licht zum Verletzten; wen sie heilt, sagt `patientsOf` (shared), dieselbe Regel wie im Server.
+
+### Export und Prüfung (2026-12-25)
+- 80 Bilder, 288 mit allen Richtungen; sprite_qa 288/288 und 10/10 Posenbilder OK, size_check 257/257 OK, 84 MB im Speicher.
+- Ohne Flügel gemessen (`einheit_bewegung.py .. ohnefluegel`) ist Blau in allen Posen die größte Kleidungsfläche (4 bis 9 %, Gold, Haar und Haut 1 bis 5 %).
+  Nur das Feuer an Klinge und Schweif ist in 6 von 24 gemessenen Ansichten größer, das ist ein Effekt.
+- Das abgenommene Referenz-Blatt v03 ist nach dem Umbau des Skripts pixelgleich.
+- Hingenommen, weil unsichtbar: Rock berührt das Stiefelknie, die Flügelwurzel den Federbüschel am Rücken.
+- Testkämpfe auf dem Emulator (2026-12-25): Dorf von vorn und von hinten, eine Dungeon-Welle und ein Sieg mit 100 %. Sichel, Flammenkranz, Heil-Licht und Jubel
+  sind zu sehen. Das Heil-Licht fliegt nur, wenn ein Verletzter höchstens 3 Felder entfernt ist. Im Dungeon stehen die Truppen eng.

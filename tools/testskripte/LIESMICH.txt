@@ -33,6 +33,6 @@ BILDSCHIRME FOTOGRAFIEREN
 
 VIDEOS UND VORSCHAUEN
   referenzblatt.py  bewegung_probe.py  posenblatt.py  augen_pruefen.py  bewegung_vorschau.py  bilder.sh  blatt_video.py  vid_bilder.py  vid_crop.py
-  heil_vorschau.mjs <ordner> [sek] [einheit] [ziel]   Einheit samt Pfeil, Stein, Zauberstern oder Heil-Licht mit dem echten App-Code zeichnen, ohne Emulator
+  heil_vorschau.mjs <ordner> [sek] [einheit] [ziel]   Einheit samt Pfeil, Stein, Zauberstern, Flammensichel oder Heil-Licht mit dem echten App-Code zeichnen, ohne Emulator
   vid_frames.py  vid_klein.py  vid_schritt.py
   vid_schnitt.py -- ziel.mp4 breite film.mp4:von_s:bis_s ..   Ausschnitte (in Sekunden) zu einem Video mit 60 Bildern/s
