@@ -4,7 +4,7 @@ Skript: `erzengel_figur.py` (abgeleitet aus der abgenommenen `heilerin_figur.py`
 offene Hand nach `magier_figur.py`: gleicher Körper, Kopf, Cel-Shader, Konturen, Prüfungen). Bilder: `design/blender/units/archangel/`.
 Vorgabe: `docs/EINHEITEN_PLAN.md` (hellhäutige Frau, ab Rathaus 10, heilt und schlägt zu), ART_STYLE 2.8 (Stufe 10 „Göttlich"), 2.9 (Vielfalt).
 
-## v03 — Referenz-Sheet (2026-12-25), wartet auf Abnahme
+## v03 — Referenz-Sheet (abgenommen 2026-12-25)
 
 v03 = v02 mit weißen statt blauen Flügeln (Wunsch von Ufuk: normale weiße Engelsflügel, das Gold bleibt), sonst unverändert.
 
@@ -37,7 +37,7 @@ Größte zusammenhängende Fläche ohne Umrisslinien. Gemessen wird die Figur oh
 | zweitgrößte ohne Flügel | 2 % | 2 % | 3 % | 2 % | 2 % | 2 % | 2 % | 2 % |
 | Weiß mit Flügeln | 5 % | 8 % | 7 % | 5 % | 13 % | 8 % | 6 % | 12 % |
 
-Mit Flügeln ist Weiß außer am Rücken größer als Blau. Das weicht von ART_STYLE 2.2 ab und folgt aus dem Wunsch nach weißen Flügeln.
+Mit Flügeln ist Weiß außer am Rücken größer als Blau. Das ist erlaubt (Ausnahme in ART_STYLE 2.2, freigegeben 2026-12-25).
 
 Regeln:
 
@@ -51,7 +51,7 @@ Regeln:
 - **Goldfassung am Flügelansatz nicht weglassen:** In Weiß sieht der Ansatz sonst aus wie eine abgesägte Röhre.
 - **Glanzpunkte der Augen flach** (wie beim Magier).
 
-## Vorschlag Werte (wartet auf Freigabe, noch nicht in der Config)
+## Werte (freigegeben 2026-12-25, in der Config)
 
 `archangel`: `"heal_per_second": 20`, `"hp": 300` (statt 400); `"archangel": { "damage_vs_percent": { "unit": -50 } }`
 

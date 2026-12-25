@@ -121,7 +121,7 @@ test('unitTraits: Vorteile zuerst, Werte aus der Config, Held ohne Eintrag', () 
   for (const [unit, v] of Object.entries(m)) {
     const traits = unitTraits(cfg, unit, 'humans');
     const def = findUnitDefinition(cfg, unit, 'humans')!;
-    const eigen = (def.range_tiles ? 1 : 0) + (def.splash_damage ? 1 : 0);
+    const eigen = (def.range_tiles ? 1 : 0) + (def.splash_damage ? 1 : 0) + (def.heal_per_second > 0 ? 2 : 0); // Heilung: ein Vorteil, ein Nachteil
     const zeilen = (w?: object) => new Set(Object.values(w ?? {})).size; // gleiche Prozentwerte teilen sich eine Zeile
     assert.equal(traits.length, eigen + (v.charge ? 1 : 0) + zeilen(v.damage_vs_percent) + zeilen(v.damage_from_percent));
     assert.deepEqual(traits.map((t) => t.good), [...traits.map((t) => t.good)].sort((a, b) => Number(b) - Number(a)));

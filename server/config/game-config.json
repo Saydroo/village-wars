@@ -351,7 +351,8 @@
       "knight":   { "damage_vs_percent": { "resource": -25 },              "damage_from_percent": { "watchtower": -50 } },
       "lancer":   { "charge": { "run_tiles": 3, "bonus_seconds": 3 }, "damage_vs_percent": { "wall": -50 }, "damage_from_percent": { "cannon": -50 } },
       "catapult": { "damage_vs_percent": { "wall": 100, "defense": 50 },   "damage_from_percent": { "watchtower": 50 } },
-      "mage":     { "damage_vs_percent": { "wall": -50, "defense": 50, "resource": 50 } }
+      "mage":     { "damage_vs_percent": { "wall": -50, "defense": 50, "resource": 50 } },
+      "archangel": { "damage_vs_percent": { "unit": -50 } }
     }
   },
 
@@ -1059,7 +1060,7 @@
         { "id": "crossbowman", "display_name": "Armbrustschütze", "unlock_town_hall_level": 3, "role": "ranged_basic", "housing_space": 2, "hp": 45, "damage_per_second": 18, "range_tiles": 4, "speed": "medium", "cost": { "wood": 70 }, "train_time_seconds": 45 },
         { "id": "lancer", "display_name": "Lanzenreiterin", "unlock_town_hall_level": 5, "role": "cavalry_lance", "housing_space": 4, "hp": 180, "damage_per_second": 26, "speed": "fast", "special_trait": "Ansturm: Nach 3 Feldern Anlauf bringt der erste Stoß sofort 3 Sekunden Schaden extra.", "cost": { "wood": 220, "stone": 70 }, "train_time_seconds": 150 },
         { "id": "mage", "display_name": "Magier", "unlock_town_hall_level": 8, "role": "magic_caster", "housing_space": 4, "hp": 70, "damage_per_second": 26, "range_tiles": 5, "splash_damage": true, "speed": "medium", "cost": { "wood": 220, "gold": 40 }, "train_time_seconds": 150 },
-        { "id": "archangel", "display_name": "Erzengel", "unlock_town_hall_level": 10, "role": "magic_elite", "housing_space": 8, "hp": 400, "damage_per_second": 36, "range_tiles": 4, "splash_damage": true, "speed": "medium", "special_ability": "Erzengel-Aura: heilt Verbündete und schlägt mit heiligem Flächenschaden.", "cost": { "wood": 500, "stone": 200, "gold": 120 }, "train_time_seconds": 300 }
+        { "id": "archangel", "display_name": "Erzengel", "unlock_town_hall_level": 10, "role": "magic_elite", "housing_space": 8, "hp": 300, "damage_per_second": 36, "heal_per_second": 20, "range_tiles": 4, "splash_damage": true, "speed": "medium", "special_ability": "Heiliges Feuer: heilt Verbündete, während sie mit Flächenschaden zuschlägt.", "cost": { "wood": 500, "stone": 200, "gold": 120 }, "train_time_seconds": 300 }
       ]
     },
 

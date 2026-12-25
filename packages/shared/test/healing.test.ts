@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { deployUnit, deriveUnitVisual, findUnitDefinition, initBattleState, simulateDungeonWave, stepBattle, type BattleState, type BattleUnit } from '../src/index';
+import { damageFactorVs, deployUnit, deriveUnitVisual, findUnitDefinition, initBattleState, simulateDungeonWave, stepBattle, type BattleState, type BattleUnit } from '../src/index';
 import { cfg } from './helpers';
 
 const DT = 1 / cfg.combat.tick_rate_per_second;
@@ -43,6 +43,19 @@ test('Heilerin: zwei heilen nie gleichzeitig dieselbe Einheit', () => {
   const vorher = k.hp;
   stepBattle(cfg, s, DT);
   assert.ok(Math.abs(k.hp - vorher - heal * DT) < 1e-9);
+});
+
+test('Erzengel: heilt und schlägt im selben Moment zu, gegen Einheiten mit halbem Schaden', () => {
+  const def = findUnitDefinition(cfg, 'archangel', 'humans')!;
+  const s = kampf({ knight: 1, archangel: 1 });
+  const e = setze(s, 'archangel', 17, 21), k = setze(s, 'knight', 16, 21), haus = s.buildings[0]!;
+  k.hp = k.max_hp * 0.4;
+  const vorher = [k.hp, haus.hp];
+  stepBattle(cfg, s, DT);
+  assert.ok(Math.abs(k.hp - vorher[0]! - def.heal_per_second * DT) < 1e-9, 'der Ritter wird geheilt');
+  assert.ok(haus.hp < vorher[1]!, 'das Rathaus verliert Leben');
+  assert.equal(e.target_id, haus.id, 'das Ziel bleibt das Gebäude, nicht der Verletzte');
+  assert.equal(damageFactorVs(cfg, 'archangel', 'unit'), 0.5);
 });
 
 test('Heilerin: folgt der Truppe mit Abstand, geht nie allein auf ein Gebäude los', () => {

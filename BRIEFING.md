@@ -612,6 +612,7 @@ Jede Einheit passt zu anderen Zielen (`unit_matchups` in der Config, Entscheidun
 | Katapult | +100 % Schaden gegen Mauern, +50 % gegen Verteidigung | +50 % Schaden durch Wachtürme |
 | Magier | trifft mehrere Gebäude auf einmal (Umkreis 2 Felder, halber Schaden), +50 % Schaden gegen Verteidigung, Lager und Rohstoffgebäude | −50 % Schaden gegen Mauern, nur 70 Leben |
 | Heilerin | heilt im Umkreis von 3 Feldern den am schwersten Verletzten, 30 Leben pro Sekunde (auch im Dungeon) | greift nie an; mehrere heilen nie gleichzeitig dieselbe Einheit |
+| Erzengel | heilt wie die Heilerin, 20 Leben pro Sekunde, und schlägt dabei zu; trifft mehrere Gebäude auf einmal (Umkreis 2 Felder, halber Schaden) | −50 % Schaden gegen Einheiten (auch im Dungeon) |
 
 Die Heilerin folgt der Truppe mit 2 Feldern Abstand (`combat.healer_follow`), Verletzten zuerst, und geht nie allein auf ein Gebäude los. Sind nur noch Heilerinnen übrig, endet der Kampf. Logik: `shared/game/healing.ts`.
 
@@ -626,7 +627,7 @@ Die Heilerin folgt der Truppe mit 2 Feldern Abstand (`combat.healer_follow`), Ve
 | Armbrustschütze | 3 | 2 | 45 | 18 | 70 Holz | 45s | Turmknacker, Reichweite 4 |
 | Lanzenreiterin | 5 | 4 | 180 | 26 | 220 Holz, 70 Stein | 150s | schnell, Ansturm |
 | Magier | 8 | 4 | 70 | 26 | 220 Holz, 40 Gold | 150s | Flächenschaden, Reichweite 5 |
-| Erzengel | 10 | 8 | 400 | 36 | 500 Holz, 200 Stein, 120 Gold | 300s | Flächenschaden, Heil-Aura (noch nicht im Kampf) |
+| Erzengel | 10 | 8 | 300 | 36 (heilt 20/s) | 500 Holz, 200 Stein, 120 Gold | 300s | heilt und schlägt zugleich zu, Flächenschaden, Reichweite 4 |
 
 #### Fischmenschen
 | Einheit | TH | Housing | HP | DPS | Kosten | Zeit | Besonderheit |

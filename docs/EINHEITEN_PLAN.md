@@ -21,7 +21,7 @@ Die Ideen der anderen Völker stammen aus Ufuks Übersichtsbildern (`design/refe
 | Katapult | 6 | Belagerung aus der Ferne | zwei Bediener: brasilianischer Mann und arabischer Mann | fertig |
 | Heilerin | 7 | Heilung | asiatische Frau | fertig |
 | Magier | 8 | Flächenschaden | dunkelhäutiger Mann | fertig |
-| Erzengel | 10 | stärkste Einheit, heilt und schlägt zu | hellhäutige Frau | Entwurf v03, wartet auf Abnahme |
+| Erzengel | 10 | stärkste Einheit, heilt und schlägt zu | hellhäutige Frau | Figur v03 abgenommen, Bewegungen in Arbeit |
 
 **Vielfalt ist Pflicht** (Ufuk, 2026-12-24, „sehr wichtig"): Unter den Menschen müssen hellhäutige, dunkelhäutige, asiatische und
 brasilianische Frauen und Männer vorkommen. Ändert sich eine Figur in der Spalte „Wer", muss eine andere die Gruppe übernehmen.

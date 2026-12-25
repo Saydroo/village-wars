@@ -21,6 +21,7 @@ Referenz: Milizionär v09 und Bogenschütze v12.
 ### 2.2 Farben
 - Die größte zusammenhängende Farbfläche ist in JEDER Ansicht und Pose die
   Fraktionsfarbe (Kleidung), nie Haut, Leder oder Holz. Wird bei jeder Abnahme gemessen.
+  Ausnahme Erzengel (Ufuk, 2026-12-25): Seine weißen Flügel zählen nicht mit, gemessen wird die Figur ohne Flügel.
 - Sekundärfarben (Leder, Holz, Metall) und Akzente (Spitzen, Schnallen) sind frei,
   solange diese Regel hält.
 
